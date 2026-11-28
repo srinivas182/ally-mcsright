@@ -109,6 +109,8 @@
         .plans .includes li{display:grid;grid-template-columns:18px 1fr;gap:8px;line-height:1.4}
         .plans .includes li::before{content:"";width:18px;height:18px;margin-top:1px;border-radius:50%;background:#E6EEFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23155DFC'%3E%3Cpath d='M8.2 13.6 4.9 10.3l1.2-1.2 2.1 2.1 5.7-5.7 1.2 1.2z'/%3E%3C/svg%3E") center/14px no-repeat}
         .plans .includes .more{color:var(--muted)}.plans .includes .more::before{background:none}
+        .plans.single{grid-template-columns:minmax(0,880px)}
+        @media (min-width:641px){.plans.single .includes{grid-template-columns:1fr 1fr;column-gap:32px}.plans.single .card .btn{width:auto;align-self:flex-start;min-width:280px}}
         /* SITE1: language selector. */
         .preview{background:#fef3c7;color:#78350f;text-align:center;padding:8px;font-weight:700}
         @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

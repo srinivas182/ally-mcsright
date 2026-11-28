@@ -32,7 +32,7 @@ final class StarterPrices
 
     /** key => [name, about, modules, floor (through a brokerage), list (on their own)] */
     public const SEATS = [
-        'basic' => ['Basic', 'Back office, CRM, deals, forms and e-sign.', ['back_office', 'crm', 'transactions'], 3_800, 5_800],
+        'basic' => ['Basic', 'Transaction management, CRM, forms and e-sign.', ['back_office', 'crm', 'transactions'], 3_800, 5_800],
         'pro' => ['Pro', 'Basic plus AI for contacts, Today\'s 10, texting, calling, a website and email marketing.',
             ['back_office', 'crm', 'transactions', 'crm_ai', 'todays_ten', 'texting', 'calling', 'website', 'marketing'], 9_800, 13_800],
         'all_in' => ['All-in', 'Every module: Pro plus AI voice calls, Ally Studio, property look-ups, coaching and the AI blog writer.',

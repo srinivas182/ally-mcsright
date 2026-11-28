@@ -18,9 +18,18 @@ final class PlanIncludes
 {
     public const SHOWN = 16;
 
+    /**
+     * TM1: names on the public website that differ from the catalog. Brokers know this part as "transaction
+     * management" (as SkySlope and dotloop call it), not "back office". Website wording only: the app is unchanged.
+     */
+    private const EN = ['back_office' => 'Transaction management'];
+
+    /** TM1: an agent plan's CRM line on the website (it is the CRM, so it says so). */
+    private const SEAT_EN = ['backoffice.basic' => 'CRM: contacts, tasks, pipelines, follow-up plans'];
+
     /** Spanish names for the modules (English is in the catalog). */
     private const ES = [
-        'back_office' => 'Oficina administrativa', 'crm' => 'CRM', 'crm_ai' => 'IA para contactos', 'todays_ten' => 'Los 10 de hoy', 'website' => 'Sitio web con AIlly',
+        'back_office' => 'Gestión de transacciones', 'crm' => 'CRM', 'crm_ai' => 'IA para contactos', 'todays_ten' => 'Los 10 de hoy', 'website' => 'Sitio web con AIlly',
         'texting' => 'Mensajes de texto', 'calling' => 'Llamadas y transcripciones', 'ai_voice' => 'Llamadas con IA', 'transactions' => 'Tratos, formularios y firma electrónica',
         'compensation' => 'Comisiones y pagos', 'accounting' => 'Contabilidad y cuentas fiduciarias', 'studio' => 'Ally Studio', 'marketing' => 'Email marketing',
         'property_data' => 'Datos de propiedades y dueños', 'learn' => 'Cursos y coaching', 'blog_writer' => 'Redactor de blog con IA', 'recruiting' => 'Reclutamiento',
@@ -45,7 +54,7 @@ final class PlanIncludes
                     if (! isset(ModuleCatalog::MODULES[$key])) {
                         continue;
                     }
-                    $label = $es ? self::ES[$key] : ModuleCatalog::MODULES[$key]['label'];
+                    $label = $es ? self::ES[$key] : (self::EN[$key] ?? ModuleCatalog::MODULES[$key]['label']);
                     if ($key === 'website' && $audience === 'brokerage') {
                         $label = $es ? 'Sitio web IDX con AIlly y 1 junta MLS' : 'IDX website with AIlly and 1 MLS board';
                     }
@@ -70,7 +79,7 @@ final class PlanIncludes
         $names = ProductFeatures::all();
         $out = [];
         foreach ($seats as $i => $seat) {
-            $out[$i] = array_values(array_filter(array_map(fn ($f): ?string => isset($names[(string) $f]) ? trim((string) preg_replace('/\s*\([A-Z0-9]+\)$/', '', $names[(string) $f])) : null,
+            $out[$i] = array_values(array_filter(array_map(fn ($f): ?string => self::SEAT_EN[(string) $f] ?? (isset($names[(string) $f]) ? trim((string) preg_replace('/\s*\([A-Z0-9]+\)$/', '', $names[(string) $f])) : null),
                 (array) ($seat->features ?? []))));
         }
 

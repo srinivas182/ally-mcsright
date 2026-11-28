@@ -200,7 +200,7 @@ final class Visitors
         } catch (\Throwable) {
             return null;
         }
-        if (! is_array($p) || ($p['t'] ?? null) !== $this->tenants->id() || (int) ($p['e'] ?? 0) < time()) {
+        if (! is_array($p) || ($p['t'] ?? null) !== $this->tenants->id() || (int) ($p['e'] ?? 0) < CarbonImmutable::now()->getTimestamp()) { // same clock as token(), so tests' travelTo() holds
             return null;
         }
         $visitor = SiteVisitor::query()->find((int) ($p['v'] ?? 0));

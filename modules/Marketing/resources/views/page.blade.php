@@ -70,14 +70,15 @@
                 <div class="head"><h2>{{ $b['heading'] !== '' ? $b['heading'] : ($es ? 'Precios' : 'Prices') }}</h2>
                     <p class="lead">{{ $es ? 'Un precio por mes para su correduría. Cada plan muestra lo que incluye.' : 'One monthly price for your brokerage. Each plan shows what is included.' }}</p></div>
                 @php($plans = ($byAudience[$b['audience'] ?? 'brokerage'] ?? $packages))
-                <div class="grid plans">
+                {{-- TM1: one plan fills the row, its list in two columns on tablet and desktop --}}
+                <div class="grid plans{{ count($plans) === 1 ? ' single' : '' }}">
                     @php($start2 = ($b['audience'] ?? 'brokerage') === 'agent' ? preg_replace('#/start$#', '/agents', $start) : $start)
                     @forelse ($plans as $pi => $p)
                         <div class="card{{ count($plans) === 3 && $pi === 1 ? ' best' : '' }}" data-best="{{ $es ? 'Recomendado' : 'Recommended' }}">
                             <h3>{{ $p->name }}</h3>
                             <p class="price">${{ number_format(((int) $p->monthly_cents) / 100, 0) }}<span class="small muted"> / {{ $es ? 'mes' : 'month' }}</span></p>
                             @if ((int) $p->yearly_cents > 0)<p class="small muted">{{ $es ? 'o' : 'or' }} ${{ number_format(((int) $p->yearly_cents) / 100, 0) }} / {{ $es ? 'año' : 'year' }}</p>@endif
-                            @include('marketing::partials.includes', ['lines' => $includes[(string) ($p->ulid ?? '')] ?? []])
+                            @include('marketing::partials.includes', ['lines' => $includes[(string) ($p->ulid ?? '')] ?? [], 'all' => count($plans) === 1])
                             <a class="btn" href="{{ $start2 }}?package={{ $p->ulid ?? '' }}">{{ $es ? 'Elegir' : 'Choose' }} {{ $p->name }}</a>
                         </div>
                     @empty
