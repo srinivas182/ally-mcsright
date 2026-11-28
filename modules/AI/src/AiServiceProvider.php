@@ -67,7 +67,7 @@ final class AiServiceProvider extends ServiceProvider
         $this->app->make(FeatureCatalog::class)->declare(Brand\BrandGuide::FEATURE, 'ai.brand_guide', 'Brand guide: reading the brokerage\'s brand rules from its PDF');
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Brand voice', '/settings/brand-voice', 'megaphone', 77, kinds: [UserKind::Owner])); // BV1
         $this->app->make(FeatureCatalog::class)->declare(Workflows\AiWorkflowDrafter::FEATURE, 'ai.workflow_draft', 'Automations described in plain English');
-        $this->app->make(FeatureCatalog::class)->declare(Assistant\YourAiAssistant::FEATURE, 'ai.assistant', 'Your AI Assistant: answers and acts in the back office');
+        $this->app->make(FeatureCatalog::class)->declare(Assistant\YourAiAssistant::FEATURE, 'ai.assistant', 'Your AI Assistant: answers and acts in RightAlly');
         Gate::define('hq.ai.manage', fn (User $user): bool => $user->kind === UserKind::HqStaff);
         $this->app->make(NavigationRegistry::class)->add(new NavItem('AI', 'AI gateway', '/hq/ai', 'sparkles', 10, ability: 'hq.ai.manage', kinds: [UserKind::HqStaff]));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('AI', 'AI quality', '/hq/ai/quality', 'clipboard-check', 11, ability: 'hq.ai.manage', kinds: [UserKind::HqStaff])); // AQ1

@@ -109,7 +109,7 @@ export default function BringOverFiles({
                             [
                                 [
                                     'outside',
-                                    'Paid outside RightAlly (at closing, or by our old back office)',
+                                    'Paid outside RightAlly (at closing, or by our old system)',
                                 ],
                                 [
                                     'payouts',

@@ -23,7 +23,7 @@
             <span class="welcome-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2zm8 7 8-5H4l8 5zm0 2L4 8v10h16V8l-8 5z"/></svg></span>
             <div>
                 <h2>Your next step: check your email</h2>
-                <p>We have sent a welcome email to <strong>{{ $s->owner_email }}</strong>. Open it and choose <strong>Set my password</strong>: that is your key to your back office. It usually arrives within a minute; if you cannot see it, look in your spam or promotions folder.</p>
+                <p>We have sent a welcome email to <strong>{{ $s->owner_email }}</strong>. Open it and choose <strong>Set my password</strong>: that is your key to RightAlly. It usually arrives within a minute; if you cannot see it, look in your spam or promotions folder.</p>
                 @php($resent = session('resent'))
                 @if ($resent === 'sent')
                     <p class="welcome-note" role="status">Done: we have sent it again to {{ $s->owner_email }}.</p>
@@ -37,10 +37,10 @@
 
         <div class="welcome-places">
             <div class="card">
-                <p class="small muted">Your back office</p>
+                <p class="small muted">Where you and your agents sign in</p>
                 <p><strong>{{ $host }}</strong></p>
                 <p class="small muted">Where you and your agents sign in every day. Bookmark it.</p>
-                <a class="btn" href="https://{{ $host }}/login">Go to my back office</a>
+                <a class="btn" href="https://{{ $host }}/login">Go to RightAlly</a>
             </div>
             <div class="card">
                 <p class="small muted">Your website</p>
@@ -71,11 +71,11 @@
         {{-- EM5: live progress while the payment is confirmed and everything is built (usually under a minute). --}}
         <p class="welcome-kicker">Thank you, {{ $first }}</p>
         <h1>We are setting up {{ $s->brokerage }}</h1>
-        <p class="lead" role="status" data-setup-message>Your payment went through. We are now building your back office and your website. This usually takes under a minute; please keep this page open.</p>
+        <p class="lead" role="status" data-setup-message>Your payment went through. We are now setting up RightAlly and your website. This usually takes under a minute; please keep this page open.</p>
         <div class="setup-bar" role="progressbar" aria-label="Setting up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8" data-setup-bar><span style="width:8%"></span></div>
         <ol class="setup-steps" data-setup-steps>
             <li class="doing">Confirming your payment</li>
-            <li>Creating your back office</li>
+            <li>Setting up your RightAlly</li>
             <li>Building your website</li>
             <li>Emailing you a link to set your password</li>
         </ol>

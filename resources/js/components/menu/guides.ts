@@ -609,7 +609,7 @@ const OWNER: Record<string, Guide> = {
             {
                 id: 'people',
                 title: 'Invite and manage your agents',
-                why: 'Each agent gets their own login, website and back office.',
+                why: 'Each agent gets their own login and their own website.',
                 steps: [
                     'Open the People tab.',
                     'Press "Invite" and type their name and email.',

@@ -46,7 +46,7 @@ final class InvitationNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $hello = trim($this->firstName) !== '' ? 'Hello '.trim($this->firstName).',' : 'Hello,';
-        $where = $this->officeHost !== '' ? $this->officeHost : 'your back office';
+        $where = $this->officeHost !== '' ? $this->officeHost : 'RightAlly';
         // A new brokerage's owner, straight after signing up: nobody invited them, they bought it.
         if ($this->fromRightAlly) {
             $signer = (array) config('core.welcome_signer');
@@ -56,9 +56,9 @@ final class InvitationNotification extends Notification
                 ->subject("Welcome to the RightAlly family, {$first}")
                 ->greeting($hello)
                 ->line("Thank you for choosing RightAlly for **{$this->tenantName}**. It means a great deal that you trusted us with a business you have worked so hard to build, and we will look after it as if it were our own.")
-                ->line('Your back office and your website are ready. The one thing to do now is set your password:')
+                ->line('RightAlly and your website are ready. The one thing to do now is set your password:')
                 ->action('Set my password', $this->url)
-                ->line("Your back office lives at **{$where}**. Bookmark it: it is where you and your agents will sign in every day.")
+                ->line("You sign in to RightAlly at **{$where}**. Bookmark it: it is where you and your agents will sign in every day.")
                 ->lines($this->websiteLines())
                 ->line('When you are in, these three steps make the biggest difference in your first week:')
                 ->line('**1. Add your licence and your MLS board** under Settings, so your real listings replace the samples on your website.')

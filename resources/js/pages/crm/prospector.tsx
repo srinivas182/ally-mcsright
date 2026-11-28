@@ -185,7 +185,7 @@ export default function Prospector({
                         No prospects right now.{' '}
                         {feed
                             ? 'New expired and withdrawn listings arrive each morning.'
-                            : 'Expired and withdrawn listings need a back-office MLS licence; you can still add for-sale-by-owner homes below.'}
+                            : 'Expired and withdrawn listings need a back-office MLS licence (as the MLS calls it); you can still add for-sale-by-owner homes below.'}
                     </p>
                 ) : (
                     <ul className="grid gap-3">
