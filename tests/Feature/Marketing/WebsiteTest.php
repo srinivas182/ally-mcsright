@@ -163,6 +163,29 @@ it('always shows agent prices on the pricing page, and what every price includes
         ->toContain('Own website with AIlly')->toContain('AI blog writer')->not->toContain('(MK4)');
 });
 
+it('calls the brokerage foundation "Transaction management" on the pricing page, the CRM line "CRM", and lays one plan out wide (TM1)', function (): void {
+    $this->package->forceFill(['modules' => ['crm', 'website', 'transactions'], 'seats' => 3])->save();
+    AgentPlan::query()->create(['key' => 'basic', 'name' => 'Basic', 'description' => 'For new agents', 'list_cents' => 5_800, 'floor_cents' => 3_800,
+        'features' => ['backoffice.minimal', 'backoffice.basic'], 'sort' => 1, 'active' => true]);
+    Cache::flush();
+
+    $html = (string) $this->get(site('/pricing'))->assertOk()->getContent();
+    expect($html)->toContain('Transaction management')->toContain('CRM: contacts, tasks, pipelines, follow-up plans')
+        ->not->toContain('<li>Back office</li>')->not->toContain('Agent back office')
+        ->toContain('grid plans single')->not->toContain('more</li>');
+    expect((string) $this->get(site('/es/pricing'))->getContent())->toContain('Gestión de transacciones')->not->toContain('Oficina administrativa');
+
+    // The starter wording on a live Basic plan is updated; wording HQ wrote itself is left alone.
+    $m = require base_path('modules/Billing/database/migrations/2027_06_27_000001_rename_basic_plan_back_office_words.php');
+    AgentPlan::query()->where('key', 'basic')->update(['description' => 'Back office, CRM, deals, forms and e-sign.']);
+    AgentPlan::query()->create(['key' => 'own', 'name' => 'Own', 'description' => 'Our back office words', 'list_cents' => 1, 'floor_cents' => 1, 'features' => [], 'sort' => 2, 'active' => true]);
+    $m->up();
+    expect(AgentPlan::query()->where('key', 'basic')->value('description'))->toBe('Transaction management, CRM, forms and e-sign.')
+        ->and(AgentPlan::query()->where('key', 'own')->value('description'))->toBe('Our back office words');
+    $m->down();
+    expect(AgentPlan::query()->where('key', 'basic')->value('description'))->toBe('Back office, CRM, deals, forms and e-sign.');
+});
+
 it('gives the Spanish website the same menu as the English one, each page linked to its twin (SITE3)', function (): void {
     $menu = fn (string $path): string => preg_match('#<span class="links">(.*?)</span>#s', (string) $this->get(site($path))->assertOk()->getContent(), $m) ? $m[1] : '';
     expect($menu('/'))->toContain('Brokerages')->toContain('Agents')->toContain('Pricing')->toContain('Security');
