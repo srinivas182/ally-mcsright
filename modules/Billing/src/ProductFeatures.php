@@ -20,7 +20,7 @@ final class ProductFeatures
     {
         return [
             'backoffice.minimal' => 'Profile, commission statements, deals and documents, announcements, training',
-            'backoffice.basic' => 'Agent back office: contacts, tasks, pipelines, follow-up plans',
+            'backoffice.basic' => 'CRM: contacts, tasks, pipelines, follow-up plans',
             'crm.ai' => 'AI contact brief, Ask your database, voice',
             'crm.intelligence' => "Today's 10, opportunity scores and alerts",
             'website' => 'Own website with AIlly',

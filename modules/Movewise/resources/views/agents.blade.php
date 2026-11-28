@@ -10,7 +10,7 @@
         <li><strong>Pay as agreed.</strong>Per introduction, per held appointment, or a referral share at closing, depending on the state.</li>
     </ul>
     <h2>Already on RightAlly?</h2>
-    <p>Open <strong>Movewise</strong> in your RightAlly back office to apply, build your profile card and set up a package.</p>
+    <p>Open <strong>Movewise</strong> in RightAlly to apply, build your profile card and set up a package.</p>
     <h2 id="seat">Not on RightAlly? Ask for a free Movewise Agent seat</h2>
     @if ($sent)
         <p class="note" role="status">Thanks. We check your licence with the state and reply by email within two working days.</p>

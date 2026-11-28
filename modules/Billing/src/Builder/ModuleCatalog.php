@@ -26,7 +26,7 @@ final class ModuleCatalog
      *     usage: list<array{0: string, 1: string, 2: int, 3: string}>}>
      */
     public const MODULES = [
-        'back_office' => ['label' => 'Back office', 'about' => 'Profiles, deals and documents, commission statements, announcements and training.', 'audience' => ['brokerage', 'agent'],
+        'back_office' => ['label' => 'Transaction management', 'about' => 'Deals and documents, commission statements, agent profiles, announcements and training.', 'audience' => ['brokerage', 'agent'],
             'features' => ['backoffice.minimal'], 'always' => true, 'usage' => [['emails', 'postmark.email', 200, 'seat'], ['storage_gb', 'storage.gb', 2, 'seat']]],
         'crm' => ['label' => 'CRM', 'about' => 'Contacts, tasks, pipelines and follow-up plans.', 'audience' => ['brokerage', 'agent'],
             'features' => ['backoffice.basic'], 'usage' => [['emails', 'postmark.email', 500, 'seat']]],

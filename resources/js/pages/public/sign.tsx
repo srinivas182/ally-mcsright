@@ -400,9 +400,7 @@ export default function Sign({
                                 )}
                                 {back ? (
                                     <Button asChild>
-                                        <a href={back}>
-                                            Back to your back office
-                                        </a>
+                                        <a href={back}>Back to RightAlly</a>
                                     </Button>
                                 ) : (
                                     <p className="text-sm text-slate-500">

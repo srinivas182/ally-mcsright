@@ -329,7 +329,7 @@ export default function StudioBrand({
                     >
                         <h2 className="font-medium">The brokerage</h2>
                         <p className="text-sm text-muted-foreground">
-                            Your logo shows on your website, your back office,
+                            Your logo shows on your website, inside RightAlly,
                             your emails and your designs. Use a wide logo, about
                             600 × 200 pixels (at least 200 pixels wide), as a
                             PNG with a see-through background (best), JPG or

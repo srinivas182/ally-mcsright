@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Models\User;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Modules\Billing\Builder\ModuleCatalog;
+use Modules\Billing\ProductFeatures;
 use Modules\Core\Identity\Notifications\InvitationNotification;
 use Modules\Core\Mail\MailBrand;
 
@@ -64,6 +66,16 @@ it('welcomes a new brokerage owner with first steps', function (): void {
         ->and(implode(' ', $mail->outroLines))->toContain('Add your licence and your MLS board')
         ->and($mail->salutation)->toContain('Sunil')->toContain('CEO, RightAlly')
         ->and((new InvitationNotification('https://x.test/invitations/t', 'MCS Realty', null, 'Dec 1, 2026', 'Srinivas', 'owner'))->fromRightAlly)->toBeTrue();
+});
+
+it('names the sign-in place RightAlly, never "back office", in the welcome email (TM2)', function (): void {
+    $mail = (new InvitationNotification('https://x.test/invitations/t', 'MCS Realty', null, 'Dec 1, 2026', 'Srinivas', 'owner', 'mcs-realty-office.rightally.app'))
+        ->toMail(new stdClass);
+    $text = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+
+    expect($text)->toContain('You sign in to RightAlly at **mcs-realty-office.rightally.app**')->not->toContain('back office');
+    expect(ModuleCatalog::MODULES['back_office']['label'])->toBe('Transaction management')
+        ->and(ProductFeatures::all()['backoffice.basic'])->toStartWith('CRM:');
 });
 
 it('tells an invited agent who invited them and to which brokerage', function (): void {

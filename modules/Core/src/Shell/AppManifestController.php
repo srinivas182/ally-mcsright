@@ -26,7 +26,7 @@ final class AppManifestController
         return response()->json([
             'name' => $name.($tenants->check() ? ' · RightAlly' : ''),
             'short_name' => $short,
-            'description' => 'Your brokerage back office: today, contacts, deals and money, on your phone.',
+            'description' => 'Your brokerage in RightAlly: today, contacts, deals and money, on your phone.',
             'id' => '/',
             'start_url' => '/app',
             'scope' => '/',

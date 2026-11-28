@@ -377,7 +377,7 @@ function Manage({
                         </div>
                         <span className="text-xs text-muted-foreground">
                             Upload it once under Brand kit and it is used
-                            everywhere: your website, back office, emails and
+                            everywhere: your website, RightAlly, emails and
                             designs.
                         </span>
                         <Input
@@ -394,7 +394,7 @@ function Manage({
                         onChange={(e) => brand('hero_image', e.target.value)}
                     />
                     <label className="grid gap-1 sm:col-span-2">
-                        Back office colours
+                        Colours inside RightAlly
                         <select
                             className="h-9 rounded-md border bg-background px-3 text-sm"
                             value={form.data.brand.office}
