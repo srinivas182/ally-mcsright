@@ -7,6 +7,7 @@ namespace Modules\Roster\Brokerage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +38,12 @@ final class BrokerageLicences
 {
     /** Statuses that let the brokerage add boards in that state and have a public website. */
     public const GOOD = ['active', 'test', 'unchecked'];
+
+    public const FULL = 'full';
+
+    public const LANDING = 'landing';
+
+    public const CLOSED = 'closed';
 
     public const WARN_DAYS = [60, 30, 7, 0];
 
@@ -103,10 +110,40 @@ final class BrokerageLicences
         return array_values(array_unique($this->q()->get()->filter(fn (object $r): bool => self::isGood($r))->pluck('state')->map(fn ($s): string => (string) $s)->all()));
     }
 
-    /** Whether the website may be public: a brokerage that keeps licences here needs one good licence. */
+    /** Whether the website may be public: as a full website, or as a landing page while a licence is checked (LV3). */
     public function mayPublish(): bool
     {
-        return ! $this->kept() || $this->goodStates() !== [];
+        return $this->siteMode() !== self::CLOSED;
+    }
+
+    /**
+     * LV3 (owner's decision, November 2026): what the public website may show.
+     * - full: a good licence (active, test, a state without records, or checked by HQ), or none kept here (older
+     *   brokerages): the whole website, with listings where a board is connected;
+     * - landing: no good licence, but one is new and being checked (or was given at sign-up as "continue without a
+     *   licence"): a landing page about the brokerage, no listings;
+     * - closed: every licence is expired, inactive, suspended or not found: the "coming soon" page, because a
+     *   brokerage may not advertise without an active licence.
+     */
+    public function siteMode(): string
+    {
+        $rows = $this->q()->get();
+        if ($rows->isEmpty() || $rows->contains(fn (object $r): bool => self::isGood($r))) {
+            return self::FULL;
+        }
+
+        return $rows->contains(fn (object $r): bool => (string) $r->status === 'new') ? self::LANDING : self::CLOSED;
+    }
+
+    /**
+     * LV3: licences that need the owner's attention (expired, inactive, suspended or not found), for the pop-up.
+     *
+     * @return list<array{state: string, number: string, status: string}>
+     */
+    public function problems(): array
+    {
+        return array_values($this->q()->whereIn('status', ['expired', 'inactive', 'suspended', 'not_found'])->whereNull('hq_verified_at')->orderBy('state')->get()
+            ->map(fn (object $r): array => ['state' => (string) $r->state, 'number' => (string) $r->number, 'status' => (string) $r->status])->all());
     }
 
     /** Adds (or replaces) a licence after checking it. */
@@ -128,12 +165,14 @@ final class BrokerageLicences
         DB::connection(Connections::cell())->table('brokerage_licences')->updateOrInsert(['tenant_id' => $this->tenants->id(), 'state' => strtoupper($state), 'number' => mb_substr($number, 0, 40)],
             ['holder' => $holder !== null ? mb_substr($holder, 0, 160) : null, 'status' => $status, 'expires_on' => $expires, 'checked_at' => now(), 'warned_days' => null,
                 'updated_at' => now(), 'created_at' => now()]);
+        $this->changed();
     }
 
     public function remove(int $id, User $by): void
     {
         $row = $this->q()->where('id', $id)->first() ?? throw ValidationException::withMessages(['licence' => 'That licence is not here any more.']);
         $this->q()->where('id', $id)->delete();
+        $this->changed();
         app(AuditLogger::class)->record('roster.brokerage_licence.removed', metadata: ['state' => $row->state, 'by' => $by->id], severity: 'warning');
     }
 
@@ -141,6 +180,7 @@ final class BrokerageLicences
     public function hqVerify(int $id, User $by): void
     {
         $this->q()->where('id', $id)->update(['hq_verified_at' => now(), 'hq_verified_by' => $by->id, 'updated_at' => now()]);
+        $this->changed();
         app(AuditLogger::class)->record('roster.brokerage_licence.hq_checked', metadata: ['licence' => $id, 'by' => $by->id], severity: 'notice');
     }
 
@@ -160,6 +200,7 @@ final class BrokerageLicences
                 $now = in_array($found['status'], ['invalid', 'not_found'], true) && $status === 'new' ? 'new' : $found['status'];
                 if ($now !== $status && $now !== 'invalid') {
                     $this->q()->where('id', $r->id)->update(['status' => $now, 'expires_on' => $found['expires_on'] ?? $expires, 'checked_at' => now(), 'updated_at' => now()]);
+                    $this->changed();
                     if (in_array($now, ['expired', 'inactive', 'suspended', 'not_found'], true)) {
                         $sent += $this->tell($r->state.' licence '.$r->number." now shows as {$now} in the state's records.", 'Renew it or contact the state. Listings from MLS boards in that state may need to stop until it is active again.');
                         app(AuditLogger::class)->record('roster.brokerage_licence.lapsed', metadata: ['state' => $r->state, 'status' => $now], severity: 'warning');
@@ -189,6 +230,12 @@ final class BrokerageLicences
         }
 
         return $sent;
+    }
+
+    /** LV3: the public website reads the licences once in a while; a change shows at once. */
+    private function changed(): void
+    {
+        Cache::forget('sites:licence-mode:'.$this->tenants->id());
     }
 
     private function tell(string $what, string $next): int

@@ -48,7 +48,11 @@ final class WebsiteSettingsController
             'live_host' => $sites->liveHost(),
             // UX1: why Publish cannot work yet, shown beside the button (it used to fail without a word).
             'publish_blocked' => $site !== null && $site->status !== 'live' && class_exists(BrokerageLicences::class) && ! app(BrokerageLicences::class)->mayPublish()
-                ? 'Your website can go live once one of your licences is active. We check new licences with the state; it usually takes a day or two.' : null,
+                ? 'Your website can go live once one of your licences is active. Renew it with the state, or add an active licence.' : null,
+            // LV3: while a licence is being checked, the website shows as a landing page without listings.
+            'licence_landing' => class_exists(BrokerageLicences::class) && app(BrokerageLicences::class)->siteMode() === BrokerageLicences::LANDING,
+            // LV3: listing designs need an active licence; without one only landing page designs can be chosen.
+            'listing_designs' => ! class_exists(BrokerageLicences::class) || app(BrokerageLicences::class)->siteMode() === BrokerageLicences::FULL,
             // TP2: the standard pages this website doesn't have yet.
             'starter_missing' => $site !== null ? array_values(array_diff(array_column(StarterSite::pages((array) $site->info), 'path'),
                 SitePage::query()->where('site_id', $site->id)->pluck('path')->all())) : [],

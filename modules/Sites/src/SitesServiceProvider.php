@@ -53,6 +53,7 @@ final class SitesServiceProvider extends ServiceProvider
         });
         $this->app->scoped(Http\SiteRouter::class);
         $this->app->scoped(Content\DemoView::class); // TP4: one demo visitor's choices, per request
+        $this->app->scoped(Content\LicenceView::class); // LV3: what the website may show, by its licences, per request
         $this->app->bind(OfficeBrandSource::class, Content\SiteOfficeBrand::class); // BR2
         $this->app->singleton(Http\SiteExtensions::class);
     }
@@ -62,6 +63,8 @@ final class SitesServiceProvider extends ServiceProvider
         Brief\ChatBriefItems::register($this->app->make(DailyBriefs::class));
         // TP4: on the demo website, the site shows in the design the visitor is looking at.
         Models\Site::retrieved(fn (Models\Site $site) => $this->app->make(Content\DemoView::class)->apply($site));
+        // LV3: while a licence is being checked, the public website shows as a landing page.
+        Models\Site::retrieved(fn (Models\Site $site) => $this->app->make(Content\LicenceView::class)->apply($site));
         // BR2: a change to the website's brand shows in the back office straight away.
         Models\Site::saved(fn (Models\Site $site) => Content\SiteOfficeBrand::forget((int) $site->tenant_id));
         Models\SitePage::saved(fn (Models\SitePage $page) => $page->path === '/' ? Content\SiteOfficeBrand::forget((int) $page->tenant_id) : null);

@@ -139,6 +139,11 @@ final class SiteSetup
             if (! array_key_exists((string) $in['template'], (array) config('sites.templates'))) {
                 throw ValidationException::withMessages(['template' => 'Choose a design.']);
             }
+            // LV3: listing designs need an active licence; landing page designs are always allowed.
+            if ((string) $in['template'] !== $site->getRawOriginal('template') && ! Designs::isLanding((string) $in['template']) && class_exists(BrokerageLicences::class)
+                && app(BrokerageLicences::class)->siteMode() !== BrokerageLicences::FULL) {
+                throw ValidationException::withMessages(['template' => 'Listing designs need an active licence. Choose a landing page design for now, and switch once your licence is confirmed.']);
+            }
             $changes['template'] = (string) $in['template'];
         }
         if (isset($in['info']) && is_array($in['info'])) {

@@ -10,6 +10,7 @@ use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Content\DemoSite;
 use Modules\Sites\Content\DemoView;
+use Modules\Sites\Content\LicenceView;
 use Modules\Sites\Http\SiteRouter;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\SiteContext;
@@ -37,6 +38,8 @@ final class ServeWebsite
         $context = app(SiteContext::class);
         $context->reset(); // never carry an agent's website over from an earlier request (long-running workers)
         $demo = app(DemoView::class);
+        $licence = app(LicenceView::class);
+        $licence->begin(); // LV3: full website, landing page or "coming soon", by the brokerage's licences
         if ($tenant->slug === DemoSite::SLUG) {
             $demo->begin($request); // TP4: the design, name and area this visitor is previewing
         }
@@ -54,6 +57,7 @@ final class ServeWebsite
             return $demo->finish(app(SiteRouter::class)->dispatch($request));
         } finally {
             $demo->reset();
+            $licence->reset();
             $context->reset();
             $this->tenants->forget();
         }

@@ -30,8 +30,10 @@
 </ol>
 <p class="muted small">Your answers are saved as you go. You can stop and carry on later from the same browser, or from the link we email you.</p>
 
-@if ($errors->any())
-    <div class="errors" role="alert"><strong>Please check these:</strong><ul>@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
+{{-- LV3: "Continue without a licence?" is asked in its own pop-up, not listed here. --}}
+@php($listed = collect($errors->getMessages())->reject(fn ($m, $k) => str_starts_with((string) $k, 'licence_confirm.'))->flatten())
+@if ($listed->isNotEmpty())
+    <div class="errors" role="alert"><strong>Please check these:</strong><ul>@foreach ($listed as $e)<li>{{ $e }}</li>@endforeach</ul></div>
 @endif
 
 @if ($step === 1)

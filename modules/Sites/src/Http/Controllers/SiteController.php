@@ -20,6 +20,7 @@ use Modules\Listings\Search\MarketStats;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\AreaPages;
 use Modules\Sites\Content\DemoView;
+use Modules\Sites\Content\LicenceView;
 use Modules\Sites\Http\SiteExtensions;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -49,8 +50,12 @@ final class SiteController
         }
         $owner = app(SiteContext::class)->agent() ?? $site;
         $demo = app(DemoView::class);
-        $page = $demo->landing() ? $demo->landingPage('/'.trim((string) $path, '/')) // LP1: a landing design on the demo website
-            : SitePage::query()->where('site_id', $owner->id)->where('path', '/'.trim((string) $path, '/'))->where('status', 'published')->first();
+        $licence = app(LicenceView::class);
+        $page = match (true) {
+            $demo->landing() => $demo->landingPage('/'.trim((string) $path, '/')), // LP1: a landing design on the demo website
+            $licence->landing() && $owner->is($site) => $licence->page($site, '/'.trim((string) $path, '/')), // LV3: while the licence is checked
+            default => SitePage::query()->where('site_id', $owner->id)->where('path', '/'.trim((string) $path, '/'))->where('status', 'published')->first(),
+        };
         if ($page === null) {
             return $this->missing($site);
         }

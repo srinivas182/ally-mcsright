@@ -36,7 +36,7 @@ final class BrokerageLicencesController
     {
         self::owner($request->user());
 
-        return Inertia::render('settings/licences', ['licences' => $licences->all(), 'states' => self::states(), 'mayPublish' => $licences->mayPublish()]);
+        return Inertia::render('settings/licences', ['licences' => $licences->all(), 'states' => self::states(), 'mayPublish' => $licences->mayPublish(), 'siteMode' => $licences->siteMode()]);
     }
 
     public function add(Request $request, BrokerageLicences $licences): RedirectResponse
