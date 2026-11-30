@@ -308,14 +308,16 @@ html[data-motion='reduce'] *::after {
     background: transparent;
 }
 
-/* UI2: the sidebar scrolls quietly: a thin, dark scrollbar that only shows while the pointer is over it. */
+/* UI2: the sidebar scrolls quietly: a thin, dark scrollbar that only shows while the pointer is over it.
+   UX1: hidden (no grey bar or arrows on Windows) until then; the wheel and touch still scroll. */
 [data-sidebar='content'] {
-    scrollbar-width: thin;
+    scrollbar-width: none;
     scrollbar-color: transparent transparent;
     scrollbar-gutter: stable;
 }
 [data-sidebar='content']:hover,
 [data-sidebar='content']:focus-within {
+    scrollbar-width: thin;
     scrollbar-color: rgb(255 255 255 / 0.18) transparent;
 }
 [data-sidebar='content']::-webkit-scrollbar {
@@ -360,4 +362,12 @@ html[data-motion='reduce'] *::after {
     box-shadow:
         0 1px 0 rgb(255 255 255 / 0.16) inset,
         0 4px 12px -6px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+
+/* UX1: a row that can scroll sideways on a phone without showing a scrollbar. */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
 }

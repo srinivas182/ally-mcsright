@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { GuidePanel, useGuide } from '@/components/menu/guide-panel';
 import { useCurrentMenu } from '@/components/menu/current-menu';
@@ -8,6 +8,7 @@ import { HQ_PREFIX } from '@/components/menu/guides';
 import { HQ_PAGE_HINTS } from '@/components/menu/hq-guides';
 import { AiMarker, PageTip } from '@/components/menu/page-hint';
 import { PAGE_HINTS } from '@/components/menu/page-hints';
+import { menuSections } from '@/components/menu/section-nav';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -19,29 +20,82 @@ import type { ServerNavItem } from '@/types';
 /** No page shows more than this many tabs in a row; the rest are under "More". */
 const MAX_TABS = 7;
 
+const tabClass = (active: boolean) =>
+    `-mb-px shrink-0 border-b-[3px] px-3 py-3 text-[15px] font-medium whitespace-nowrap transition-colors ${
+        active
+            ? 'border-primary text-foreground'
+            : 'border-transparent text-muted-foreground hover:text-foreground'
+    }`;
+
+function Badge({ n }: { n?: number }) {
+    return (n ?? 0) > 0 ? (
+        <span
+            className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-semibold text-amber-950"
+            aria-label={`${n} waiting`}
+        >
+            {n}
+        </span>
+    ) : null;
+}
+
 function Tab({ item, active }: { item: ServerNavItem; active: boolean }) {
     return (
         <Link
             href={item.href}
             prefetch
             aria-current={active ? 'page' : undefined}
-            className={`-mb-px shrink-0 border-b-[3px] px-3 py-3 text-[15px] font-medium whitespace-nowrap transition-colors ${
-                active
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+            className={tabClass(active)}
         >
             {item.title}
-            {(item.badge ?? 0) > 0 && (
-                <span
-                    className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-semibold text-amber-950"
-                    aria-label={`${item.badge} waiting`}
-                >
-                    {item.badge}
-                </span>
-            )}
+            <Badge n={item.badge} />
         </Link>
     );
+}
+
+/**
+ * UX1: how many tabs fit in the row without scrolling; the rest go under "More" (no scrollbars anywhere). Measures the
+ * tabs once in a hidden copy, then again whenever the row changes width.
+ */
+function useFit(count: number) {
+    const row = useRef<HTMLDivElement>(null);
+    const ruler = useRef<HTMLDivElement>(null);
+    const [fit, setFit] = useState(Math.min(count, MAX_TABS));
+    useLayoutEffect(() => {
+        const el = row.current;
+        const r = ruler.current;
+        if (!el || !r) {
+            return;
+        }
+        const measure = () => {
+            const widths = [...r.children].map(
+                (c) => c.getBoundingClientRect().width,
+            );
+            const more = widths.pop() ?? 90;
+            const room = el.clientWidth;
+            if (widths.reduce((a, b) => a + b, 0) <= room) {
+                setFit(Math.min(widths.length, MAX_TABS));
+
+                return;
+            }
+            let used = 0;
+            let n = 0;
+            for (const w of widths) {
+                if (used + w + more > room) {
+                    break;
+                }
+                used += w;
+                n++;
+            }
+            setFit(Math.max(1, Math.min(n, MAX_TABS)));
+        };
+        measure();
+        const watch = new ResizeObserver(measure);
+        watch.observe(el);
+
+        return () => watch.disconnect();
+    }, [count]);
+
+    return { row, ruler, fit };
 }
 
 /**
@@ -63,23 +117,25 @@ export function MenuTabs() {
         {},
     );
 
+    const sections = menuSections(group);
+    const currentSection = item?.section ?? sections[0];
+    const row =
+        group === null
+            ? []
+            : sections.length > 0
+              ? group.items.filter((i) => i.section === currentSection)
+              : group.items;
+    const { row: rowRef, ruler, fit } = useFit(row.length);
+
     // HQ1: HQ's main menus have tabs too.
     if (simple?.mode === 'simple' || group === null) {
         return null;
     }
-    const sections = [
-        ...new Set(group.items.map((i) => i.section).filter(Boolean)),
-    ] as string[];
-    const currentSection = item?.section ?? sections[0];
-    const row =
-        sections.length > 0
-            ? group.items.filter((i) => i.section === currentSection)
-            : group.items;
-    let shown = row.slice(0, MAX_TABS);
-    let more = row.slice(MAX_TABS);
+    let shown = row.slice(0, fit);
+    let more = row.slice(fit);
     // The tab you are on is always visible.
     if (item && more.includes(item)) {
-        shown = [...row.slice(0, MAX_TABS - 1), item];
+        shown = [...row.slice(0, Math.max(0, fit - 1)), item];
         more = row.filter((i) => !shown.includes(i));
     }
     const panelOpen = open ?? guide.autoOpen;
@@ -91,7 +147,7 @@ export function MenuTabs() {
         <div className="border-b bg-background px-4 md:px-6">
             {sections.length > 0 && (
                 <div
-                    className="flex gap-1 overflow-x-auto pt-2"
+                    className="no-scrollbar flex gap-1 overflow-x-auto pt-2 lg:hidden"
                     role="tablist"
                     aria-label={`${group.label} sections`}
                 >
@@ -116,10 +172,30 @@ export function MenuTabs() {
                 </div>
             )}
             <div className="flex items-center gap-2">
+                {/* UX1: on wide screens a menu with sections is the list on the left (SectionLayout). */}
+                {sections.length > 0 && (
+                    <div className="hidden min-h-12 flex-1 lg:block" />
+                )}
                 <nav
-                    className="flex min-w-0 flex-1 items-center overflow-x-auto"
+                    ref={rowRef}
+                    className={`relative flex min-w-0 flex-1 items-center overflow-hidden ${sections.length > 0 ? 'lg:hidden' : ''}`}
                     aria-label={group.label}
                 >
+                    <div
+                        ref={ruler}
+                        aria-hidden="true"
+                        className="pointer-events-none invisible absolute top-0 left-0 flex"
+                    >
+                        {row.map((i) => (
+                            <span key={i.href} className={tabClass(false)}>
+                                {i.title}
+                                <Badge n={i.badge} />
+                            </span>
+                        ))}
+                        <span className="flex shrink-0 items-center gap-1 px-3 py-3 text-[15px] font-medium">
+                            More <ChevronDown className="size-4" />
+                        </span>
+                    </div>
                     {shown.map((i) => (
                         <Tab key={i.href} item={i} active={i === item} />
                     ))}
