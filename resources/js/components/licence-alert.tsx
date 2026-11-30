@@ -88,10 +88,30 @@ export function LicenceAlert() {
                     Renew it with the state, then update it here. We check the
                     state&apos;s records every day.
                 </p>
-                <DialogFooter className="gap-2 sm:gap-2">
+                {!alert.landing_design && (
+                    <p className="text-base">
+                        {alert.mode === 'closed'
+                            ? 'You can choose a landing page design now (a page about your brokerage, without listings). It goes live once a licence is active or being checked.'
+                            : 'Meanwhile you can switch your website to a landing page design: a page about your brokerage, without listings.'}{' '}
+                        Switch back to a listing design once your licence is
+                        confirmed.
+                    </p>
+                )}
+                <DialogFooter className="flex-wrap gap-2 sm:gap-2">
                     <Button variant="outline" onClick={later}>
                         Remind me tomorrow
                     </Button>
+                    {!alert.landing_design && (
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                later();
+                                router.visit('/settings/website#design');
+                            }}
+                        >
+                            Choose a landing page
+                        </Button>
+                    )}
                     <Button
                         onClick={() => {
                             later();

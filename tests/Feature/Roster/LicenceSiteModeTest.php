@@ -65,3 +65,27 @@ it('asks the owner, and only the owner, to renew a licence that is not active', 
     app(BrokerageLicences::class)->save('TX', '0654321', 'Dana Brooks', 'new', null);
     $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn (Assert $p) => $p->where('licence_landing', true));
 });
+
+it('lets the broker switch to a landing page design without a licence, and back to a listing design once it is active', function (): void {
+    $licences = app(BrokerageLicences::class);
+    $licences->save('TX', '0123999', 'Dana Brooks', 'expired', '2025-01-31');
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('licenceAlert.landing_design', false));
+    $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn (Assert $p) => $p->where('listing_designs', false));
+    // Listing designs wait for a licence; landing page designs are allowed.
+    $this->actingAs($this->owner)->patch('/settings/website', ['template' => 'aurum'])->assertSessionHasErrors('template');
+    $this->actingAs($this->owner)->patch('/settings/website', ['template' => 'legacy'])->assertSessionHasNoErrors();
+    expect($this->site->fresh()->template)->toBe('legacy');
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('licenceAlert.landing_design', true));
+
+    // Being checked: the chosen landing design shows, with its own pages (the website's own home page has home search).
+    app(TenantContext::class)->set($this->tenant);
+    $licences->save('TX', '0123999', 'Dana Brooks', 'new', null);
+    $home = (string) $this->get($this->host.'/')->assertOk()->getContent();
+    expect($home)->toContain('How we can help')->toContain('theme-legacy')->not->toContain('href="/homes"');
+
+    // Licence active: a listing design again, and the website's own pages come back.
+    app(TenantContext::class)->set($this->tenant);
+    $licences->save('TX', '0654321', 'Dana Brooks', 'active', null);
+    $this->actingAs($this->owner)->patch('/settings/website', ['template' => 'modern'])->assertSessionHasNoErrors();
+    expect((string) $this->get($this->host.'/')->getContent())->not->toContain('How we can help');
+});

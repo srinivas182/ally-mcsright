@@ -32,11 +32,14 @@ final class LicenceView
 
     private ?string $design = null;
 
+    private bool $serving = false;
+
     public function __construct(private readonly TenantContext $tenants) {}
 
     /** Called when the public website starts serving a request. */
     public function begin(): void
     {
+        $this->serving = true;
         $this->design = null;
         $this->mode = class_exists(BrokerageLicences::class)
             ? (string) Cache::remember('sites:licence-mode:'.$this->tenants->id(), 300, fn (): string => app(BrokerageLicences::class)->siteMode())
@@ -45,6 +48,7 @@ final class LicenceView
 
     public function reset(): void
     {
+        $this->serving = false;
         $this->mode = BrokerageLicences::FULL;
         $this->design = null;
     }
@@ -69,11 +73,35 @@ final class LicenceView
     /** When the brokerage's website is loaded: a full design shows as its nearest landing design. */
     public function apply(Site $site): void
     {
-        if ($this->mode !== BrokerageLicences::LANDING || $site->kind !== 'brokerage' || Designs::isLanding($site->template)) {
+        if (! $this->serving || $site->kind !== 'brokerage') {
             return;
         }
-        $this->design = self::NEAREST[(string) $site->template] ?? (Designs::landing()[0] ?? null);
-        $site->setAttribute('template', $this->design);
+        // LV3: the broker switched a full website to a landing page design (no licence yet): its own home page still
+        // has home search, so the landing design's pages are shown. Switching back brings its own pages back.
+        if (Designs::isLanding($site->template)) {
+            $this->design = self::builtFull($site) ? (string) $site->template : null;
+
+            return;
+        }
+        if ($this->mode === BrokerageLicences::LANDING) {
+            $this->design = self::NEAREST[(string) $site->template] ?? (Designs::landing()[0] ?? null);
+            $site->setAttribute('template', $this->design);
+        }
+    }
+
+    /** Whether the website's own home page was built for a full website (it has home search or listings). */
+    private static function builtFull(Site $site): bool
+    {
+        $home = SitePage::query()->where('site_id', $site->id)->where('path', '/')->value('sections');
+        $sections = is_string($home) ? json_decode($home, true) : $home;
+
+        return collect(is_array($sections) ? $sections : [])->contains(fn ($s): bool => is_array($s) && self::listingSection($s));
+    }
+
+    /** @param  array<string, mixed>  $s */
+    private static function listingSection(array $s): bool
+    {
+        return in_array($s['type'] ?? '', ['listings', 'neighbourhoods', 'search', 'map', 'market'], true) || (bool) ($s['props']['search'] ?? false);
     }
 
     /**
@@ -99,8 +127,7 @@ final class LicenceView
             }
         }
         $own = SitePage::query()->where('site_id', $site->id)->where('path', $path)->where('status', 'published')->first();
-        $listings = $own !== null && collect((array) $own->sections)->contains(fn (array $s): bool => in_array($s['type'] ?? '', ['listings', 'neighbourhoods', 'search', 'map', 'market'], true)
-            || (bool) ($s['props']['search'] ?? false));
+        $listings = $own !== null && collect((array) $own->sections)->contains(fn (array $s): bool => self::listingSection($s));
 
         return $listings ? null : $own;
     }

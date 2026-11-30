@@ -28,6 +28,7 @@ declare module '@inertiajs/core' {
             licenceAlert: {
                 licences: { state: string; number: string; status: string }[];
                 mode: 'full' | 'landing' | 'closed';
+                landing_design: boolean;
             } | null;
             platformUrl: string;
             impersonation: {

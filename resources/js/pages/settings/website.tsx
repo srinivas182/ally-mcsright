@@ -46,6 +46,7 @@ type Props = {
     live_host: string | null;
     publish_blocked: string | null;
     licence_landing: boolean;
+    listing_designs: boolean;
     starter_missing: string[];
     cname_target: string;
     templates: DesignCard[];
@@ -206,6 +207,7 @@ function Manage({
     live_host,
     publish_blocked,
     licence_landing,
+    listing_designs,
     starter_missing,
     cname_target,
     templates,
@@ -376,9 +378,36 @@ function Manage({
                     form.patch('/settings/website', opts);
                 }}
             >
-                <h2 className="font-semibold">Design</h2>
+                <h2 id="design" className="scroll-mt-24 font-semibold">
+                    Design
+                </h2>
+                {/* LV3: without an active licence, only landing page designs; switch back once it is confirmed. */}
+                {!listing_designs ? (
+                    <p className="rounded-md border border-sky-300 bg-sky-50 p-3 text-base text-sky-950">
+                        Until your licence is active, your website can use a
+                        landing page design: a page about your brokerage,
+                        without listings. Once your licence is confirmed, the
+                        listing designs appear here and you can switch.
+                    </p>
+                ) : (
+                    templates.some(
+                        (t) => t.key === site.template && t.landing,
+                    ) && (
+                        <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-950">
+                            Your licence is active. You can switch to a listing
+                            design to show homes for sale; your own pages come
+                            back as they were.
+                        </p>
+                    )
+                )}
                 <TemplatePicker
-                    templates={templates}
+                    templates={
+                        listing_designs
+                            ? templates
+                            : templates.filter(
+                                  (t) => t.landing || t.key === site.template,
+                              )
+                    }
                     value={form.data.template}
                     onChange={(k) => form.setData('template', k)}
                 />

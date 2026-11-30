@@ -20,6 +20,8 @@ use Modules\Core\Simple\EasierReading;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Sites\Models\Site;
+use Modules\Sites\Support\Designs;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -150,7 +152,11 @@ class HandleInertiaRequests extends Middleware
                 $licences = app(BrokerageLicences::class);
                 $problems = $licences->problems();
 
-                return $problems === [] ? null : ['licences' => $problems, 'mode' => $licences->siteMode()];
+                // LV3: whether the website already uses a landing page design (else the pop-up offers one).
+                $site = class_exists(Site::class) ? Site::query()->where('kind', 'brokerage')->first() : null;
+
+                return $problems === [] ? null : ['licences' => $problems, 'mode' => $licences->siteMode(),
+                    'landing_design' => $site === null || Designs::isLanding($site->template)];
             },
         ];
     }
