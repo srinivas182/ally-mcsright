@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Marketing\Content;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -13,13 +14,17 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Services\OutsideServices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Support\SafeUrl;
+use Modules\Marketing\Jobs\Announce;
 use Modules\Marketing\Jobs\SharePost;
 use Modules\Marketing\Website;
+use Modules\Sites\Content\AreaPages;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Jobs\AddPostCover;
+use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePost;
 use Modules\Sites\SiteAccess;
 use Modules\Sites\SiteSetup;
+use stdClass;
 use Throwable;
 
 /**
@@ -46,7 +51,10 @@ final class Publisher
             throw ValidationException::withMessages(['draft' => 'This draft has already been answered.']);
         }
         // Test mode: approving saves it as a website draft for HQ to look at; nothing goes live or is announced.
-        $live = DB::connection(Connections::control())->table('content_desks')->where('id', $d->desk_id)->value('mode') === 'live';
+        $desk = DB::connection(Connections::control())->table('content_desks')->where('id', $d->desk_id)->first();
+        $live = $desk?->mode === 'live';
+        // CT3: posts go live at the time HQ chose for this state; landing pages as soon as they are approved.
+        $when = $desk !== null && $d->kind !== 'landing' ? Schedule::publishAt($desk) : CarbonImmutable::now();
         $title = trim($edits['title'] ?? (string) $d->title);
         $description = trim($edits['description'] ?? (string) $d->description);
         $body = trim($edits['body'] ?? (string) $d->body);
@@ -76,7 +84,8 @@ final class Publisher
         } else {
             $faqText = $faq === [] ? '' : "\n\n## Questions\n\n".implode("\n\n", array_map(fn (array $q): string => '**'.trim((string) ($q['q'] ?? '')).'** '.trim((string) ($q['a'] ?? '')), $faq));
             $slug = mb_substr((string) $d->slug, 0, 100);
-            $this->site->savePost(null, 'en', $slug, mb_substr($title, 0, 70), $description, $body.$faqText, (string) $by->name, null, $live, $by);
+            $this->site->savePost(null, 'en', $slug, mb_substr($title, 0, 70), $description, $body.$faqText, (string) $by->name,
+                $when->isFuture() ? $when->toIso8601String() : null, $live, $by);
             $path = '/blog/'.$slug;
         }
         $url = 'https://'.((array) config('marketing.hosts'))[0].$path;
@@ -85,11 +94,15 @@ final class Publisher
         $this->audit->record('marketing.content.published', metadata: ['draft' => $ulid, 'url' => $url, 'live' => $live], severity: 'info');
         if ($live) {
             // CT4: pages connected directly come first; the older webhook / Buffer sharing only when none are chosen.
-            $desk = DB::connection(Connections::control())->table('content_desks')->where('id', $d->desk_id)->first();
             $places = self::sharePlaces($desk);
-            $this->announce($url, $title, $description, share: $places === []);
+            if ($when->isFuture()) {
+                Announce::dispatch($url, $title, $description, $places === [], false)->delay($when);
+            } else {
+                $this->announce($url, $title, $description, share: $places === []);
+            }
             if ($places !== []) {
-                SharePost::dispatch($url, (int) $by->id, $places, null, ['title' => $title, 'summary' => $description, 'state' => strtoupper((string) $d->state), 'city' => (string) $d->city]);
+                SharePost::dispatch($url, (int) $by->id, $places, null, ['title' => $title, 'summary' => $description, 'state' => strtoupper((string) $d->state), 'city' => (string) $d->city])
+                    ->delay($when->isFuture() ? $when : null);
             }
         }
 
@@ -138,6 +151,10 @@ final class Publisher
         $body = trim($edits['body'] ?? (string) $d->body);
         $faq = array_values(array_filter((array) json_decode((string) $d->faq, true), 'is_array'));
         $faqText = $faq === [] ? '' : "\n\n## Questions\n\n".implode("\n\n", array_map(fn (array $q): string => '**'.trim((string) ($q['q'] ?? '')).'** '.trim((string) ($q['a'] ?? '')), $faq));
+        if ($d->kind === 'community') {
+            return $this->approveCommunity($d, $site, $sites, $title, $description, $body, $live, $by);
+        }
+        $when = $desk !== null ? Schedule::publishAt($desk) : CarbonImmutable::now(); // CT3: at the owner's chosen time
         $licence = trim((string) ($info['licence'] ?? ''));
         $byline = "\n\n---\n\n*Written for ".trim((string) ($info['name'] ?? '')).($agent !== null ? ' by '.$agent->name : '')
             .($licence !== '' ? ' (licence '.$licence.')' : '').'. Market figures come from MLS listings and change daily; ask us for today\'s numbers.*';
@@ -146,7 +163,8 @@ final class Publisher
             $slug = mb_substr(Str::slug($title), 0, 95).'-'.$n;
         }
         $post = app(Posts::class)->save($site, null, ['title' => mb_substr($title, 0, 160), 'slug' => $slug, 'excerpt' => $description, 'meta_description' => $description,
-            'seo_title' => mb_substr($title, 0, 70), 'category' => 'Local guides', 'body' => $body.$faqText.$byline, 'status' => $live ? 'published' : 'draft'], $by);
+            'seo_title' => mb_substr($title, 0, 70), 'category' => 'Local guides', 'body' => $body.$faqText.$byline, 'status' => $live ? 'published' : 'draft',
+            'published_at' => $live && $when->isFuture() ? $when->toIso8601String() : ''], $by);
         if ($agent !== null) {
             $post->forceFill(['author_user_id' => $agent->id])->save();
         }
@@ -159,11 +177,44 @@ final class Publisher
         $this->audit->record('marketing.blog_writer.published', $post, metadata: ['draft' => $ulid, 'live' => $live], severity: 'info');
         if ($live && $host !== null) {
             // Search engines are told at once; sharing goes to the brokerage's own connected pages (CT4), never HQ's.
-            $this->announce($url, $title, $description, share: false, perHost: true);
+            if ($when->isFuture()) {
+                Announce::dispatch($url, $title, $description, false, true)->delay($when);
+            } else {
+                $this->announce($url, $title, $description, share: false, perHost: true);
+            }
             $places = self::sharePlaces($desk);
             if ($places !== []) {
-                SharePost::dispatch($url, (int) $by->id, $places, (int) $post->id);
+                SharePost::dispatch($url, (int) $by->id, $places, (int) $post->id)->delay($when->isFuture() ? $when : null);
             }
+        }
+
+        return $url;
+    }
+
+    /**
+     * CT3: a community page is the brokerage's own words on one of its area pages (live MLS figures and homes for sale
+     * are already there). In Test mode nothing is saved to the page.
+     */
+    private function approveCommunity(stdClass $d, Site $site, SiteSetup $sites, string $title, string $description, string $body, bool $live, User $by): string
+    {
+        $intro = '';
+        foreach (preg_split('/\n{2,}/', (string) preg_replace('/^## .*$/m', '', $body)) ?: [] as $para) {
+            $para = trim($para);
+            if ($para !== '' && mb_strlen($intro."\n\n".$para) <= AreaPages::INTRO_MAX) {
+                $intro = ltrim($intro."\n\n".$para);
+            }
+        }
+        $slug = (string) $d->slug;
+        if ($live) {
+            app(AreaPages::class)->save($slug, ['intro' => $intro, 'hidden' => false], $by);
+        }
+        $host = $sites->liveHost();
+        $url = $host !== null ? 'https://'.$host.'/market/'.$slug : '/market/'.$slug;
+        DB::connection(Connections::control())->table('content_drafts')->where('id', $d->id)->update(['title' => mb_substr($title, 0, 120), 'description' => mb_substr($description, 0, 300),
+            'body' => $body, 'status' => 'published', 'reviewed_by' => $by->id, 'reviewed_at' => now(), 'published_url' => $url, 'updated_at' => now()]);
+        $this->audit->record('marketing.blog_writer.community', metadata: ['draft' => (string) $d->ulid, 'area' => $slug, 'live' => $live], severity: 'info');
+        if ($live && $host !== null) {
+            $this->announce($url, $title, $description, share: false, perHost: true);
         }
 
         return $url;

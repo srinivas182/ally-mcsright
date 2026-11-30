@@ -17,6 +17,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\Publisher;
+use Modules\Marketing\Content\Schedule;
 use Modules\Marketing\Content\TenantDesk;
 use Modules\Marketing\Content\Topics;
 use Modules\Sites\SiteAccess;
@@ -49,6 +50,7 @@ final class BlogWriterController
             'manager' => $manager,
             'owner' => $user->kind === UserKind::Owner, // CT2: only the owner can switch on automatic publishing
             'autoTerms' => AutoPublish::TERMS,
+            'topicGroups' => self::groups(Topics::TENANT_GROUPS),
             // CT4: the Facebook Pages, Instagram and LinkedIn pages this person may share new posts to.
             'places' => $manager ? array_values(array_map(fn (array $p): array => ['key' => $p['key'], 'channel' => $p['channel'], 'name' => $p['name'], 'brokerage' => $p['brokerage']],
                 array_filter(app(SocialPosts::class)->places($user), fn (array $p): bool => in_array($p['channel'], ['facebook', 'instagram', 'linkedin'], true)))) : [],
@@ -64,7 +66,9 @@ final class BlogWriterController
                     'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
                     'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
                     'ideas' => implode("\n", (array) ($inputs['ideas'] ?? [])), 'words' => (string) ($inputs['words'] ?? ''),
-                    'share' => array_values(array_map('strval', (array) ($inputs['share'] ?? [])))];
+                    'share' => array_values(array_map('strval', (array) ($inputs['share'] ?? []))),
+                    'topics' => array_values(array_map('strval', (array) ($inputs['topics'] ?? []))), 'kinds' => (string) ($inputs['kinds'] ?? 'posts'),
+                    'schedule' => Schedule::of($d)];
             }, $mine),
             'drafts' => $drafts->clone()->whereIn('status', ['review', 'skipped'])->where('created_at', '>', now()->subDays(14))->orderBy('status')->orderByDesc('id')->limit(50)->get()
                 ->map(fn (stdClass $d): array => ['ulid' => (string) $d->ulid, 'city' => (string) $d->city, 'status' => (string) $d->status, 'title' => (string) $d->title,
@@ -78,7 +82,13 @@ final class BlogWriterController
     {
         $d = $request->validate(['mode' => ['nullable', 'in:off,test,live'], 'state' => ['nullable', 'string', 'size:2'], 'cities' => ['nullable', 'string', 'max:800'],
             'ideas' => ['nullable', 'string', 'max:5000'], 'words' => ['nullable', 'string', 'max:3000'], 'agent' => ['nullable', 'integer', 'min:1'],
-            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200']]);
+            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200'],
+            'topics' => ['nullable', 'array', 'max:100'], 'topics.*' => ['string', 'max:60'], 'kinds' => ['nullable', 'in:posts,community,both'],
+            'schedule' => ['nullable', 'array'], 'schedule.every' => ['nullable', 'in:'.implode(',', Schedule::EVERY)], 'schedule.days' => ['nullable', 'array', 'max:2'],
+            'schedule.days.*' => ['in:'.implode(',', Schedule::DAYS)], 'schedule.date' => ['nullable', 'string', 'max:4'], 'schedule.time' => ['nullable', 'string', 'max:5']]);
+        if ($request->has('topics')) {
+            $d['topics'] = (array) ($d['topics'] ?? []);
+        }
         if ($request->has('share')) {
             $d['share'] = (array) ($d['share'] ?? []);
         }
@@ -117,6 +127,22 @@ final class BlogWriterController
         $publisher->reject($draft, $user, (string) ($d['why'] ?? ''), (int) $this->tenants->id());
 
         return back();
+    }
+
+    /**
+     * CT3: topics for the tick-boxes, grouped in their order.
+     *
+     * @param  array<string, array{0: string, 1: string}>  $groups
+     * @return list<array{group: string, topics: list<array{key: string, label: string}>}>
+     */
+    public static function groups(array $groups): array
+    {
+        $out = [];
+        foreach ($groups as $key => [$group, $label]) {
+            $out[$group][] = ['key' => $key, 'label' => $label];
+        }
+
+        return array_map(fn (string $g, array $t): array => ['group' => $g, 'topics' => $t], array_keys($out), array_values($out));
     }
 
     private static function user(Request $request): User

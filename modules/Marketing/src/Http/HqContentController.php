@@ -17,6 +17,7 @@ use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\IndexStats;
 use Modules\Marketing\Content\Publisher;
+use Modules\Marketing\Content\Schedule;
 use Modules\Marketing\Content\Topics;
 
 /** HQ → Content desk (MK3): states, levels and the morning review queue. */
@@ -35,6 +36,7 @@ final class HqContentController
                 'level' => (int) $d->level, 'allowance' => Cadence::allowance($d), 'today' => Cadence::remainingToday($d), 'paused' => $d->paused_reason,
                 'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
                 'share' => Publisher::sharePlaces($d),
+                'topics' => array_values(array_map('strval', (array) (((array) json_decode((string) ($d->inputs ?? ''), true))['topics'] ?? []))), 'schedule' => Schedule::of($d),
                 'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
                 'indexed' => $stats !== null ? ['submitted' => (int) $stats->submitted, 'indexed' => (int) $stats->indexed, 'warnings' => (int) $stats->warnings, 'day' => (string) $stats->day, 'source' => (string) $stats->source] : null,
                 'published' => $db->table('content_drafts')->where('desk_id', $d->id)->where('status', 'published')->count()];
@@ -46,6 +48,7 @@ final class HqContentController
                 'similarity' => (float) $d->similarity, 'created_at' => (string) $d->created_at])->values();
 
         return Inertia::render('hq/content', ['desks' => $desks, 'drafts' => $drafts, 'states' => Topics::STATES, 'autoTerms' => AutoPublish::TERMS_HQ, 'places' => $places,
+            'topicGroups' => BlogWriterController::groups(Topics::HQ_GROUPS),
             'published' => $db->table('content_drafts')->where('tenant_id', 0)->where('status', 'published')->orderByDesc('reviewed_at')->limit(30)->get(['title', 'published_url', 'reviewed_at', 'state'])]);
     }
 
@@ -66,7 +69,8 @@ final class HqContentController
     public function saveDesk(Request $request, AuditLogger $audit): RedirectResponse
     {
         $d = $request->validate(['state' => ['required', 'in:'.implode(',', array_keys(Topics::STATES))], 'mode' => ['required', 'in:off,test,live'], 'cities' => ['nullable', 'string', 'max:2000'],
-            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200']]);
+            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200'],
+            'topics' => ['nullable', 'array', 'max:100'], 'topics.*' => ['string', 'max:60'], 'schedule' => ['nullable', 'array']]);
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         // CT4: RightAlly's own Facebook Page, Instagram and LinkedIn page, connected directly under Apps.
@@ -80,9 +84,17 @@ final class HqContentController
             if ($request->has('share')) {
                 $inputs['share'] = $share;
             }
+            // CT3: which topics HQ writes about in this state, and how often.
+            if ($request->has('topics')) {
+                $inputs['topics'] = array_values(array_intersect(array_map('strval', (array) ($d['topics'] ?? [])), array_keys(Topics::HQ)));
+            }
+            if (is_array($d['schedule'] ?? null)) {
+                $inputs['schedule'] = Schedule::clean((array) $d['schedule']);
+            }
             $db->clone()->where('tenant_id', 0)->whereNull('user_id')->where('state', $d['state'])->update(['mode' => $d['mode'], 'cities' => json_encode($cities), 'inputs' => json_encode($inputs), 'updated_at' => now()]);
         } else {
-            $db->clone()->insert($key + ['mode' => $d['mode'], 'cities' => json_encode($cities), 'inputs' => json_encode(['share' => $share]), 'level' => 1, 'level_since' => now(),
+            $db->clone()->insert($key + ['mode' => $d['mode'], 'cities' => json_encode($cities), 'inputs' => json_encode(['share' => $share,
+                'topics' => array_values(array_intersect(array_map('strval', (array) ($d['topics'] ?? [])), array_keys(Topics::HQ))), 'schedule' => Schedule::clean((array) ($d['schedule'] ?? []))]), 'level' => 1, 'level_since' => now(),
                 'created_at' => now(), 'updated_at' => now()]);
         }
         $audit->record('marketing.content.desk', metadata: ['state' => $d['state'], 'mode' => $d['mode']], severity: 'notice');
