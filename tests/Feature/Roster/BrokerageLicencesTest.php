@@ -45,7 +45,10 @@ it('keeps the website "coming soon" until a licence is active', function (): voi
     $licences->save('TX', '0777777', 'Dana Brooks', 'expired', '2025-01-31');
     $site = app(SiteSetup::class)->create('modern', ['area' => 'Austin'], $this->owner);
     expect(fn () => app(SiteSetup::class)->publish($site, true, $this->owner))->toThrow(ValidationException::class, 'once one of your licences is active');
+    // UX1: the Website page says why Publish cannot work yet, beside the button.
+    $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn ($page) => $page->where('publish_blocked', fn ($v): bool => str_contains((string) $v, 'once one of your licences is active')));
     $licences->save('TX', '0654321', 'Dana Brooks', 'active', null);
+    $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn ($page) => $page->where('publish_blocked', null));
     app(SiteSetup::class)->publish($site, true, $this->owner);
     expect($site->fresh()->status)->toBe('live');
 });

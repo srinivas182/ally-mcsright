@@ -15,6 +15,7 @@ use Inertia\Response;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\Menus;
 use Modules\Sites\Content\Redirects;
@@ -45,6 +46,9 @@ final class WebsiteSettingsController
             ],
             'hosts' => $sites->hosts(),
             'live_host' => $sites->liveHost(),
+            // UX1: why Publish cannot work yet, shown beside the button (it used to fail without a word).
+            'publish_blocked' => $site !== null && $site->status !== 'live' && class_exists(BrokerageLicences::class) && ! app(BrokerageLicences::class)->mayPublish()
+                ? 'Your website can go live once one of your licences is active. We check new licences with the state; it usually takes a day or two.' : null,
             // TP2: the standard pages this website doesn't have yet.
             'starter_missing' => $site !== null ? array_values(array_diff(array_column(StarterSite::pages((array) $site->info), 'path'),
                 SitePage::query()->where('site_id', $site->id)->pluck('path')->all())) : [],

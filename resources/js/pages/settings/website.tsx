@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
@@ -44,6 +44,7 @@ type Props = {
         checked_at: string | null;
     }[];
     live_host: string | null;
+    publish_blocked: string | null;
     starter_missing: string[];
     cname_target: string;
     templates: DesignCard[];
@@ -202,6 +203,7 @@ function Manage({
     site,
     hosts,
     live_host,
+    publish_blocked,
     starter_missing,
     cname_target,
     templates,
@@ -212,6 +214,7 @@ function Manage({
     agent_sites,
     calculators,
 }: Props & { site: Site }) {
+    const pageErrors = usePage().props.errors as Record<string, string>;
     const social = (site.info.social ?? {}) as Record<string, string>;
     const form = useForm({
         template: site.template,
@@ -301,6 +304,9 @@ function Manage({
                 <Button
                     className="ml-auto"
                     variant={site.status === 'live' ? 'outline' : 'default'}
+                    disabled={
+                        site.status !== 'live' && publish_blocked !== null
+                    }
                     onClick={() =>
                         router.post(
                             '/settings/website/publish',
@@ -311,6 +317,29 @@ function Manage({
                 >
                     {site.status === 'live' ? 'Take offline' : 'Publish'}
                 </Button>
+                {/* UX1: say why Publish cannot work yet, and what to do. */}
+                {site.status !== 'live' && publish_blocked !== null && (
+                    <p
+                        role="status"
+                        className="w-full rounded-md border border-amber-300 bg-amber-50 p-3 text-base text-amber-950"
+                    >
+                        {publish_blocked}{' '}
+                        <Link
+                            href="/settings/licences"
+                            className="font-medium underline"
+                        >
+                            See your licences
+                        </Link>
+                    </p>
+                )}
+                {pageErrors.status && (
+                    <p
+                        role="alert"
+                        className="w-full text-base text-destructive"
+                    >
+                        {pageErrors.status}
+                    </p>
+                )}
             </section>
 
             <form
