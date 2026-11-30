@@ -6,6 +6,12 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { AutoPublishCard } from '@/components/auto-publish-card';
 import { SharePlaces, type Place } from '@/components/share-places';
+import {
+    SchedulePicker,
+    TopicPicker,
+    type Plan,
+    type TopicGroup,
+} from '@/components/writer-plan';
 
 type Desk = {
     id: number;
@@ -18,6 +24,8 @@ type Desk = {
     paused: string | null;
     auto: { on: boolean; blocked: string | null; since: string | null };
     share: string[];
+    topics: string[];
+    schedule: Plan;
     cities: string;
     indexed: {
         submitted: number;
@@ -61,9 +69,11 @@ export default function Content({
     published,
     autoTerms,
     places,
+    topicGroups,
 }: {
     autoTerms: string;
     places: Place[];
+    topicGroups: TopicGroup[];
     desks: Desk[];
     drafts: Draft[];
     states: Record<string, string>;
@@ -132,6 +142,7 @@ export default function Content({
                                     who="HQ"
                                 />
                                 <HqShare desk={d} places={places} />
+                                <HqPlan desk={d} groups={topicGroups} />
                             </div>
                         ))}
                     <form
@@ -400,6 +411,39 @@ function HqShare({ desk, places }: { desk: Desk; places: Place[] }) {
                     </Button>
                 </div>
             )}
+        </div>
+    );
+}
+
+/** CT3: which topics HQ writes about in this state, and how often. */
+function HqPlan({ desk, groups }: { desk: Desk; groups: TopicGroup[] }) {
+    const [topics, setTopics] = useState<string[]>(desk.topics);
+    const [schedule, setSchedule] = useState<Plan>(desk.schedule);
+
+    return (
+        <div className="grid gap-4 rounded-lg border p-4">
+            <SchedulePicker value={schedule} onChange={setSchedule} />
+            <TopicPicker groups={groups} value={topics} onChange={setTopics} />
+            <div>
+                <Button
+                    variant="outline"
+                    onClick={() =>
+                        router.post(
+                            '/hq/content/desks',
+                            {
+                                state: desk.state,
+                                mode: desk.mode,
+                                cities: desk.cities,
+                                topics,
+                                schedule,
+                            },
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Save topics and schedule
+                </Button>
+            </div>
         </div>
     );
 }

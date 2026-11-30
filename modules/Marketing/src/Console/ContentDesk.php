@@ -14,6 +14,7 @@ use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\IndexStats;
 use Modules\Marketing\Content\Publisher;
+use Modules\Marketing\Content\Schedule;
 use Modules\Marketing\Content\Topics;
 use Modules\Marketing\Content\Writer;
 
@@ -41,7 +42,10 @@ final class ContentDesk extends Command
         $written = 0;
         foreach ($desks() as $desk) {
             try {
-                $written += $writer->writeFor($desk, Topics::HQ, 'RightAlly (software for real estate brokerages and agents)', 'real estate broker owners and agents');
+                if (! Schedule::writeTonight($desk)) {
+                    continue; // CT3: not a publishing day on HQ's schedule for this state
+                }
+                $written += $writer->writeFor($desk, Topics::chosen($desk, Topics::HQ), 'RightAlly (software for real estate brokerages and agents)', 'real estate broker owners and agents');
             } catch (\Throwable $e) {
                 report($e);
             }

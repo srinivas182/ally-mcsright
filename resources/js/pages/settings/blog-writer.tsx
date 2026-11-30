@@ -6,6 +6,12 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { AutoPublishCard } from '@/components/auto-publish-card';
 import { SharePlaces, type Place } from '@/components/share-places';
+import {
+    SchedulePicker,
+    TopicPicker,
+    type Plan,
+    type TopicGroup,
+} from '@/components/writer-plan';
 
 type Desk = {
     id: number;
@@ -21,6 +27,9 @@ type Desk = {
     ideas: string;
     words: string;
     share: string[];
+    topics: string[];
+    kinds: string;
+    schedule: Plan;
 };
 type Draft = {
     ulid: string;
@@ -46,6 +55,7 @@ type Props = {
     drafts: Draft[];
     published: { title: string; published_url: string }[];
     places: Place[];
+    topicGroups: TopicGroup[];
 };
 
 const LEVELS = ['', 'Starting: 3 posts a week', 'Trusted: up to 1 a day'];
@@ -174,6 +184,7 @@ function DeskForm({
     states,
     agents,
     places,
+    topicGroups,
     first = false,
 }: Props & { desk: Desk | null; first?: boolean }) {
     const [open, setOpen] = useState(desk !== null || first);
@@ -185,9 +196,16 @@ function DeskForm({
         words: desk?.words ?? '',
         agent: desk?.agent ?? (null as number | null),
         share: desk?.share ?? ([] as string[]),
+        topics: desk?.topics ?? ([] as string[]),
+        kinds: desk?.kinds ?? 'posts',
+        schedule:
+            desk?.schedule ??
+            ({ every: 'default', days: [], date: '1', time: '' } as Plan),
     });
-    const set = (k: keyof typeof form, v: string | number | null | string[]) =>
-        setForm({ ...form, [k]: v });
+    const set = (
+        k: keyof typeof form,
+        v: string | number | null | string[] | Plan,
+    ) => setForm({ ...form, [k]: v });
 
     if (!open) {
         return (
@@ -315,6 +333,35 @@ function DeskForm({
                     onChange={(e) => set('words', e.target.value)}
                 />
             </label>
+            {manager && (
+                <label className="grid gap-1">
+                    What to write
+                    <select
+                        className={field}
+                        value={form.kinds}
+                        onChange={(e) => set('kinds', e.target.value)}
+                    >
+                        <option value="posts">Blog posts</option>
+                        <option value="community">
+                            Community pages (your words on each area page)
+                        </option>
+                        <option value="both">Both, taking turns</option>
+                    </select>
+                </label>
+            )}
+            {manager && (
+                <SchedulePicker
+                    value={form.schedule}
+                    onChange={(next) => set('schedule', next)}
+                />
+            )}
+            {manager && (
+                <TopicPicker
+                    groups={topicGroups}
+                    value={form.topics}
+                    onChange={(next) => set('topics', next)}
+                />
+            )}
             {manager && (
                 <SharePlaces
                     places={places}

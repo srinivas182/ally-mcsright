@@ -61,7 +61,7 @@ final class Writer
         return $written;
     }
 
-    /** @param array{city: string, topic: string, angle: string, kind: string, title: string} $topic */
+    /** @param array{city: string, topic: string, angle: string, kind: string, title: string, slug?: string} $topic */
     public function draft(stdClass $desk, array $topic, string $site, string $audience, string $extra = ''): bool
     {
         $state = Topics::STATES[(string) $desk->state] ?? (string) $desk->state;
@@ -75,7 +75,9 @@ final class Writer
             // AI runs (and is charged) as the brokerage the desk belongs to, or as HQ for HQ's desks.
             $owner = (int) $desk->tenant_id > 0 ? Tenant::query()->find((int) $desk->tenant_id) : Tenant::query()->where('type', TenantType::Hq)->first();
             $task = new AiTask(self::FEATURE, 'marketing.content_desk', 'content:'.$desk->id.':'.$topic['topic'].':'.$topic['angle'].':'.$attempt.':'.now()->format('Ymd'),
-                inputs: ['kind' => $topic['kind'] === 'landing' ? 'landing page' : 'article', 'site' => $site, 'audience' => $audience, 'place' => $topic['city'], 'state' => $state,
+                inputs: ['kind' => match ($topic['kind']) {
+                    'landing' => 'landing page', 'community' => 'local area page', default => 'article'
+                }, 'site' => $site, 'audience' => $audience, 'place' => $topic['city'], 'state' => $state,
                     'title' => $topic['title'], 'angle' => str_replace('-', ' ', $topic['angle']), 'avoid' => $avoid,
                     'extra' => trim($extra.($problem !== '' ? "\nYour last draft was rejected: {$problem} Fix that." : ''))],
                 outputSchema: self::SCHEMA);
@@ -87,7 +89,7 @@ final class Writer
             if ($problem === '') {
                 DB::connection(Connections::control())->table('content_drafts')->insert(['ulid' => (string) Str::ulid(), 'desk_id' => $desk->id, 'tenant_id' => (int) $desk->tenant_id,
                     'state' => (string) $desk->state, 'city' => $topic['city'], 'kind' => $topic['kind'], 'topic' => $topic['topic'], 'title' => mb_substr((string) $d['title'], 0, 120),
-                    'slug' => Topics::slug((string) $desk->state, (string) $d['title'], $topic['angle']), 'description' => mb_substr((string) $d['description'], 0, 300), 'body' => $body,
+                    'slug' => (string) ($topic['slug'] ?? Topics::slug((string) $desk->state, (string) $d['title'], $topic['angle'])), 'description' => mb_substr((string) $d['description'], 0, 300), 'body' => $body,
                     'faq' => json_encode(array_values((array) $d['faq'])), 'facts' => json_encode(array_values((array) $d['facts'])),
                     'checks' => json_encode(['attempts' => $attempt + 1, 'similarity' => $similarity, 'answer' => (string) $d['answer']]), 'similarity' => $similarity,
                     'status' => 'review', 'created_at' => now(), 'updated_at' => now()]);
