@@ -242,7 +242,14 @@ final class SiteController
         }
         // A landing page's leads are reported under that landing page.
         $landing = SitePage::query()->where('site_id', $site->id)->where('layout', 'landing')->where('path', '/'.ltrim((string) parse_url($back, PHP_URL_PATH), '/'))->first();
-        $source = $landing !== null ? SiteLeads::source(mb_substr('Landing page: '.$landing->title, 0, 120), $landing->title) : SiteLeads::source('Website', 'Contact us');
+        // CT1: a blog post's leads are named after the post, so reports show which posts bring business.
+        $post = $landing === null && preg_match('#^/blog/([a-z0-9-]{1,100})$#', (string) parse_url($back, PHP_URL_PATH), $pm) === 1
+            ? SitePost::query()->where('site_id', $site->id)->where('slug', $pm[1])->live()->first() : null;
+        $source = match (true) {
+            $landing !== null => SiteLeads::source(mb_substr('Landing page: '.$landing->title, 0, 120), $landing->title),
+            $post !== null => SiteLeads::source(mb_substr('Blog: '.$post->title, 0, 120), 'Blog post'),
+            default => SiteLeads::source('Website', 'Contact us'),
+        };
         $in = ['name' => (string) $request->input('name', ''), 'email' => (string) $request->input('email', ''), 'phone' => (string) $request->input('phone', ''),
             'message' => mb_substr((string) $request->input('message', ''), 0, 4000), 'intent' => (string) $request->input('intent', ''),
             'referrer' => mb_substr((string) $request->input('first_referrer', ''), 0, 500), 'landing_url' => mb_substr((string) $request->input('landing_url', ''), 0, 500),

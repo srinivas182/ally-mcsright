@@ -60,7 +60,8 @@ it('finds only the contacts, deals and people the person may see', function (): 
         ->and($groups->has('people'))->toBeFalse(); // agents cannot list the brokerage's people
 
     $owner = collect($this->actingAs($this->owner)->getJson('/search?q=ann')->json('groups'))->keyBy('key');
-    expect($owner->get('people')['items'][0]['title'])->toBe('Ann Agent');
+    // The owner's own name is random (it can contain "ann" too), so check Ann is found, not that she comes first.
+    expect(array_column($owner->get('people')['items'], 'title'))->toContain('Ann Agent');
 
     // Too short, and wildcard characters are taken literally.
     expect($this->actingAs($this->ann)->getJson('/search?q=n')->json('groups'))->toBe([])

@@ -15,6 +15,7 @@ use Modules\Core\Support\Connections;
 use Modules\Core\Support\SafeUrl;
 use Modules\Marketing\Website;
 use Modules\Sites\Content\Posts;
+use Modules\Sites\Jobs\AddPostCover;
 use Modules\Sites\Models\SitePost;
 use Modules\Sites\SiteAccess;
 use Modules\Sites\SiteSetup;
@@ -54,7 +55,7 @@ final class Publisher
             $slug = $state.'/'.mb_substr(ltrim(substr((string) $d->slug, strlen($state)), '-'), 0, 80);
             [$answer, $rest] = array_pad(explode("\n\n", $body, 2), 2, '');
             $blocks = [['type' => 'hero', 'heading' => mb_substr($title, 0, 120), 'text' => mb_substr($description, 0, 400), 'cta_label' => 'Choose a package', 'cta_href' => '/pricing',
-                'second_label' => '', 'second_href' => ''],
+                'second_label' => 'Talk to us', 'second_href' => '#talk'], // CT1: the page ends with the "Talk to us" form (a lead in HQ's CRM)
                 ['type' => 'answer', 'question' => mb_substr($title, 0, 160), 'answer' => mb_substr($answer, 0, 1200)]];
             foreach (preg_split('/^## /m', $rest) ?: [] as $chunk) {
                 [$heading, $text] = array_pad(explode("\n", trim($chunk), 2), 2, '');
@@ -130,6 +131,8 @@ final class Publisher
         if ($agent !== null) {
             $post->forceFill(['author_user_id' => $agent->id])->save();
         }
+        // CT1: a cover in the website's own colours, also the picture shown when the post is shared.
+        AddPostCover::dispatch((int) $post->id, (int) $by->id);
         $host = $sites->liveHost();
         $url = $host !== null ? 'https://'.$host.'/blog/'.$post->slug : '/blog/'.$post->slug;
         $db->clone()->where('id', $d->id)->update(['title' => mb_substr($title, 0, 120), 'description' => mb_substr($description, 0, 300), 'body' => $body, 'status' => 'published',

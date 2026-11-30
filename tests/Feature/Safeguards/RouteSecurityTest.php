@@ -26,6 +26,7 @@ const RS_PUBLIC = [
     'signing in (the sign-in itself is the check)' => ['#^/$#', '#^login$#', '#^login/go$#', '#^sign-in$#', '#^forgot-password$#', '#^reset-password(/|$)#', '#^two-factor-challenge(/help)?$#',
         '#^passkeys/login#', '#^invitations/\{token\}$#', '#^auth/#', '#^oauth/#', '#^\.well-known/#', '#^authorize(/|$)#', '#^register$#', '#^token$#',
         '#^impersonate/accept$#', '#^security/secure-account/\{user\}$#'],
+    'RightAlly website "Talk to us" form (CT1): trap field, time check, rate limit and bot check' => ['#^talk$#'],
     'signing up, partner and referral links' => ['#^start(/|$)#', '#^agents(/|$)#', '#^partners/#', '#^r/\{code\}$#', '#^affiliate/#', '#^health-check(/|$)#', '#^try$#', '#^try/enter/\{user\}$#', '#^join(/|$)#'],
     'links sent to clients by email or text (token or signature checked in the controller)' => ['#^my-deal(/|$)#', '#^sign/#', '#^verify-document$#', '#^offer/#',
         '#^cda/#', '#^appointment/#', '#^consent/#', '#^deal-upload/#', '#^take-my-people/#', '#^book/#', '#^l/#', '#^cma/#', '#^estimate/#', '#^calendar/#',

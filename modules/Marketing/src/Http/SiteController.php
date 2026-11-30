@@ -86,11 +86,16 @@ final class SiteController
         $rendered = Posts::render((string) $post->body);
         $url = $this->url($locale, 'blog/'.$post->slug);
 
-        return $this->view('marketing::post', $locale, 'blog/'.$post->slug, (string) $post->title, (string) $post->description, false, ['post' => $post, 'rendered' => $rendered], [
-            ['@type' => 'BlogPosting', 'headline' => $post->title, 'description' => $post->description, 'author' => ['@type' => 'Person', 'name' => $post->author],
-                'datePublished' => (string) $post->published_at, 'dateModified' => (string) $post->updated_at, 'inLanguage' => $locale, 'mainEntityOfPage' => $url,
-                'publisher' => ['@type' => 'Organization', 'name' => 'RightAlly']],
-        ]);
+        $graph = [['@type' => 'BlogPosting', 'headline' => $post->title, 'description' => $post->description, 'author' => ['@type' => 'Person', 'name' => $post->author],
+            'datePublished' => (string) $post->published_at, 'dateModified' => (string) $post->updated_at, 'inLanguage' => $locale, 'mainEntityOfPage' => $url,
+            'publisher' => ['@type' => 'Organization', 'name' => 'RightAlly']]];
+        // CT1: the post's questions as FAQPage structured data, for AI answer engines.
+        if ($rendered['faq'] !== []) {
+            $graph[] = ['@type' => 'FAQPage', 'mainEntity' => array_map(fn (array $q): array => ['@type' => 'Question', 'name' => $q['q'],
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['a']]], $rendered['faq'])];
+        }
+
+        return $this->view('marketing::post', $locale, 'blog/'.$post->slug, (string) $post->title, (string) $post->description, false, ['post' => $post, 'rendered' => $rendered], $graph);
     }
 
     public function sitemap(): Response

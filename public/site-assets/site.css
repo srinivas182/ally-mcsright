@@ -2360,6 +2360,7 @@ a.contact-value:hover {
 }
 .post-cover img {
     width: 100%;
+    height: auto; /* CT1: keep the picture's shape on phones (it was cut at the sides) */
     max-height: 560px;
     object-fit: cover;
     border-radius: var(--radius);
@@ -4452,4 +4453,82 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     justify-self: stretch;
     text-align: center;
     min-height: 50px;
+}
+
+/* CT1: the short offer part-way down a blog post, the questions as an accordion, and a smaller chat button on phones. */
+.post-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    margin: 2.2rem 0;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid color-mix(in oklab, var(--brand) 25%, transparent);
+    border-left: 4px solid var(--brand);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--brand) 6%, var(--bg, #fff));
+}
+.post-cta p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+.post-body .post-cta p.post-cta-title {
+    font-weight: 700;
+    font-size: 1.1rem;
+    margin-bottom: 0.2rem;
+}
+.post-body .post-cta .btn {
+    flex: none;
+    color: var(--on-brand);
+    text-decoration: none;
+}
+.faq-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+.faq-item {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 0.9rem 1.1rem;
+    background: var(--bg, #fff);
+}
+.faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.faq-item summary::-webkit-details-marker {
+    display: none;
+}
+.faq-item summary::after {
+    content: '+';
+    flex: none;
+    font-weight: 400;
+    color: var(--muted);
+}
+.faq-item[open] summary::after {
+    content: '\2212';
+}
+.post-body .faq-item p {
+    margin: 0.6rem 0 0;
+    font-size: 1rem;
+}
+@media (max-width: 640px) {
+    .ailly-open {
+        padding: 0.35rem;
+    }
+    .ailly-open .ailly-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
 }

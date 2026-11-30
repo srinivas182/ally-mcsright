@@ -67,7 +67,7 @@ final class Posts
     /**
      * Safe HTML for a post, its table of contents and reading time.
      *
-     * @return array{html: string, toc: list<array{id: string, text: string, level: int}>, words: int, minutes: int}
+     * @return array{html: string, toc: list<array{id: string, text: string, level: int}>, words: int, minutes: int, faq: list<array{q: string, a: string}>}
      */
     public static function render(string $markdown): array
     {
@@ -90,7 +90,37 @@ final class Posts
         $html = (string) preg_replace('#<a href="(https?://[^"]+)"#', '<a href="$1" rel="noopener" target="_blank"', $html);
         $html = str_replace('<img ', '<img loading="lazy" decoding="async" ', $html);
         $words = str_word_count(strip_tags($html));
+        [$html, $faq] = self::questions($html);
 
-        return ['html' => $html, 'toc' => $toc, 'words' => $words, 'minutes' => max(1, (int) round($words / 230))];
+        return ['html' => $html, 'toc' => $toc, 'words' => $words, 'minutes' => max(1, (int) round($words / 230)), 'faq' => $faq];
+    }
+
+    /**
+     * CT1: a "Questions" section (each answer a paragraph that starts with the question in bold, as the AI blog writer
+     * writes it) becomes an accordion that stays readable without scripts, and its questions are returned for FAQPage
+     * structured data, so AI answer engines can quote them.
+     *
+     * @return array{0: string, 1: list<array{q: string, a: string}>}
+     */
+    public static function questions(string $html): array
+    {
+        $faq = [];
+        $html = (string) preg_replace_callback('#(<h2 id="[^"]*">\s*(?:questions|frequently asked questions|faqs?|preguntas(?: frecuentes)?)\s*</h2>)(.*?)(?=<h2 |<hr|$)#is',
+            function (array $m) use (&$faq): string {
+                $body = (string) preg_replace_callback('#<p><strong>(.+?)</strong>\s*(.+?)</p>#s', function (array $q) use (&$faq): string {
+                    $question = trim(html_entity_decode(strip_tags($q[1]), ENT_QUOTES | ENT_HTML5));
+                    $answer = trim(html_entity_decode(strip_tags($q[2]), ENT_QUOTES | ENT_HTML5));
+                    if ($question === '' || $answer === '') {
+                        return $q[0];
+                    }
+                    $faq[] = ['q' => mb_substr($question, 0, 300), 'a' => mb_substr($answer, 0, 2000)];
+
+                    return '<details class="faq-item" open><summary>'.$q[1].'</summary><p>'.$q[2].'</p></details>';
+                }, $m[2]);
+
+                return $m[1].'<div class="faq-list">'.$body.'</div>';
+            }, $html, 1);
+
+        return [$html, $faq];
     }
 }

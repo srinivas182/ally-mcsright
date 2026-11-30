@@ -105,7 +105,8 @@ final class Blocks
         if ($value === '' && ! $required) {
             return '';
         }
-        $ok = (str_starts_with($value, '/') && ! str_starts_with($value, '//') && preg_match('/^[\/A-Za-z0-9._~?=&%#-]*$/', $value) === 1)
+        $ok = $value === '#talk' // CT1: the "Talk to us" form on the same page
+            || (str_starts_with($value, '/') && ! str_starts_with($value, '//') && preg_match('/^[\/A-Za-z0-9._~?=&%#-]*$/', $value) === 1)
             || (str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL) !== false);
         if (! $ok || mb_strlen($value) > 300) {
             throw ValidationException::withMessages(['blocks' => "Block {$n}: links start with / (a page on this site) or https://."]);

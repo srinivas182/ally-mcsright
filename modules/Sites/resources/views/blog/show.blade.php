@@ -24,10 +24,11 @@
     <section class="section">
         <div class="wrap contact-grid">
             <div>
-                <h2 class="section-title">Questions about buying or selling?</h2>
-                <p class="lead-muted">Ask a local agent from {{ $site->displayName() }}. No pressure, just answers.</p>
+                <h2 class="section-title">{{ $cta['heading'] }}</h2>
+                <p class="lead-muted">{{ $cta['text'] }}</p>
+                @if ($cta['link'] !== null)<p><a class="btn btn-ghost" href="{{ $cta['link']['href'] }}">{{ $cta['link']['label'] }}</a></p>@endif
             </div>
-            @include('sites::partials.lead-form', ['return' => '/blog/'.$post->slug, 'heading' => null])
+            @include('sites::partials.lead-form', ['return' => '/blog/'.$post->slug, 'heading' => null, 'intent' => $cta['intent'], 'button' => $cta['button']])
         </div>
     </section>
     @if ($related !== [])

@@ -176,4 +176,8 @@ box.addEventListener('input',calc)})})();</script>
             @break
     @endswitch
 @endforeach
+{{-- CT1: a page whose buttons point to "#talk" ends with the "Talk to us" form. --}}
+@if (collect($blocks)->contains(fn ($b) => in_array('#talk', [$b['cta_href'] ?? '', $b['second_href'] ?? '', $b['href'] ?? ''], true)))
+    @include('marketing::partials.talk', ['talkReturn' => request()->getPathInfo(), 'talkPage' => $title])
+@endif
 @endsection
