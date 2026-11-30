@@ -12,6 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
+use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\IndexStats;
 use Modules\Marketing\Content\Publisher;
@@ -28,6 +29,7 @@ final class HqContentController
 
             return ['id' => (int) $d->id, 'state' => (string) $d->state, 'name' => Topics::STATES[(string) $d->state] ?? (string) $d->state, 'mode' => (string) $d->mode,
                 'level' => (int) $d->level, 'allowance' => Cadence::allowance($d), 'today' => Cadence::remainingToday($d), 'paused' => $d->paused_reason,
+                'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
                 'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
                 'indexed' => $stats !== null ? ['submitted' => (int) $stats->submitted, 'indexed' => (int) $stats->indexed, 'warnings' => (int) $stats->warnings, 'day' => (string) $stats->day, 'source' => (string) $stats->source] : null,
                 'published' => $db->table('content_drafts')->where('desk_id', $d->id)->where('status', 'published')->count()];
@@ -38,8 +40,22 @@ final class HqContentController
                 'faq' => (array) json_decode((string) ($d->faq ?? '[]'), true), 'facts' => (array) json_decode((string) ($d->facts ?? '[]'), true),
                 'similarity' => (float) $d->similarity, 'created_at' => (string) $d->created_at])->values();
 
-        return Inertia::render('hq/content', ['desks' => $desks, 'drafts' => $drafts, 'states' => Topics::STATES,
+        return Inertia::render('hq/content', ['desks' => $desks, 'drafts' => $drafts, 'states' => Topics::STATES, 'autoTerms' => AutoPublish::TERMS_HQ,
             'published' => $db->table('content_drafts')->where('tenant_id', 0)->where('status', 'published')->orderByDesc('reviewed_at')->limit(30)->get(['title', 'published_url', 'reviewed_at', 'state'])]);
+    }
+
+    /** CT2: HQ switches automatic publishing on (password confirmed, terms accepted) or off for one state's desk. */
+    public function auto(Request $request, int $desk, AutoPublish $auto): RedirectResponse
+    {
+        $d = $request->validate(['on' => ['required', 'boolean'], 'accept' => ['nullable', 'boolean']]);
+        $row = DB::connection(Connections::control())->table('content_desks')->where('tenant_id', 0)->where('id', $desk)->first();
+        abort_if($row === null, 404);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $auto->set($row, (bool) $d['on'], $user, (bool) ($d['accept'] ?? false));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $d['on'] ? 'Automatic publishing is on for this state.' : 'Automatic publishing is off. Each page is reviewed again.']);
+
+        return back();
     }
 
     public function saveDesk(Request $request, AuditLogger $audit): RedirectResponse

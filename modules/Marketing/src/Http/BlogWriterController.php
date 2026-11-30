@@ -10,8 +10,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\Publisher;
 use Modules\Marketing\Content\TenantDesk;
@@ -44,6 +46,8 @@ final class BlogWriterController
         return Inertia::render('settings/blog-writer', [
             'included' => TenantDesk::included($user),
             'manager' => $manager,
+            'owner' => $user->kind === UserKind::Owner, // CT2: only the owner can switch on automatic publishing
+            'autoTerms' => AutoPublish::TERMS,
             'hasSite' => $sites->brokerageSite() !== null,
             'defaults' => ['state' => strtoupper((string) ($info['state'] ?? '')), 'cities' => (string) ($info['area'] ?? '')],
             'states' => Topics::STATES,
@@ -53,6 +57,7 @@ final class BlogWriterController
 
                 return ['id' => (int) $d->id, 'agent' => $d->user_id !== null ? (int) $d->user_id : null, 'author' => $d->user_id !== null ? (string) ($names[(int) $d->user_id] ?? 'Agent') : null,
                     'state' => (string) $d->state, 'mode' => (string) $d->mode, 'level' => (int) $d->level, 'allowance' => Cadence::allowance($d), 'paused' => $d->paused_reason,
+                    'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
                     'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
                     'ideas' => implode("\n", (array) ($inputs['ideas'] ?? [])), 'words' => (string) ($inputs['words'] ?? '')];
             }, $mine),
@@ -70,6 +75,18 @@ final class BlogWriterController
             'ideas' => ['nullable', 'string', 'max:5000'], 'words' => ['nullable', 'string', 'max:3000'], 'agent' => ['nullable', 'integer', 'min:1']]);
         $this->desks->save(self::user($request), $d);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. It starts at 3 posts a week, each for you to approve; more unlocks as Google indexes them.']);
+
+        return back();
+    }
+
+    /** CT2: the owner switches automatic publishing on (after confirming their password and accepting the terms) or off. */
+    public function auto(Request $request, int $desk, AutoPublish $auto): RedirectResponse
+    {
+        $d = $request->validate(['on' => ['required', 'boolean'], 'accept' => ['nullable', 'boolean']]);
+        $row = collect($this->desks->desks())->firstWhere('id', $desk);
+        abort_if($row === null, 404); // only this brokerage's own desks
+        $auto->set($row, (bool) $d['on'], self::user($request), (bool) ($d['accept'] ?? false));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $d['on'] ? 'Automatic publishing is on. You will get an email each day something goes live.' : 'Automatic publishing is off. You approve each post again.']);
 
         return back();
     }

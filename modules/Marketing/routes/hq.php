@@ -32,6 +32,7 @@ Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage
     Route::get('/', [HqContentController::class, 'index'])->name('index');
     Route::post('desks', [HqContentController::class, 'saveDesk'])->name('desks');
     Route::post('desks/{desk}/stats', [HqContentController::class, 'manualStats'])->whereNumber('desk')->name('stats');
+    Route::post('desks/{desk}/auto', [HqContentController::class, 'auto'])->whereNumber('desk')->middleware(['password.confirm', 'throttle:10,1'])->name('auto'); // CT2
     Route::post('drafts/{draft}/approve', [HqContentController::class, 'approve'])->where('draft', $ulid)->middleware('throttle:60,1')->name('approve');
     Route::post('drafts/{draft}/reject', [HqContentController::class, 'reject'])->where('draft', $ulid)->name('reject');
 });
@@ -41,6 +42,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('settin
     $ulid = '[0-9A-HJKMNP-TV-Z]{26}';
     Route::get('/', [BlogWriterController::class, 'index'])->name('index');
     Route::post('/', [BlogWriterController::class, 'save'])->middleware('throttle:30,1')->name('save');
+    Route::post('desks/{desk}/auto', [BlogWriterController::class, 'auto'])->whereNumber('desk')->middleware(['password.confirm', 'throttle:10,1'])->name('auto'); // CT2
     Route::post('drafts/{draft}/approve', [BlogWriterController::class, 'approve'])->where('draft', $ulid)->middleware('throttle:60,1')->name('approve');
     Route::post('drafts/{draft}/reject', [BlogWriterController::class, 'reject'])->where('draft', $ulid)->name('reject');
 });

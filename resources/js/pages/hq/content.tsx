@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { AutoPublishCard } from '@/components/auto-publish-card';
 
 type Desk = {
     id: number;
@@ -14,6 +15,7 @@ type Desk = {
     allowance: { week: number; day: number };
     today: number;
     paused: string | null;
+    auto: { on: boolean; blocked: string | null; since: string | null };
     cities: string;
     indexed: {
         submitted: number;
@@ -55,7 +57,9 @@ export default function Content({
     drafts,
     states,
     published,
+    autoTerms,
 }: {
+    autoTerms: string;
     desks: Desk[];
     drafts: Draft[];
     states: Record<string, string>;
@@ -111,6 +115,20 @@ export default function Content({
                             ))}
                         </tbody>
                     </table>
+                    {desks
+                        .filter((d) => d.mode !== 'off')
+                        .map((d) => (
+                            <div key={d.id} className="grid gap-1">
+                                <p className="font-medium">{d.name}</p>
+                                <AutoPublishCard
+                                    url={`/hq/content/desks/${d.id}/auto`}
+                                    auto={d.auto}
+                                    canChange
+                                    terms={autoTerms}
+                                    who="HQ"
+                                />
+                            </div>
+                        ))}
                     <form
                         className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-4"
                         onSubmit={(e) => {

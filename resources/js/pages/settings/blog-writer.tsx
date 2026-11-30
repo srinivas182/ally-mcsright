@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { AutoPublishCard } from '@/components/auto-publish-card';
 
 type Desk = {
     id: number;
@@ -14,6 +15,7 @@ type Desk = {
     level: number;
     allowance: { week: number; day: number };
     paused: string | null;
+    auto: { on: boolean; blocked: string | null; since: string | null };
     cities: string;
     ideas: string;
     words: string;
@@ -32,6 +34,8 @@ type Draft = {
 type Props = {
     included: boolean;
     manager: boolean;
+    owner: boolean;
+    autoTerms: string;
     hasSite: boolean;
     defaults: { state: string; cities: string };
     states: Record<string, string>;
@@ -89,7 +93,18 @@ export default function BlogWriter(props: Props) {
                 {included && (
                     <>
                         {desks.map((d) => (
-                            <DeskForm key={d.id} desk={d} {...props} />
+                            <div key={d.id} className="grid gap-3">
+                                <DeskForm desk={d} {...props} />
+                                {manager && (
+                                    <AutoPublishCard
+                                        url={`/settings/blog-writer/desks/${d.id}/auto`}
+                                        auto={d.auto}
+                                        canChange={props.owner}
+                                        terms={props.autoTerms}
+                                        who="the brokerage owner"
+                                    />
+                                )}
+                            </div>
                         ))}
                         {manager && (
                             <DeskForm
