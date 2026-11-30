@@ -438,3 +438,19 @@ it('keeps earlier attempts of someone who later paid out of "Started again", lab
     $this->actingAs($this->staff)->get(RA.'/hq/signups?status=all')->assertInertia(fn (Assert $p) => $p->where('statuses.replaced_paid', 'Replaced by a paid sign-up')
         ->where('signups', fn ($rows): bool => collect($rows)->firstWhere('brokerage', 'Old try')['status'] === 'replaced_paid'));
 });
+
+it('signs up a solo agent with a licence and an MLS board (FX10: "Continue" gave HTTP 500)', function (): void {
+    control()->table('idx_states')->where('code', 'TX')->update(['enabled' => true]);
+    control()->table('idx_boards')->where('code', 'HAR')->update(['visibility' => 'public', 'monthly_fee_cents' => 12_900, 'region' => 'Greater Houston']);
+    $har = (string) control()->table('idx_boards')->where('code', 'HAR')->value('ulid');
+
+    $this->post(RA.'/agents/step/about', ['name' => 'Test Agent', 'email' => 'agent@example.test', 'phone' => '(713) 555-0142', 'state' => 'TX', 'slug' => 'test-agent',
+        'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test'], 'boards' => [$har]])
+        ->assertSessionHasNoErrors()->assertRedirect('/agents?step=2#signup');
+    $row = control()->table('signups')->sole();
+    expect($row->type)->toBe('solo')->and($row->slug)->toBe('test-agent')->and($row->phone)->toBe('(713) 555-0142')
+        ->and(json_decode((string) $row->idx_boards, true))->toBe([$har]);
+    // The shared fields are required for agents too.
+    $this->post(RA.'/agents/step/about', ['name' => 'Test Agent', 'email' => 'agent@example.test', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']])
+        ->assertSessionHasErrors(['phone', 'slug']);
+});
