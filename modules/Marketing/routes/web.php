@@ -20,6 +20,7 @@ foreach ((array) config('marketing.hosts') as $i => $host) {
         Route::get('sitemap.xml', [SiteController::class, 'sitemap'])->name('marketing.sitemap'.$n);
         Route::get('robots.txt', [SiteController::class, 'robots'])->name('marketing.robots'.$n);
         Route::get('llms.txt', [SiteController::class, 'llms'])->name('marketing.llms'.$n);
+        Route::get('og.jpg', [SiteController::class, 'shareCard'])->name('marketing.og'.$n); // OG1: share picture
         // MK3: the IndexNow key, so search engines accept "this page is new" notices from RightAlly.
         Route::get('indexnow-key.txt', fn () => response(Publisher::indexNowKey(), 200, ['Content-Type' => 'text/plain']))->name('marketing.indexnow'.$n);
         Route::get('preview/{ulid}', [SiteController::class, 'preview'])->where('ulid', '[0-9A-HJKMNP-TV-Z]{26}')->name('marketing.preview'.$n);

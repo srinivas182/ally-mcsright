@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
+use Modules\Core\Support\TitleCase;
 use Modules\Marketing\Content\HqCover;
 use Modules\Marketing\LegalDefaults;
 use Modules\Marketing\PlanIncludes;
@@ -18,6 +19,7 @@ use Modules\Marketing\Showcase;
 use Modules\Marketing\SiteChrome;
 use Modules\Marketing\Website;
 use Modules\Sites\Content\Posts;
+use Modules\Sites\Content\ShareCard;
 use stdClass;
 
 /**
@@ -247,6 +249,10 @@ final class SiteController
         $jsonld = json_encode(['@context' => 'https://schema.org', '@graph' => array_merge([$org, ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs]], $graph)],
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 
+        // OG1: titles in Title Case, and a share picture for every page (its own, or its title on a card).
+        $title = TitleCase::apply($title);
+        $data['ogImage'] ??= ShareCard::url($this->base(), 0, $title);
+
         return response()->view($view, $data + ['L' => $locale, 'title' => $title, 'description' => $description, 'canonical' => $canonical, 'alternates' => $alternates,
             'jsonld' => $jsonld, 'preview' => $preview, 'home' => $this->url($locale, ''), 'start' => 'https://'.config('core.hq_host').'/start',
             'healthCheck' => 'https://'.config('core.hq_host').($locale === 'es' ? '/health-check/es' : '/health-check'), 'other' => $alternates[$twin] ?? $this->url($twin, ''),
@@ -293,6 +299,18 @@ final class SiteController
         $main = (string) ($hosts[0] ?? '');
 
         return $main !== '' && $request->getHost() !== $main ? redirect()->away('https://'.$main.$request->getRequestUri(), 301) : null;
+    }
+
+    /** OG1: a page's share picture: its title on a card in RightAlly's colours. */
+    public function shareCard(Request $request): Response
+    {
+        $title = (string) $request->query('t', '');
+        abort_unless(ShareCard::valid(0, $title, (string) $request->query('s', '')), 404);
+        $jpeg = ShareCard::jpeg(['name' => 'RightAlly', 'title' => TitleCase::apply(ShareCard::clean($title)), 'topic' => 'For brokerages and agents',
+            'area' => (string) (((array) config('marketing.hosts'))[0] ?? 'rightally.io'), 'primary' => '#155DFC', 'accent' => '#04163F'], 0);
+        abort_if($jpeg === null, 404);
+
+        return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=86400, s-maxage=604800']);
     }
 
     private function base(): string

@@ -21,6 +21,7 @@ use Modules\Sites\Http\Controllers\FunnelController;
 use Modules\Sites\Http\Controllers\IdxController;
 use Modules\Sites\Http\Controllers\PrivacyController;
 use Modules\Sites\Http\Controllers\ReferralController;
+use Modules\Sites\Http\Controllers\ShareCardController;
 use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Http\Controllers\ValuationController;
 use Modules\Sites\Http\Controllers\VisitorController;
@@ -72,6 +73,7 @@ final class SiteRouter
         $r->post('_ailly/slots', [AillyController::class, 'slots']);
         $r->post('_ailly/poll', [AillyController::class, 'poll']);
         $r->get('homes/{listing}/{slug?}', [IdxController::class, 'listing'])->where(['listing' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}', 'slug' => '[a-z0-9-]{0,140}']);
+        $r->get('og.jpg', ShareCardController::class); // OG1: the share picture of pages without their own
         $r->get('blog', [BlogController::class, 'index']);
         $r->get('blog/feed.xml', [BlogController::class, 'feed']);
         $r->get('blog/category/{category}', [BlogController::class, 'category'])->where('category', '[a-z0-9-]{1,60}');
