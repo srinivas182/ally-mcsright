@@ -13,6 +13,7 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Services\OutsideServices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Support\SafeUrl;
+use Modules\Marketing\Jobs\SharePost;
 use Modules\Marketing\Website;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Jobs\AddPostCover;
@@ -83,10 +84,28 @@ final class Publisher
             'reviewed_by' => $by->id, 'reviewed_at' => now(), 'published_url' => $url, 'updated_at' => now()]);
         $this->audit->record('marketing.content.published', metadata: ['draft' => $ulid, 'url' => $url, 'live' => $live], severity: 'info');
         if ($live) {
-            $this->announce($url, $title, $description);
+            // CT4: pages connected directly come first; the older webhook / Buffer sharing only when none are chosen.
+            $desk = DB::connection(Connections::control())->table('content_desks')->where('id', $d->desk_id)->first();
+            $places = self::sharePlaces($desk);
+            $this->announce($url, $title, $description, share: $places === []);
+            if ($places !== []) {
+                SharePost::dispatch($url, (int) $by->id, $places, null, ['title' => $title, 'summary' => $description, 'state' => strtoupper((string) $d->state), 'city' => (string) $d->city]);
+            }
         }
 
         return $url;
+    }
+
+    /**
+     * CT4: the places (Facebook Page, Instagram, LinkedIn) chosen for a writer's new posts.
+     *
+     * @return list<string>
+     */
+    public static function sharePlaces(?object $desk): array
+    {
+        $inputs = $desk !== null ? json_decode((string) ($desk->inputs ?? ''), true) : null;
+
+        return is_array($inputs) ? array_values(array_filter(array_map('strval', (array) ($inputs['share'] ?? [])), fn (string $k): bool => $k !== '')) : [];
     }
 
     /**
@@ -139,8 +158,12 @@ final class Publisher
             'reviewed_by' => $by->id, 'reviewed_at' => now(), 'published_url' => $url, 'ref' => $post->ulid, 'updated_at' => now()]);
         $this->audit->record('marketing.blog_writer.published', $post, metadata: ['draft' => $ulid, 'live' => $live], severity: 'info');
         if ($live && $host !== null) {
-            // Search engines are told at once; sharing to social media stays with the brokerage's own tools.
+            // Search engines are told at once; sharing goes to the brokerage's own connected pages (CT4), never HQ's.
             $this->announce($url, $title, $description, share: false, perHost: true);
+            $places = self::sharePlaces($desk);
+            if ($places !== []) {
+                SharePost::dispatch($url, (int) $by->id, $places, (int) $post->id);
+            }
         }
 
         return $url;

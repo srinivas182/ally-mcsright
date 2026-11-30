@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { AutoPublishCard } from '@/components/auto-publish-card';
+import { SharePlaces, type Place } from '@/components/share-places';
 
 type Desk = {
     id: number;
@@ -16,6 +17,7 @@ type Desk = {
     today: number;
     paused: string | null;
     auto: { on: boolean; blocked: string | null; since: string | null };
+    share: string[];
     cities: string;
     indexed: {
         submitted: number;
@@ -58,8 +60,10 @@ export default function Content({
     states,
     published,
     autoTerms,
+    places,
 }: {
     autoTerms: string;
+    places: Place[];
     desks: Desk[];
     drafts: Draft[];
     states: Record<string, string>;
@@ -127,6 +131,7 @@ export default function Content({
                                     terms={autoTerms}
                                     who="HQ"
                                 />
+                                <HqShare desk={d} places={places} />
                             </div>
                         ))}
                     <form
@@ -364,5 +369,37 @@ export default function Content({
                 </section>
             </div>
         </>
+    );
+}
+
+/** CT4: where this state's new pages and posts are shared (RightAlly's own pages, connected under Apps). */
+function HqShare({ desk, places }: { desk: Desk; places: Place[] }) {
+    const [share, setShare] = useState<string[]>(desk.share);
+
+    return (
+        <div className="grid gap-3 rounded-lg border p-4">
+            <SharePlaces places={places} value={share} onChange={setShare} />
+            {places.length > 0 && (
+                <div>
+                    <Button
+                        variant="outline"
+                        onClick={() =>
+                            router.post(
+                                '/hq/content/desks',
+                                {
+                                    state: desk.state,
+                                    mode: desk.mode,
+                                    cities: desk.cities,
+                                    share,
+                                },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        Save sharing
+                    </Button>
+                </div>
+            )}
+        </div>
     );
 }
