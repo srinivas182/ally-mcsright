@@ -11,7 +11,9 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\IndexStats;
+use Modules\Marketing\Content\Publisher;
 use Modules\Marketing\Content\TenantDesk;
 use Modules\Marketing\Content\Writer;
 use Modules\Sites\Ai\ContentStudio;
@@ -51,6 +53,7 @@ final class TenantDesks extends Command
                             report($e);
                         }
                         $n += app(TenantDesk::class)->writeFor($desk, app(Writer::class), app(ContentStudio::class));
+                        app(AutoPublish::class)->run($desk, app(Publisher::class)); // CT2: only when the owner switched it on and it is trusted
                     }
 
                     return $n;
