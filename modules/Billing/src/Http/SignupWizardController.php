@@ -95,12 +95,14 @@ final class SignupWizardController
     {
         abort_if(filled($request->input('fax')), 422);
         $solo = $type === 'solo';
-        $data = $request->validate($solo ? [
+        // FX10: the shared fields (phone, address, state, boards) apply to both forms: the brackets matter, as "+" binds
+        // tighter than "?:" and agents' sign-up lost them (HTTP 500 on "Continue").
+        $data = $request->validate(($solo ? [
             'name' => ['required', 'string', 'max:120'], 'business' => ['nullable', 'string', 'max:150'], 'email' => ['required', 'email:rfc', 'max:190'],
         ] : [
             'brokerage' => ['required', 'string', 'max:150'], 'owner_name' => ['required', 'string', 'max:120'], 'owner_email' => ['required', 'email:rfc', 'max:190'],
             'agents' => ['nullable', 'integer', 'min:1', 'max:20000'], 'check' => ['nullable', 'string', 'size:40'],
-        ] + ['phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 ()+.\-]{7,30}$/'], 'slug' => ['required', 'string', 'max:40'], 'state' => ['nullable', 'string', 'size:2', 'alpha'], 'boards' => ['nullable', 'array', 'max:20'], 'boards.*' => ['string', 'size:26']]);
+        ]) + ['phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 ()+.\-]{7,30}$/'], 'slug' => ['required', 'string', 'max:40'], 'state' => ['nullable', 'string', 'size:2', 'alpha'], 'boards' => ['nullable', 'array', 'max:20'], 'boards.*' => ['string', 'size:26']]);
         // LV1/LV2: at least one state where they hold a licence, with its number, checked in the state's records
         // (LicenceCheck says what each result means). LP1: boards are optional, and only in states with a good licence;
         // without one the website is a landing page until a board is added.
