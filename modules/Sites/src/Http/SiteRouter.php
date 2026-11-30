@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Marketing\Content\Publisher;
+use Modules\Sites\Content\LicenceView;
 use Modules\Sites\Content\Redirects;
 use Modules\Sites\Http\Controllers\AccessibilityController;
 use Modules\Sites\Http\Controllers\AgentSiteController;
@@ -94,6 +95,11 @@ final class SiteRouter
         // so the website is found at one address. Until then, and if the domain stops working, the free address serves it.
         if ($request->isMethod('GET') && ! str_starts_with(ltrim($request->path(), '/'), '_') && ($own = self::ownDomain($request)) !== null) {
             return redirect()->away('https://'.$own.$request->getRequestUri(), 301)->header('Cache-Control', 'public, max-age=300');
+        }
+        // LV3: no active licence and none being checked: "coming soon" on every page (a brokerage may not advertise).
+        if ($request->isMethod('GET') && app(LicenceView::class)->closed() && preg_match('#^(_|robots\.txt$|indexnow-key\.txt$|favicon)#', ltrim($request->path(), '/')) !== 1
+            && ($closed = Site::query()->where('kind', 'brokerage')->first()) !== null) {
+            return response()->view('sites::coming-soon', ['site' => $closed], 200)->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
         }
         // LP1: a landing page website has no home search, property pages or market reports: those addresses go home.
         if ($request->isMethod('GET') && preg_match('#^(homes|market)(/|$)#', ltrim($request->path(), '/')) === 1

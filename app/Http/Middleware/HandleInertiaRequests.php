@@ -19,6 +19,7 @@ use Modules\Core\Notices\Notices;
 use Modules\Core\Simple\EasierReading;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Roster\Brokerage\BrokerageLicences;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -138,6 +139,19 @@ class HandleInertiaRequests extends Middleware
                     : $meter;
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // LV3: the brokerage owner is asked to renew a licence that is expired, inactive, suspended or not found.
+            'licenceAlert' => function () use ($request): ?array {
+                $user = $request->user();
+                $context = app(TenantContext::class);
+                if (! $user instanceof User || $user->kind !== UserKind::Owner || ! $context->check() || $context->current()->isHq()
+                    || ! class_exists(BrokerageLicences::class) || $request->is('settings/licences*')) {
+                    return null;
+                }
+                $licences = app(BrokerageLicences::class);
+                $problems = $licences->problems();
+
+                return $problems === [] ? null : ['licences' => $problems, 'mode' => $licences->siteMode()];
+            },
         ];
     }
 }

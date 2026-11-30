@@ -10,6 +10,7 @@ use Modules\Listings\Idx\FooterDisclosures;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\DemoView;
+use Modules\Sites\Content\LicenceView;
 use Modules\Sites\Maps;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -45,8 +46,9 @@ final class Chrome
         } elseif (Designs::isLanding($site->template)) {
             // LP1: a landing page website has no home search: its own pages, then the blog when it has posts.
             $demo = app(DemoView::class);
+            $licence = app(LicenceView::class);
             $own = $demo->landing() ? collect($demo->landingPages())->where('in_menu', true)->map(fn (array $p): object => (object) $p)
-                : SitePage::query()->where('site_id', $site->id)->where('status', 'published')->where('in_menu', true)->orderBy('position')->get(['path', 'title']);
+                : ($licence->landing() ? collect($licence->landingPages($site))->where('in_menu', true)->map(fn (array $p): object => (object) $p) : SitePage::query()->where('site_id', $site->id)->where('status', 'published')->where('in_menu', true)->orderBy('position')->get(['path', 'title']));
             foreach ($own as $p) {
                 $menu[] = ['path' => (string) $p->path, 'title' => (string) $p->title];
             }

@@ -331,16 +331,22 @@ it('needs an active licence checked in the state\'s records, and offers boards u
     $base = ['brokerage' => 'Oak Realty', 'slug' => 'oak-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@oak.test', 'state' => 'TX', 'phone' => '(713) 555-0142'];
     $this->post(RA.'/start/step/about', $base)->assertSessionHasErrors('licence_states');
     $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX']])->assertSessionHasErrors(['licence_numbers.TX' => 'Type your Texas licence number.']);
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])->assertSessionHasErrors('licence_numbers.TX');
-    // LV2: suspended is stopped; not found can go ahead as a new licence; expired goes ahead without boards there.
+    // LV3: a licence that is not active asks "Continue without a licence?"; yes means no boards and a landing page.
+    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])
+        ->assertSessionHasErrors(['licence_confirm.TX' => 'We could not find Texas licence 0123999 in the state\'s records.']);
+    $this->from(RA.'/start?step=1')->followingRedirects()->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])
+        ->assertSee('Continue without a licence?</h3>', false)->assertSee('name="licence_continue[TX]" value="1"', false)->assertSee('without listings', false);
     $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '888888']])
-        ->assertSessionHasErrors(['licence_numbers.TX' => 'The state\'s records show Texas licence 888888 as suspended, so we can\'t accept it. If this is wrong, please contact us.']);
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999'], 'licence_new' => ['TX' => '1'], 'boards' => [$har]])
+        ->assertSessionHasErrors(['licence_confirm.TX' => 'The state\'s records show Texas licence 888888 as suspended.']);
+    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999'], 'licence_continue' => ['TX' => '1'], 'boards' => [$har]])
         ->assertSessionHasNoErrors()->assertRedirect('/start?step=2#signup');
-    expect(json_decode((string) control()->table('signups')->value('idx_boards') ?: '[]', true))->toBe([]) // no board until the new licence shows as active
-        ->and(json_decode((string) control()->table('signups')->value('licences'), true)[0]['status'])->toBe('new');
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'boards' => [$har]])->assertSessionHasNoErrors();
-    $this->get(RA.'/start?step=2')->assertSee('Your Texas licence shows as expired')->assertSee('We left out an MLS board')->assertSee('coming soon');
+    expect(json_decode((string) control()->table('signups')->value('idx_boards') ?: '[]', true))->toBe([]) // no board until the licence shows as active
+        ->and(json_decode((string) control()->table('signups')->value('licences'), true)[0]['status'])->toBe('new'); // checked again every day
+    $this->get(RA.'/start?step=2')->assertSee('Until it is confirmed, your website is a landing page');
+    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'boards' => [$har]])
+        ->assertSessionHasErrors(['licence_confirm.TX' => 'The state\'s records show Texas licence 777777 as expired.']);
+    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'licence_continue' => ['TX' => '1'], 'boards' => [$har]])->assertSessionHasNoErrors();
+    $this->get(RA.'/start?step=2')->assertSee('as expired. Your website stays as a')->assertSee('We left out an MLS board')->assertSee('coming soon');
     expect(json_decode((string) control()->table('signups')->value('idx_boards') ?: '[]', true))->toBe([]);
     // Florida's records are not loaded here: let through, marked for HQ to check.
     signupStep1(['licence_states' => ['TX', 'FL'], 'licence_numbers' => ['TX' => '0654321', 'FL' => 'SL3456789'], 'boards' => [$har, $har]]);
@@ -412,7 +418,7 @@ it('lets HQ correct the owner\'s email and sends the sign-in email to the new ad
 
 it('keeps the website "coming soon" after payment when no licence is active, and saves the licences to the brokerage (LV2)', function (): void {
     ServiceVerifier::load('TX', "License Number,Last Name,License Status,Expiration Date\n0777777,Jones,Expired,2025-01-31\n");
-    signupStep1(['licence_numbers' => ['TX' => '0777777']]);
+    signupStep1(['licence_numbers' => ['TX' => '0777777'], 'licence_continue' => ['TX' => '1']]); // LV3: "Continue without a licence"
     $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'month']);
     $this->post(RA.'/start/step/design', ['template' => 'signature']);
     $this->post(RA.'/start', ['terms' => '1']);

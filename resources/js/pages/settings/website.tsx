@@ -45,6 +45,7 @@ type Props = {
     }[];
     live_host: string | null;
     publish_blocked: string | null;
+    licence_landing: boolean;
     starter_missing: string[];
     cname_target: string;
     templates: DesignCard[];
@@ -204,6 +205,7 @@ function Manage({
     hosts,
     live_host,
     publish_blocked,
+    licence_landing,
     starter_missing,
     cname_target,
     templates,
@@ -324,6 +326,22 @@ function Manage({
                         className="w-full rounded-md border border-amber-300 bg-amber-50 p-3 text-base text-amber-950"
                     >
                         {publish_blocked}{' '}
+                        <Link
+                            href="/settings/licences"
+                            className="font-medium underline"
+                        >
+                            See your licences
+                        </Link>
+                    </p>
+                )}
+                {licence_landing && (
+                    <p
+                        role="status"
+                        className="w-full rounded-md border border-sky-300 bg-sky-50 p-3 text-base text-sky-950"
+                    >
+                        While we check your licence with the state, your website
+                        shows as a landing page about your brokerage, without
+                        listings. Listings switch on once it is confirmed.{' '}
                         <Link
                             href="/settings/licences"
                             className="font-medium underline"

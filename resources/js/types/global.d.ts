@@ -24,6 +24,11 @@ declare module '@inertiajs/core' {
             } | null;
             reading: Reading;
             paymentsTestMode: boolean;
+            /** LV3: licences the owner should renew, and what the website shows meanwhile. */
+            licenceAlert: {
+                licences: { state: string; number: string; status: string }[];
+                mode: 'full' | 'landing' | 'closed';
+            } | null;
             platformUrl: string;
             impersonation: {
                 by: string;

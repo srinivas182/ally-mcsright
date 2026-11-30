@@ -106,7 +106,7 @@ final class SignupWizardController
         // without one the website is a landing page until a board is added.
         $states = SignupController::boardsAndStates()['signupStates'];
         $request->validate(['licence_states' => ['required', 'array', 'min:1', 'max:60'], 'licence_states.*' => ['string', 'size:2', Rule::in(array_keys($states))],
-            'licence_numbers' => ['nullable', 'array'], 'licence_numbers.*' => ['nullable', 'string', 'max:40'], 'licence_new' => ['nullable', 'array']],
+            'licence_numbers' => ['nullable', 'array'], 'licence_numbers.*' => ['nullable', 'string', 'max:40'], 'licence_new' => ['nullable', 'array'], 'licence_continue' => ['nullable', 'array']],
             ['licence_states.required' => 'Tick at least one state where you hold a real estate licence.', 'licence_states.min' => 'Tick at least one state where you hold a real estate licence.']);
         $owner = $solo ? (string) $data['name'] : (string) $data['owner_name'];
         $licences = [];
@@ -119,16 +119,22 @@ final class SignupWizardController
 
                 continue;
             }
-            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner, (bool) $request->boolean('licence_new.'.$st));
+            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner, (bool) $request->boolean('licence_new.'.$st), (bool) $request->boolean('licence_continue.'.$st));
             if ($result['error'] !== null) {
                 $errors['licence_numbers.'.$st] = $result['error'];
+
+                continue;
+            }
+            // LV3: not found or suspended: "Continue without a licence?" (answered with the same form).
+            if ($result['confirm'] !== null) {
+                $errors['licence_confirm.'.$st] = $result['confirm'];
 
                 continue;
             }
             if ($result['notice'] !== null) {
                 $notes[] = $result['notice'];
             }
-            unset($result['error'], $result['notice']);
+            unset($result['error'], $result['notice'], $result['confirm']);
             $licences[] = $result;
         }
         if ($errors !== []) {
@@ -146,8 +152,8 @@ final class SignupWizardController
             }
         }
         $data['boards'] = $chosen;
-        if ($goodStates === []) {
-            $notes[] = 'None of your licences is active yet, so your website stays as a "coming soon" page until one is (or until we have checked it with the state). You can set everything else up in the meantime.';
+        if ($goodStates === [] && ! in_array('new', array_column($licences, 'status'), true)) {
+            $notes[] = 'None of your licences is active, so your website stays as a "coming soon" page until one is. You can set everything else up in the meantime.';
         }
         $request->session()->flash('licence_notes', array_values(array_unique($notes)));
         $name = $solo ? trim((string) $data['name']) : trim((string) $data['owner_name']);

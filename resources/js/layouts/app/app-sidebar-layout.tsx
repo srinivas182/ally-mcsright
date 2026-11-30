@@ -10,6 +10,7 @@ import { SecondFactorReminder } from '@/components/second-factor-reminder';
 import { MenuTabs } from '@/components/menu/menu-tabs';
 import { SectionLayout } from '@/components/menu/section-nav';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
+import { LicenceAlert } from '@/components/licence-alert';
 import { MobileNav } from '@/components/mobile-nav';
 import { PaymentsTestBanner } from '@/components/payments-test-banner';
 import { PasskeyPrompt } from '@/components/passkey-prompt';
@@ -59,6 +60,7 @@ export default function AppSidebarLayout({
             </AppContent>
             <MobileNav />
             <PasskeyPrompt />
+            <LicenceAlert />
             <PasswordCheckHost />
             <CreditConsentHost />
             <TalkButton />

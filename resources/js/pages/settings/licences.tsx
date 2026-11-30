@@ -58,10 +58,12 @@ export default function Licences({
     licences,
     states,
     mayPublish,
+    siteMode,
 }: {
     licences: Licence[];
     states: Record<string, string>;
     mayPublish: boolean;
+    siteMode: 'full' | 'landing' | 'closed';
 }) {
     const form = useForm({
         state: Object.keys(states)[0] ?? '',
@@ -79,9 +81,16 @@ export default function Licences({
                 />
                 {!mayPublish && (
                     <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                        None of your licences is active yet, so your website
-                        shows a &quot;coming soon&quot; page. It can go live as
-                        soon as one is.
+                        None of your licences is active, so your website shows a
+                        &quot;coming soon&quot; page. It can go live as soon as
+                        one is.
+                    </p>
+                )}
+                {siteMode === 'landing' && (
+                    <p className="rounded-md border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
+                        We are checking your licence with the state. Meanwhile
+                        your website shows as a landing page about your
+                        brokerage, without listings.
                     </p>
                 )}
                 <section className="grid gap-3">
