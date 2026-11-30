@@ -26,7 +26,7 @@ beforeEach(function (): void {
 
 it('shows a plain standard privacy policy, linked from every page and listed in the sitemap', function (): void {
     $this->get($this->web.'/privacy')->assertOk()
-        ->assertSee('<title>Privacy policy', false)->assertSee('<link rel="canonical" href="'.$this->web.'/privacy"', false)
+        ->assertSee('<title>Privacy Policy', false)->assertSee('<link rel="canonical" href="'.$this->web.'/privacy"', false)
         ->assertDontSee('noindex', false)->assertSee('Acme Realty')->assertSee('never sell')->assertSee('Global Privacy Control')->assertSee('STOP');
     $this->get($this->web.'/')->assertOk()->assertSee('<a href="/privacy">Privacy policy</a>', false);
     $this->get($this->web.'/sitemap.xml')->assertOk()->assertSee($this->web.'/privacy', false);

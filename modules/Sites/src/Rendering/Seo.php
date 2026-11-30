@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Sites\Rendering;
 
+use Modules\Core\Support\TitleCase;
+use Modules\Sites\Content\ShareCard;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 
@@ -49,7 +51,12 @@ final class Seo
         $root = rtrim($base, '/');
         $name = $site->displayName();
         $canonical = $root.($path === '/' ? '/' : $path);
-        $image ??= $site->brand['hero_image'] ?? $site->brand['logo_url'] ?? null;
+        // OG1: a page's own picture when it has one (a listing photo, a post's cover); otherwise its title on a card in
+        // the website's colours, never the logo alone or nothing.
+        if (! is_string($image) || preg_match('#^https?://#', $image) !== 1) {
+            $image = ShareCard::url($root, (int) $site->tenant_id, $title);
+        }
+        $title = TitleCase::apply($title); // OG1: "Buying Your First Home in Round Rock | Acme Realty"
 
         $org = array_filter([
             '@type' => 'RealEstateAgent', '@id' => $root.'/#organization', 'name' => $name, 'url' => $root.'/',
