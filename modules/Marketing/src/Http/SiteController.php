@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
+use Modules\Marketing\Content\HqCover;
 use Modules\Marketing\LegalDefaults;
 use Modules\Marketing\PlanIncludes;
 use Modules\Marketing\Showcase;
@@ -86,7 +87,9 @@ final class SiteController
         $rendered = Posts::render((string) $post->body);
         $url = $this->url($locale, 'blog/'.$post->slug);
 
+        $cover = HqCover::for($post); // CT5: a stock photo on top, also the picture search engines and social networks show
         $graph = [['@type' => 'BlogPosting', 'headline' => $post->title, 'description' => $post->description, 'author' => ['@type' => 'Person', 'name' => $post->author],
+            ...($cover !== null ? ['image' => $cover['hero']] : []),
             'datePublished' => (string) $post->published_at, 'dateModified' => (string) $post->updated_at, 'inLanguage' => $locale, 'mainEntityOfPage' => $url,
             'publisher' => ['@type' => 'Organization', 'name' => 'RightAlly']]];
         // CT1: the post's questions as FAQPage structured data, for AI answer engines.
@@ -95,7 +98,7 @@ final class SiteController
                 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['a']]], $rendered['faq'])];
         }
 
-        return $this->view('marketing::post', $locale, 'blog/'.$post->slug, (string) $post->title, (string) $post->description, false, ['post' => $post, 'rendered' => $rendered], $graph);
+        return $this->view('marketing::post', $locale, 'blog/'.$post->slug, (string) $post->title, (string) $post->description, false, ['post' => $post, 'rendered' => $rendered, 'cover' => $cover, 'ogImage' => $cover['hero'] ?? null], $graph);
     }
 
     public function sitemap(): Response

@@ -10,7 +10,7 @@
             <h1>{{ $post->title }}</h1>
             <p class="post-meta">@if ($author)By {{ $author }} · @endif<time datetime="{{ $post->published_at?->toIso8601String() }}">{{ $post->published_at?->format('F j, Y') }}</time> · {{ $minutes }} min read</p>
         </header>
-        @if ($cover)<figure class="wrap post-cover"><img src="{{ $cover }}" alt="{{ $coverAlt }}" width="1600" height="900" fetchpriority="high" decoding="async"></figure>@endif
+        @if ($cover)<figure class="wrap post-cover"><img src="{{ $cover }}" alt="{{ $coverAlt }}" width="1600" height="900" fetchpriority="high" decoding="async">@if (! empty($coverCredit))<figcaption>@include('sites::partials.photo-credit', ['credit' => $coverCredit])</figcaption>@endif</figure>@endif
         <div class="wrap post-grid">
             @if (count($toc) >= 2)
                 <nav class="toc" aria-label="On this page">

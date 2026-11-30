@@ -79,6 +79,52 @@ final class MediaLibrary
         return $media;
     }
 
+    /**
+     * CT5: saves a downloaded stock photo like an upload (re-encoded, no location data) with its photographer and source.
+     *
+     * @param  array<string, string>  $credit
+     */
+    public function storeStock(Site $site, string $bytes, string $alt, array $credit, User $by): ?SiteMedia
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'stock');
+        try {
+            if ($tmp === false || file_put_contents($tmp, $bytes) === false) {
+                return null;
+            }
+            $media = $this->store($site, new UploadedFile($tmp, 'stock-photo.jpg', null, null, true), $alt, $by);
+            $media->forceFill(['original_name' => mb_substr(($credit['source'] ?? 'Stock').' '.($credit['id'] ?? ''), 0, 200), 'credit' => $credit])->save();
+
+            return $media;
+        } finally {
+            if (is_string($tmp) && is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+    }
+
+    /**
+     * CT5: a stock photo's credit, for the line under it; null for the brokerage's own images.
+     *
+     * @return array<string, string>|null
+     */
+    public function credit(?string $value): ?array
+    {
+        if ($value === null || $value === '' || str_starts_with($value, 'https://') || str_starts_with($value, DemoPhotos::PREFIX)) {
+            return null;
+        }
+        $credit = $this->find($value)?->credit;
+
+        return is_array($credit) && $credit !== [] ? array_map('strval', $credit) : null;
+    }
+
+    /** CT5: the public address of a file on the media disk (the CDN when set). */
+    public static function publicUrl(string $path): string
+    {
+        $cdn = config('sites.media_cdn_url');
+
+        return is_string($cdn) && $cdn !== '' ? rtrim($cdn, '/').'/'.$path : Storage::disk(self::disk())->url($path);
+    }
+
     public function find(string $ulid): ?SiteMedia
     {
         if (! array_key_exists($ulid, $this->cache)) {
@@ -90,10 +136,7 @@ final class MediaLibrary
 
     public static function urlFor(SiteMedia $media, string $size = 'card'): string
     {
-        $file = $media->path.'-'.(self::SIZES[$size] ?? 800).'.webp';
-        $cdn = config('sites.media_cdn_url');
-
-        return is_string($cdn) && $cdn !== '' ? rtrim($cdn, '/').'/'.$file : Storage::disk(self::disk())->url($file);
+        return self::publicUrl($media->path.'-'.(self::SIZES[$size] ?? 800).'.webp');
     }
 
     /** An image value from a section or post: a media id (looked up) or an https link (as is). */

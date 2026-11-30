@@ -109,6 +109,15 @@ final class Catalog
                     'make' => ['label' => 'Make webhook', 'fields' => ['webhook_url' => ['label' => 'Make webhook address', 'kind' => 'secret']]],
                     'buffer' => ['label' => 'Buffer', 'fields' => ['access_token' => ['label' => 'Access token', 'kind' => 'secret'], 'profile_ids' => ['label' => 'Profile IDs (comma-separated)', 'kind' => 'text']]],
                 ]],
+            // CT5: free photos for blog posts' heroes and share pictures; places and homes only, never people.
+            'stock_photos' => ['label' => 'Stock photos for blog posts', 'about' => 'Gives each new blog post a free photo of a home, room or street (never people) as its top picture and share picture, with the photographer named under it. Without it, posts get a cover in the website\'s own colours.',
+                'level' => 'hq', 'sprint' => 'CT5', 'contacts' => false, 'providers' => [
+                    'pexels' => ['label' => 'Pexels (recommended, free)', 'fields' => $key,
+                        'note' => 'Free for websites and social media, no fee. Test: only RightAlly\'s own posts get photos, so you can check them; brokerages keep their own-colour covers until Live.'],
+                    'pixabay' => ['label' => 'Pixabay (free)', 'fields' => $key, 'note' => 'Free. Photos are saved on our servers, as Pixabay asks.'],
+                    'openverse' => ['label' => 'Openverse (free, openly licensed)', 'fields' => ['client_id' => ['label' => 'Client ID', 'kind' => 'text'], 'client_secret' => ['label' => 'Client secret', 'kind' => 'secret']],
+                        'note' => 'Only photos licensed for business use and changes are chosen; the photographer and licence are named under each one.'],
+                ]],
             'search_console' => ['label' => 'Search Console numbers', 'about' => 'How many content desk pages search engines have indexed, and any warnings; this decides how much the desk may write.',
                 'level' => 'both', 'sprint' => 'MK3', 'contacts' => false, 'providers' => [
                     'google' => ['label' => 'Google Search Console (recommended)', 'fields' => ['site_url' => ['label' => 'Property (for example sc-domain:rightally.io)', 'kind' => 'text'],
@@ -206,7 +215,7 @@ final class Catalog
         'MLS and listings' => ['idx_repliers', 'idx_spark', 'search', 'nearby_places', 'photo_tags', 'staging', 'floor_plans'],
         'Calls, texts and email' => ['platform_email', 'inbound_email', 'voice_calls', 'transcripts', 'phone_check', 'email_check'],
         'Payments and banking' => ['payments', 'bank_feed'],
-        'Website and marketing' => ['custom_domains', 'bot_protection', 'search_console', 'social_share', 'video'],
+        'Website and marketing' => ['custom_domains', 'bot_protection', 'search_console', 'social_share', 'stock_photos', 'video'],
         'Agents' => ['licence_lookup'],
         'System' => ['error_tracking'],
     ];

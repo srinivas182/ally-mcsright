@@ -14,6 +14,7 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Services\OutsideServices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Support\SafeUrl;
+use Modules\Marketing\Jobs\AddHqCover;
 use Modules\Marketing\Jobs\Announce;
 use Modules\Marketing\Jobs\SharePost;
 use Modules\Marketing\Website;
@@ -86,6 +87,7 @@ final class Publisher
             $slug = mb_substr((string) $d->slug, 0, 100);
             $this->site->savePost(null, 'en', $slug, mb_substr($title, 0, 70), $description, $body.$faqText, (string) $by->name,
                 $when->isFuture() ? $when->toIso8601String() : null, $live, $by);
+            AddHqCover::dispatch('en', $slug, (string) $d->city); // CT5: a stock photo on top, when HQ has switched them on
             $path = '/blog/'.$slug;
         }
         $url = 'https://'.((array) config('marketing.hosts'))[0].$path;
@@ -101,7 +103,8 @@ final class Publisher
                 $this->announce($url, $title, $description, share: $places === []);
             }
             if ($places !== []) {
-                SharePost::dispatch($url, (int) $by->id, $places, null, ['title' => $title, 'summary' => $description, 'state' => strtoupper((string) $d->state), 'city' => (string) $d->city])
+                SharePost::dispatch($url, (int) $by->id, $places, null, ['title' => $title, 'summary' => $description, 'state' => strtoupper((string) $d->state), 'city' => (string) $d->city,
+                    'slug' => $d->kind === 'landing' ? '' : $slug])
                     ->delay($when->isFuture() ? $when : null);
             }
         }

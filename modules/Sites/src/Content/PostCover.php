@@ -6,9 +6,11 @@ namespace Modules\Sites\Content;
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Modules\Ads\Studio\Designer;
 use Modules\Ads\Studio\Render\StudioRenderer;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SiteMedia;
 use Modules\Sites\Models\SitePost;
 use Throwable;
 
@@ -24,13 +26,19 @@ final class PostCover
 
     public const HEIGHT = 900;
 
-    public function __construct(private readonly StudioRenderer $renderer, private readonly MediaLibrary $media) {}
+    public function __construct(private readonly StudioRenderer $renderer, private readonly MediaLibrary $media, private readonly StockPhotos $stock) {}
 
-    /** Draws and saves a cover for the post; returns false when it could not (the post simply has no cover). */
+    /**
+     * Gives the post a cover: a stock photo of a home, room or street when HQ has switched stock photos on (CT5), else
+     * one drawn in the website's colours. Returns false when it could not (the post simply has no cover).
+     */
     public function add(Site $site, SitePost $post, User $by): bool
     {
         if ($post->cover_media !== null && $post->cover_media !== '') {
             return false;
+        }
+        if ($this->addPhoto($site, $post, $by)) {
+            return true;
         }
         $tmp = tempnam(sys_get_temp_dir(), 'cover');
         try {
@@ -54,6 +62,38 @@ final class PostCover
         }
     }
 
+    /** CT5: a stock photo as the cover, not one the website already used. */
+    private function addPhoto(Site $site, SitePost $post, User $by): bool
+    {
+        $service = $this->stock->service(false);
+        if ($service === null) {
+            return false;
+        }
+        try {
+            $info = (array) $site->info;
+            $used = SiteMedia::query()->where('site_id', $site->id)->whereNotNull('credit')->latest('id')->limit(500)->pluck('credit')
+                ->map(fn ($c): string => is_array($c) ? (string) ($c['id'] ?? '') : '')->filter()->values()->all();
+            $photo = $this->stock->find($service, StockPhotos::query((string) $post->title, (string) $post->category, (string) ($info['city'] ?? '')), $used);
+            $bytes = $photo !== null ? $this->stock->download($photo['url']) : null;
+            if ($photo === null || $bytes === null) {
+                return false;
+            }
+            $alt = trim($photo['alt']) !== '' && ! StockPhotos::showsPeople($photo['alt']) ? $photo['alt'] : 'Photo for '.$post->title;
+            $credit = array_intersect_key($photo, array_flip(['id', 'by', 'by_url', 'page', 'source', 'licence', 'licence_url']));
+            $media = $this->media->storeStock($site, $bytes, $alt, $credit, $by);
+            if ($media === null) {
+                return false;
+            }
+            $post->forceFill(['cover_media' => $media->ulid])->save();
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
     /** The cover as a self-contained page (no scripts, bundled fonts). */
     public static function html(Site $site, SitePost $post, int $width = self::WIDTH, int $height = self::HEIGHT): string
     {
@@ -70,10 +110,16 @@ final class PostCover
      * CT4: the same design for any page (also RightAlly's own posts) and any size: a wide cover, or the square picture
      * social networks show.
      *
-     * @param  array{name: string, title: string, topic: string, area: string, primary: string, accent: string}  $o
+     * CT5: with a photo (a data: address, so the renderer needs no network), the photo fills the picture and the title
+     * sits on a dark band in the website's colour, so it stays readable on any photo.
+     *
+     * @param  array{name: string, title: string, topic: string, area: string, primary: string, accent: string, photo?: string}  $o
      */
     public static function card(array $o, int $width = self::WIDTH, int $height = self::HEIGHT): string
     {
+        if (str_starts_with((string) ($o['photo'] ?? ''), 'data:image/')) {
+            return self::photoCard($o, $width, $height);
+        }
         $primary = self::colour($o['primary'], '#1d4ed8');
         $accent = self::colour($o['accent'], '#0f172a');
         $len = mb_strlen($o['title']);
@@ -101,6 +147,42 @@ final class PostCover
             .'<div class="in"><div class="who">'.e($o['name']).'</div>'
             .'<div><div class="topic">'.e($o['topic']).'</div><h1>'.e($o['title']).'</h1></div>'
             .'<div class="area">'.e($o['area']).'</div></div></body></html>';
+    }
+
+    /** @param  array{name: string, title: string, topic: string, area: string, primary: string, accent: string, photo?: string}  $o */
+    private static function photoCard(array $o, int $width, int $height): string
+    {
+        $primary = self::colour($o['primary'], '#1d4ed8');
+        $accent = self::colour($o['accent'], '#0f172a');
+        $len = mb_strlen($o['title']);
+        $scale = $width / self::WIDTH;
+        $square = $height > $width * 0.8;
+        $size = (int) round(($len > 70 ? 58 : ($len > 45 ? 68 : 80)) * ($square ? 1.25 : 1) * $scale);
+        $pad = (int) round(($square ? 70 : 80) * $scale);
+
+        return '<!doctype html><html><head><meta charset="utf-8"><style>'.Designer::fontFaces()
+            .'*{margin:0;box-sizing:border-box}html,body{width:'.$width.'px;height:'.$height.'px;overflow:hidden}'
+            .'body{font-family:"Inter Tight",sans-serif;color:#fff;position:relative;background:'.$accent.' url("'.($o['photo'] ?? '').'") center/cover no-repeat}'
+            .'.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.15) 40%,'.$accent.'EE 78%,'.$accent.' 100%)}'
+            .'.who{position:absolute;top:'.$pad.'px;left:'.$pad.'px;padding:'.(int) round(12 * $scale).'px '.(int) round(22 * $scale).'px;border-radius:999px;background:'.$primary.';font:600 '.(int) round(26 * $scale).'px/1.1 "Inter Tight"}'
+            .'.in{position:absolute;left:'.$pad.'px;right:'.$pad.'px;bottom:'.$pad.'px}'
+            .'.topic{margin-bottom:'.(int) round(18 * $scale).'px;font:600 '.(int) round(24 * $scale).'px/1 "Inter Tight";opacity:.9}'
+            .'h1{font:800 '.$size.'px/1.06 "Bricolage Grotesque";letter-spacing:-.02em;text-shadow:0 2px 18px rgba(0,0,0,.35)}'
+            .'.area{margin-top:'.(int) round(20 * $scale).'px;font:500 '.(int) round(24 * $scale).'px/1 "Inter Tight";opacity:.85}</style></head><body>'
+            .'<div class="shade"></div><div class="who">'.e($o['name']).'</div>'
+            .'<div class="in"><div class="topic">'.e($o['topic']).'</div><h1>'.e($o['title']).'</h1><div class="area">'.e($o['area']).'</div></div></body></html>';
+    }
+
+    /** CT5: a stored image as a data: address for card(), or null when it cannot be read. */
+    public static function dataUri(string $path): ?string
+    {
+        try {
+            $bytes = Storage::disk(MediaLibrary::disk())->get($path);
+
+            return is_string($bytes) && $bytes !== '' ? 'data:image/webp;base64,'.base64_encode($bytes) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** CT4: draws the card as a JPEG (Instagram takes only JPEG), or returns null when it cannot. */

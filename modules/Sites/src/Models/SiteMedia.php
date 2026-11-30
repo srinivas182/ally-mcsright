@@ -23,6 +23,7 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property int $height
  * @property int $bytes
  * @property string $alt
+ * @property array{id?: string, by?: string, by_url?: string, page?: string, source?: string, licence?: string, licence_url?: string}|null $credit CT5: a stock photo's photographer and source
  * @property int|null $uploaded_by
  * @property CarbonImmutable|null $created_at
  */
@@ -34,6 +35,8 @@ final class SiteMedia extends Model
     protected $table = 'site_media';
 
     protected $fillable = ['site_id', 'path', 'original_name', 'width', 'height', 'bytes', 'alt', 'uploaded_by'];
+
+    protected $casts = ['credit' => 'array'];
 
     public function getConnectionName(): ?string
     {
