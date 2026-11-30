@@ -7,6 +7,7 @@ use Modules\Billing\Http\TryController;
 use Modules\Marketing\Content\Publisher;
 use Modules\Marketing\Http\SignInController;
 use Modules\Marketing\Http\SiteController;
+use Modules\Marketing\Http\TalkController;
 
 /*
 | SG1 (specs/marketing/01): RightAlly's public website. No session or cookies, so pages are cacheable at the edge.
@@ -31,6 +32,8 @@ foreach ((array) config('marketing.hosts') as $i => $host) {
         Route::get('sign-in', fn () => redirect('/login', 301))->name('marketing.sign-in'.$n);
         Route::get('login/go', [SignInController::class, 'go'])->middleware('throttle:10,1')->name('marketing.login.go'.$n);
         // MK2: "Try it now" with made-up clients (off unless DEMO_ENABLED).
+        // CT1: "Talk to us" on blog posts and landing pages; each answer is a lead in HQ's own CRM.
+        Route::post('talk', TalkController::class)->middleware('throttle:20,1')->name('marketing.talk'.$n);
         Route::get('try', [TryController::class, 'start'])->middleware('throttle:5,60')->name('marketing.try'.$n);
         Route::get('/', [SiteController::class, 'page'])->defaults('locale', 'en')->defaults('slug', '')->name('marketing.home'.$n);
         Route::get('es', [SiteController::class, 'page'])->defaults('locale', 'es')->defaults('slug', '')->name('marketing.home.es'.$n);

@@ -10,7 +10,8 @@
             <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>
             @if (empty($listing))
                 <label>I'm looking to
-                    <select name="intent"><option value="">Choose…</option><option value="buy">Buy</option><option value="sell">Sell</option><option value="rent">Rent</option></select>
+                    @php($chosen = $intent ?? '')
+                    <select name="intent"><option value="">Choose…</option>@foreach (['buy' => 'Buy', 'sell' => 'Sell', 'rent' => 'Rent'] as $v => $label)<option value="{{ $v }}" @selected($chosen === $v)>{{ $label }}</option>@endforeach</select>
                 </label>
             @else
                 <input type="hidden" name="intent" value="buy"><input type="hidden" name="listing" value="{{ $listing }}">

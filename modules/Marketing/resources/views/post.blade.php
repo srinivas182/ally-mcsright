@@ -16,4 +16,5 @@
         {!! $rendered['html'] !!}
     </div></section>
 </article>
+@include('marketing::partials.talk', ['talkReturn' => request()->getPathInfo(), 'talkPage' => 'Blog: '.$post->title])
 @endsection

@@ -10,6 +10,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Content\MediaLibrary;
+use Modules\Sites\Content\PostCta;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePost;
@@ -118,6 +119,7 @@ final class BlogController
     {
         $base = $request->getSchemeAndHttpHost();
         $r = Posts::render($post->body);
+        $cta = PostCta::for($site, $post);
         $author = $post->author_user_id !== null ? User::query()->find($post->author_user_id) : null;
         $cover = $this->media->url($post->cover_media, 'hero');
         $path = '/blog/'.$post->slug;
@@ -129,13 +131,19 @@ final class BlogController
             'author' => $author !== null ? ['@type' => 'Person', 'name' => $author->name] : ['@id' => rtrim($base, '/').'/#organization'],
             'publisher' => ['@id' => rtrim($base, '/').'/#organization'], 'mainEntityOfPage' => $base.$path, 'wordCount' => $r['words'],
             'articleSection' => $post->category], fn ($v): bool => $v !== null);
+        // CT1: the post's questions as FAQPage structured data, so AI answer engines can quote them.
+        $graph = [$article];
+        if ($r['faq'] !== []) {
+            $graph[] = ['@type' => 'FAQPage', '@id' => $base.$path.'#faq', 'mainEntity' => array_map(fn (array $q): array => ['@type' => 'Question', 'name' => $q['q'],
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['a']]], $r['faq'])];
+        }
 
         return response()->view('sites::blog.show', [
-            'site' => $site, 'current' => '/blog', 'post' => $post, 'html' => $r['html'], 'toc' => $r['toc'], 'minutes' => $r['minutes'], 'cover' => $cover,
+            'site' => $site, 'current' => '/blog', 'post' => $post, 'html' => PostCta::insertMid($r['html'], $cta['mid']), 'cta' => $cta, 'toc' => $r['toc'], 'minutes' => $r['minutes'], 'cover' => $cover,
             'coverAlt' => $this->media->alt($post->cover_media, $post->title), 'author' => $author?->name, 'related' => $related->map(fn (SitePost $p): array => $this->card($p))->all(),
             'seo' => Seo::build($site, $base, $path, ($post->seo_title ?: $post->title).' | '.(string) ($site->seo['title_suffix'] ?? $site->displayName()), $description, $cover,
                 $indexable && ! $post->noindex, array_values(array_filter([['Blog', '/blog'], $post->category !== null ? [$post->category, '/blog/category/'.Str::slug($post->category)] : null,
-                    [$post->title, $path]])), [], [$article], $post->updated_at?->toIso8601String(), 'article'),
+                    [$post->title, $path]])), [], $graph, $post->updated_at?->toIso8601String(), 'article'),
             'chrome' => Chrome::for($site, $this->tenants->id()),
             ...SiteController::form($request),
         ]);
