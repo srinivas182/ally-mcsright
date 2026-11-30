@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Ads\Social\SocialPosts;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
 use Modules\Marketing\Content\AutoPublish;
@@ -21,8 +22,11 @@ use Modules\Marketing\Content\Topics;
 /** HQ → Content desk (MK3): states, levels and the morning review queue. */
 final class HqContentController
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $user = $request->user();
+        $places = $user instanceof User ? array_values(array_map(fn (array $p): array => ['key' => $p['key'], 'channel' => $p['channel'], 'name' => $p['name'], 'brokerage' => $p['brokerage']],
+            array_filter(app(SocialPosts::class)->places($user), fn (array $p): bool => in_array($p['channel'], ['facebook', 'instagram', 'linkedin'], true)))) : [];
         $db = DB::connection(Connections::control());
         $desks = $db->table('content_desks')->where('tenant_id', 0)->orderBy('state')->get()->map(function (object $d) use ($db): array {
             $stats = $db->table('content_index_stats')->where('desk_id', $d->id)->orderByDesc('day')->first();
@@ -30,6 +34,7 @@ final class HqContentController
             return ['id' => (int) $d->id, 'state' => (string) $d->state, 'name' => Topics::STATES[(string) $d->state] ?? (string) $d->state, 'mode' => (string) $d->mode,
                 'level' => (int) $d->level, 'allowance' => Cadence::allowance($d), 'today' => Cadence::remainingToday($d), 'paused' => $d->paused_reason,
                 'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
+                'share' => Publisher::sharePlaces($d),
                 'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
                 'indexed' => $stats !== null ? ['submitted' => (int) $stats->submitted, 'indexed' => (int) $stats->indexed, 'warnings' => (int) $stats->warnings, 'day' => (string) $stats->day, 'source' => (string) $stats->source] : null,
                 'published' => $db->table('content_drafts')->where('desk_id', $d->id)->where('status', 'published')->count()];
@@ -40,7 +45,7 @@ final class HqContentController
                 'faq' => (array) json_decode((string) ($d->faq ?? '[]'), true), 'facts' => (array) json_decode((string) ($d->facts ?? '[]'), true),
                 'similarity' => (float) $d->similarity, 'created_at' => (string) $d->created_at])->values();
 
-        return Inertia::render('hq/content', ['desks' => $desks, 'drafts' => $drafts, 'states' => Topics::STATES, 'autoTerms' => AutoPublish::TERMS_HQ,
+        return Inertia::render('hq/content', ['desks' => $desks, 'drafts' => $drafts, 'states' => Topics::STATES, 'autoTerms' => AutoPublish::TERMS_HQ, 'places' => $places,
             'published' => $db->table('content_drafts')->where('tenant_id', 0)->where('status', 'published')->orderByDesc('reviewed_at')->limit(30)->get(['title', 'published_url', 'reviewed_at', 'state'])]);
     }
 
@@ -60,14 +65,25 @@ final class HqContentController
 
     public function saveDesk(Request $request, AuditLogger $audit): RedirectResponse
     {
-        $d = $request->validate(['state' => ['required', 'in:'.implode(',', array_keys(Topics::STATES))], 'mode' => ['required', 'in:off,test,live'], 'cities' => ['nullable', 'string', 'max:2000']]);
+        $d = $request->validate(['state' => ['required', 'in:'.implode(',', array_keys(Topics::STATES))], 'mode' => ['required', 'in:off,test,live'], 'cities' => ['nullable', 'string', 'max:2000'],
+            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200']]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        // CT4: RightAlly's own Facebook Page, Instagram and LinkedIn page, connected directly under Apps.
+        $share = array_values(array_intersect(array_map('strval', (array) ($d['share'] ?? [])), array_column(app(SocialPosts::class)->places($user), 'key')));
         $cities = array_values(array_filter(array_map(fn (string $c): string => mb_substr(trim($c), 0, 80), explode(',', (string) ($d['cities'] ?? '')))));
         $db = DB::connection(Connections::control())->table('content_desks');
         $key = ['tenant_id' => 0, 'user_id' => null, 'state' => $d['state']];
         if ($db->clone()->where('tenant_id', 0)->whereNull('user_id')->where('state', $d['state'])->exists()) {
-            $db->clone()->where('tenant_id', 0)->whereNull('user_id')->where('state', $d['state'])->update(['mode' => $d['mode'], 'cities' => json_encode($cities), 'updated_at' => now()]);
+            $row = $db->clone()->where('tenant_id', 0)->whereNull('user_id')->where('state', $d['state'])->first();
+            $inputs = (array) json_decode((string) ($row->inputs ?? ''), true);
+            if ($request->has('share')) {
+                $inputs['share'] = $share;
+            }
+            $db->clone()->where('tenant_id', 0)->whereNull('user_id')->where('state', $d['state'])->update(['mode' => $d['mode'], 'cities' => json_encode($cities), 'inputs' => json_encode($inputs), 'updated_at' => now()]);
         } else {
-            $db->clone()->insert($key + ['mode' => $d['mode'], 'cities' => json_encode($cities), 'level' => 1, 'level_since' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            $db->clone()->insert($key + ['mode' => $d['mode'], 'cities' => json_encode($cities), 'inputs' => json_encode(['share' => $share]), 'level' => 1, 'level_since' => now(),
+                'created_at' => now(), 'updated_at' => now()]);
         }
         $audit->record('marketing.content.desk', metadata: ['state' => $d['state'], 'mode' => $d['mode']], severity: 'notice');
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. It starts at 3 a week; more unlocks as Google indexes the pages.']);

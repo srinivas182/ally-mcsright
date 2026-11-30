@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { AutoPublishCard } from '@/components/auto-publish-card';
+import { SharePlaces, type Place } from '@/components/share-places';
 
 type Desk = {
     id: number;
@@ -19,6 +20,7 @@ type Desk = {
     cities: string;
     ideas: string;
     words: string;
+    share: string[];
 };
 type Draft = {
     ulid: string;
@@ -43,6 +45,7 @@ type Props = {
     desks: Desk[];
     drafts: Draft[];
     published: { title: string; published_url: string }[];
+    places: Place[];
 };
 
 const LEVELS = ['', 'Starting: 3 posts a week', 'Trusted: up to 1 a day'];
@@ -170,6 +173,7 @@ function DeskForm({
     defaults,
     states,
     agents,
+    places,
     first = false,
 }: Props & { desk: Desk | null; first?: boolean }) {
     const [open, setOpen] = useState(desk !== null || first);
@@ -180,8 +184,9 @@ function DeskForm({
         ideas: desk?.ideas ?? '',
         words: desk?.words ?? '',
         agent: desk?.agent ?? (null as number | null),
+        share: desk?.share ?? ([] as string[]),
     });
-    const set = (k: keyof typeof form, v: string | number | null) =>
+    const set = (k: keyof typeof form, v: string | number | null | string[]) =>
         setForm({ ...form, [k]: v });
 
     if (!open) {
@@ -310,6 +315,13 @@ function DeskForm({
                     onChange={(e) => set('words', e.target.value)}
                 />
             </label>
+            {manager && (
+                <SharePlaces
+                    places={places}
+                    value={form.share}
+                    onChange={(next) => set('share', next)}
+                />
+            )}
             <Button type="submit" size="lg" className="justify-self-start">
                 Save
             </Button>

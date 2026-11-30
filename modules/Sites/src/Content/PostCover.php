@@ -55,36 +55,72 @@ final class PostCover
     }
 
     /** The cover as a self-contained page (no scripts, bundled fonts). */
-    public static function html(Site $site, SitePost $post): string
+    public static function html(Site $site, SitePost $post, int $width = self::WIDTH, int $height = self::HEIGHT): string
     {
         $brand = (array) $site->brand;
-        $primary = self::colour((string) ($brand['primary'] ?? ''), '#1d4ed8');
-        $accent = self::colour((string) ($brand['accent'] ?? ''), '#0f172a');
         $info = (array) $site->info;
-        $area = trim((string) ($info['area'] ?? '')) ?: trim((string) ($info['city'] ?? ''));
-        $topic = trim((string) $post->category) !== '' ? (string) $post->category : 'Guide';
-        $title = (string) $post->title;
-        $size = mb_strlen($title) > 70 ? 76 : (mb_strlen($title) > 45 ? 92 : 108);
+
+        return self::card(['name' => $site->displayName(), 'title' => (string) $post->title,
+            'topic' => trim((string) $post->category) !== '' ? (string) $post->category : 'Guide',
+            'area' => trim((string) ($info['area'] ?? '')) ?: (trim((string) ($info['city'] ?? '')) ?: $site->displayName()),
+            'primary' => (string) ($brand['primary'] ?? ''), 'accent' => (string) ($brand['accent'] ?? '')], $width, $height);
+    }
+
+    /**
+     * CT4: the same design for any page (also RightAlly's own posts) and any size: a wide cover, or the square picture
+     * social networks show.
+     *
+     * @param  array{name: string, title: string, topic: string, area: string, primary: string, accent: string}  $o
+     */
+    public static function card(array $o, int $width = self::WIDTH, int $height = self::HEIGHT): string
+    {
+        $primary = self::colour($o['primary'], '#1d4ed8');
+        $accent = self::colour($o['accent'], '#0f172a');
+        $len = mb_strlen($o['title']);
+        $scale = $width / self::WIDTH;
+        $size = (int) round(($len > 70 ? 76 : ($len > 45 ? 92 : 108)) * ($height > $width * 0.8 ? 1.15 : 1) * $scale);
+        $pad = (int) round(($height > $width * 0.8 ? 80 : 96) * $scale);
         $roofs = '';
         for ($i = 0; $i < 9; $i++) {
-            $x = 760 + $i * 110;
-            $y = 600 - ($i % 3) * 70;
-            $roofs .= '<path d="M'.$x.' '.($y + 300).'V'.($y + 90).'L'.($x + 55).' '.$y.'L'.($x + 110).' '.($y + 90).'V'.($y + 300).'" />';
+            $x = (int) round((760 + $i * 110) * $scale);
+            $y = $height - (int) round((300 + ($i % 3) * 70) * $scale);
+            $w = (int) round(110 * $scale);
+            $roofs .= '<path d="M'.$x.' '.($height + 10).'V'.($y + (int) round(90 * $scale)).'L'.($x + intdiv($w, 2)).' '.$y.'L'.($x + $w).' '.($y + (int) round(90 * $scale)).'V'.($height + 10).'" />';
         }
 
         return '<!doctype html><html><head><meta charset="utf-8"><style>'.Designer::fontFaces()
-            .'*{margin:0;box-sizing:border-box}html,body{width:'.self::WIDTH.'px;height:'.self::HEIGHT.'px;overflow:hidden}'
+            .'*{margin:0;box-sizing:border-box}html,body{width:'.$width.'px;height:'.$height.'px;overflow:hidden}'
             .'body{font-family:"Inter Tight",sans-serif;color:#fff;background:linear-gradient(135deg,'.$primary.' 0%,'.$accent.' 100%);position:relative}'
-            .'svg{position:absolute;inset:0;opacity:.13}svg path{fill:none;stroke:#fff;stroke-width:6;stroke-linejoin:round}'
-            .'.in{position:absolute;inset:96px 110px;display:flex;flex-direction:column;justify-content:space-between}'
-            .'.who{font:600 30px/1.2 "Inter Tight";letter-spacing:.01em;opacity:.92}'
-            .'.topic{display:inline-block;margin-bottom:28px;padding:10px 22px;border:2px solid rgba(255,255,255,.55);border-radius:999px;font:500 24px/1 "Inter Tight"}'
-            .'h1{font:800 '.$size.'px/1.04 "Bricolage Grotesque";letter-spacing:-.02em;max-width:1240px}'
-            .'.area{font:500 26px/1 "Inter Tight";opacity:.85}</style></head><body>'
-            .'<svg viewBox="0 0 '.self::WIDTH.' '.self::HEIGHT.'" aria-hidden="true">'.$roofs.'</svg>'
-            .'<div class="in"><div class="who">'.e($site->displayName()).'</div>'
-            .'<div><div class="topic">'.e($topic).'</div><h1>'.e($title).'</h1></div>'
-            .'<div class="area">'.e($area !== '' ? $area : $site->displayName()).'</div></div></body></html>';
+            .'svg{position:absolute;inset:0;opacity:.13}svg path{fill:none;stroke:#fff;stroke-width:'.max(3, (int) round(6 * $scale)).';stroke-linejoin:round}'
+            .'.in{position:absolute;inset:'.$pad.'px '.(int) round($pad * 1.15).'px;display:flex;flex-direction:column;justify-content:space-between}'
+            .'.who{font:600 '.(int) round(30 * $scale).'px/1.2 "Inter Tight";opacity:.92}'
+            .'.topic{display:inline-block;margin-bottom:'.(int) round(28 * $scale).'px;padding:'.(int) round(10 * $scale).'px '.(int) round(22 * $scale).'px;border:2px solid rgba(255,255,255,.55);border-radius:999px;font:500 '.(int) round(24 * $scale).'px/1 "Inter Tight"}'
+            .'h1{font:800 '.$size.'px/1.04 "Bricolage Grotesque";letter-spacing:-.02em}'
+            .'.area{font:500 '.(int) round(26 * $scale).'px/1 "Inter Tight";opacity:.85}</style></head><body>'
+            .'<svg viewBox="0 0 '.$width.' '.$height.'" aria-hidden="true">'.$roofs.'</svg>'
+            .'<div class="in"><div class="who">'.e($o['name']).'</div>'
+            .'<div><div class="topic">'.e($o['topic']).'</div><h1>'.e($o['title']).'</h1></div>'
+            .'<div class="area">'.e($o['area']).'</div></div></body></html>';
+    }
+
+    /** CT4: draws the card as a JPEG (Instagram takes only JPEG), or returns null when it cannot. */
+    public function jpeg(string $html, int $width, int $height): ?string
+    {
+        try {
+            $png = $this->renderer->render($html, $width, $height);
+            $img = $png !== '' ? @imagecreatefromstring($png) : false;
+            if ($img === false) {
+                return null;
+            }
+            ob_start();
+            imagejpeg($img, null, 88);
+
+            return (string) ob_get_clean();
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     private static function colour(string $value, string $fallback): string

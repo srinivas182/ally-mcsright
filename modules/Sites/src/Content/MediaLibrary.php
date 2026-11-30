@@ -144,7 +144,7 @@ final class MediaLibrary
         unset($this->cache[$media->ulid]);
     }
 
-    private static function disk(): string
+    public static function disk(): string
     {
         return (string) config('sites.media_disk', 'public');
     }

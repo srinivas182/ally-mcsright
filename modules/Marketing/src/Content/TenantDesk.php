@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Modules\Ads\Social\SocialPosts;
 use Modules\Billing\Entitlements;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
@@ -59,7 +60,7 @@ final class TenantDesk
      * Owners and staff set a desk up (for the brokerage, or for one agent); an agent may only change the ideas and words
      * on their own desk.
      *
-     * @param  array{mode?: string, state?: string, cities?: string, ideas?: string, words?: string, agent?: int|null}  $in
+     * @param  array{mode?: string, state?: string, cities?: string, ideas?: string, words?: string, agent?: int|null, share?: list<string>}  $in
      */
     public function save(User $by, array $in): stdClass
     {
@@ -77,7 +78,13 @@ final class TenantDesk
         }
         $ideas = self::lines(preg_split('/\r?\n/', (string) ($in['ideas'] ?? '')) ?: [], 200, 20);
         $words = mb_substr(trim(strip_tags((string) ($in['words'] ?? ''))), 0, 3000);
-        $inputs = json_encode(['ideas' => $ideas, 'words' => $words]);
+        // CT4: where new posts are shared. Only the broker chooses, and only places they may post to; others keep it.
+        $had = $desk !== null ? (array) json_decode((string) ($desk->inputs ?? '{}'), true) : [];
+        $keep = (array) ($had['share'] ?? []);
+        $share = $manager && array_key_exists('share', $in)
+            ? array_values(array_intersect(array_map('strval', (array) $in['share']), array_column(app(SocialPosts::class)->places($by), 'key')))
+            : array_values(array_map('strval', $keep));
+        $inputs = json_encode(['ideas' => $ideas, 'words' => $words, 'share' => $share]);
         $db = DB::connection(Connections::control())->table('content_desks');
         if (! $manager) {
             $db->where('id', (int) $desk->id)->update(['inputs' => $inputs, 'updated_at' => now()]);

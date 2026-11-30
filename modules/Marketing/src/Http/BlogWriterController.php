@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Ads\Social\SocialPosts;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
@@ -48,6 +49,9 @@ final class BlogWriterController
             'manager' => $manager,
             'owner' => $user->kind === UserKind::Owner, // CT2: only the owner can switch on automatic publishing
             'autoTerms' => AutoPublish::TERMS,
+            // CT4: the Facebook Pages, Instagram and LinkedIn pages this person may share new posts to.
+            'places' => $manager ? array_values(array_map(fn (array $p): array => ['key' => $p['key'], 'channel' => $p['channel'], 'name' => $p['name'], 'brokerage' => $p['brokerage']],
+                array_filter(app(SocialPosts::class)->places($user), fn (array $p): bool => in_array($p['channel'], ['facebook', 'instagram', 'linkedin'], true)))) : [],
             'hasSite' => $sites->brokerageSite() !== null,
             'defaults' => ['state' => strtoupper((string) ($info['state'] ?? '')), 'cities' => (string) ($info['area'] ?? '')],
             'states' => Topics::STATES,
@@ -59,7 +63,8 @@ final class BlogWriterController
                     'state' => (string) $d->state, 'mode' => (string) $d->mode, 'level' => (int) $d->level, 'allowance' => Cadence::allowance($d), 'paused' => $d->paused_reason,
                     'auto' => ['on' => AutoPublish::on($d), 'blocked' => AutoPublish::blocked($d), 'since' => $d->auto_at !== null ? (string) $d->auto_at : null],
                     'cities' => implode(', ', (array) json_decode((string) ($d->cities ?? '[]'), true)),
-                    'ideas' => implode("\n", (array) ($inputs['ideas'] ?? [])), 'words' => (string) ($inputs['words'] ?? '')];
+                    'ideas' => implode("\n", (array) ($inputs['ideas'] ?? [])), 'words' => (string) ($inputs['words'] ?? ''),
+                    'share' => array_values(array_map('strval', (array) ($inputs['share'] ?? [])))];
             }, $mine),
             'drafts' => $drafts->clone()->whereIn('status', ['review', 'skipped'])->where('created_at', '>', now()->subDays(14))->orderBy('status')->orderByDesc('id')->limit(50)->get()
                 ->map(fn (stdClass $d): array => ['ulid' => (string) $d->ulid, 'city' => (string) $d->city, 'status' => (string) $d->status, 'title' => (string) $d->title,
@@ -72,7 +77,11 @@ final class BlogWriterController
     public function save(Request $request): RedirectResponse
     {
         $d = $request->validate(['mode' => ['nullable', 'in:off,test,live'], 'state' => ['nullable', 'string', 'size:2'], 'cities' => ['nullable', 'string', 'max:800'],
-            'ideas' => ['nullable', 'string', 'max:5000'], 'words' => ['nullable', 'string', 'max:3000'], 'agent' => ['nullable', 'integer', 'min:1']]);
+            'ideas' => ['nullable', 'string', 'max:5000'], 'words' => ['nullable', 'string', 'max:3000'], 'agent' => ['nullable', 'integer', 'min:1'],
+            'share' => ['nullable', 'array', 'max:20'], 'share.*' => ['string', 'max:200']]);
+        if ($request->has('share')) {
+            $d['share'] = (array) ($d['share'] ?? []);
+        }
         $this->desks->save(self::user($request), $d);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. It starts at 3 posts a week, each for you to approve; more unlocks as Google indexes them.']);
 
