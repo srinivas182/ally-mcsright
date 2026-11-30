@@ -87,7 +87,7 @@ final class Seo
                 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']]], $faqs)];
         }
 
-        return ['title' => mb_substr($title, 0, 70), 'description' => mb_substr($description, 0, 160), 'canonical' => $canonical, 'image' => is_string($image) ? $image : null,
+        return ['title' => mb_substr($title, 0, 70), 'description' => mb_substr($description, 0, 160), 'canonical' => $canonical, 'image' => $image,
             'robots' => $indexable ? 'index, follow, max-image-preview:large' : 'noindex, follow', 'og_type' => $ogType,
             'jsonld' => (string) json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)];
     }
