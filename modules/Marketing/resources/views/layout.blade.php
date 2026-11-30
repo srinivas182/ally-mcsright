@@ -20,7 +20,10 @@
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:url" content="{{ $canonical }}">
     <meta property="og:locale" content="{{ $L === 'es' ? 'es_US' : 'en_US' }}">
-    <meta name="twitter:card" content="summary">
+    @if (! empty($ogImage))<meta property="og:image" content="{{ $ogImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    @else<meta name="twitter:card" content="summary">
+    @endif
     <meta name="theme-color" content="#04163F">
     <link rel="icon" href="/favicon.ico?v=br1" sizes="any">
     <link rel="icon" href="/favicon.svg?v=br1" type="image/svg+xml">
@@ -95,6 +98,7 @@
         ol.steps{counter-reset:s;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
         ol.steps li{counter-increment:s;background:var(--card);border:1px solid rgb(6 22 63/.07);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow)}
         ol.steps li::before{content:counter(s);width:40px;height:40px;border-radius:12px;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:16px}
+        /* CT5: a post's stock photo and its credit */.post-photo{max-width:960px;margin:-40px auto 0;position:relative}.post-photo img{display:block;width:100%;height:auto;max-height:540px;object-fit:cover;border-radius:14px}.post-photo figcaption{margin-top:8px;font-size:14px;color:#5B6B86}.post-photo figcaption a{color:inherit}
         blockquote{margin:0;font-size:18px}.prose{max-width:72ch}.prose img{max-width:100%;height:auto}
         .cta-band{position:relative;overflow:hidden;background:var(--navy);color:#fff;border-radius:26px;padding:56px 48px;text-align:center}.cta-band .lead{margin-left:auto;margin-right:auto}
         .cta-band::after{content:"";position:absolute;right:-120px;bottom:-200px;width:520px;height:520px;border-radius:50%;background:var(--brand);opacity:.5;filter:blur(120px)}

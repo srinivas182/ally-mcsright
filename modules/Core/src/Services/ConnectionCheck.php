@@ -93,6 +93,11 @@ final class ConnectionCheck
             'postmark' => $this->status($this->http()->withHeaders(['X-Postmark-Server-Token' => $k['server_token']])->get('https://api.postmarkapp.com/server')),
             'sendgrid' => $this->status($this->http()->withToken($k['api_key'])->get('https://api.sendgrid.com/v3/scopes')),
             'mailgun' => $this->status($this->http()->withBasicAuth('api', $k['api_key'])->get('https://api.mailgun.net/v3/domains/'.rawurlencode($k['domain']))),
+            // CT5: one photo search (nothing is downloaded).
+            'pexels' => $this->status($this->http()->withHeaders(['Authorization' => $k['api_key']])->get('https://api.pexels.com/v1/search', ['query' => 'house', 'per_page' => 1])),
+            'pixabay' => $this->status($this->http()->get('https://pixabay.com/api/', ['key' => $k['api_key'], 'q' => 'house', 'per_page' => 3])),
+            'openverse' => $this->json($this->http()->asForm()->post('https://api.openverse.org/v1/auth_tokens/token/',
+                ['grant_type' => 'client_credentials', 'client_id' => $k['client_id'], 'client_secret' => $k['client_secret']]), fn (array $j): bool => is_string($j['access_token'] ?? null)),
             'shotstack' => $this->status($this->http()->withHeaders(['x-api-key' => $k['api_key']])->get('https://api.shotstack.io/serve/'.($test ? 'stage' : 'v1').'/assets/render/none'), [404]),
             'creatomate' => $this->status($this->http()->withToken($k['api_key'])->get('https://api.creatomate.com/v1/templates')),
             'own', 'state_data', 'manual', 'dns_only' => ['ok' => true, 'message' => 'Built in. Nothing to connect.'],

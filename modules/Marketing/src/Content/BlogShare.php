@@ -14,6 +14,7 @@ use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\PostCover;
 use Modules\Sites\Content\PostCta;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SiteMedia;
 use Modules\Sites\Models\SitePost;
 use Throwable;
 
@@ -83,9 +84,12 @@ final class BlogShare
         $brand = (array) $site->brand;
         $city = trim((string) ($info['city'] ?? '')) ?: trim((string) ($info['area'] ?? ''));
         $tags = self::hashtags($site->displayName(), $city, (string) ($info['state'] ?? ''), PostCta::intent($post));
+        if ($post->cover_media === null || $post->cover_media === '') {
+            $this->covers->add($site, $post, $by); // CT5: the cover job may not have run yet
+        }
         $image = $this->image(PostCover::card(['name' => $site->displayName(), 'title' => (string) $post->title,
             'topic' => trim((string) $post->category) ?: 'Guide', 'area' => $city ?: $site->displayName(),
-            'primary' => (string) ($brand['primary'] ?? ''), 'accent' => (string) ($brand['accent'] ?? '')], self::SIZE, self::SIZE), 'sites/'.(int) $site->tenant_id.'/share');
+            'primary' => (string) ($brand['primary'] ?? ''), 'accent' => (string) ($brand['accent'] ?? '')] + $this->photo($post), self::SIZE, self::SIZE), 'sites/'.(int) $site->tenant_id.'/share');
 
         return $this->send($by, self::text((string) $post->title, (string) ($post->meta_description ?: $post->excerpt), $tags), $url, $image, $places, (string) $post->title);
     }
@@ -95,11 +99,12 @@ final class BlogShare
      *
      * @param  list<string>  $places
      */
-    public function shareHq(string $title, string $summary, string $url, string $state, string $city, User $by, array $places): ?SocialPost
+    public function shareHq(string $title, string $summary, string $url, string $state, string $city, User $by, array $places, ?string $photo = null): ?SocialPost
     {
         $tags = self::hashtags('RightAlly', $city, $state, 'software');
         $image = $this->image(PostCover::card(['name' => 'RightAlly', 'title' => $title, 'topic' => 'For brokers and agents',
-            'area' => $city !== '' ? $city.', '.$state : (Topics::STATES[$state] ?? $state), 'primary' => '#155DFC', 'accent' => '#04163F'], self::SIZE, self::SIZE), 'marketing/share');
+            'area' => $city !== '' ? $city.', '.$state : (Topics::STATES[$state] ?? $state), 'primary' => '#155DFC', 'accent' => '#04163F']
+            + ($photo !== null ? ['photo' => $photo] : []), self::SIZE, self::SIZE), 'marketing/share');
 
         return $this->send($by, self::text($title, $summary, $tags), $url, $image, $places, $title);
     }
@@ -127,6 +132,23 @@ final class BlogShare
         }
     }
 
+    /**
+     * CT5: the post's cover photo (a stock photo or the brokerage's own upload) for the shared picture; nothing for the
+     * cover drawn in the website's colours, which would only repeat the title.
+     *
+     * @return array{photo?: string}
+     */
+    private function photo(SitePost $post): array
+    {
+        $media = $post->cover_media !== null && $post->cover_media !== '' ? SiteMedia::query()->where('ulid', $post->cover_media)->first() : null;
+        if ($media === null || ($media->credit === null && str_starts_with($media->alt, 'Cover image: '))) {
+            return [];
+        }
+        $uri = PostCover::dataUri($media->path.'-'.MediaLibrary::SIZES['hero'].'.webp');
+
+        return $uri !== null ? ['photo' => $uri] : [];
+    }
+
     /** Draws and stores the square picture; its https address, or null (no https storage, or it could not be drawn). */
     private function image(string $html, string $folder): ?string
     {
@@ -135,10 +157,8 @@ final class BlogShare
             return null;
         }
         $path = $folder.'/'.Str::ulid().'.jpg';
-        $disk = Storage::disk(MediaLibrary::disk());
-        $disk->put($path, $jpeg, ['visibility' => 'public', 'CacheControl' => 'public, max-age=31536000, immutable', 'ContentType' => 'image/jpeg']);
-        $cdn = config('sites.media_cdn_url');
-        $url = is_string($cdn) && $cdn !== '' ? rtrim($cdn, '/').'/'.$path : $disk->url($path);
+        Storage::disk(MediaLibrary::disk())->put($path, $jpeg, ['visibility' => 'public', 'CacheControl' => 'public, max-age=31536000, immutable', 'ContentType' => 'image/jpeg']);
+        $url = MediaLibrary::publicUrl($path);
 
         return str_starts_with($url, 'https://') ? $url : null;
     }

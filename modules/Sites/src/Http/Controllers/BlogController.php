@@ -140,7 +140,7 @@ final class BlogController
 
         return response()->view('sites::blog.show', [
             'site' => $site, 'current' => '/blog', 'post' => $post, 'html' => PostCta::insertMid($r['html'], $cta['mid']), 'cta' => $cta, 'toc' => $r['toc'], 'minutes' => $r['minutes'], 'cover' => $cover,
-            'coverAlt' => $this->media->alt($post->cover_media, $post->title), 'author' => $author?->name, 'related' => $related->map(fn (SitePost $p): array => $this->card($p))->all(),
+            'coverAlt' => $this->media->alt($post->cover_media, $post->title), 'coverCredit' => $this->media->credit($post->cover_media), 'author' => $author?->name, 'related' => $related->map(fn (SitePost $p): array => $this->card($p))->all(),
             'seo' => Seo::build($site, $base, $path, ($post->seo_title ?: $post->title).' | '.(string) ($site->seo['title_suffix'] ?? $site->displayName()), $description, $cover,
                 $indexable && ! $post->noindex, array_values(array_filter([['Blog', '/blog'], $post->category !== null ? [$post->category, '/blog/category/'.Str::slug($post->category)] : null,
                     [$post->title, $path]])), [], $graph, $post->updated_at?->toIso8601String(), 'article'),

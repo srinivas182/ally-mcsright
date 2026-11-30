@@ -2365,6 +2365,16 @@ a.contact-value:hover {
     object-fit: cover;
     border-radius: var(--radius);
 }
+.post-cover figcaption {
+    /* CT5: "Stock photo. Photo by … on Pexels" */
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+.post-cover figcaption a {
+    color: inherit;
+    text-decoration: underline;
+}
 .post-grid {
     display: grid;
     gap: 2.5rem;

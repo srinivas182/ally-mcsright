@@ -338,6 +338,45 @@ final class PhotoTags
         return self::match($labels, $labels);
     }
 
+    /**
+     * CT5: whether a photo shows people, asked of HQ's photo tagging when it uses Azure or Google Vision (Restb.ai
+     * describes homes only). Null when there is no such service or it could not answer.
+     */
+    public static function showsPeople(string $url): ?bool
+    {
+        $service = app(OutsideServices::class)->active('photo_tags');
+        if ($service === null || ! in_array($service['provider'], ['azure_vision', 'google_vision'], true)) {
+            return null;
+        }
+        $k = $service['keys'];
+        try {
+            if ($service['provider'] === 'azure_vision') {
+                $endpoint = (string) ($k['endpoint'] ?? '');
+                if (! str_starts_with($endpoint, 'https://')) {
+                    return null;
+                }
+                $r = Http::timeout(30)->acceptJson()->withHeaders(['Ocp-Apim-Subscription-Key' => (string) ($k['api_key'] ?? '')])
+                    ->post(rtrim($endpoint, '/').'/computervision/imageanalysis:analyze?api-version=2024-02-01&features=tags,people', ['url' => $url]);
+                $labels = array_map(fn ($v): string => is_array($v) ? (string) ($v['name'] ?? '') : '', (array) $r->json('tagsResult.values'));
+                $people = array_filter((array) $r->json('peopleResult.values'), fn ($v): bool => is_array($v) && (float) ($v['confidence'] ?? 0) >= 0.5);
+            } else {
+                $r = Http::timeout(30)->acceptJson()->post('https://vision.googleapis.com/v1/images:annotate?key='.rawurlencode((string) ($k['api_key'] ?? '')), [
+                    'requests' => [['image' => ['source' => ['imageUri' => $url]], 'features' => [['type' => 'LABEL_DETECTION', 'maxResults' => 25], ['type' => 'FACE_DETECTION', 'maxResults' => 1]]]]]);
+                $labels = array_map(fn ($v): string => is_array($v) ? (string) ($v['description'] ?? '') : '', (array) $r->json('responses.0.labelAnnotations'));
+                $people = (array) $r->json('responses.0.faceAnnotations');
+            }
+            if ($r->failed()) {
+                return null;
+            }
+
+            return $people !== [] || array_filter($labels, fn (string $l): bool => in_array(mb_strtolower($l), ['person', 'people', 'man', 'woman', 'human', 'human face', 'child', 'crowd'], true)) !== [];
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
     /** Our CDN copy when it has a public https address, otherwise the MLS's own address. */
     private function imageUrl(ListingMedia $m): ?string
     {

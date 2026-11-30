@@ -9,7 +9,11 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Support\Connections;
 use Modules\Marketing\Content\BlogShare;
+use Modules\Marketing\Content\HqCover;
+use Modules\Sites\Content\PostCover;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePost;
 
@@ -26,7 +30,7 @@ final class SharePost implements ShouldQueue
 
     /**
      * @param  list<string>  $places
-     * @param  array{title?: string, summary?: string, state?: string, city?: string}  $hq  set for RightAlly's own posts and pages
+     * @param  array{title?: string, summary?: string, state?: string, city?: string, slug?: string}  $hq  set for RightAlly's own posts and pages
      */
     public function __construct(public readonly string $url, public readonly int $byUserId, public readonly array $places, public readonly ?int $postId = null,
         public readonly array $hq = [])
@@ -41,8 +45,17 @@ final class SharePost implements ShouldQueue
             return;
         }
         if ($this->postId === null) {
+            // CT5: a post's stock photo goes into the shared picture (added now if the cover job has not run yet).
+            $slug = (string) ($this->hq['slug'] ?? '');
+            $photo = null;
+            if ($slug !== '') {
+                app(HqCover::class)->add('en', $slug, (string) ($this->hq['city'] ?? ''));
+                $post = DB::connection(Connections::control())->table('marketing_posts')->where('locale', 'en')->where('slug', $slug)->first();
+                $cover = $post !== null ? HqCover::for($post) : null;
+                $photo = $cover !== null ? PostCover::dataUri($cover['path'].'-1600.webp') : null;
+            }
             $share->shareHq((string) ($this->hq['title'] ?? ''), (string) ($this->hq['summary'] ?? ''), $this->url, (string) ($this->hq['state'] ?? ''),
-                (string) ($this->hq['city'] ?? ''), $by, $this->places);
+                (string) ($this->hq['city'] ?? ''), $by, $this->places, $photo);
 
             return;
         }
