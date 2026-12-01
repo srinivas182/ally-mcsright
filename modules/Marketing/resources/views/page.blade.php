@@ -9,7 +9,7 @@
                 <div>
                     @if ($i === 0)<h1>{{ $b['heading'] }}</h1>@else<h2>{{ $b['heading'] }}</h2>@endif
                     @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
-                    @if ($b['cta_label'] !== '' && $b['cta_href'] !== '')<a class="btn" href="{{ $b['cta_href'] === '/start' ? $start : $b['cta_href'] }}">{{ $b['cta_label'] }}</a>@endif
+                    @if ($b['cta_label'] !== '' && $b['cta_href'] !== '')<a class="btn" href="{{ $b['cta_href'] === '/start' ? (in_array($slug ?? '', ['for-agents', 'agents', 'para-agentes'], true) ? preg_replace('#/start$#', '/agents', $start) : $start) : ($b['cta_href'] === '/agents' ? preg_replace('#/start$#', '/agents', $start) : $b['cta_href']) }}">{{ $b['cta_label'] }}</a>@endif
                     @if ($b['second_label'] !== '' && $b['second_href'] !== '')<a class="btn ghost" href="{{ $b['second_href'] === '/health-check' ? $healthCheck : $b['second_href'] }}">{{ $b['second_label'] }}</a>@endif
                     @if ($homeHero)
                         <ul class="facts">
@@ -101,7 +101,7 @@
                             <p class="small muted">${{ number_format(((int) $seat->list_cents) / 100, 0) }} / {{ $es ? 'mes por su cuenta' : 'month on your own' }}</p>
                             <p class="small muted">{{ $es ? 'Con correduría: su broker le invita.' : 'With a brokerage: your broker invites you.' }}</p>
                             @include('marketing::partials.includes', ['lines' => $seatIncludes[$si] ?? []])
-                            <a class="btn ghost" href="{{ preg_replace('#/start$#', '/agents', $start) }}">{{ $es ? 'Empezar por su cuenta' : 'Start on your own' }}</a>
+                            <a class="btn ghost" href="{{ preg_replace('#/start$#', '/agents', $start) }}{{ ($seatPackages[$si] ?? null) ? '?package='.$seatPackages[$si] : '' }}">{{ $es ? 'Empezar por su cuenta' : 'Start on your own' }}</a>
                         </div>
                     @empty
                         <p class="muted">{{ $es ? 'Pronto publicaremos los precios.' : 'Prices are coming soon.' }}</p>

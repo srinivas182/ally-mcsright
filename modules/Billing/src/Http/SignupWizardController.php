@@ -61,9 +61,12 @@ final class SignupWizardController
         $chosenPackage = $draft !== null && $draft->package_id !== null ? Package::query()->whereKey((int) $draft->package_id)->value('ulid') : null;
         if ($chosenPackage === null && is_string($request->query('package')) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $request->query('package')) === 1) {
             $chosenPackage = $request->query('package');
-            $request->session()->put(self::key($type).'.package', $chosenPackage); // SG1: chosen on the website's price page
+            // SG1: chosen on the website's price page. QA1: kept under its own name: saved under the signup's name, it
+            // wiped a signup in progress ("Please start with step 1") and was itself lost when step 1 was saved (Pro
+            // arrived at step 2 as Basic).
+            $request->session()->put(self::packageKey($type), $chosenPackage);
         }
-        $chosenPackage ??= $request->session()->get(self::key($type).'.package');
+        $chosenPackage ??= $request->session()->get(self::packageKey($type));
 
         return response()->view($type === 'solo' ? 'billing::signup.agents' : 'billing::signup.start', [
             'type' => $type, 'base' => $base, 'step' => $step, 'reached' => $reached, 'draft' => $draft, 'steps' => Signups::STEPS,
@@ -244,6 +247,11 @@ final class SignupWizardController
     private static function key(string $type): string
     {
         return 'signup.'.($type === 'solo' ? 'solo' : 'brokerage');
+    }
+
+    private static function packageKey(string $type): string
+    {
+        return 'signup_package.'.($type === 'solo' ? 'solo' : 'brokerage');
     }
 
     private static function current(Request $request, string $type): ?stdClass

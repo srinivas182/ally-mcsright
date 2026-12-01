@@ -218,8 +218,20 @@ final class SiteController
         // BR4: agent seat prices (through a brokerage, and on their own), live from HQ › Packages.
         $seats = in_array('seats', array_column($blocks, 'type'), true)
             ? AgentPlan::query()->where('active', true)->orderBy('sort')->get(['name', 'description', 'floor_cents', 'list_cents', 'features'])->all() : [];
+        // QA1: "Start on your own" on a seat card opens the agent sign-up with the matching agent plan already chosen
+        // (same name, else same price), instead of the plain sign-up where the agent has to pick again.
+        $seatPackages = [];
+        if ($seats !== []) {
+            $agentPlans = $byAudience['agent'] ?? Package::offered('agent');
+            foreach ($seats as $si => $seat) {
+                $name = mb_strtolower((string) $seat->name);
+                $match = $agentPlans->first(fn (Package $p): bool => $name !== '' && str_contains(mb_strtolower((string) $p->name), $name))
+                    ?? $agentPlans->first(fn (Package $p): bool => (int) $p->monthly_cents === (int) $seat->list_cents);
+                $seatPackages[$si] = $match?->ulid;
+            }
+        }
 
-        return $this->view('marketing::page', $locale, $slug, $title, $description, $preview, ['blocks' => $blocks, 'packages' => $packages, 'byAudience' => $byAudience, 'showcase' => $showcase, 'seats' => $seats,
+        return $this->view('marketing::page', $locale, $slug, $title, $description, $preview, ['blocks' => $blocks, 'packages' => $packages, 'byAudience' => $byAudience, 'showcase' => $showcase, 'seats' => $seats, 'seatPackages' => $seatPackages,
             'includes' => PlanIncludes::forPackages($byAudience, $locale), 'seatIncludes' => PlanIncludes::forSeats($seats, $locale)], $graph);
     }
 
@@ -308,7 +320,10 @@ final class SiteController
         abort_unless(ShareCard::valid(0, $title, (string) $request->query('s', '')), 404);
         $jpeg = ShareCard::jpeg(['name' => 'RightAlly', 'title' => TitleCase::apply(ShareCard::clean($title)), 'topic' => 'For brokerages and agents',
             'area' => (string) (((array) config('marketing.hosts'))[0] ?? 'rightally.io'), 'primary' => '#155DFC', 'accent' => '#04163F'], 0);
-        abort_if($jpeg === null, 404);
+        if ($jpeg === null) {
+            // QA1: the card could not be drawn (no Chrome, or it failed): a plain picture, never a missing one.
+            return response((string) file_get_contents(public_path('og/rightally.jpg')), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=600']);
+        }
 
         return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=86400, s-maxage=604800']);
     }

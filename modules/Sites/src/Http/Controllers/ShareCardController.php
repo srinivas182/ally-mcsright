@@ -25,7 +25,10 @@ final class ShareCardController
         $jpeg = ShareCard::jpeg(['name' => $site->displayName(), 'title' => TitleCase::apply(ShareCard::clean($title)),
             'topic' => 'Real estate'.($area !== '' ? ' in '.$area : ''), 'area' => trim((string) ($info['phone'] ?? '')) ?: $site->displayName(),
             'primary' => (string) ($brand['primary'] ?? ''), 'accent' => (string) ($brand['accent'] ?? '')], $tenants->id());
-        abort_if($jpeg === null, 404);
+        if ($jpeg === null) {
+            // QA1: the card could not be drawn (no Chrome, or it failed): a plain picture, never a missing one.
+            return response((string) file_get_contents(public_path('og/website.jpg')), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=600']);
+        }
 
         return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=86400, s-maxage=604800']);
     }

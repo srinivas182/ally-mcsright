@@ -56,3 +56,20 @@ it('gives RightAlly\'s own pages a Title Case title and a share card', function 
     $this->get('http://rightally.io/og.jpg?'.$url['query'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     expect($this->renderer->pages[0])->toContain('RightAlly')->toContain('For brokerages and agents');
 });
+
+it('still shows a picture when the server cannot draw one (QA1: no Chrome on the server)', function (): void {
+    app()->instance(StudioRenderer::class, new class implements StudioRenderer
+    {
+        public function render(string $html, int $width, int $height): string
+        {
+            throw new RuntimeException('Chrome is not installed');
+        }
+    });
+    config(['core.hq_host' => 'app.rightally.io']);
+    $this->artisan('tenants:bootstrap-hq');
+    $html = (string) $this->get('http://rightally.io/blog')->assertOk()->getContent();
+    preg_match('#<meta property="og:image" content="([^"]+)"#', $html, $m);
+    $url = parse_url(html_entity_decode($m[1] ?? ''));
+    $response = $this->get('http://rightally.io/og.jpg?'.($url['query'] ?? ''))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    expect($response->getContent())->toBe(file_get_contents(public_path('og/rightally.jpg')));
+});

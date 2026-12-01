@@ -460,3 +460,30 @@ it('signs up a solo agent with a licence and an MLS board (FX10: "Continue" gave
     $this->post(RA.'/agents/step/about', ['name' => 'Test Agent', 'email' => 'agent@example.test', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']])
         ->assertSessionHasErrors(['phone', 'slug']);
 });
+
+it('PROBE', function (): void {
+    control()->table('idx_states')->where('code', 'TX')->update(['enabled' => true]);
+    Package::query()->create(['name' => 'Solo agent Pro', 'audience' => 'agent', 'monthly_cents' => 13_800, 'yearly_cents' => 138_000, 'ailly_conversations' => 500, 'features' => [], 'active' => true]);
+    $r = $this->from(RA.'/agents')->followingRedirects()->post(RA.'/agents/step/about', ['name' => 'Tara Tester', 'email' => 'a@x.test', 'state' => 'TX', 'slug' => 'tara-x', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']]);
+    $h = (string) $r->getContent();
+    fwrite(STDERR, 'DBG status='.$r->status().' tara='.(str_contains($h, 'Tara Tester') ? 'y' : 'n').' phoneErr='.(str_contains($h, 'phone field is required') ? 'y' : 'n').' errorsBox='.(str_contains($h, 'Please check these') ? 'y' : 'n').' form='.(str_contains($h, 'agents/step/about') ? 'y' : 'n').PHP_EOL);
+});
+
+it('keeps the plan picked on the pricing page through step 1, and step 2 opens (QA1 T008)', function (): void {
+    // Before QA1 the chosen plan and the saved answers shared one session key, so step 1 wiped the plan and step 2
+    // said "Please start with step 1".
+    $this->get(RA.'/start?package='.$this->package->ulid)->assertOk();
+    signupStep1();
+    $this->get(RA.'/start?step=2')->assertOk()->assertDontSee('Please start with step 1')->assertSee('value="'.$this->package->ulid.'"', false);
+    // Coming back through the pricing link again keeps the saved answers.
+    $this->get(RA.'/start?package='.$this->package->ulid)->assertOk();
+    $this->get(RA.'/start?step=1')->assertOk()->assertSee('value="oak-realty"', false);
+});
+
+it('shows each missing answer beside its field, and the address check is a valid pattern (QA1)', function (): void {
+    $this->post(RA.'/start/step/about', [])->assertSessionHasErrors(['brokerage', 'owner_name', 'owner_email']);
+    $page = $this->from(RA.'/start?step=1')->followingRedirects()->post(RA.'/start/step/about', [])->assertOk();
+    $html = (string) $page->getContent();
+    expect(substr_count($html, 'aria-invalid="true"'))->toBeGreaterThanOrEqual(3)
+        ->and($html)->toContain('pattern="[a-z0-9\-]+"')->not->toContain('pattern="[a-z0-9-]+"');
+});
