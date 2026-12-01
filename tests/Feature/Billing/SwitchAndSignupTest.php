@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Billing\Credits\CreditLedger;
 use Modules\Billing\Gateway\FakeGateway;
 use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\GoLive\GoLive;
@@ -461,14 +462,6 @@ it('signs up a solo agent with a licence and an MLS board (FX10: "Continue" gave
         ->assertSessionHasErrors(['phone', 'slug']);
 });
 
-it('PROBE', function (): void {
-    control()->table('idx_states')->where('code', 'TX')->update(['enabled' => true]);
-    Package::query()->create(['name' => 'Solo agent Pro', 'audience' => 'agent', 'monthly_cents' => 13_800, 'yearly_cents' => 138_000, 'ailly_conversations' => 500, 'features' => [], 'active' => true]);
-    $r = $this->from(RA.'/agents')->followingRedirects()->post(RA.'/agents/step/about', ['name' => 'Tara Tester', 'email' => 'a@x.test', 'state' => 'TX', 'slug' => 'tara-x', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']]);
-    $h = (string) $r->getContent();
-    fwrite(STDERR, 'DBG status='.$r->status().' tara='.(str_contains($h, 'Tara Tester') ? 'y' : 'n').' phoneErr='.(str_contains($h, 'phone field is required') ? 'y' : 'n').' errorsBox='.(str_contains($h, 'Please check these') ? 'y' : 'n').' form='.(str_contains($h, 'agents/step/about') ? 'y' : 'n').PHP_EOL);
-});
-
 it('keeps the plan picked on the pricing page through step 1, and step 2 opens (QA1 T008)', function (): void {
     // Before QA1 the chosen plan and the saved answers shared one session key, so step 1 wiped the plan and step 2
     // said "Please start with step 1".
@@ -486,4 +479,21 @@ it('shows each missing answer beside its field, and the address check is a valid
     $html = (string) $page->getContent();
     expect(substr_count($html, 'aria-invalid="true"'))->toBeGreaterThanOrEqual(3)
         ->and($html)->toContain('pattern="[a-z0-9\-]+"')->not->toContain('pattern="[a-z0-9-]+"');
+});
+
+it('puts the website live as a landing page after payment while the licence is being checked (QA3, LV3)', function (): void {
+    ServiceVerifier::load('TX', "License Number,Last Name,License Status,Expiration Date\n0777777,Jones,Expired,2025-01-31\n");
+    $this->package->forceFill(['included_credits' => 1_000])->save();
+    signupStep1(['licence_numbers' => ['TX' => '123'], 'licence_continue' => ['TX' => '1']]); // not in the state's records: "new", checked every day
+    $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'month']);
+    $this->post(RA.'/start/step/design', ['template' => 'signature']);
+    $this->post(RA.'/start', ['terms' => '1']);
+    signupEvent('evt_qa3', 'checkout.session.completed', (string) control()->table('signups')->value('ulid'));
+    $tenant = Tenant::query()->where('slug', 'oak-realty')->sole();
+    app(TenantContext::class)->runAs($tenant, function (): void {
+        expect(Site::query()->where('kind', 'brokerage')->value('status'))->toBe('live')
+            ->and(app(BrokerageLicences::class)->siteMode())->toBe('landing')
+            // The package's credits arrive with the sign-up, not at the next nightly grant.
+            ->and(app(CreditLedger::class)->poolSummary()['available'])->toBe(1_000);
+    });
 });

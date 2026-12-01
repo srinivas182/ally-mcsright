@@ -7,10 +7,12 @@ namespace Modules\Crm;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Learning\TrainingGate;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Enums\Lifecycle;
 use Modules\Crm\Models\Contact;
@@ -127,6 +129,12 @@ final class FollowUpPlans
      * Adds each ready-made plan this RightAlly doesn't have yet. Plans from before keys existed are matched by name.
      */
     public function seedTemplates(): void
+    {
+        // QA3: one at a time, so two pages loading at once can't add the ready-made plans twice.
+        Cache::lock('crm:starter-plans:'.app(TenantContext::class)->id(), 10)->block(5, fn () => $this->addMissingTemplates());
+    }
+
+    private function addMissingTemplates(): void
     {
         $existing = FollowUpPlan::query()->where('shared', true)->get(['id', 'name', 'template_key']);
         $keys = $existing->pluck('template_key')->filter()->all();

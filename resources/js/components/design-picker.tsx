@@ -53,7 +53,7 @@ export function DesignPicker({
 }) {
     return (
         <div
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3"
             role="radiogroup"
             aria-label="Website design"
         >
@@ -68,14 +68,14 @@ export function DesignPicker({
                 return (
                     <div
                         key={d.key}
-                        className={`grid content-start gap-2 rounded-xl border bg-card p-2 transition ${chosen ? 'border-primary ring-2 ring-primary/30' : 'hover:border-foreground/30'}`}
+                        className={`grid min-w-0 content-start gap-2 rounded-xl border bg-card p-2 transition ${chosen ? 'border-primary ring-2 ring-primary/30' : 'hover:border-foreground/30'}`}
                     >
                         <button
                             type="button"
                             role="radio"
                             aria-checked={chosen}
                             onClick={() => onChange(d.key)}
-                            className="grid gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                            className="grid min-w-0 gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                         >
                             <span
                                 aria-hidden="true"

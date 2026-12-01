@@ -138,7 +138,8 @@ export function MenuTabs() {
         shown = [...row.slice(0, Math.max(0, fit - 1)), item];
         more = row.filter((i) => !shown.includes(i));
     }
-    const panelOpen = open ?? guide.autoOpen;
+    // QA3: the help panel no longer opens by itself; a dot on its button shows there is a guide not read yet.
+    const panelOpen = open ?? false;
     const hint = item
         ? (hq ? HQ_PAGE_HINTS : PAGE_HINTS)[item.href]
         : undefined;
@@ -240,9 +241,12 @@ export function MenuTabs() {
                     >
                         <span
                             aria-hidden="true"
-                            className="grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground"
+                            className="relative grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground"
                         >
                             ?
+                            {guide.autoOpen && (
+                                <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" />
+                            )}
                         </span>
                         <span className="hidden sm:inline">
                             {guide.guide.title}

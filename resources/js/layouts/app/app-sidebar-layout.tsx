@@ -54,7 +54,8 @@ export default function AppSidebarLayout({
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
                 <MenuTabs />
                 <ChooseView />
-                <div className="pb-20">
+                {/* QA3: room under the page for the floating buttons and the phone menu, so they never hide the last lines. */}
+                <div className="pb-44 md:pb-24">
                     <SectionLayout>{children}</SectionLayout>
                 </div>
             </AppContent>

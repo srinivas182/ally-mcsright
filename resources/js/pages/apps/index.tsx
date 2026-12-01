@@ -25,7 +25,8 @@ export default function Apps({
                             .toLowerCase()
                             .includes(q.toLowerCase())) &&
                     (show === 'all' ||
-                        (show === 'connected' && a.connected > 0) ||
+                        (show === 'connected' &&
+                            (a.connected > 0 || a.problem)) ||
                         (show === 'available' && a.status === 'available')),
             ),
         [apps, q, show],
@@ -109,12 +110,19 @@ export default function Apps({
                         </section>
                     );
                 })}
-                {list.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                        No apps match. Ask us for the one you need from any
-                        app's page, or use webhooks and Zapier in the meantime.
-                    </p>
-                )}
+                {list.length === 0 &&
+                    (show === 'connected' && q === '' ? (
+                        <p className="text-sm text-muted-foreground">
+                            Nothing is connected yet. Open an app and press
+                            Connect; it shows here once it is connected.
+                        </p>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">
+                            No apps match. Ask us for the one you need from any
+                            app's page, or use webhooks and Zapier in the
+                            meantime.
+                        </p>
+                    ))}
             </div>
         </>
     );

@@ -220,7 +220,7 @@ export const PAGE_HINTS: Record<string, PageHint> = {
 
     // Website & IDX
     '/settings/website': {
-        tip: 'Changes show in the preview. Nothing goes live until you press Publish.',
+        tip: 'Design and brand changes show on your website when you press Save. Edits to a page wait until you press Publish on that page.',
     },
     '/settings/website/blog': {
         ai: {

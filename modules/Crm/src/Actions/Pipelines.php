@@ -7,8 +7,10 @@ namespace Modules\Crm\Actions;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\CrmAccess;
 use Modules\Crm\Enums\Lifecycle;
 use Modules\Crm\Events\ContactStageChanged;
@@ -37,7 +39,8 @@ final class Pipelines
     public function all(): Collection
     {
         if (! Pipeline::query()->exists()) {
-            DB::transaction(function (): void {
+            // QA3: two pages loading at once made the starter pipelines twice; one at a time, checked again inside.
+            Cache::lock('crm:starter-pipelines:'.app(TenantContext::class)->id(), 10)->block(5, fn () => Pipeline::query()->exists() ? null : DB::transaction(function (): void {
                 $sort = 0;
                 foreach (self::DEFAULTS as $kind => [$name, $stages]) {
                     $pipeline = Pipeline::query()->create(['name' => $name, 'kind' => $kind, 'sort' => $sort++]);
@@ -46,7 +49,7 @@ final class Pipelines
                         Stage::query()->create(['pipeline_id' => $pipeline->id, 'name' => $stageName, 'outcome' => $outcome, 'sort' => $i]);
                     }
                 }
-            });
+            }));
         }
 
         return Pipeline::query()->with('stages')->orderBy('sort')->get();
