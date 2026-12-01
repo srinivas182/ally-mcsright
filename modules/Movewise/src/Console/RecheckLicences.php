@@ -12,11 +12,11 @@ final class RecheckLicences extends Command
 {
     protected $signature = 'movewise:recheck-licences';
 
-    protected $description = 'Re-check Movewise agents\' licences with state records and pause any that aren\'t active';
+    protected $description = 'Re-check Movewise agents\' licenses with state records and pause any that aren\'t active';
 
     public function handle(Agents $agents): int
     {
-        $this->info($agents->recheckDue().' licences checked.');
+        $this->info($agents->recheckDue().' licenses checked.');
 
         return self::SUCCESS;
     }

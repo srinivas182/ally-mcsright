@@ -156,7 +156,7 @@ it('keeps an audit of what the safety check removed, and shows results with cost
     $this->actingAs($this->jane)->get('/settings/ailly/audit')->assertForbidden();
 });
 
-it('emails owners their AIlly week with questions to answer', function (): void {
+it('emails owners their Ally week with questions to answer', function (): void {
     insSay(insChat(), 'Do you help with rentals in Round Rock?', ['reply' => 'An agent can help with that.', 'answered' => false]);
     app(TenantContext::class)->forget();
     $this->artisan('ailly:weekly')->assertSuccessful();

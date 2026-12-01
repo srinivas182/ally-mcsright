@@ -43,7 +43,7 @@
         h3{margin:0 0 6px;font-size:19px;letter-spacing:-.01em;font-weight:650}
         section{padding:64px 0}section.tinted{background:var(--tint)}
         .lead{color:var(--muted);font-size:19px;max-width:60ch;margin:0 0 28px}.muted{color:var(--muted)}.small{font-size:15px}
-        /* SITE1: section headings and card groups are centred; paragraphs and questions stay left-aligned to read easily. */
+        /* SITE1: section headings and card groups are centered; paragraphs and questions stay left-aligned to read easily. */
         .head{max-width:760px;margin:0 auto 36px;text-align:center}.head .lead{margin-left:auto;margin-right:auto}
         .hero{position:relative;overflow:hidden;background:var(--navy);color:#fff;padding:96px 0 88px}
         .hero::before{content:"";position:absolute;inset:0;opacity:.13;background-image:linear-gradient(to right,#8FB3FF 1px,transparent 1px),linear-gradient(to bottom,#8FB3FF 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at 20% 30%,#000 15%,transparent 70%);mask-image:radial-gradient(ellipse at 20% 30%,#000 15%,transparent 70%)}
@@ -55,7 +55,7 @@
         .hero .btn.ghost{color:#fff;border-color:rgb(255 255 255/.28);background:rgb(255 255 255/.06)}
         .hero .btn.ghost:hover{background:rgb(255 255 255/.12)}
         .facts{display:flex;flex-wrap:wrap;gap:10px 22px;margin:34px 0 0;padding:0;list-style:none;color:#AFC0E6;font-size:16px}
-        .facts li{display:flex;gap:8px;align-items:center}.facts li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold)}
+        .facts li{display:flex;gap:8px;align-items:center;white-space:nowrap}.hc-note{margin:14px 0 0;color:#AFC0E6;max-width:46ch}.facts li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold)}
         .btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;border-radius:14px;border:1px solid transparent;background:var(--brand);color:#fff;font-family:inherit;font-weight:650;font-size:17px;line-height:1;text-decoration:none;margin:6px 10px 0 0;box-shadow:0 1px 0 rgb(255 255 255/.18) inset,0 10px 24px -10px rgb(21 93 252/.75);transition:background .15s}
         .btn:hover{background:#0F4FDB}
         .btn.ghost{background:transparent;color:var(--brand-deep);border-color:var(--line);box-shadow:none}

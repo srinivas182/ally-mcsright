@@ -88,7 +88,7 @@ export default function Postcards({
                     feature="postcards"
                     icon={Mail}
                     title="Postcards"
-                    does="Just listed, just sold, open house and neighbourhood postcards, printed and mailed for you."
+                    does="Just listed, just sold, open house and neighborhood postcards, printed and mailed for you."
                     points={[
                         'Sent to a smart list of your contacts',
                         'Printed and mailed for you',
@@ -105,7 +105,7 @@ export default function Postcards({
             <div className="grid max-w-3xl gap-6 p-4 text-base">
                 <PageHeader
                     title="Postcards"
-                    description="Just listed, just sold, open house and neighbourhood postcards to a smart list, printed and mailed for you, paid with credits."
+                    description="Just listed, just sold, open house and neighborhood postcards to a smart list, printed and mailed for you, paid with credits."
                 />
 
                 {draft && (

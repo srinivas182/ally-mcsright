@@ -632,7 +632,7 @@ type HqLicence = {
 function Licences({ ulid, licences }: { ulid: string; licences: HqLicence[] }) {
     return (
         <section className="mx-4 mb-6 grid max-w-xl gap-2 rounded-lg border p-4 text-sm md:mx-6">
-            <h2 className="font-semibold">Licences</h2>
+            <h2 className="font-semibold">Licenses</h2>
             {licences.map((l) => (
                 <div
                     key={l.id}

@@ -92,7 +92,7 @@ function Send({ m, voice }: { m: Milestone; voice: boolean }) {
                             checked={ai}
                             onChange={(e) => setAi(e.target.checked)}
                         />
-                        Speak it with my AI voice (labelled)
+                        Speak it with my AI voice (labeled)
                     </label>
                 )}
                 <Button
@@ -199,7 +199,7 @@ export default function EngageActivity({
                 </section>
                 <section className="grid gap-2">
                     <h2 className="text-lg font-semibold">
-                        Milestones to recognise
+                        Milestones to recognize
                     </h2>
                     {milestones.length === 0 && (
                         <p className="text-muted-foreground">
@@ -222,7 +222,7 @@ export default function EngageActivity({
                         <>
                             <p>
                                 Your AI voice is ready. Messages spoken with it
-                                are always labelled for the agent.
+                                are always labeled for the agent.
                             </p>
                             <Button
                                 variant="outline"

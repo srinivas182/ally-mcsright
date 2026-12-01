@@ -63,7 +63,7 @@ type Props = {
 };
 
 const kinds: Record<string, string> = {
-    licence: 'Licence',
+    licence: 'License',
     eo: 'E&O insurance',
     association: 'Association',
     mls: 'MLS membership',
@@ -71,7 +71,7 @@ const kinds: Record<string, string> = {
 const docKinds: Record<string, string> = {
     agreement: 'Contractor agreement',
     w9: 'W-9',
-    licence_copy: 'Licence copy',
+    licence_copy: 'License copy',
     eo_certificate: 'E&O certificate',
     verification: 'Verification screenshot',
     other: 'Other',
@@ -80,7 +80,7 @@ const select = 'rounded border bg-background px-2 py-1.5';
 
 function title(c: Credential) {
     return c.kind === 'licence'
-        ? `${c.state_code} licence ${c.number ?? ''}`
+        ? `${c.state_code} license ${c.number ?? ''}`
         : c.kind === 'eo'
           ? `E&O — ${c.issuer}${c.coverage_cents ? ` (${usd(c.coverage_cents)})` : ''}`
           : `${c.issuer}${c.number ? ` · ${c.number}` : ''}`;
@@ -211,7 +211,7 @@ export default function RosterAgent({
             <div className="flex max-w-4xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title={agent.name}
-                    description="Licences, E&O, memberships and documents."
+                    description="Licenses, E&O, memberships and documents."
                 />
                 {isSelf && mlsId && <MlsIdCard data={mlsId} manage />}
                 <CustomFieldsPanel
@@ -323,7 +323,7 @@ export default function RosterAgent({
                                 aria-label="Number"
                                 placeholder={
                                     add.data.kind === 'licence'
-                                        ? 'Licence number'
+                                        ? 'License number'
                                         : 'Member ID'
                                 }
                                 className="w-40"
@@ -663,7 +663,7 @@ function UpdateForm() {
         >
             <h2 className="font-semibold">Send an update</h2>
             <p className="text-muted-foreground">
-                Renewed your licence or E&O? Send it here with the document; it
+                Renewed your license or E&O? Send it here with the document; it
                 takes effect when your brokerage approves.
             </p>
             <span className="flex flex-wrap gap-2">

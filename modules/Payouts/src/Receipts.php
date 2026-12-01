@@ -152,7 +152,7 @@ final class Receipts
         $referrals = array_filter(app(Referrals::class)->amounts($deal, (int) ($calc->result['outside_referral_cents'] ?? 0)), fn ($r) => $r['paid_by'] === 'brokerage');
         $company = $basis - array_sum($payables) - array_sum(array_column($referrals, 'cents'));
         $draft = JournalDraft::make('commission_recognised', 'recognise:'.$deal->ulid)->effectiveOn($on)->source('deal', $deal->ulid)
-            ->describe('Commission recognised for '.$deal->street)
+            ->describe('Commission recognized for '.$deal->street)
             ->debit($accounts->subAccount('1100', 'deal', $deal->id, 'Commission receivable — '.$deal->street), Money::of($basis));
         foreach ($payables as $userId => $cents) {
             if ($cents > 0) {

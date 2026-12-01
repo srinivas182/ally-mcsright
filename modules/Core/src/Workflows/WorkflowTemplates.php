@@ -33,10 +33,10 @@ final class WorkflowTemplates
                     ['type' => 'approval', 'params' => ['question' => 'Approve this deal over $1M', 'needed' => 1, 'permission' => 'transactions.cda.approve']],
                     ['type' => 'notify', 'params' => ['to' => 'owner', 'message' => 'Your broker approved the deal']],
                 ]],
-            'licence_expiring' => ['name' => 'Licence expiring in 30 days', 'description' => 'The agent and the owners are told, and the agent gets a task to renew.',
+            'licence_expiring' => ['name' => 'License expiring in 30 days', 'description' => 'The agent and the owners are told, and the agent gets a task to renew.',
                 'trigger' => 'credential.expiring', 'conditions' => [['fact' => 'days_left', 'op' => 'under', 'value' => 31]], 'steps' => [
-                    ['type' => 'notify', 'params' => ['to' => 'owner', 'message' => 'Your licence or insurance expires soon: renew it now']],
-                    ['type' => 'notify', 'params' => ['to' => 'owners', 'message' => 'An agent\'s licence or insurance expires soon']],
+                    ['type' => 'notify', 'params' => ['to' => 'owner', 'message' => 'Your license or insurance expires soon: renew it now']],
+                    ['type' => 'notify', 'params' => ['to' => 'owners', 'message' => 'An agent\'s license or insurance expires soon']],
                 ]],
             'new_agent_welcome' => ['name' => 'New agent onboarding', 'description' => 'When onboarding starts, the owners are told and the agent is reminded after three days if they are not done.',
                 'trigger' => 'agent.onboarding_started', 'conditions' => [], 'steps' => [

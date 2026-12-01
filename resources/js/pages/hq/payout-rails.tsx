@@ -22,7 +22,7 @@ const names: Record<string, string> = {
 const notes: Record<string, string> = {
     dwolla: "Brokerages verify their business and link their own bank under RightAlly's Dwolla platform. Money moves brokerage bank → agent bank.",
     modern_treasury:
-        'Brokerages connect their own Modern Treasury organisation. No platform keys needed here.',
+        'Brokerages connect their own Modern Treasury organization. No platform keys needed here.',
     stripe: "Pays from each brokerage's own Stripe Treasury financial account. Uses the Stripe keys in Payments; add the Treasury webhook secret here.",
 };
 

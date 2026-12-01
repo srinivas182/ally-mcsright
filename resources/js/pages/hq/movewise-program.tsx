@@ -233,7 +233,7 @@ function Review({ a }: { a: AgentRow }) {
             <div className="flex flex-wrap items-center gap-2">
                 <strong>{a.profile.display_name ?? 'Agent'}</strong>
                 <span className="text-muted-foreground">
-                    {a.account} · {a.state} licence {a.licence_number} (
+                    {a.account} · {a.state} license {a.licence_number} (
                     {a.licence_status}) · {a.brokerage_name}
                 </span>
                 <Badge variant={a.status === 'active' ? 'default' : 'outline'}>
@@ -278,7 +278,7 @@ function Review({ a }: { a: AgentRow }) {
                             checked={licence}
                             onChange={(e) => setLicence(e.target.checked)}
                         />
-                        Licence checked by hand: active
+                        License checked by hand: active
                     </label>
                 )}
                 {a.seat && !a.brokerage_confirmed && (
@@ -543,7 +543,7 @@ export default function HqMovewiseProgram({
                         >
                             <strong>{r.name}</strong>
                             <span className="text-muted-foreground">
-                                {r.email} · {r.state} licence {r.licence_number}{' '}
+                                {r.email} · {r.state} license {r.licence_number}{' '}
                                 ({r.licence_status}) · {r.brokerage_name}
                             </span>
                             <Badge variant="outline">{r.status}</Badge>

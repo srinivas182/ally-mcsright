@@ -64,7 +64,7 @@ export function SharePlaces({
             {places.length > 0 && (
                 <p className="text-sm text-muted-foreground">
                     Each new post is shared once it is live, with its link, a
-                    short description, hashtags and a picture in your colours.
+                    short description, hashtags and a picture in your colors.
                     Instagram shows the link as text.
                 </p>
             )}

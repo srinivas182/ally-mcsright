@@ -39,7 +39,7 @@ final class StudioPlans
     /** What each item is made with: RightAlly's own accounts, so customers never need their own. */
     public const MADE_WITH = ['post' => 'AI caption (RightAlly AI gateway), design rendered on RightAlly render workers',
         'reel' => 'Video rendered on RightAlly workers, licensed music library, AI caption', 'tour' => 'Longer video rendered on RightAlly workers, AI chapters and caption',
-        'enhance' => 'Autoenhance.ai (light, colour, sky, lawn, twilight), Replicate upscaling when on', 'voice' => 'AI voice in the agent\'s own consented voice'];
+        'enhance' => 'Autoenhance.ai (light, color, sky, lawn, twilight), Replicate upscaling when on', 'voice' => 'AI voice in the agent\'s own consented voice'];
 
     /** The outside services behind Studio, all on RightAlly's accounts (HQ → Connect setup): app key => what it does. */
     public const SERVICES = ['studio_cutout' => 'Headshot background removal (remove.bg)', 'studio_enhance' => 'Photo enhancement and virtual twilight (Autoenhance.ai)',

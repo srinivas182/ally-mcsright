@@ -190,7 +190,7 @@ it('answers questions only from the document, with quotes that are really there'
     $this->actingAs(User::factory()->create())->post("/deals/documents/{$contract->ulid}/ask", ['question' => 'When is closing?'])->assertNotFound();
 });
 
-it('recognises documents and splits pages predictably', function (): void {
+it('recognizes documents and splits pages predictably', function (): void {
     expect(DocTypes::classify("COUNTER OFFER #2\nto the purchase agreement"))->toBe('counter_offer')
         ->and(DocTypes::classify('Third Amendment to Purchase Agreement'))->toBe('amendment')
         ->and(DocTypes::classify('ALTA Settlement Statement - Buyer'))->toBe('settlement_statement')

@@ -45,7 +45,7 @@ beforeEach(function (): void {
     $this->hq = 'http://app.rightally.io';
     app(AppCatalog::class)->add(new App('partner_crm', 'Partner CRM', 'crm', 'A CRM that needs a partner key.', scope: 'both', auth: 'api_key', syncs: ['Contacts'],
         fields: [['key' => 'api_key', 'label' => 'API key', 'type' => 'text', 'secret' => true]], driver: RegistryFakeConnector::class,
-        setup: ['needs' => 'keys', 'fields' => [['key' => 'partner_key', 'label' => 'RightAlly partner key']], 'steps' => ['Apply to the partner programme.', 'Paste the partner key.'],
+        setup: ['needs' => 'keys', 'fields' => [['key' => 'partner_key', 'label' => 'RightAlly partner key']], 'steps' => ['Apply to the partner program.', 'Paste the partner key.'],
             'partner' => 'Partner CRM gives API access to approved partners only.']));
     app()->instance('connect.dns', fn (string $h): array => ['93.184.216.34']);
 });

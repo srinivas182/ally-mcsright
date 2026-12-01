@@ -44,7 +44,7 @@ final class BrokerageLicencesController
         $user = self::owner($request->user());
         $states = self::states();
         $data = $request->validate(['state' => ['required', 'string', 'size:2'], 'number' => ['required', 'string', 'max:40'], 'new' => ['nullable', 'boolean']],
-            ['state.*' => 'Choose the state.', 'number.*' => 'Type the licence number.']);
+            ['state.*' => 'Choose the state.', 'number.*' => 'Type the license number.']);
         $state = strtoupper((string) $data['state']);
         if (! isset($states[$state])) {
             return back()->withErrors(['state' => 'Choose one of the states we work in.']);
@@ -52,10 +52,10 @@ final class BrokerageLicencesController
         $testMode = class_exists(PaymentSettings::class) && app(PaymentSettings::class)->summary()['mode'] === 'test';
         $status = $licences->add($state, $states[$state], (string) $data['number'], $user->name, (bool) ($data['new'] ?? false), $testMode, $user);
         Inertia::flash('toast', ['type' => in_array($status, ['active', 'test'], true) ? 'success' : 'info', 'message' => match ($status) {
-            'active', 'test' => "Your {$states[$state]} licence is active. You can now add MLS boards in {$states[$state]}.",
-            'expired', 'inactive' => "Saved. The state's records show this licence as {$status}: renew it to add MLS boards in {$states[$state]}.",
-            'new' => 'Saved. We will check this new licence with the state and let you know.',
-            default => 'Saved. We will check this licence with the state by hand.',
+            'active', 'test' => "Your {$states[$state]} license is active. You can now add MLS boards in {$states[$state]}.",
+            'expired', 'inactive' => "Saved. The state's records show this license as {$status}: renew it to add MLS boards in {$states[$state]}.",
+            'new' => 'Saved. We will check this new license with the state and let you know.',
+            default => 'Saved. We will check this license with the state by hand.',
         }]);
 
         return back();
@@ -80,7 +80,7 @@ final class BrokerageLicencesController
 
     private static function owner(?User $user): User
     {
-        abort_unless($user !== null && $user->isKind(UserKind::Owner), 403, 'Only owners manage the brokerage licences.');
+        abort_unless($user !== null && $user->isKind(UserKind::Owner), 403, 'Only owners manage the brokerage licenses.');
 
         return $user;
     }

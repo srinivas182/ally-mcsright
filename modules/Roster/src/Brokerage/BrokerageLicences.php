@@ -62,7 +62,7 @@ final class BrokerageLicences
             return ['status' => 'test', 'expires_on' => null, 'message' => null, 'blocking' => false];
         }
         if (preg_match('/^[A-Za-z0-9 .\-]{3,40}$/', $number) !== 1) {
-            return ['status' => 'invalid', 'expires_on' => null, 'message' => "Type your {$stateName} licence number as it appears on your licence.", 'blocking' => true];
+            return ['status' => 'invalid', 'expires_on' => null, 'message' => "Type your {$stateName} license number as it appears on your license.", 'blocking' => true];
         }
         try {
             $last = (string) collect(preg_split('/\s+/', trim($holder)) ?: [])->last();
@@ -80,11 +80,11 @@ final class BrokerageLicences
             'not_found' => $isNew
                 ? ['status' => 'new', 'expires_on' => null, 'message' => null, 'blocking' => false]
                 : ['status' => 'not_found', 'expires_on' => null, 'blocking' => true,
-                    'message' => "We could not find {$stateName} licence {$number} in the state's records. Check the number on your licence. If it was issued in the last few days, tick \"My licence is new\"."],
+                    'message' => "We could not find {$stateName} license {$number} in the state's records. Check the number on your license. If it was issued in the last few days, tick \"My license is new\"."],
             'suspended' => ['status' => 'suspended', 'expires_on' => $expires, 'blocking' => true,
-                'message' => "The state's records show {$stateName} licence {$number} as suspended, so we can't accept it. If this is wrong, please contact us."],
+                'message' => "The state's records show {$stateName} license {$number} as suspended, so we can't accept it. If this is wrong, please contact us."],
             default => ['status' => (string) $found['status'] === 'expired' ? 'expired' : 'inactive', 'expires_on' => $expires, 'blocking' => false,
-                'message' => "Your {$stateName} licence shows as ".((string) $found['status'] === 'expired' ? 'expired' : 'inactive')." in the state's records. You can still sign up: your website starts as a landing page without listings in {$stateName}. Renew it, then add your board in Settings › MLS."],
+                'message' => "Your {$stateName} license shows as ".((string) $found['status'] === 'expired' ? 'expired' : 'inactive')." in the state's records. You can still sign up: your website starts as a landing page without listings in {$stateName}. Renew it, then add your board in Settings › MLS."],
         };
     }
 
@@ -170,7 +170,7 @@ final class BrokerageLicences
 
     public function remove(int $id, User $by): void
     {
-        $row = $this->q()->where('id', $id)->first() ?? throw ValidationException::withMessages(['licence' => 'That licence is not here any more.']);
+        $row = $this->q()->where('id', $id)->first() ?? throw ValidationException::withMessages(['licence' => 'That license is not here any more.']);
         $this->q()->where('id', $id)->delete();
         $this->changed();
         app(AuditLogger::class)->record('roster.brokerage_licence.removed', metadata: ['state' => $row->state, 'by' => $by->id], severity: 'warning');
@@ -202,7 +202,7 @@ final class BrokerageLicences
                     $this->q()->where('id', $r->id)->update(['status' => $now, 'expires_on' => $found['expires_on'] ?? $expires, 'checked_at' => now(), 'updated_at' => now()]);
                     $this->changed();
                     if (in_array($now, ['expired', 'inactive', 'suspended', 'not_found'], true)) {
-                        $sent += $this->tell($r->state.' licence '.$r->number." now shows as {$now} in the state's records.", 'Renew it or contact the state. Listings from MLS boards in that state may need to stop until it is active again.');
+                        $sent += $this->tell($r->state.' license '.$r->number." now shows as {$now} in the state's records.", 'Renew it or contact the state. Listings from MLS boards in that state may need to stop until it is active again.');
                         app(AuditLogger::class)->record('roster.brokerage_licence.lapsed', metadata: ['state' => $r->state, 'status' => $now], severity: 'warning');
                     }
                     $status = $now;
@@ -223,7 +223,7 @@ final class BrokerageLicences
                 }
             }
             if ($step !== null && ($r->warned_days === null || (int) $r->warned_days > $step)) {
-                $sent += $this->tell($step === 0 ? "{$r->state} licence {$r->number} expires today." : "{$r->state} licence {$r->number} expires in {$days} days, on {$expires}.",
+                $sent += $this->tell($step === 0 ? "{$r->state} license {$r->number} expires today." : "{$r->state} license {$r->number} expires in {$days} days, on {$expires}.",
                     'Renew it with the state in good time: listings from MLS boards in that state depend on it.');
                 $this->q()->where('id', $r->id)->update(['warned_days' => $step]);
             }

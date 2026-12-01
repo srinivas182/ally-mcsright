@@ -38,7 +38,7 @@ const tiles: [string, string][] = [
     ['within_60', 'Within 60 days'],
     ['within_90', 'Within 90 days'],
     ['missing', 'Missing records'],
-    ['unverified', 'Unverified licences'],
+    ['unverified', 'Unverified licenses'],
 ];
 const tone: Record<string, 'destructive' | 'outline' | 'secondary'> = {
     expired: 'destructive',
@@ -71,7 +71,7 @@ export default function RosterIndex({
             <div className="flex max-w-5xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title="Roster and compliance"
-                    description="Every agent's licences, E&O, memberships and documents — and what needs attention."
+                    description="Every agent's licenses, E&O, memberships and documents — and what needs attention."
                     actions={
                         <span className="flex gap-3 text-sm">
                             <a className="underline" href="/roster/export.csv">
@@ -91,9 +91,9 @@ export default function RosterIndex({
                 >
                     <p className="font-medium">
                         {settings.guard_licence
-                            ? "Licence guard is on: deals go under contract only with an active licence in the deal's state" +
+                            ? "License guard is on: deals go under contract only with an active license in the deal's state" +
                               (settings.eo_required ? ' and active E&O.' : '.')
-                            : "Licence guard is off. Turn it on once your agents' licences are loaded, so no deal goes under contract with an expired licence."}
+                            : "License guard is off. Turn it on once your agents' licenses are loaded, so no deal goes under contract with an expired license."}
                     </p>
                     {isOwner && (
                         <span className="flex flex-wrap gap-2">
@@ -285,7 +285,7 @@ function CeRules({ rules }: { rules: Props['ceRules'] }) {
             </summary>
             <p className="mt-2 text-muted-foreground">
                 Set each state's requirement from the state's official rules.
-                RightAlly tracks every agent against it, timed to their licence
+                RightAlly tracks every agent against it, timed to their license
                 renewal.
             </p>
             <ul className="my-2 grid gap-1">

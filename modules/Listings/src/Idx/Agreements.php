@@ -341,7 +341,7 @@ final class Agreements
     public function facts(Tenant $tenant, stdClass $sub, string $website): array
     {
         return array_filter(['Brokerage' => (string) $tenant->name, 'Website' => $website, 'MLS member ID' => (string) $sub->member_id,
-            'Office ID' => (string) ($sub->office_id ?? ''), 'Real estate licence' => (string) $sub->license_number,
+            'Office ID' => (string) ($sub->office_id ?? ''), 'Real estate license' => (string) $sub->license_number,
             'Managing broker' => trim((string) $sub->managing_broker_name.' <'.(string) $sub->managing_broker_email.'>'), 'Technology provider' => 'RightAlly',
             'Prepared' => now()->format('F j, Y')], fn (string $v): bool => trim($v) !== '' && trim($v) !== '<>');
     }

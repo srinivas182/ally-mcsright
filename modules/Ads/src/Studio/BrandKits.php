@@ -115,7 +115,7 @@ final class BrandKits
         return array_values(array_filter([
             $k['headshot'] === null ? 'Your headshot' : null,
             $k['logo'] === null ? 'The brokerage logo'.(Can::manage($user, 'marketing.manage') ? '' : ' (your broker adds it)') : null,
-            ($k['details']['licence_line'] ?? '') === '' ? 'Your licence line' : null,
+            ($k['details']['licence_line'] ?? '') === '' ? 'Your license line' : null,
             ($k['details']['phone'] ?? '') === '' ? 'Your phone number' : null,
         ]));
     }

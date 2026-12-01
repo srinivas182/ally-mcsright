@@ -53,7 +53,7 @@ function feeRow($calc, int $i = 0): array
     return $calc->result['agents'][$i];
 }
 
-it('applies catalogue fees by the version in force on the closing date (legacy rule 14)', function (): void {
+it('applies catalog fees by the version in force on the closing date (legacy rule 14)', function (): void {
     $this->catalogue->publish('tech_fee', 'Technology fee', CarbonImmutable::parse('2026-01-01'), ['stage' => 'post', 'calc' => 'flat', 'amount' => 50_000]);
     $this->catalogue->publish('tech_fee', 'Technology fee', CarbonImmutable::parse('2026-07-01'), ['stage' => 'post', 'calc' => 'flat', 'amount' => 60_000]);
     feePlan(['split' => ['mode' => 'percentage', 'agent_percent' => '80'], 'fees' => ['tech_fee']]);

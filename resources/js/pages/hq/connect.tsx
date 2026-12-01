@@ -327,7 +327,7 @@ export default function HqConnect({
                     <p className="text-muted-foreground">
                         Brokers and agents can only connect apps that are on
                         here and fully set up. Open an app for its steps, the
-                        return address, any partner programme, and its keys.
+                        return address, any partner program, and its keys.
                     </p>
                     {Object.entries(categories).map(([key, title]) => {
                         const list = apps.filter((a) => a.category === key);

@@ -130,7 +130,7 @@ it('shows listings only as the MLS rules allow, with attribution, disclaimer and
     expect($get('K1')['stale'])->toBeTrue();
 });
 
-it('lets a brokerage see an MLS only while HQ has approved its licence, in that scope', function (): void {
+it('lets a brokerage see an MLS only while HQ has approved its license, in that scope', function (): void {
     $this->feed->records = [reso(1), reso(2)];
     app(ListingSync::class)->run($this->source);
     $tenant = $this->onTenantHost('acme');
@@ -154,7 +154,7 @@ it('lets a brokerage see an MLS only while HQ has approved its licence, in that 
     $this->actingAs(User::factory()->create())->get('/settings/mls')->assertForbidden();
 });
 
-it('lets HQ add feeds, set write-only credentials, approve licences and see freshness', function (): void {
+it('lets HQ add feeds, set write-only credentials, approve licenses and see freshness', function (): void {
     config(['core.hq_host' => 'app.rightally.io']);
     $this->artisan('tenants:bootstrap-hq')->assertSuccessful();
     $admin = app(TenantContext::class)->runAs(Tenant::query()->where('type', 'hq')->sole(), fn () => User::factory()->hqStaff()->create());

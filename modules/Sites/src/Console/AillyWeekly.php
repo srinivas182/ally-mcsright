@@ -24,7 +24,7 @@ final class AillyWeekly extends Command
 {
     protected $signature = 'ailly:weekly';
 
-    protected $description = 'Email owners their AIlly week: results, cost per lead and unanswered questions';
+    protected $description = 'Email owners their Ally week: results, cost per lead and unanswered questions';
 
     public function handle(TenantContext $tenants): int
     {

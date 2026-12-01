@@ -161,7 +161,7 @@ export default function Billing({
                                         </span>
                                     )}
                                 <span className="text-muted-foreground">
-                                    AIlly: {p.ailly_conversations} conversations
+                                    Ally: {p.ailly_conversations} conversations
                                     a month
                                 </span>
                                 <ul className="list-disc pl-4 text-muted-foreground">

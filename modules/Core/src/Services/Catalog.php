@@ -53,7 +53,7 @@ final class Catalog
                     'meilisearch' => ['label' => 'Meilisearch', 'fields' => ['host' => ['label' => 'Server address (https://…)', 'kind' => 'text'], 'api_key' => ['label' => 'Master or admin key', 'kind' => 'secret']]],
                     'opensearch' => ['label' => 'Amazon OpenSearch', 'fields' => ['host' => ['label' => 'Domain endpoint (https://…)', 'kind' => 'text'], 'username' => ['label' => 'User name', 'kind' => 'text'], 'password' => ['label' => 'Password', 'kind' => 'secret']]],
                 ]],
-            'staging' => ['label' => 'Virtual staging and room visualization', 'about' => 'Furnishes empty rooms in listing photos. Every staged photo is labelled "AI staged", as MLS rules expect.',
+            'staging' => ['label' => 'Virtual staging and room visualization', 'about' => 'Furnishes empty rooms in listing photos. Every staged photo is labeled "AI staged", as MLS rules expect.',
                 'level' => 'hq', 'sprint' => 'MD1', 'contacts' => false, 'providers' => [
                     'collov' => ['label' => 'Collov AI (recommended)', 'fields' => $key, 'note' => 'Public developer API, 50+ styles. Confirm the price per photo with Collov before Live.'],
                     'reimaginehome' => ['label' => 'REimagineHome', 'fields' => $key],
@@ -110,13 +110,13 @@ final class Catalog
                     'buffer' => ['label' => 'Buffer', 'fields' => ['access_token' => ['label' => 'Access token', 'kind' => 'secret'], 'profile_ids' => ['label' => 'Profile IDs (comma-separated)', 'kind' => 'text']]],
                 ]],
             // CT5: free photos for blog posts' heroes and share pictures; places and homes only, never people.
-            'stock_photos' => ['label' => 'Stock photos for blog posts', 'about' => 'Gives each new blog post a free photo of a home, room or street (never people) as its top picture and share picture, with the photographer named under it. Without it, posts get a cover in the website\'s own colours.',
+            'stock_photos' => ['label' => 'Stock photos for blog posts', 'about' => 'Gives each new blog post a free photo of a home, room or street (never people) as its top picture and share picture, with the photographer named under it. Without it, posts get a cover in the website\'s own colors.',
                 'level' => 'hq', 'sprint' => 'CT5', 'contacts' => false, 'providers' => [
                     'pexels' => ['label' => 'Pexels (recommended, free)', 'fields' => $key,
                         'note' => 'Free for websites and social media, no fee. Test: only RightAlly\'s own posts get photos, so you can check them; brokerages keep their own-colour covers until Live.'],
                     'pixabay' => ['label' => 'Pixabay (free)', 'fields' => $key, 'note' => 'Free. Photos are saved on our servers, as Pixabay asks.'],
                     'openverse' => ['label' => 'Openverse (free, openly licensed)', 'fields' => ['client_id' => ['label' => 'Client ID', 'kind' => 'text'], 'client_secret' => ['label' => 'Client secret', 'kind' => 'secret']],
-                        'note' => 'Only photos licensed for business use and changes are chosen; the photographer and licence are named under each one.'],
+                        'note' => 'Only photos licensed for business use and changes are chosen; the photographer and license are named under each one.'],
                 ]],
             'search_console' => ['label' => 'Search Console numbers', 'about' => 'How many content desk pages search engines have indexed, and any warnings; this decides how much the desk may write.',
                 'level' => 'both', 'sprint' => 'MK3', 'contacts' => false, 'providers' => [
@@ -194,10 +194,10 @@ final class Catalog
                     'dns_only' => ['label' => 'Our own server (DNS check only)', 'fields' => [],
                         'note' => 'We only check that the domain points to us. The web server must issue certificates itself (for example Caddy on-demand TLS).'],
                 ]],
-            'licence_lookup' => ['label' => 'Agent licence look-up', 'about' => 'Fills in and checks agents\' licence details.',
+            'licence_lookup' => ['label' => 'Agent license look-up', 'about' => 'Fills in and checks agents\' license details.',
                 'level' => 'hq', 'sprint' => 'LN4', 'contacts' => false, 'providers' => [
-                    'state_data' => ['label' => 'State public licence data (recommended, free)', 'fields' => [], 'note' => 'Covers the states that publish their licence lists.'],
-                    'arello' => ['label' => 'ARELLO licence verification', 'fields' => $key, 'note' => 'Paid; covers every state.'],
+                    'state_data' => ['label' => 'State public license data (recommended, free)', 'fields' => [], 'note' => 'Covers the states that publish their license lists.'],
+                    'arello' => ['label' => 'ARELLO license verification', 'fields' => $key, 'note' => 'Paid; covers every state.'],
                     'manual' => ['label' => 'Typed in by hand', 'fields' => []],
                 ]],
         ];

@@ -188,7 +188,7 @@ it('adds ready-made automations switched off, and lists them', function (): void
     $this->actingAs($this->agent->fresh())->get('/automations')->assertOk();
 });
 
-it('drafts an automation from plain English, from the catalogue only', function (): void {
+it('drafts an automation from plain English, from the catalog only', function (): void {
     $model = AiModel::factory()->create(['capabilities' => ['chat']]);
     AiFeatureRoute::query()->create(['feature_key' => AiWorkflowDrafter::FEATURE, 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.x']);
     $ai = new FakeAiProvider;

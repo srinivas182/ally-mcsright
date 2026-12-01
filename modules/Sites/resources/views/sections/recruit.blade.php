@@ -25,7 +25,7 @@
                 @if ($p['button'] !== '')<a class="btn btn-primary recruit-join" href="{{ $p['link'] }}">{{ $p['button'] }}</a>@endif
                 <a class="btn recruit-talk" href="/contact">Talk to our broker</a>
             </p>
-            <p class="lp-small recruit-small">Joining is online: check your licence, pick how you are paid, and start.</p>
+            <p class="lp-small recruit-small">Joining is online: check your license, pick how you are paid, and start.</p>
         </div>
         @if ($plans !== [])
             <div class="recruit-plans" aria-label="How you can be paid">

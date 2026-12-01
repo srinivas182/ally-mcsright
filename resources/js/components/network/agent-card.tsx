@@ -16,7 +16,7 @@ export function AgentCard({
                 <strong className="text-lg">{card.name}</strong>
                 <span className="text-muted-foreground">{card.brokerage}</span>
                 {card.verified && (
-                    <Badge variant="secondary">Licence checked</Badge>
+                    <Badge variant="secondary">License checked</Badge>
                 )}
                 {card.trust.score !== null ? (
                     <Badge>Trust Score {card.trust.score}</Badge>

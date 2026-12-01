@@ -19,7 +19,7 @@ it('generates light and dark variables for every semantic token', function (): v
     }
 });
 
-it('applies no tenant accent until a brand colour is set', function (): void {
+it('applies no tenant accent until a brand color is set', function (): void {
     expect(app(TenantTheme::class)->css())->toBeNull();
 
     app(TenantContext::class)->set(Tenant::factory()->create());
@@ -27,7 +27,7 @@ it('applies no tenant accent until a brand colour is set', function (): void {
     expect(app(TenantTheme::class)->css())->toBeNull();
 });
 
-it('injects the tenant accent into the page when a brand colour is set', function (): void {
+it('injects the tenant accent into the page when a brand color is set', function (): void {
     app()->bind(BrandColourSource::class, fn () => new class implements BrandColourSource
     {
         public function forCurrentTenant(): ?string

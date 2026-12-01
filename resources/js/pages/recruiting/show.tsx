@@ -341,7 +341,7 @@ export default function RecruitPage({
                             Their application ({reach.application.applied_on})
                         </h2>
                         {reach.application.licence && (
-                            <p>Licence: {reach.application.licence}</p>
+                            <p>License: {reach.application.licence}</p>
                         )}
                         {reach.application.deals_a_year !== undefined && (
                             <p>

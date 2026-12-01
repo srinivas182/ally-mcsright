@@ -317,7 +317,7 @@ export default function FormLibraries({
                 {available.length === 0 && libraries.length === 0 && (
                     <p className="rounded-lg border p-4 text-sm text-muted-foreground">
                         Association libraries appear here as RightAlly signs
-                        licences with each association. Meanwhile, import your
+                        licenses with each association. Meanwhile, import your
                         association's PDF package below.
                     </p>
                 )}

@@ -83,7 +83,7 @@ final class Compliance
     private function label(string $kind, ?string $state, ?string $issuer): string
     {
         return match ($kind) {
-            'licence' => ($state ?? '').' licence', 'eo' => 'E&O', 'association' => (string) $issuer, default => ($issuer ?? 'MLS').' membership',
+            'licence' => ($state ?? '').' license', 'eo' => 'E&O', 'association' => (string) $issuer, default => ($issuer ?? 'MLS').' membership',
         };
     }
 }

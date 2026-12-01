@@ -41,7 +41,7 @@ final class Setup
         $cell = DB::connection(Connections::cell());
         $site = app(SiteSetup::class)->brokerageSite();
         $steps = [
-            ['key' => 'brand', 'title' => 'Add your logo and colours', 'why' => 'Your website, emails and posts use them. Takes a minute.',
+            ['key' => 'brand', 'title' => 'Add your logo and colors', 'why' => 'Your website, emails and posts use them. Takes a minute.',
                 'done' => Schema::connection(Connections::cell())->hasTable('studio_brand_kits') && $cell->table('studio_brand_kits')->whereNull('user_id')->whereNotNull('logo_path')->exists(),
                 'href' => '/studio/brand', 'action' => 'Add logo'],
             ['key' => 'website', 'title' => 'Put your website live', 'why' => 'One tap: a ready-made website with your details, listings search and starter pages. Change anything later.',

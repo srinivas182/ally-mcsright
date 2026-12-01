@@ -92,7 +92,7 @@ final class PageRenderer
             $node = array_filter(['@type' => 'RealEstateAgent', '@id' => $root.$this->context->url('/').'#agent', 'name' => $agent['name'], 'url' => $root.$this->context->url('/'),
                 'image' => $agent['photo'], 'telephone' => $agent['phone'] ?: null, 'email' => $agent['email'] ?: null, 'description' => $agent['tagline'] ?: null,
                 'areaServed' => $agent['areas'] ?: null, 'knowsLanguage' => $agent['languages'] ?: null, 'parentOrganization' => ['@id' => $root.'/#organization'],
-                'identifier' => $agent['licence'] !== null ? ['@type' => 'PropertyValue', 'name' => trim(($agent['licence']['state'] ?? '').' real estate licence'), 'value' => $agent['licence']['number']] : null,
+                'identifier' => $agent['licence'] !== null ? ['@type' => 'PropertyValue', 'name' => trim(($agent['licence']['state'] ?? '').' real estate license'), 'value' => $agent['licence']['number']] : null,
             ], fn ($v): bool => $v !== null);
             $title = $page->path === '/' ? $agent['name'].' | Real estate agent at '.$brokerage->displayName() : $page->title.' | '.$agent['name'];
             $description = $page->meta_description ?: ($agent['tagline'] ?: $agent['name'].' helps buyers and sellers'.($agent['areas'] !== [] ? ' in '.implode(', ', $agent['areas']) : '').' with '.$brokerage->displayName().'.');

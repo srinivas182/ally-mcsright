@@ -83,7 +83,7 @@ final class Funnels
         }
         $area = mb_substr(trim(strip_tags($in['area'])), 0, 80);
         if ($area === '') {
-            throw ValidationException::withMessages(['area' => 'Name the area: a city, a neighbourhood or a ZIP code.']);
+            throw ValidationException::withMessages(['area' => 'Name the area: a city, a neighborhood or a ZIP code.']);
         }
         $template = self::KINDS[$in['kind']];
         $headline = trim(strip_tags((string) ($in['headline'] ?? ''))) ?: str_replace(':area', $area, $template['headline']);

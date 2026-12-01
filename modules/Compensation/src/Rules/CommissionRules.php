@@ -95,7 +95,7 @@ final readonly class CommissionRules
         $fees = [];
         foreach ((array) ($data['fees'] ?? []) as $i => $code) {
             if (! is_string($code) || preg_match('/^[a-z0-9_]{2,40}$/', $code) !== 1) {
-                $errors["fees.{$i}"] = 'Fees are catalogue codes like tech_fee.';
+                $errors["fees.{$i}"] = 'Fees are catalog codes like tech_fee.';
 
                 continue;
             }

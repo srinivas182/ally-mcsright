@@ -214,7 +214,7 @@ export default function CmaPage({
                     </p>
                     {!r.sold && (
                         <p className="text-sm text-amber-700 dark:text-amber-300">
-                            Using asking prices: your MLS licence doesn't
+                            Using asking prices: your MLS license doesn't
                             include sold data.
                         </p>
                     )}

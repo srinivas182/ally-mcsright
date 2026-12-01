@@ -53,7 +53,7 @@ it('previews each landing design on the demo website with the visitor\'s name', 
         ->not->toContain('Featured homes')->not->toContain('href="/homes"');
 });
 
-it('downloads the Texas and Florida licence lists every day and keeps the last list when a download fails (LV1)', function (): void {
+it('downloads the Texas and Florida license lists every day and keeps the last list when a download fails (LV1)', function (): void {
     Http::fake([
         'data.texas.gov/*' => Http::response("License Type,License Number,Full Name,Last Name,License Status,License Expiration Date\nSAL,0654321,Dana Smith,Smith,Active,01/31/2028\n"),
         'www2.myfloridalicense.com/*' => Http::response("2501,\"SMITH, PAT\",,SL,1 Main St,,,Miami,FL,33101,Dade,SL3456789,Current,Active,01/01/2020,01/01/2024,03/31/2027,,,,\n"),

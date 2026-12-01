@@ -714,10 +714,10 @@ final class Autopilot
 
         return [
             "{$year}-01-01" => ['new_year', 'Happy New Year', 'Wishing you a bright year ahead, and a home you love.'],
-            $last(5, CarbonImmutable::MONDAY) => ['memorial_day', 'Memorial Day', 'Today we remember and honour those who gave everything.'],
+            $last(5, CarbonImmutable::MONDAY) => ['memorial_day', 'Memorial Day', 'Today we remember and honor those who gave everything.'],
             "{$year}-07-04" => ['independence_day', 'Happy Fourth of July', 'Wishing you a safe and happy Independence Day.'],
             $nth(9, CarbonImmutable::MONDAY, 1) => ['labor_day', 'Happy Labor Day', 'Thank you to everyone who builds and keeps our communities going.'],
-            $nth(11, CarbonImmutable::THURSDAY, 4) => ['thanksgiving', 'Happy Thanksgiving', 'Grateful for every client, neighbour and friend this year.'],
+            $nth(11, CarbonImmutable::THURSDAY, 4) => ['thanksgiving', 'Happy Thanksgiving', 'Grateful for every client, neighbor and friend this year.'],
             "{$year}-12-23" => ['happy_holidays', 'Happy Holidays', 'Warm wishes to you and yours this season.'],
         ];
     }

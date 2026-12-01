@@ -157,7 +157,7 @@ it('follows redirects only to checked public addresses', function (): void {
     Http::assertNotSent(fn ($r): bool => str_contains($r->url(), 'intranet'));
 });
 
-it('previews RightAlly in the broker\'s colours in English or Spanish, and the broker can delete the report', function (): void {
+it('previews RightAlly in the broker\'s colors in English or Spanish, and the broker can delete the report', function (): void {
     $token = submitHealth(['brand_color' => '#0e7490'], UploadedFile::fake()->image('logo.png', 200, 80));
     $this->get(HC."/health-check/r/{$token}/preview")->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
         ->assertSee('background:#0e7490', false)->assertSee('Oak Realty')->assertSee('Sample data')->assertSee('Talk to RightAlly');

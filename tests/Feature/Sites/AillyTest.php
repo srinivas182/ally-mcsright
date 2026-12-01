@@ -98,7 +98,7 @@ it('asks for contact details after the chosen number of answers, before spending
     $c = aillyChat();
     aillyReplies(['reply' => 'Happy to help.']);
     aillySay($c, 'Hi');
-    aillyReplies(['reply' => 'Austin has many neighbourhoods.']);
+    aillyReplies(['reply' => 'Austin has many neighborhoods.']);
     aillySay($c, 'Tell me about Austin');
 
     aillySay($c, 'And schools?')->assertJson(['needs_contact' => true]);
@@ -164,7 +164,7 @@ it('asks for details instead of answering when credits run out or the AI is unav
         ->assertJsonPath('reply', 'I can\'t answer that right now. Leave your name, email and phone and an agent will get back to you shortly.');
 });
 
-it('lets owners and staff set AIlly up and read the latest chats', function (): void {
+it('lets owners and staff set Ally up and read the latest chats', function (): void {
     $c = aillyChat();
     aillyReplies(['reply' => 'Hello there.']);
     aillySay($c, 'Hi');

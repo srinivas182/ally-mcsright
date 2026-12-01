@@ -36,7 +36,7 @@ beforeEach(function (): void {
 it('opens with two doors, and shows what is included and the prices live from the package builder', function (): void {
     $html = (string) $this->get('http://rightally.io/')->assertOk()->getContent();
     expect($html)->toContain('I run a brokerage')->toContain('href="/for-brokers"')->toContain('href="/for-agents"')
-        ->toContain('CRM')->toContain('Website with AIlly')->toContain('In: Team')->toContain('Watch in 1 minute')
+        ->toContain('CRM')->toContain('Website with Ally')->toContain('In: Team')->toContain('Watch in 1 minute')
         ->not->toContain('Books and trust accounting') // in no live package yet
         ->toContain('$499')->toContain('data-savings=');
 
@@ -79,7 +79,7 @@ it('shows agent seat prices live from billing: with a brokerage and on their own
 
     $html = (string) $this->get('http://rightally.io/pricing')->assertOk()->getContent();
     expect($html)->toContain('For agents')->toContain('$38')->toContain('$58')->toContain('$98')->toContain('$138')->toContain('$158')->toContain('$198')
-        ->toContain('a month with your brokerage')->toContain('month on your own');
+        ->toContain('per month with your brokerage')->toContain('month on your own');
 
     AgentPlan::query()->where('key', 'pro')->update(['floor_cents' => 9_900]);
     expect((string) $this->get('http://rightally.io/pricing')->getContent())->toContain('$99');

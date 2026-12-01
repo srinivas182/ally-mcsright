@@ -32,7 +32,7 @@ type Brokerage = {
 
 const select = 'h-12 rounded-md border bg-background px-3';
 const colorNames: Record<keyof Colors, string> = {
-    primary: 'Main colour',
+    primary: 'Main color',
     accent: 'Accent',
     ink: 'Text',
     paper: 'Background',
@@ -221,7 +221,7 @@ export default function StudioBrand({
                                 ],
                                 [
                                     'licence_line',
-                                    'Licence line (e.g. TX #0123456)',
+                                    'License line (e.g. TX #0123456)',
                                 ],
                                 ['phone', 'Phone'],
                                 ['email', 'Email'],
@@ -271,7 +271,7 @@ export default function StudioBrand({
                                 }
                             />
                             Start and end my videos with my brand (logo, name,
-                            phone and licence line)
+                            phone and license line)
                         </label>
                     </div>
                     <fieldset className="flex gap-4">
@@ -299,7 +299,7 @@ export default function StudioBrand({
                     </fieldset>
                     {kit.locked ? (
                         <p className="text-sm text-muted-foreground">
-                            Your brokerage sets the style, colours and fonts.
+                            Your brokerage sets the style, colors and fonts.
                         </p>
                     ) : (
                         look(
@@ -393,7 +393,7 @@ export default function StudioBrand({
                                     firm.setData('brand_lock', e.target.checked)
                                 }
                             />
-                            Agents use the brokerage's styles, colours and fonts
+                            Agents use the brokerage's styles, colors and fonts
                             (brand lock)
                         </label>
                         {firm.data.brand_lock && (

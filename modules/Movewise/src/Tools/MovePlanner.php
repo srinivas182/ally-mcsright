@@ -21,7 +21,7 @@ final class MovePlanner
             'usps' => 'Change your address with USPS (usps.com/move)', 'pack' => 'Start packing rooms you use least'],
         1 => ['banks' => 'Update your address with banks, work and subscriptions', 'essentials' => 'Pack an essentials box: papers, chargers, medicines, a change of clothes'],
         0 => ['walkthrough' => 'Final walk-through and meter readings', 'keys' => 'Hand over or collect keys'],
-        -1 => ['license' => 'Update your driver\'s licence and car registration (Texas: within 30 days)', 'voter' => 'Update your voter registration', 'locks' => 'Change the locks'],
+        -1 => ['license' => 'Update your driver\'s license and car registration (Texas: within 30 days)', 'voter' => 'Update your voter registration', 'locks' => 'Change the locks'],
     ];
 
     /**

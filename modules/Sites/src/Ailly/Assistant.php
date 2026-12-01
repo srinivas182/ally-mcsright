@@ -289,7 +289,7 @@ final class Assistant
         $persona = AillySettings::persona($site, self::brokerageSite())['name'];
         $lines[] = 'Chat with '.$persona.' on the website:';
         $lines[] = mb_substr($this->transcript((int) $c->id), -3000);
-        $source = SiteLeads::source('AIlly chat', 'Website assistant');
+        $source = SiteLeads::source('Ally chat', 'Website assistant');
         $lead = $leads->capture($site, $source, ['name' => (string) ($in['name'] ?? ''), 'email' => (string) ($in['email'] ?? ''), 'phone' => (string) ($in['phone'] ?? ''),
             'message' => mb_substr(implode("\n", $lines), 0, 4000), 'intent' => $want === 'showing' ? 'buy' : ($want === 'listing' ? 'sell' : (string) ($in['intent'] ?? '')),
             'landing_url' => (string) ($c->page ?? ''), 'sms_consent' => (bool) ($in['sms_consent'] ?? false),

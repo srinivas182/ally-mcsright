@@ -119,7 +119,7 @@ final class TransactionsServiceProvider extends ServiceProvider
         $this->app->make(PermissionRegistry::class)->register('Transactions', [
             'transactions.review' => ['Review deal documents and see every deal'],
             'transactions.templates' => ['Manage checklist templates'],
-            'transactions.cda.approve' => ['Approve commission disbursement authorisations (CDAs)'],
+            'transactions.cda.approve' => ['Approve commission disbursement authorizations (CDAs)'],
             'transactions.trust.manage' => ['Record earnest money received and released'],
             'transactions.export' => ['Export complete transaction files'],
         ]);

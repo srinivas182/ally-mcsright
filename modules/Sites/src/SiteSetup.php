@@ -142,7 +142,7 @@ final class SiteSetup
             // LV3: listing designs need an active licence; landing page designs are always allowed.
             if ((string) $in['template'] !== $site->getRawOriginal('template') && ! Designs::isLanding((string) $in['template']) && class_exists(BrokerageLicences::class)
                 && app(BrokerageLicences::class)->siteMode() !== BrokerageLicences::FULL) {
-                throw ValidationException::withMessages(['template' => 'Listing designs need an active licence. Choose a landing page design for now, and switch once your licence is confirmed.']);
+                throw ValidationException::withMessages(['template' => 'Listing designs need an active license. Choose a landing page design for now, and switch once your license is confirmed.']);
             }
             $changes['template'] = (string) $in['template'];
         }
@@ -179,7 +179,7 @@ final class SiteSetup
         self::guard($by);
         // LV2: a brokerage that keeps its licences here needs one active licence before its website is public.
         if ($live && class_exists(BrokerageLicences::class) && ! app(BrokerageLicences::class)->mayPublish()) {
-            throw ValidationException::withMessages(['status' => 'Your website can go live once one of your licences is active. Add or renew it in Settings › Licences; if the state has not updated its records yet, contact us and we will check it.']);
+            throw ValidationException::withMessages(['status' => 'Your website can go live once one of your licenses is active. Add or renew it in Settings › Licenses; if the state has not updated its records yet, contact us and we will check it.']);
         }
         $this->publicHosts = [];
         $site->forceFill(['status' => $live ? 'live' : 'draft', 'published_at' => $live ? ($site->published_at ?? CarbonImmutable::now()) : $site->published_at])->save();

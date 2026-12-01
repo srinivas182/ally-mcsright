@@ -46,7 +46,7 @@ final class HqAuditController
         $names = Agent::query()->get(['id', 'profile', 'brokerage_name'])->keyBy('id');
         $hq = app(Movewise::class)->feedTenant();
         $replaced = $hq !== null ? app(TenantContext::class)->runAs($hq, fn () => DB::connection(ControlDb::cell())->table('crm_fair_housing_log')->where('tenant_id', $hq->id)
-            ->where('where', 'Movewise AIlly')->whereBetween('created_at', [$from, $to])->orderBy('id')->get(['created_at', 'phrases'])->all()) : [];
+            ->whereIn('where', ['Movewise Ally', 'Movewise AIlly'])->whereBetween('created_at', [$from, $to])->orderBy('id')->get(['created_at', 'phrases'])->all()) : [];
 
         return response()->streamDownload(function () use ($shows, $names, $replaced): void {
             $out = fopen('php://output', 'w');
@@ -65,7 +65,7 @@ final class HqAuditController
                 }
             }
             fputcsv($out, [], escape: '');
-            fputcsv($out, ['AIlly replies replaced for Fair Housing (UTC)', 'Phrases caught'], escape: '');
+            fputcsv($out, ['Ally replies replaced for Fair Housing (UTC)', 'Phrases caught'], escape: '');
             foreach ($replaced as $r) {
                 fputcsv($out, [(string) $r->created_at, implode('; ', (array) json_decode((string) $r->phrases, true))], escape: '');
             }
@@ -86,7 +86,7 @@ final class HqAuditController
             if ($out === false) {
                 return;
             }
-            fputcsv($out, ['Introduction', 'Consent given (UTC)', 'IP', 'Agent', 'Licence', 'State', 'Brokerage', 'Account', 'Way of contact', 'Consent wording', 'Status', 'Accepted (UTC)',
+            fputcsv($out, ['Introduction', 'Consent given (UTC)', 'IP', 'Agent', 'License', 'State', 'Brokerage', 'Account', 'Way of contact', 'Consent wording', 'Status', 'Accepted (UTC)',
                 'Ended (UTC)', 'How it ended', 'Relay number', 'Handed to the agent\'s own number (UTC)', 'Referral agreement signed (UTC)'], escape: '');
             foreach ($rows->cursor() as $c) {
                 /** @var Connection $c */

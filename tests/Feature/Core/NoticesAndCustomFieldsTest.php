@@ -77,7 +77,7 @@ function emailsTo(User $user, string $class): int
     return count(Event::dispatched(NotificationSent::class, fn (NotificationSent $e) => $e->notifiable->is($user) && $e->notification instanceof $class && $e->channel === 'mail'));
 }
 
-it('puts every email alert in the notification centre and the bell', function (): void {
+it('puts every email alert in the notification center and the bell', function (): void {
     $this->agent->notify(new NewLeadArrivedMail);
     expect(emailsTo($this->agent, NewLeadArrivedMail::class))->toBe(1);
 
@@ -102,7 +102,7 @@ it('puts every email alert in the notification centre and the bell', function ()
     expect(emailsTo($this->agent, SignInCodeMail::class))->toBe(1)->and(DB::table('user_notices')->count())->toBe(1);
 });
 
-it('honours each person\'s choices: email off, quiet hours, the digest, and urgent alerts', function (): void {
+it('honors each person\'s choices: email off, quiet hours, the digest, and urgent alerts', function (): void {
     $this->actingAs($this->agent)->post('/notifications/preferences', ['type' => 'new_lead_arrived', 'in_app' => true, 'email' => false])->assertSessionHasNoErrors();
     $this->agent->notify(new NewLeadArrivedMail);
     expect(emailsTo($this->agent, NewLeadArrivedMail::class))->toBe(0)->and(DB::table('user_notices')->count())->toBe(1);

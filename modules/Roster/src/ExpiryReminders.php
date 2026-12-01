@@ -39,7 +39,7 @@ final class ExpiryReminders
                 continue;
             }
             $what = match ((string) $c->kind) {
-                'licence' => "{$c->state_code} real estate licence", 'eo' => 'E&O insurance', default => (string) $c->issuer.' membership'
+                'licence' => "{$c->state_code} real estate license", 'eo' => 'E&O insurance', default => (string) $c->issuer.' membership'
             };
             $note = new CredentialExpiring($agent->name, $what, CarbonImmutable::parse((string) $c->expires_on), $days);
             $agent->notify($note);

@@ -95,7 +95,7 @@ final class SeoCheck
             self::check('h1', $h1 === 0, 5, $h1 === 0 ? 'The title is the only main heading.' : 'Use ## for headings inside the post; the title is already the main heading.'),
             self::check('answer', $answer, 20, $answer ? 'The first paragraph answers the topic directly, which AI assistants quote.'
                 : 'Open with a 25–90 word paragraph that answers the question in the title before going into detail.'),
-            self::check('headings', count($r['toc']) >= 2, 10, count($r['toc']) >= 2 ? 'Organised with headings.' : 'Break the post into sections with ## headings.'),
+            self::check('headings', count($r['toc']) >= 2, 10, count($r['toc']) >= 2 ? 'Organized with headings.' : 'Break the post into sections with ## headings.'),
             self::check('questions', $questions >= 1, 10, $questions >= 1 ? 'Has question headings, the way people ask AI assistants.' : 'Phrase at least one heading as a question people ask (for example "How much are closing costs in Austin?").'),
             self::check('length', $r['words'] >= 600, 10, $r['words'] >= 600 ? 'Thorough ('.$r['words'].' words).' : $r['words'].' words. Posts of 600+ words rank better.'),
             self::check('links', $internal >= 1, 5, $internal >= 1 ? 'Links to other pages on your site.' : 'Link to a related page on your site, such as a market report or /homes search.'),

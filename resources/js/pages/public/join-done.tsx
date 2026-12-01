@@ -20,7 +20,7 @@ export default function JoinDone({ brokerage }: { brokerage: string }) {
                         Welcome to {brokerage}!
                     </h1>
                     <p className="text-muted-foreground">
-                        Your licence checked out. As soon as your payment is
+                        Your license checked out. As soon as your payment is
                         confirmed (usually within a minute), your account opens.
                         Sign in with the email and password you just chose.
                     </p>

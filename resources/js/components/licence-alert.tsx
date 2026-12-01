@@ -62,8 +62,8 @@ export function LicenceAlert() {
                 <DialogHeader>
                     <DialogTitle className="text-xl">
                         {one
-                            ? 'Your licence needs attention'
-                            : 'Your licences need attention'}
+                            ? 'Your license needs attention'
+                            : 'Your licenses need attention'}
                     </DialogTitle>
                     <DialogDescription className="text-base text-foreground">
                         The state&apos;s records show:
@@ -73,7 +73,7 @@ export function LicenceAlert() {
                     {alert.licences.map((l) => (
                         <li key={`${l.state}-${l.number}`}>
                             <strong>
-                                {l.state} licence {l.number}
+                                {l.state} license {l.number}
                             </strong>
                             : {WORDS[l.status] ?? l.status}
                         </li>
@@ -81,9 +81,9 @@ export function LicenceAlert() {
                 </ul>
                 <p className="text-base">
                     {alert.mode === 'closed'
-                        ? 'Your website shows a "coming soon" page until you have an active licence, because a brokerage may not advertise without one.'
+                        ? 'Your website shows a "coming soon" page until you have an active license, because a brokerage may not advertise without one.'
                         : alert.mode === 'landing'
-                          ? 'Your website shows as a landing page without listings until a licence is active.'
+                          ? 'Your website shows as a landing page without listings until a license is active.'
                           : 'Listings from MLS boards in that state may stop until it is active again.'}{' '}
                     Renew it with the state, then update it here. We check the
                     state&apos;s records every day.
@@ -91,9 +91,9 @@ export function LicenceAlert() {
                 {!alert.landing_design && (
                     <p className="text-base">
                         {alert.mode === 'closed'
-                            ? 'You can choose a landing page design now (a page about your brokerage, without listings). It goes live once a licence is active or being checked.'
+                            ? 'You can choose a landing page design now (a page about your brokerage, without listings). It goes live once a license is active or being checked.'
                             : 'Meanwhile you can switch your website to a landing page design: a page about your brokerage, without listings.'}{' '}
-                        Switch back to a listing design once your licence is
+                        Switch back to a listing design once your license is
                         confirmed.
                     </p>
                 )}
@@ -118,7 +118,7 @@ export function LicenceAlert() {
                             router.visit('/settings/licences');
                         }}
                     >
-                        Update my licence
+                        Update my license
                     </Button>
                 </DialogFooter>
             </DialogContent>

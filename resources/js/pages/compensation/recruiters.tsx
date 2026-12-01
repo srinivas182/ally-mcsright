@@ -54,7 +54,7 @@ export default function Recruiters({ recruiters, settings, canManage }: Props) {
             <div className="flex max-w-5xl flex-col gap-5 p-4 md:p-6">
                 <PageHeader
                     title="Recruiters"
-                    description="People you add to bring agents to your brokerage. They need no licence and cannot be the agent on a deal."
+                    description="People you add to bring agents to your brokerage. They need no license and cannot be the agent on a deal."
                     actions={
                         canManage && (
                             <Button onClick={() => setAdding(!adding)}>
@@ -299,7 +299,7 @@ export default function Recruiters({ recruiters, settings, canManage }: Props) {
                                     }
                                 />
                                 I confirm my state allows paying revenue share
-                                to recruiters without a licence.
+                                to recruiters without a license.
                             </label>
                         </div>
                     )}

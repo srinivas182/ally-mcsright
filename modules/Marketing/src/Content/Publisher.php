@@ -160,7 +160,7 @@ final class Publisher
         $when = $desk !== null ? Schedule::publishAt($desk) : CarbonImmutable::now(); // CT3: at the owner's chosen time
         $licence = trim((string) ($info['licence'] ?? ''));
         $byline = "\n\n---\n\n*Written for ".trim((string) ($info['name'] ?? '')).($agent !== null ? ' by '.$agent->name : '')
-            .($licence !== '' ? ' (licence '.$licence.')' : '').'. Market figures come from MLS listings and change daily; ask us for today\'s numbers.*';
+            .($licence !== '' ? ' (license '.$licence.')' : '').'. Market figures come from MLS listings and change daily; ask us for today\'s numbers.*';
         $slug = mb_substr(Str::slug($title), 0, 100);
         for ($n = 2; SitePost::query()->where('site_id', $site->id)->where('slug', $slug)->exists(); $n++) {
             $slug = mb_substr(Str::slug($title), 0, 95).'-'.$n;

@@ -102,7 +102,7 @@ export default function SetupImport({ imports, kinds, sources }: Props) {
                         </Button>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Recognised straight away: {sources.join(', ')}. Any
+                        Recognized straight away: {sources.join(', ')}. Any
                         other spreadsheet works too.
                     </p>
                 </form>

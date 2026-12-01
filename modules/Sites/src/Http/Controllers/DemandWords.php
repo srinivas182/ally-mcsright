@@ -21,7 +21,7 @@ final class DemandWords
             'title' => 'Buyer demand', 'for' => 'For', 'prepared' => 'Prepared by', 'on' => 'on',
             'buyers' => 'buyers want a home like this', 'buyers_note' => 'Buyers in our database and on our website whose saved searches or requests match the area, price and size.',
             'curve' => 'Demand by price', 'price' => 'Price', 'count' => 'Buyers', 'shoppers' => 'people looked at similar homes on our website in the last 90 days',
-            'favourited' => 'saved them as favourites', 'competition' => 'Similar homes for sale now', 'median' => 'Median asking price', 'none' => 'None right now',
+            'favourited' => 'saved them as favorites', 'competition' => 'Similar homes for sale now', 'median' => 'Median asking price', 'none' => 'None right now',
             'privacy' => 'Counts only: this report never shows buyers\' names or contact details.', 'asof' => 'Data as of',
             'equal' => 'Equal Housing Opportunity.', 'print' => 'Print',
         ];

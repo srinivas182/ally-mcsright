@@ -94,7 +94,7 @@ export function ProfileForm({
                     />
                 </label>
                 <label className="grid gap-1">
-                    Licence state
+                    License state
                     <Input
                         maxLength={2}
                         value={form.data.state_code}
@@ -107,7 +107,7 @@ export function ProfileForm({
                     />
                 </label>
                 <label className="grid gap-1">
-                    Licence number
+                    License number
                     <Input
                         value={form.data.licence}
                         onChange={(e) =>

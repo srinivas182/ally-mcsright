@@ -27,7 +27,7 @@ final class CeIncomplete extends Notification
     {
         return (new MailMessage)
             ->subject("{$this->agent}: continuing education due before {$this->renewal->toFormattedDateString()}")
-            ->line("{$this->agent} has {$this->done} of {$this->required} CE hours for the {$this->state} licence renewal on {$this->renewal->toFormattedDateString()}.")
+            ->line("{$this->agent} has {$this->done} of {$this->required} CE hours for the {$this->state} license renewal on {$this->renewal->toFormattedDateString()}.")
             ->line('Log completed courses with the certificate so the renewal is not at risk.')
             ->action('Log a course', url('/roster/me'));
     }

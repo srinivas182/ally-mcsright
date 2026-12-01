@@ -42,7 +42,7 @@ final class MusicLibrary
         $mood = (string) ($in['mood'] ?? '');
         $licence = trim(strip_tags((string) ($in['licence'] ?? '')));
         if (! isset(self::MOODS[$mood]) || $licence === '' || trim((string) ($in['title'] ?? '')) === '') {
-            throw ValidationException::withMessages(['licence' => 'Add the title, the mood and the licence RightAlly holds for this track.']);
+            throw ValidationException::withMessages(['licence' => 'Add the title, the mood and the license RightAlly holds for this track.']);
         }
         $url = trim((string) ($in['licence_url'] ?? ''));
         $ulid = strtolower((string) Str::ulid());

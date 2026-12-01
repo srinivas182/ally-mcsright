@@ -46,7 +46,7 @@ function details(array $extra = []): array
         'managing_broker_email' => 'dana@acme.test', ...$extra];
 }
 
-it('takes a board from demo to live, one step at a time, and turns on the brokerage\'s MLS licence', function (): void {
+it('takes a board from demo to live, one step at a time, and turns on the brokerage\'s MLS license', function (): void {
     $this->actingAs($this->owner)->post(acme('/settings/mls/boards'), ['board' => $this->har])->assertSessionHasNoErrors();
     $sub = $this->db->table('idx_subscriptions')->where('tenant_id', $this->acme->id)->first();
     expect($sub->status)->toBe('demo')->and($sub->connector)->toBe('repliers')->and((int) $sub->fee_cents)->toBe(5_200);

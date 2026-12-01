@@ -36,7 +36,7 @@ export default function HqSites({ powered_by, maps, tenants }: Props) {
             <div className="mx-auto grid w-full max-w-4xl gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Websites"
-                    description="The credit link shown on brokerage and agent websites and on the AIlly assistant. Brokers and agents can rename the assistant and change its avatar, but cannot remove the credit."
+                    description="The credit link shown on brokerage and agent websites and on the Ally assistant. Brokers and agents can rename the assistant and change its avatar, but cannot remove the credit."
                 />
                 <form
                     className="grid gap-3 rounded-lg border p-4 text-sm"

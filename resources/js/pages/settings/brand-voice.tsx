@@ -114,7 +114,7 @@ export default function BrandVoicePage({
                     </h2>
                     <p className="text-muted-foreground">
                         Upload the PDF once. The AI reads the tone, words to use
-                        and avoid, colours, fonts and disclaimer. You check
+                        and avoid, colors, fonts and disclaimer. You check
                         everything before it is used. The file itself is not
                         kept.
                     </p>
@@ -160,7 +160,7 @@ export default function BrandVoicePage({
                             </p>
                             {guide.colors.length > 0 && (
                                 <p className="flex flex-wrap items-center gap-2">
-                                    Colours:
+                                    Colors:
                                     {guide.colors.map((c) => (
                                         <span
                                             key={c}
@@ -236,7 +236,7 @@ export default function BrandVoicePage({
                         <Input
                             value={useWords}
                             onChange={(e) => setUseWords(e.target.value)}
-                            placeholder="home, neighbours, local"
+                            placeholder="home, neighbors, local"
                         />
                     </label>
                     <label className="grid gap-1">
@@ -309,7 +309,7 @@ export default function BrandVoicePage({
                                         )
                                     }
                                 />
-                                Also use the guide's colours, fonts and
+                                Also use the guide's colors, fonts and
                                 disclaimer in Ally Studio designs
                             </label>
                         )}

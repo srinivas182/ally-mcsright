@@ -43,7 +43,7 @@ return new class extends Migration
             'cost_microcents' => $micro, 'free_units_monthly' => 0, 'source_url' => null, 'note' => $note, 'checked_at' => null, 'updated_by' => null, 'created_at' => $now, 'updated_at' => $now];
         DB::connection(Connections::control())->table('cost_catalog')->insert([
             $row('studio.post', 'Ally Studio designed post', 'post', 3_000_000, 'Caption (AI), three sizes rendered, art director check. Enter your real cost.'),
-            $row('studio.reel', 'Ally Studio Reel or Short', 'video', 15_000_000, 'Video rendering, music licence share, caption. Enter your real cost.'),
+            $row('studio.reel', 'Ally Studio Reel or Short', 'video', 15_000_000, 'Video rendering, music license share, caption. Enter your real cost.'),
             $row('studio.tour', 'Ally Studio YouTube listing tour', 'video', 30_000_000, 'Longer landscape video with chapters. Enter your real cost.'),
             $row('studio.enhance', 'Ally Studio photo enhancement', 'photo', 20_000_000, 'Virtual twilight or sky replacement vendor. Enter your real cost.'),
             $row('studio.voice', 'Ally Studio voice narration', 'narration', 10_000_000, 'Voice vendor, per narration. Enter your real cost.'),

@@ -33,7 +33,7 @@ final class FeedDelayedNotice extends Notification
         return (new MailMessage)->subject("Your {$this->mls} listings are running late")
             ->line("The {$this->mls} listing feed on your website {$behind}.")
             ->line('Your website tells visitors that updates are delayed, so nobody is misled. RightAlly support has been alerted and is on it; you do not need to do anything.')
-            ->line('If it lasts more than a day, the MLS may have paused access. Check that your MLS licence is still active.')
+            ->line('If it lasts more than a day, the MLS may have paused access. Check that your MLS license is still active.')
             ->action('Open your MLS settings', url('/settings/mls'));
     }
 

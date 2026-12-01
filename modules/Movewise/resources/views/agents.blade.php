@@ -13,11 +13,11 @@
     <p>Open <strong>Movewise</strong> in RightAlly to apply, build your profile card and set up a package.</p>
     <h2 id="seat">Not on RightAlly? Ask for a free Movewise Agent seat</h2>
     @if ($sent)
-        <p class="note" role="status">Thanks. We check your licence with the state and reply by email within two working days.</p>
+        <p class="note" role="status">Thanks. We check your license with the state and reply by email within two working days.</p>
     @else
         <p>A small RightAlly account of your own (contacts, tasks, inbox and calendar), free, so introductions and updates work. Your brokerage stays your brokerage.</p>
         <form class="tool" method="post" action="{{ $u('/agents/join') }}" novalidate>
-            @foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'licence_number' => 'Licence number', 'brokerage_name' => 'Brokerage you\'re licensed under'] as $field => $label)
+            @foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'licence_number' => 'License number', 'brokerage_name' => 'Brokerage you\'re licensed under'] as $field => $label)
                 <label>{{ $label }}
                     <input name="{{ $field }}" value="{{ $old[$field] ?? '' }}" @if ($field === 'email') type="email" autocomplete="email" @endif required maxlength="160" @isset($errors_[$field]) aria-invalid="true" aria-describedby="e-{{ $field }}" @endisset>
                     @isset($errors_[$field])<span class="small" id="e-{{ $field }}" style="color:var(--accent)">{{ $errors_[$field] }}</span>@endisset
@@ -27,7 +27,7 @@
                 <select name="state">@foreach ($states as $code => $name)<option value="{{ $code }}" @selected(($old['state'] ?? '') === $code)>{{ $name }}</option>@endforeach</select>
                 @isset($errors_['state'])<span class="small" style="color:var(--accent)">{{ $errors_['state'] }}</span>@endisset
             </label>
-            <label style="font-weight:400"><input type="checkbox" name="agree" value="1" required> Movewise may email me about this request and check my licence with the state.</label>
+            <label style="font-weight:400"><input type="checkbox" name="agree" value="1" required> Movewise may email me about this request and check my license with the state.</label>
             @isset($errors_['agree'])<span class="small" style="color:var(--accent)">{{ $errors_['agree'] }}</span>@endisset
             <button class="btn">Ask for a seat</button>
         </form>

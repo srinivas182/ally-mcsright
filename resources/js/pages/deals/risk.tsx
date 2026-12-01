@@ -41,7 +41,7 @@ export default function RiskDashboard({ risks, trend, counts, agents }: Props) {
             <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Risk"
-                    description="Every open risk in the brokerage: compliance blockers, missed and at-risk dates, licence and E&O lapses, wire-fraud flags and late reviews."
+                    description="Every open risk in the brokerage: compliance blockers, missed and at-risk dates, license and E&O lapses, wire-fraud flags and late reviews."
                     actions={
                         <Button variant="outline" asChild>
                             <a href="/deals/risk.csv">

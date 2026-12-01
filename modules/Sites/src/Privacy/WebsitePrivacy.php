@@ -22,7 +22,7 @@ final class WebsitePrivacy
     {
         $registry->source('website_accounts', 'Website accounts', self::find(...), self::export(...), self::erase(...), fn (int $id) => null);
         $registry->retention('website_activity', 'Website browsing', 'Which pages and homes website visitors viewed. Removed after this long.', 13, 3, self::purgeActivity(...));
-        $registry->retention('ailly_chats', 'AIlly chats', 'Conversations with the website assistant. Removed after this long (leads they created stay in the CRM).', 24, 6,
+        $registry->retention('ailly_chats', 'Ally chats', 'Conversations with the website assistant. Removed after this long (leads they created stay in the CRM).', 24, 6,
             self::purgeChats(...));
     }
 

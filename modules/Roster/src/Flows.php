@@ -31,7 +31,7 @@ final class Flows
         'policy' => ['Read and sign the policy manual', 'agent', true],
         'w9' => ['Fill in the W-9', 'agent', true],
         'bank' => ['Add the bank account for commission', 'agent', true],
-        'licence' => ['Licence on file', 'agent', true],
+        'licence' => ['License on file', 'agent', true],
         'eo' => ['E&O insurance on file', 'agent', true],
         'mls' => ['Add to the MLS under the brokerage', 'broker', false],
         'association' => ['Association membership transferred', 'broker', false],
@@ -40,7 +40,7 @@ final class Flows
     ];
 
     public const OFFBOARDING = [
-        'licence_release' => ['Release the licence with the state', 'broker', false],
+        'licence_release' => ['Release the license with the state', 'broker', false],
         'mls_removed' => ['Remove from the MLS and lockbox access', 'broker', false],
         'listings' => ['Reassign or release active listings and deals', 'broker', false],
         'statement' => ['Send the final statement', 'broker', false],

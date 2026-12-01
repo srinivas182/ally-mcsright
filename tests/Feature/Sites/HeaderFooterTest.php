@@ -23,7 +23,7 @@ it('shows the phone in the header, a four-column footer and the assistant', func
     $html = (string) $this->get('http://acme.rightally.site/')->assertOk()->getContent();
     expect($html)->toContain('class="header-actions"')->toContain('href="tel:5125550100"')->toContain('(512) 555-0100')
         ->toContain('class="wrap footer-top"')->toContain('>Explore<')->toContain('>Resources<')->toContain('>Contact<')
-        ->toContain('Licence TX 0654321')->toContain('Talk to an agent')->toContain('class="wrap footer-bottom"')
+        ->toContain('License TX 0654321')->toContain('Talk to an agent')->toContain('class="wrap footer-bottom"')
         ->toContain('data-ailly'); // the assistant, on by default
 });
 

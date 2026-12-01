@@ -70,7 +70,7 @@ final class Roster
         $expires = isset($data['expires_on']) && $data['expires_on'] !== '' ? CarbonImmutable::parse((string) $data['expires_on']) : null;
         $message = match (true) {
             ! in_array($kind, self::KINDS, true) => 'Choose what kind of record this is.',
-            $kind === 'licence' && ($state === null || preg_match('/^[A-Z]{2}$/', $state) !== 1 || trim((string) ($data['number'] ?? '')) === '' || $expires === null) => 'A licence needs the state, the licence number and the expiry date.',
+            $kind === 'licence' && ($state === null || preg_match('/^[A-Z]{2}$/', $state) !== 1 || trim((string) ($data['number'] ?? '')) === '' || $expires === null) => 'A license needs the state, the license number and the expiry date.',
             $kind === 'eo' && (trim((string) ($data['issuer'] ?? '')) === '' || $expires === null) => 'E&O needs the insurer and the expiry date.',
             in_array($kind, ['association', 'mls'], true) && trim((string) ($data['issuer'] ?? '')) === '' => 'Give the association or MLS name.',
             default => null,
@@ -186,7 +186,7 @@ final class Roster
     public function saveSettings(bool $guardLicence, bool $eoRequired, User $by): void
     {
         if (! $by->isKind(UserKind::Owner)) {
-            throw ValidationException::withMessages(['settings' => 'Only an owner can change the licence guard.']);
+            throw ValidationException::withMessages(['settings' => 'Only an owner can change the license guard.']);
         }
         DB::connection(Connections::cell())->table('roster_settings')->updateOrInsert(['tenant_id' => $this->tenants->id()],
             ['guard_licence' => $guardLicence, 'eo_required' => $eoRequired, 'updated_at' => now(), 'created_at' => now()]);

@@ -112,7 +112,7 @@ final class SignupWizardController
         $states = SignupController::boardsAndStates()['signupStates'];
         $request->validate(['licence_states' => ['required', 'array', 'min:1', 'max:60'], 'licence_states.*' => ['string', 'size:2', Rule::in(array_keys($states))],
             'licence_numbers' => ['nullable', 'array'], 'licence_numbers.*' => ['nullable', 'string', 'max:40'], 'licence_new' => ['nullable', 'array'], 'licence_continue' => ['nullable', 'array']],
-            ['licence_states.required' => 'Tick at least one state where you hold a real estate licence.', 'licence_states.min' => 'Tick at least one state where you hold a real estate licence.']);
+            ['licence_states.required' => 'Tick at least one state where you hold a real estate license.', 'licence_states.min' => 'Tick at least one state where you hold a real estate license.']);
         $owner = $solo ? (string) $data['name'] : (string) $data['owner_name'];
         $licences = [];
         $errors = [];
@@ -120,7 +120,7 @@ final class SignupWizardController
         foreach (array_values(array_unique((array) $request->input('licence_states'))) as $st) {
             $number = trim((string) ($request->input('licence_numbers.'.$st) ?? ''));
             if ($number === '') {
-                $errors['licence_numbers.'.$st] = 'Type your '.$states[$st].' licence number.';
+                $errors['licence_numbers.'.$st] = 'Type your '.$states[$st].' license number.';
 
                 continue;
             }
@@ -153,12 +153,12 @@ final class SignupWizardController
             if (array_intersect((array) ($boardStates[$board] ?? []), $goodStates) !== []) {
                 $chosen[] = $board;
             } else {
-                $notes[] = 'We left out an MLS board in a state where your licence isn\'t active yet. Add it in Settings › MLS once it is.';
+                $notes[] = 'We left out an MLS board in a state where your license isn\'t active yet. Add it in Settings › MLS once it is.';
             }
         }
         $data['boards'] = $chosen;
         if ($goodStates === [] && ! in_array('new', array_column($licences, 'status'), true)) {
-            $notes[] = 'None of your licences is active, so your website stays as a "coming soon" page until one is. You can set everything else up in the meantime.';
+            $notes[] = 'None of your licenses is active, so your website stays as a "coming soon" page until one is. You can set everything else up in the meantime.';
         }
         $request->session()->flash('licence_notes', array_values(array_unique($notes)));
         $name = $solo ? trim((string) $data['name']) : trim((string) $data['owner_name']);

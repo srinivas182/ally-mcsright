@@ -132,7 +132,7 @@ final class Movewise
         $errors = array_filter([
             'name' => $data['name'] === null ? 'Enter the brokerage\'s licensed name.' : null,
             'broker_name' => $data['broker_name'] === null ? 'Enter the managing broker\'s name.' : null,
-            'licence_number' => $data['licence_number'] === null ? 'Enter the brokerage licence number.' : null,
+            'licence_number' => $data['licence_number'] === null ? 'Enter the brokerage license number.' : null,
             'licence_state' => ! array_key_exists($data['licence_state'], (array) config('movewise.launch_states')) ? 'Choose a launch state.' : null,
             'email' => $data['email'] !== null && filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false ? 'Enter a valid email.' : null,
             'iabs_url' => $data['iabs_url'] !== null && ! str_starts_with($data['iabs_url'], 'https://') ? 'Use an https:// link.' : null,

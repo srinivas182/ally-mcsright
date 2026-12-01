@@ -71,7 +71,7 @@ final class MovewiseAilly
             }
         }
         // Screened as HQ (the Fair Housing log is HQ's); a reply that slips is replaced, never shown.
-        if ($reply === '' || app(TenantContext::class)->runAs($hq, fn (): array => FairHousing::screen($reply, 'ads', 'removed', 'Movewise AIlly')) !== []) {
+        if ($reply === '' || app(TenantContext::class)->runAs($hq, fn (): array => FairHousing::screen($reply, 'ads', 'removed', 'Movewise Ally')) !== []) {
             $reply = $locale === 'es'
                 ? 'Puedo ayudarte con las casas, lo que puedes pagar, el valor de una casa y tu mudanza. ¿Qué te gustaría saber de la casa o de tu plan?'
                 : 'I can help with homes, what you can afford, a home\'s value and your move. What would you like to know about the home or your plans?';

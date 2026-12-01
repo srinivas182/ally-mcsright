@@ -1,6 +1,6 @@
 {{--
-    LP1 / LV1 (after IDX7, SU3): the licence and the MLS boards, in two blocks.
-    1. Where they hold a real estate licence: every state RightAlly works in, and the licence number for each ticked
+    LP1 / LV1 (after IDX7, SU3): the license and the MLS boards, in two blocks.
+    1. Where they hold a real estate license: every state RightAlly works in, and the license number for each ticked
        state (required; checked against the state's records when they continue).
     2. Their MLS boards, under each ticked state that has boards. Boards are optional: without one, the website is a
        professional landing page (no listings) until a board is added. One board is included in the price; each extra
@@ -18,15 +18,15 @@
             $byState[$st][] = $b;
         }
     }
-    $savedLicences = collect((array) json_decode((string) ($draft->licences ?? '[]'), true))->keyBy('state');
+    $savedLicences = collect((array) json_decode((string) ($draft->licenses ?? '[]'), true))->keyBy('state');
     $numbers = (array) old('licence_numbers', $savedLicences->map(fn ($l) => (string) ($l['number'] ?? ''))->all());
     $licensed = array_map('strval', (array) old('licence_states', $savedLicences->keys()->all() ?: array_keys(array_filter($byState, fn ($list) => collect($list)->contains(fn ($b) => in_array($b['ulid'], $picked, true))))));
 @endphp
 @if (! empty($allStates))
 <div id="idx-boards">
-<fieldset id="idx-licence"><legend>Your real estate licence</legend>
-    <p class="muted small">Tick every state you hold a licence in, and type the licence number. We check it in the state's public records before you pay. MLS boards can be added in states where your licence is active.</p>
-    <div class="choices" role="group" aria-label="States where you hold a licence" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+<fieldset id="idx-licence"><legend>Your real estate license</legend>
+    <p class="muted small">Tick every state you hold a license in, and type the license number. We check it in the state's public records before you pay. MLS boards can be added in states where your license is active.</p>
+    <div class="choices" role="group" aria-label="States where you hold a license" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         @foreach ($allStates as $code => $stateName)
             <label><input type="checkbox" name="licence_states[]" data-idx-state value="{{ $code }}" @checked(in_array($code, $licensed, true))> {{ $stateName }}</label>
         @endforeach
@@ -34,20 +34,20 @@
     @error('licence_states')<p class="error" role="alert">{{ $message }}</p>@enderror
     @foreach ($allStates as $code => $stateName)
         <div class="board-group" data-idx-group="{{ $code }}">
-            <label>{{ $stateName }} licence number
+            <label>{{ $stateName }} license number
                 <input type="text" name="licence_numbers[{{ $code }}]" value="{{ $numbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('licence_numbers.'.$code) aria-invalid="true" @enderror>
             </label>
             @error('licence_numbers.'.$code)<p class="error" role="alert">{{ $message }}</p>@enderror
             @if (old('licence_continue.'.$code))<input type="hidden" name="licence_continue[{{ $code }}]" value="1">@endif
             @php($confirm = session('errors')?->getBag('default')->first('licence_confirm.'.$code) ?: null)
             @if ($confirm !== null)
-                {{-- LV3: the licence is not active: ask before going on without it. --}}
+                {{-- LV3: the license is not active: ask before going on without it. --}}
                 <dialog open class="licence-confirm" data-licence-confirm aria-labelledby="lc-{{ $code }}">
-                    <h3 id="lc-{{ $code }}">Continue without a licence?</h3>
+                    <h3 id="lc-{{ $code }}">Continue without a license?</h3>
                     <p>{{ $confirm }}</p>
-                    <p>You can still sign up. Your website starts as a landing page about your brokerage, <strong>without listings</strong>. Listings switch on once an active licence is confirmed in Settings › Licences.</p>
+                    <p>You can still sign up. Your website starts as a landing page about your brokerage, <strong>without listings</strong>. Listings switch on once an active license is confirmed in Settings › Licenses.</p>
                     <div class="licence-confirm-actions">
-                        <button class="btn" type="submit" name="licence_continue[{{ $code }}]" value="1">Yes, continue without a licence</button>
+                        <button class="btn" type="submit" name="licence_continue[{{ $code }}]" value="1">Yes, continue without a license</button>
                         <button class="btn btn-ghost" type="button" data-licence-fix="licence_numbers[{{ $code }}]">No, I'll correct the number</button>
                     </div>
                 </dialog>
@@ -91,7 +91,7 @@
 </style>
 <script nonce="{{ Vite::cspNonce() }}">
 (function () {
-    // LV3: "Continue without a licence?" opens as a pop-up; "No" closes it and goes to the licence number.
+    // LV3: "Continue without a license?" opens as a pop-up; "No" closes it and goes to the license number.
     document.querySelectorAll('[data-licence-confirm]').forEach(function (d, n) {
         if (n === 0 && typeof d.showModal === 'function') { d.close(); d.showModal(); }
         var fix = d.querySelector('[data-licence-fix]');

@@ -155,7 +155,7 @@ it('works out affordability and a seller\'s net, showing every step, as pages se
     $this->get($this->mw.'/sitemaps/pages.xml')->assertSee('https://movewisehomes.com/afford')->assertSee('https://movewisehomes.com/es/afford');
 });
 
-it('answers with AIlly as HQ (no credits from anyone), keeps the conversation, and never lets a Fair Housing slip through', function (): void {
+it('answers with Ally as HQ (no credits from anyone), keeps the conversation, and never lets a Fair Housing slip through', function (): void {
     $model = AiModel::factory()->create(['capabilities' => ['chat']]);
     AiFeatureRoute::query()->create(['feature_key' => MovewiseAilly::FEATURE, 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.movewise']);
     app(ProviderRegistry::class)->fake($model->provider->key, $ai = new FakeAiProvider);

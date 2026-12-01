@@ -125,7 +125,7 @@ it('runs a blog with scheduled posts, safe Markdown and article markup', functio
     expect($this->get(site('/sitemap.xml'))->getContent())->toContain('https://rightally.io/blog/commission-caps');
 });
 
-it('shows a language selector, centred legal links and default privacy and terms pages (SITE1)', function (): void {
+it('shows a language selector, centered legal links and default privacy and terms pages (SITE1)', function (): void {
     $html = (string) $this->get(site('/'))->assertOk()->getContent();
     expect($html)->toContain('<details class="lang">')->toContain('aria-label="Language: English"')->toContain('hreflang="es" lang="es"')
         ->toContain('href="https://rightally.io/privacy"')->toContain('href="https://rightally.io/terms"')->toContain('© '.date('Y').' RightAlly')
@@ -158,9 +158,9 @@ it('always shows agent prices on the pricing page, and what every price includes
     Cache::flush();
 
     $html = (string) $this->get(site('/pricing'))->assertOk()->getContent();
-    expect($html)->toContain('Agent Pro')->toContain('$49')->toContain('10 agent seats included')->toContain('IDX website with AIlly and 1 MLS board')
-        ->toContain('Deals, forms and e-sign')->toContain('500 AIlly conversations a month')
-        ->toContain('Own website with AIlly')->toContain('AI blog writer')->not->toContain('(MK4)');
+    expect($html)->toContain('Agent Pro')->toContain('$49')->toContain('10 agent seats included')->toContain('IDX website with Ally and 1 MLS board')
+        ->toContain('Deals, forms and e-sign')->toContain('500 Ally conversations a month')
+        ->toContain('Own website with Ally')->toContain('AI blog writer')->not->toContain('(MK4)');
 });
 
 it('calls the brokerage foundation "Transaction management" on the pricing page, the CRM line "CRM", and lays one plan out wide (TM1)', function (): void {
@@ -207,4 +207,9 @@ it('opens the agent sign-up with the matching plan from a seat card, and the age
     $html = (string) $this->get(site('/pricing'))->assertOk()->getContent();
     expect($html)->toContain('/agents?package='.$solo->ulid.'">Start on your own');
     expect((string) $this->get(site('/for-agents'))->assertOk()->getContent())->toContain('app.rightally.io/agents"');
+});
+
+it('sends the Spanish sitemap and sign-in addresses to the shared ones (QA4)', function (): void {
+    $this->get(site('/es/sitemap.xml'))->assertRedirect('/sitemap.xml');
+    $this->get(site('/es/login'))->assertRedirect('/login');
 });

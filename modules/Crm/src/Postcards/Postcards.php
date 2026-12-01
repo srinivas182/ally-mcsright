@@ -50,7 +50,7 @@ final class Postcards
 
     public const API = 'https://api.lob.com/v1/';
 
-    public const KINDS = ['just_listed' => 'Just listed', 'just_sold' => 'Just sold', 'open_house' => 'Open house', 'farming' => 'Neighbourhood update'];
+    public const KINDS = ['just_listed' => 'Just listed', 'just_sold' => 'Just sold', 'open_house' => 'Open house', 'farming' => 'Neighborhood update'];
 
     public function __construct(private readonly TenantContext $tenants, private readonly CreditLedger $credits) {}
 

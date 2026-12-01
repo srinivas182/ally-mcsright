@@ -47,7 +47,7 @@ it('checks real channels: a funnel headline is stopped and logged under websites
 it('builds the monthly pack and gives owners the PDF', function (): void {
     $this->actingAs($this->ann);
     FairHousing::screen('Ideal for families near the church.', 'messages', 'blocked', 'Text');
-    FairHousing::screen('Lovely starter home.', 'ailly', 'removed', 'AIlly chat reply');
+    FairHousing::screen('Lovely starter home.', 'ailly', 'removed', 'Ally chat reply');
     auth()->logout();
     FairHousing::screen('An exclusive neighborhood.', 'ai_content', 'removed', 'AI contact brief draft');
 

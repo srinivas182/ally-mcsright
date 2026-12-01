@@ -50,7 +50,7 @@ it('lists only hand-picked Pexels photos, each used once, for every kind a sampl
     expect($ids)->toHaveCount(count(array_unique($ids)));
 });
 
-it('installs sample homes for every launch state, with stored photos already labelled, and installs again without duplicates', function (): void {
+it('installs sample homes for every launch state, with stored photos already labeled, and installs again without duplicates', function (): void {
     $this->artisan('listings:sample-homes')->assertSuccessful();
 
     $sources = MlsSource::query()->where('key', 'like', 'sample-%')->get();

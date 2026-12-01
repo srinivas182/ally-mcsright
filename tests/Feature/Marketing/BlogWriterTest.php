@@ -86,7 +86,7 @@ it('writes a post with the owner\'s own words, and publishes it on their website
     $this->actingAs($owner)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/approve')->assertSessionHasNoErrors();
 
     $post = SitePost::query()->sole();
-    expect($post->status)->toBe('published')->and($post->body)->toContain('Written for Acme Realty (licence 9001234)')->and($post->category)->toBe('Local guides');
+    expect($post->status)->toBe('published')->and($post->body)->toContain('Written for Acme Realty (license 9001234)')->and($post->category)->toBe('Local guides');
     $url = (string) DB::connection(Connections::control())->table('content_drafts')->value('published_url');
     expect($url)->toEndWith('/blog/'.$post->slug);
     $host = (string) parse_url($url, PHP_URL_HOST);

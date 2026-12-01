@@ -48,7 +48,7 @@ final class Seats
             'last_name' => $name('last_name') === '' ? 'Enter your last name.' : null,
             'email' => filter_var($email, FILTER_VALIDATE_EMAIL) === false ? 'Enter a valid email address.' : null,
             'state' => ! array_key_exists($state, (array) config('movewise.launch_states')) ? 'Choose one of Movewise\'s states.' : null,
-            'licence_number' => preg_match('/^[A-Z0-9-]{3,40}$/', $licence) !== 1 ? 'Enter your licence number as the state shows it.' : null,
+            'licence_number' => preg_match('/^[A-Z0-9-]{3,40}$/', $licence) !== 1 ? 'Enter your license number as the state shows it.' : null,
             'brokerage_name' => trim((string) ($in['brokerage_name'] ?? '')) === '' ? 'Enter the brokerage you\'re licensed under.' : null,
             'agree' => ! (bool) ($in['agree'] ?? false) ? 'Tick to agree to be contacted about your request.' : null,
         ]);
@@ -76,7 +76,7 @@ final class Seats
             throw ValidationException::withMessages(['request' => 'This request was already decided.']);
         }
         if (in_array($req->licence_status, ['not_found', 'inactive', 'mismatch'], true)) {
-            throw ValidationException::withMessages(['request' => 'State records don\'t show an active licence under this name.']);
+            throw ValidationException::withMessages(['request' => 'State records don\'t show an active license under this name.']);
         }
         $tenant = app(ProvisionTenant::class)->handle(new ProvisionTenantData(TenantType::Solo, mb_substr($req->first_name.' '.$req->last_name, 0, 80),
             'mw-'.Str::limit(Str::slug($req->first_name.'-'.$req->last_name), 30, '').'-'.strtolower(Str::random(4)), $req->email, $req->first_name.' '.$req->last_name,

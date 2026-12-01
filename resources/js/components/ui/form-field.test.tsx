@@ -19,9 +19,9 @@ describe('FormField', () => {
     it('describes the control with help and error and marks it invalid', () => {
         render(
             <FormField
-                label="Licence number"
-                help="As shown on your state licence"
-                error="Licence number is required"
+                label="License number"
+                help="As shown on your state license"
+                error="License number is required"
                 required
             >
                 {(control) => <Input {...control} />}
@@ -36,10 +36,10 @@ describe('FormField', () => {
         expect(input.getAttribute('aria-required')).toBe('true');
         expect(ids).toHaveLength(2);
         expect(document.getElementById(ids[0])?.textContent).toBe(
-            'As shown on your state licence',
+            'As shown on your state license',
         );
         expect(screen.getByRole('alert').textContent).toBe(
-            'Licence number is required',
+            'License number is required',
         );
     });
 

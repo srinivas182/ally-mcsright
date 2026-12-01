@@ -239,7 +239,7 @@ final class SelfJoin
             throw ValidationException::withMessages(['licence_number' => $licence['error']]);
         }
         if (in_array($licence['status'], ['expired', 'inactive'], true)) {
-            throw ValidationException::withMessages(['licence_number' => 'This licence is not active. Renew it with the state, then come back to join.']);
+            throw ValidationException::withMessages(['licence_number' => 'This license is not active. Renew it with the state, then come back to join.']);
         }
         $packs = $this->packs();
         $plan = null;

@@ -26,7 +26,7 @@ it('rejects invalid slugs', function (string $slug): void {
     'space' => 'jones homes',
 ]);
 
-it('normalises hosts', function (): void {
+it('normalizes hosts', function (): void {
     expect(Host::normalise(' WWW.Example.COM.:443 '))->toBe('www.example.com')
         ->and(Host::platformHostFor('jones'))->toBe('jones.rightally.app');
 });

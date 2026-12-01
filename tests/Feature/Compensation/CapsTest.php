@@ -108,7 +108,7 @@ it('recalculates pending deals when a new plan version is published', function (
     expect(agentRow($latest)['company_cents'])->toBe(100_000)->and($latest->change_note)->toContain('version 2 published');
 });
 
-it('never changes a final calculation and never finalises twice', function (): void {
+it('never changes a final calculation and never finalizes twice', function (): void {
     $final = $this->service->finalise($this->service->calculate(deal(1_000_000), 'D1'));
 
     expect(fn () => $this->service->calculate(deal(2_000_000), 'D1'))->toThrow(ValidationException::class)

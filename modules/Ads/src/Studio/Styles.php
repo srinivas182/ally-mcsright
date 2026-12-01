@@ -24,7 +24,7 @@ final class Styles
     public const FINISHES = ['gold' => ['label' => 'Gold', 'hex' => '#C9A227'], 'champagne' => ['label' => 'Champagne', 'hex' => '#D2B98F'],
         'platinum' => ['label' => 'Platinum', 'hex' => '#B9BEC4'], 'rose_gold' => ['label' => 'Rose gold', 'hex' => '#C9927F'], 'bronze' => ['label' => 'Bronze', 'hex' => '#A9733F'],
         'azure' => ['label' => 'Azure', 'hex' => '#2F6FA8'], 'terracotta' => ['label' => 'Terracotta', 'hex' => '#B8643A'], 'emerald' => ['label' => 'Emerald', 'hex' => '#2E7D5B'],
-        'brand' => ['label' => 'Your brand colour', 'hex' => null], 'mono' => ['label' => 'Black and white', 'hex' => '#111111']];
+        'brand' => ['label' => 'Your brand color', 'hex' => null], 'mono' => ['label' => 'Black and white', 'hex' => '#111111']];
 
     /** Earlier style keys => their closest v3 style, so saved brand kits, favourites and designs keep working. */
     public const ALIASES = ['noir_atelier' => 'noir', 'estate_ivory' => 'heritage', 'champagne_soiree' => 'arch', 'heritage_navy' => 'heritage', 'emerald_club' => 'noir',
@@ -76,7 +76,7 @@ final class Styles
         'collage' => ['name' => 'Collage', 'family' => 'boutique', 'about' => 'Layered prints with soft shadows: lifestyle, warm and social-native.',
             'dark' => false, 'ground' => '#F3EEE6', 'paper' => '#FFFFFF', 'ink' => '#2F2822', 'finish' => 'bronze', 'display' => self::FRAUNCES, 'dw' => 300, 'ds' => 'italic', 'dt' => 'none', 'dl' => '0',
             'sans' => self::INTER, 'italic' => self::FRAUNCES, 'layouts' => ['collage', 'arch', 'diptych'], 'slide' => 'framed', 'grade' => 'warm', 'radius' => 0],
-        'block' => ['name' => 'Bold Block', 'family' => 'modern', 'about' => 'A confident block of your brand colour and big modern numerals.',
+        'block' => ['name' => 'Bold Block', 'family' => 'modern', 'about' => 'A confident block of your brand color and big modern numerals.',
             'dark' => false, 'ground' => '#F5F3EF', 'paper' => '#FFFFFF', 'ink' => '#111111', 'finish' => 'brand', 'display' => "'Bricolage Grotesque',sans-serif", 'dw' => 800, 'ds' => 'normal', 'dt' => 'none', 'dl' => '-0.04em',
             'sans' => "'Bricolage Grotesque',sans-serif", 'italic' => self::INSTRUMENT, 'layouts' => ['block', 'swiss', 'seal'], 'slide' => 'bleed', 'grade' => 'clean', 'radius' => 0],
         'index' => ['name' => 'Index', 'family' => 'editorial', 'about' => 'An architect\'s index: fine rules, numbering and precise small type.',

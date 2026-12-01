@@ -475,12 +475,12 @@ export function MoneyDesk({
                 >
                     <input
                         name="reason"
-                        aria-label="Reason to allow past the licence guard"
-                        placeholder="Licence renewal approved; state site not updated yet"
+                        aria-label="Reason to allow past the license guard"
+                        placeholder="License renewal approved; state site not updated yet"
                         className="w-80 rounded border bg-background px-2 py-1.5"
                     />
                     <Button type="submit" size="sm" variant="ghost">
-                        Allow past the licence guard
+                        Allow past the license guard
                     </Button>
                 </form>
             )}

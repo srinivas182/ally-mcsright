@@ -195,7 +195,7 @@ export default function HqSignups({
                                                     key={l.label}
                                                     className={`text-xs ${l.review ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
                                                 >
-                                                    Licence {l.label}:{' '}
+                                                    License {l.label}:{' '}
                                                     {l.status}
                                                 </p>
                                             ))}

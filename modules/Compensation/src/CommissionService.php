@@ -64,7 +64,7 @@ final class CommissionService
     public function finalise(Calculation $pending, ?int $byUserId = null): Calculation
     {
         if ($pending->status !== 'pending') {
-            throw ValidationException::withMessages(['calculation' => 'Only a pending calculation can be finalised.']);
+            throw ValidationException::withMessages(['calculation' => 'Only a pending calculation can be finalized.']);
         }
 
         $input = DealSideInput::fromArray($pending->inputs);
@@ -75,7 +75,7 @@ final class CommissionService
                 CapPeriod::query()->where('agent_user_id', $agent->userId)->lockForUpdate()->get();
             }
 
-            $final = $this->store($input, $pending->deal_ref, 'final', $pending, $byUserId, 'Finalised');
+            $final = $this->store($input, $pending->deal_ref, 'final', $pending, $byUserId, 'Finalized');
 
             foreach ((array) $final->result['agents'] as $row) {
                 /** @var array<string, mixed> $row */

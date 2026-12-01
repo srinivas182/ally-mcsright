@@ -89,7 +89,7 @@ it('moves people who stayed quiet after a plan to the monthly plan, but not thos
     expect(Task::query()->where('contact_id', $quiet->id)->whereNull('completed_at')->where('title', 'Monthly market note')->exists())->toBeTrue();
 });
 
-it('offers three new website designs that start in their own colours', function (): void {
+it('offers three new website designs that start in their own colors', function (): void {
     foreach (['hearth' => '#b4532a', 'coastal' => '#0e7490', 'metro' => '#e11d48'] as $design => $colour) {
         expect(config("sites.templates.{$design}.name"))->not->toBeNull();
     }

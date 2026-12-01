@@ -70,7 +70,7 @@ final class MlsAccess
         }
         $scopes = array_values(array_intersect($scopes, MlsAuthorization::SCOPES));
         if ($scopes === []) {
-            throw ValidationException::withMessages(['scopes' => 'Choose what the licence covers.']);
+            throw ValidationException::withMessages(['scopes' => 'Choose what the license covers.']);
         }
         if ($expiresOn !== null && $expiresOn !== '' && CarbonImmutable::parse($expiresOn)->isPast()) {
             throw ValidationException::withMessages(['expires_on' => 'The expiry date is in the past.']);

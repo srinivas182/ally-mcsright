@@ -29,7 +29,7 @@ beforeEach(function (): void {
     $this->host = 'http://'.$sites->liveHost();
 });
 
-it('shows the whole website, a landing page while a licence is checked, or "coming soon"', function (): void {
+it('shows the whole website, a landing page while a license is checked, or "coming soon"', function (): void {
     $licences = app(BrokerageLicences::class);
     expect($licences->siteMode())->toBe('full');
     expect($this->get($this->host.'/')->assertOk()->getContent())->toContain('Acme Realty');
@@ -52,7 +52,7 @@ it('shows the whole website, a landing page while a licence is checked, or "comi
     expect((string) $this->get($this->host.'/')->getContent())->not->toContain('Coming soon');
 });
 
-it('asks the owner, and only the owner, to renew a licence that is not active', function (): void {
+it('asks the owner, and only the owner, to renew a license that is not active', function (): void {
     app(BrokerageLicences::class)->save('TX', '0777777', 'Dana Brooks', 'expired', '2025-01-31');
 
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('licenceAlert.mode', 'closed')
@@ -66,7 +66,7 @@ it('asks the owner, and only the owner, to renew a licence that is not active', 
     $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn (Assert $p) => $p->where('licence_landing', true));
 });
 
-it('lets the broker switch to a landing page design without a licence, and back to a listing design once it is active', function (): void {
+it('lets the broker switch to a landing page design without a license, and back to a listing design once it is active', function (): void {
     $licences = app(BrokerageLicences::class);
     $licences->save('TX', '0123999', 'Dana Brooks', 'expired', '2025-01-31');
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('licenceAlert.landing_design', false));

@@ -82,7 +82,7 @@ it('finds sold comps nearby with reasons, adjusts them line by line, and gives a
     $this->actingAs($this->ann)->get("/pricing/cma/{$cma->ulid}")->assertInertia(fn (Assert $p) => $p->component('pricing/cma')->where('result.sold', true));
 });
 
-it('falls back to asking prices, said plainly, without a sold-data licence', function (): void {
+it('falls back to asking prices, said plainly, without a sold-data license', function (): void {
     cmaLicence($this, ['idx']);
     foreach (range(1, 3) as $i) {
         cmaHome($this, ['standard_status' => 'Active', 'close_price_cents' => null, 'close_date' => null]);

@@ -139,7 +139,7 @@ it('makes a flagged seller verify with ID and selfie before signing, then record
     file_put_contents($file, (string) Storage::disk('local')->get((string) $p->sealed_path));
     $text = new Process(['pdftotext', $file, '-']);
     $text->run();
-    expect($text->getOutput())->toContain('identity verified 2026-06-01')->toContain("driver's licence, US, live selfie")->toContain('Owner of record (Test property data): GOMEZ MARIA L');
+    expect($text->getOutput())->toContain('identity verified 2026-06-01')->toContain("driver's license, US, live selfie")->toContain('Owner of record (Test property data): GOMEZ MARIA L');
 });
 
 it('pauses signing and alerts the agent when the ID shows a different name', function (): void {

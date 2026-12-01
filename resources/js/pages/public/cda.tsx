@@ -34,10 +34,10 @@ export default function PublicCda({ token, cda }: Props) {
 
     return (
         <>
-            <Head title="Commission disbursement authorisation" />
+            <Head title="Commission disbursement authorization" />
             <main className="mx-auto grid max-w-2xl gap-4 p-6 text-sm">
                 <h1 className="text-xl font-semibold">
-                    Commission disbursement authorisation
+                    Commission disbursement authorization
                 </h1>
                 <p>
                     From <strong>{cda.brokerage}</strong> · version{' '}

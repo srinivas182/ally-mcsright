@@ -31,6 +31,10 @@ foreach ((array) config('marketing.hosts') as $i => $host) {
         // BR1: "Log in" asks for the brokerage's own address and sends the person there.
         Route::get('login', [SignInController::class, 'show'])->name('marketing.login'.$n);
         Route::get('sign-in', fn () => redirect('/login', 301))->name('marketing.sign-in'.$n);
+        // QA4: the Spanish addresses people try: one sitemap (it lists both languages) and the one sign-in page.
+        Route::get('es/sitemap.xml', fn () => redirect('/sitemap.xml', 301))->name('marketing.sitemap.es'.$n);
+        Route::get('es/login', fn () => redirect('/login', 301))->name('marketing.login.es'.$n);
+        Route::get('es/sign-in', fn () => redirect('/login', 301))->name('marketing.sign-in.es'.$n);
         Route::get('login/go', [SignInController::class, 'go'])->middleware('throttle:10,1')->name('marketing.login.go'.$n);
         // MK2: "Try it now" with made-up clients (off unless DEMO_ENABLED).
         // CT1: "Talk to us" on blog posts and landing pages; each answer is a lead in HQ's own CRM.

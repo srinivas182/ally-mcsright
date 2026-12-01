@@ -62,7 +62,7 @@ final class JoinController
             'licence_state' => ['required', 'string', 'size:2', 'in:'.implode(',', array_keys($states))], 'licence_number' => ['required', 'string', 'max:40'],
             'pack' => ['nullable', 'string', 'size:26'], 'plan' => ['nullable', 'string', 'size:26'], 'agree' => ['accepted'],
             'referral' => ['nullable', 'string', 'max:200'],
-        ], ['agree.accepted' => 'Please agree to the terms to join.', 'phone.regex' => 'Enter a 10-digit US phone number.', 'email.email' => 'Enter a full email address, like name@example.com.', 'licence_state.in' => 'Choose the state that issued your licence.']);
+        ], ['agree.accepted' => 'Please agree to the terms to join.', 'phone.regex' => 'Enter a 10-digit US phone number.', 'email.email' => 'Enter a full email address, like name@example.com.', 'licence_state.in' => 'Choose the state that issued your license.']);
         // FX3: a referral code typed on the form (or the agent's link pasted) names the sponsor when the link had none.
         $typed = SelfJoin::codeFromInput($data['referral'] ?? null);
         $sponsor = $join->sponsorFor($typed ?? $code);

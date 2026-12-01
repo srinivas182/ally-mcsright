@@ -85,7 +85,7 @@ function liveContact(string $c, array $extra = []): TestResponse
         'sms_consent' => true, 'vid' => 'vid_live_00000000000'] + $extra);
 }
 
-it('lets the lead\'s agent join a live chat: AIlly goes quiet, the agent replies in the widget, then hands back', function (): void {
+it('lets the lead\'s agent join a live chat: Ally goes quiet, the agent replies in the widget, then hands back', function (): void {
     $c = liveStart();
     liveSay($c, 'Do you have 3 bed homes near 78704?', 'Yes, a few. Shall I show you?');
     liveContact($c)->assertOk();

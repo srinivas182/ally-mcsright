@@ -50,8 +50,8 @@ final class Outcomes
     /** The referral agreement the agent signs at accept, word for word. */
     public static function referralAgreement(Agent $agent, Partner $partner, float $pct): string
     {
-        return 'Referral agreement. '.$agent->brokerage_name.' (for '.((string) ($agent->profile['display_name'] ?? 'the agent')).', licence '.$agent->licence_number.') agrees to pay '
-            .$partner->name.' (licence '.$partner->licence_number.') a referral fee of '.rtrim(rtrim(number_format($pct, 2), '0'), '.').'% of the gross commission earned on the side '
+        return 'Referral agreement. '.$agent->brokerage_name.' (for '.((string) ($agent->profile['display_name'] ?? 'the agent')).', license '.$agent->licence_number.') agrees to pay '
+            .$partner->name.' (license '.$partner->licence_number.') a referral fee of '.rtrim(rtrim(number_format($pct, 2), '0'), '.').'% of the gross commission earned on the side '
             .'this introduction represents, if a transaction closes within 12 months of this introduction. Payable broker to broker within 30 days of closing. '
             .'If no status update is given for '.self::FALLBACK_DAYS.' days, the per-connection price applies instead.';
     }

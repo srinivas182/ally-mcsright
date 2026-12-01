@@ -368,7 +368,7 @@ function Manage({
                         {rules.colours && (
                             <>
                                 <label className="grid gap-1">
-                                    Colour
+                                    Color
                                     <Input
                                         type="color"
                                         value={form.data.brand.primary}
@@ -398,11 +398,11 @@ function Manage({
                     </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                    Your brokerage&apos;s name, licence and required notices
+                    Your brokerage&apos;s name, license and required notices
                     always appear on your website.
                     {site.credentials.licence
-                        ? ` Your licence (${site.credentials.licence.state ?? ''} ${site.credentials.licence.number}) is shown from your roster profile.`
-                        : ' Add your licence in your roster profile to show it.'}
+                        ? ` Your license (${site.credentials.licence.state ?? ''} ${site.credentials.licence.number}) is shown from your roster profile.`
+                        : ' Add your license in your roster profile to show it.'}
                     {site.credentials.mls_ids.length > 0
                         ? ' Your listings come from MLS ID ' +
                           site.credentials.mls_ids.join(', ') +

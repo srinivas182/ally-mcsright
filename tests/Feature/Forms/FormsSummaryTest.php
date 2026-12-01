@@ -140,7 +140,7 @@ it('shows signers only an approved summary of the current terms, with the discla
     expect(fn () => app(Summaries::class)->approve($this->packet, $this->agent))->toThrow(ValidationException::class, 'terms changed');
 });
 
-it('refuses to summarise empty forms or for someone not on the deal', function (): void {
+it('refuses to summarize empty forms or for someone not on the deal', function (): void {
     $other = User::factory()->create();
     expect(fn () => app(Summaries::class)->generate($this->packet, $other))->toThrow(Exception::class);
     app(Packets::class)->setValues($this->packet, $this->form, ['address' => '', 'price' => '', 'ends' => ''], $this->agent);

@@ -44,7 +44,7 @@ final class Brief
         foreach (DB::connection(ControlDb::control())->table('movewise_chats')->where('person_id', $p->id)->orderBy('id')->pluck('messages') as $m) {
             foreach ((array) json_decode((string) $m, true) as $msg) {
                 if (is_array($msg)) {
-                    $lines[] = (($msg['role'] ?? '') === 'person' ? ($p->first_name ?? 'Them') : 'AIlly').': '.(string) ($msg['text'] ?? '');
+                    $lines[] = (($msg['role'] ?? '') === 'person' ? ($p->first_name ?? 'Them') : 'Ally').': '.(string) ($msg['text'] ?? '');
                 }
             }
         }
@@ -68,7 +68,7 @@ final class Brief
             'chat' => array_slice($lines, -80),
             'summary' => 'Movewise introduction. '.implode('. ', $facts).'. Readiness '.$readiness['score'].'/100 ('.implode('; ', $readiness['reasons']).').'
                 .($saved !== [] ? ' Saved homes: '.implode('; ', $saved).'.' : ''),
-            'transcript' => $lines !== [] ? "Their conversation with AIlly:\n".implode("\n", array_slice($lines, -80)) : 'No conversation with AIlly yet.',
+            'transcript' => $lines !== [] ? "Their conversation with Ally:\n".implode("\n", array_slice($lines, -80)) : 'No conversation with Ally yet.',
         ];
     }
 }

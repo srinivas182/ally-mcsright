@@ -33,7 +33,7 @@ final class LicenceGuard implements DealGuard
         // A licence the state's records show as inactive, missing or someone else's does not count.
         if (! (clone $current)->where('kind', 'licence')->where('state_code', $deal->state_code)->where('expires_on', '>=', $today)
             ->where(fn ($q) => $q->whereNull('check_result')->orWhere('check_result', 'active'))->exists()) {
-            return "{$name} has no active {$deal->state_code} licence on file. Add or renew it in the roster (or an owner can allow this deal with a reason).";
+            return "{$name} has no active {$deal->state_code} license on file. Add or renew it in the roster (or an owner can allow this deal with a reason).";
         }
         if ($settings['eo_required'] && ! (clone $current)->where('kind', 'eo')->where('expires_on', '>=', $today)->exists()) {
             return "{$name}'s E&O insurance is missing or expired. Add the renewal in the roster (or an owner can allow this deal with a reason).";
@@ -45,7 +45,7 @@ final class LicenceGuard implements DealGuard
     public function override(Deal $deal, string $reason, User $by): void
     {
         if (! $by->isKind(UserKind::Owner)) {
-            throw ValidationException::withMessages(['override' => 'Only an owner can allow a deal past the licence guard.']);
+            throw ValidationException::withMessages(['override' => 'Only an owner can allow a deal past the license guard.']);
         }
         if (mb_strlen(trim($reason)) < 10) {
             throw ValidationException::withMessages(['override' => 'Give the reason (at least 10 characters).']);

@@ -1,6 +1,6 @@
 @props(['url'])
 @php($b = $mailBrand ?? \Modules\Core\Mail\MailBrand::current())
-{{-- EM3: the sender's logo (or name), on a thin band of their colour. --}}
+{{-- EM3: the sender's logo (or name), on a thin band of their color. --}}
 <tr>
 <td class="header" style="border-top: 4px solid {{ $b['color'] }};">
 <a href="{{ $b['url'] }}" style="display: inline-block; text-decoration: none;">

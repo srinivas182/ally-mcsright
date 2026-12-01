@@ -51,7 +51,7 @@ final class Agents
         }
         $licence = strtoupper(trim((string) ($in['licence_number'] ?? '')));
         if (preg_match('/^[A-Z0-9-]{3,40}$/', $licence) !== 1) {
-            throw ValidationException::withMessages(['licence_number' => 'Enter your licence number as the state shows it.']);
+            throw ValidationException::withMessages(['licence_number' => 'Enter your license number as the state shows it.']);
         }
         $seat = SeatRequest::query()->where('tenant_id', $tenant->id)->where('status', 'approved')->where('email', mb_strtolower($user->email))->first();
         $agent = Agent::query()->firstOrNew(['tenant_id' => $tenant->id, 'user_id' => $user->id, 'state' => $state]);
@@ -191,10 +191,10 @@ final class Agents
         return array_values(array_filter([
             match ($agent->licence_status) {
                 'active' => null,
-                'manual', 'unchecked' => 'Licence check (HQ checks it with the state)',
-                'mismatch' => 'Your licence number is under a different name in state records',
-                'not_found' => 'Your licence number wasn\'t found in state records',
-                default => 'Your licence isn\'t active in state records',
+                'manual', 'unchecked' => 'License check (HQ checks it with the state)',
+                'mismatch' => 'Your license number is under a different name in state records',
+                'not_found' => 'Your license number wasn\'t found in state records',
+                default => 'Your license isn\'t active in state records',
             },
             $agent->brokerage_confirmed_at === null ? ($agent->seat ? 'Your brokerage confirmed (HQ contacts them)' : 'Your broker confirms you in RightAlly') : null,
             $agent->discipline_checked_at === null ? 'HQ checks the state\'s public discipline record' : null,

@@ -16,3 +16,9 @@ it('writes titles in Title Case', function (string $in, string $out): void {
     ['12 Oak St, Austin, TX 78701 | $400,000 | 4 bd, 2 ba, 1,700 sq ft', '12 Oak St, Austin, TX 78701 | $400,000 | 4 bd, 2 ba, 1,700 sq ft'],
     ['homes for sale in the woodlands', 'Homes for Sale in the Woodlands'],
 ]);
+
+it('leaves Spanish titles in sentence case (QA4)', function (): void {
+    expect(TitleCase::apply('Cómo vender su casa en Austin'))->toBe('Cómo vender su casa en Austin')
+        ->and(TitleCase::apply('Precios para su correduría'))->toBe('Precios para su correduría')
+        ->and(TitleCase::apply('buying a home in the heights'))->toBe('Buying a Home in the Heights');
+});

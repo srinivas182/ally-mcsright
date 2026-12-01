@@ -6,7 +6,7 @@ use Modules\Core\Branding\ColorMath;
 use Modules\Core\Branding\Oklch;
 use Modules\Core\Branding\PaletteGenerator;
 
-it('converts known colours to OKLCH', function (string $hex, float $l, float $c, float $h): void {
+it('converts known colors to OKLCH', function (string $hex, float $l, float $c, float $h): void {
     $color = ColorMath::hexToOklch($hex);
 
     expect($color->l)->toEqualWithDelta($l, 0.002)
@@ -39,7 +39,7 @@ it('computes WCAG contrast', function (): void {
         ->and(ColorMath::contrast($white, $white))->toEqualWithDelta(1.0, 0.0001);
 });
 
-it('maps out-of-gamut colours into sRGB by reducing chroma only', function (): void {
+it('maps out-of-gamut colors into sRGB by reducing chroma only', function (): void {
     $vivid = new Oklch(0.7, 0.4, 150.0);
     $mapped = ColorMath::toGamut($vivid);
 
@@ -50,7 +50,7 @@ it('maps out-of-gamut colours into sRGB by reducing chroma only', function (): v
         ->and($mapped->c)->toBeLessThan(0.4);
 });
 
-it('rejects invalid hex colours', function (string $hex): void {
+it('rejects invalid hex colors', function (string $hex): void {
     ColorMath::hexToOklch($hex);
 })->throws(InvalidArgumentException::class)->with(['#fff', 'blue', '#12345G', '']);
 

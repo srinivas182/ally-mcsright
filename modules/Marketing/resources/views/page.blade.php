@@ -11,6 +11,8 @@
                     @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
                     @if ($b['cta_label'] !== '' && $b['cta_href'] !== '')<a class="btn" href="{{ $b['cta_href'] === '/start' ? (in_array($slug ?? '', ['for-agents', 'agents', 'para-agentes'], true) ? preg_replace('#/start$#', '/agents', $start) : $start) : ($b['cta_href'] === '/agents' ? preg_replace('#/start$#', '/agents', $start) : $b['cta_href']) }}">{{ $b['cta_label'] }}</a>@endif
                     @if ($b['second_label'] !== '' && $b['second_href'] !== '')<a class="btn ghost" href="{{ $b['second_href'] === '/health-check' ? $healthCheck : $b['second_href'] }}">{{ $b['second_label'] }}</a>@endif
+                    {{-- QA4 (Deeksha): say what the free Health Check is, next to its button. --}}
+                    @if ($b['second_href'] === '/health-check')<p class="small hc-note">{{ $es ? 'Chequeo gratuito: tres minutos, sin llamada de ventas. Revisa el costo de sus herramientas, la rapidez con los prospectos, sus expedientes, los pagos a agentes y su sitio web.' : 'Free Health Check: three minutes, no sales call. It checks your tool costs, speed to leads, files, agent payouts and website.' }}</p>@endif
                     @if ($homeHero)
                         <ul class="facts">
                             <li>{{ $es ? 'Precios públicos' : 'Public prices' }}</li>
@@ -68,7 +70,12 @@
         @case('pricing')
             <section><div class="wrap">
                 <div class="head"><h2>{{ $b['heading'] !== '' ? $b['heading'] : ($es ? 'Precios' : 'Prices') }}</h2>
-                    <p class="lead">{{ $es ? 'Un precio por mes para su correduría. Cada plan muestra lo que incluye.' : 'One monthly price for your brokerage. Each plan shows what is included.' }}</p></div>
+                    {{-- QA4 (Deeksha): one price, everything listed included; agents' pricing speaks to the agent. --}}
+                    @if (($b['audience'] ?? 'brokerage') === 'agent')
+                        <p class="lead">{{ $es ? 'Un precio por mes para usted. Todo lo que aparece abajo está incluido.' : 'One monthly price for you. Everything below is included.' }}</p></div>
+                    @else
+                        <p class="lead">{{ $es ? 'Un precio por mes para su correduría. Todo lo que aparece abajo está incluido.' : 'One monthly price for your brokerage. Everything below is included.' }}</p></div>
+                    @endif
                 @php($plans = ($byAudience[$b['audience'] ?? 'brokerage'] ?? $packages))
                 {{-- TM1: one plan fills the row, its list in two columns on tablet and desktop --}}
                 <div class="grid plans{{ count($plans) === 1 ? ' single' : '' }}">
@@ -86,18 +93,21 @@
                     @endforelse
                 </div>
                 @if ($b['note'] !== '')<p class="small muted">{{ $b['note'] }}</p>@endif
+                @unless (str_contains($b['note'], 'US dollars') || str_contains($b['note'], 'dólares'))
+                    <p class="small muted">{{ $es ? 'Precios en dólares estadounidenses, mensuales o anuales. Pueden aplicarse impuestos.' : 'Prices in US dollars, monthly or yearly. Taxes may apply.' }}</p>
+                @endunless
             </div></section>
             @break
         @case('seats')
             <section><div class="wrap">
                 <div class="head"><h2>{{ $b['heading'] !== '' ? $b['heading'] : ($es ? 'Precios para agentes' : 'Prices for agents') }}</h2>
-                    <p class="lead">{{ $es ? 'Los agentes de una correduría en RightAlly pagan menos. Los agentes por su cuenta pagan el precio público.' : 'Agents whose brokerage is on RightAlly pay less. Agents on their own pay the public price.' }}</p></div>
+                    <p class="lead">{{ $es ? 'Un asiento es la cuenta de un agente: su propio CRM, sitio web y herramientas. Los agentes de una correduría en RightAlly pagan menos; los agentes por su cuenta pagan el precio público.' : 'A seat is one agent\'s own account: their CRM, website and tools. Agents whose brokerage is on RightAlly pay less; agents on their own pay the public price.' }}</p></div>
                 <div class="grid plans">
                     @forelse (($seats ?? []) as $si => $seat)
                         <div class="card{{ count($seats) === 3 && $si === 1 ? ' best' : '' }}" data-best="{{ $es ? 'Recomendado' : 'Recommended' }}">
                             <h3>{{ $seat->name }}</h3>
                             <p class="muted small">{{ $seat->description }}</p>
-                            <p class="price">${{ number_format(((int) $seat->floor_cents) / 100, 0) }}<span class="per">{{ $es ? 'al mes con su correduría' : 'a month with your brokerage' }}</span></p>
+                            <p class="price">${{ number_format(((int) $seat->floor_cents) / 100, 0) }}<span class="per">{{ $es ? 'al mes con su correduría' : 'per month with your brokerage' }}</span></p>
                             <p class="small muted">${{ number_format(((int) $seat->list_cents) / 100, 0) }} / {{ $es ? 'mes por su cuenta' : 'month on your own' }}</p>
                             <p class="small muted">{{ $es ? 'Con correduría: su broker le invita.' : 'With a brokerage: your broker invites you.' }}</p>
                             @include('marketing::partials.includes', ['lines' => $seatIncludes[$si] ?? []])
@@ -108,6 +118,9 @@
                     @endforelse
                 </div>
                 @if ($b['note'] !== '')<p class="small muted">{{ $b['note'] }}</p>@endif
+                @unless (str_contains($b['note'], 'US dollars') || str_contains($b['note'], 'dólares'))
+                    <p class="small muted">{{ $es ? 'Precios en dólares estadounidenses, mensuales o anuales. Pueden aplicarse impuestos.' : 'Prices in US dollars, monthly or yearly. Taxes may apply.' }}</p>
+                @endunless
             </div></section>
             @break
         @case('text')
@@ -154,17 +167,17 @@
                 @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
                 <div class="grid">
                     @foreach ($show['categories'] as $c)
-                        <label><span>{{ $c['label'] }} ({{ $es ? 'al mes' : 'a month' }})</span><input type="number" min="0" step="1" inputmode="numeric" name="{{ $c['key'] }}" placeholder="$0"></label>
+                        <label><span>{{ $c['label'] }} ({{ $es ? 'al mes' : 'per month' }})</span><input type="number" min="0" step="1" inputmode="numeric" name="{{ $c['key'] }}" placeholder="$0"></label>
                     @endforeach
                 </div>
                 <p class="lead" data-savings-result aria-live="polite">{{ $es ? 'Escriba lo que paga hoy por cada herramienta.' : 'Type what you pay today for each tool.' }}</p>
             </div></div></section>
-            <script nonce="{{ Vite::cspNonce() }}">(function(){document.querySelectorAll('[data-savings]').forEach(function(box){var d=JSON.parse(box.getAttribute('data-savings')),out=box.querySelector('[data-savings-result]'),es={{ $es ? 'true' : 'false' }};
+            <script nonce="{{ Vite::cspNonce() }}">(function(){document.querySelectorAll('[data-savings]').forEach(function(box){var d=JSON.parse(box.getAttribute('data-savings')),out=box.querySelector('[data-savings-result]'),es={{ $es ? 'true' : 'false' }},start=out.textContent;
 function money(c){return '$'+Math.round(c/100).toLocaleString('en-US')}
-function calc(){var total=0,need={};d.categories.forEach(function(c){var v=parseFloat((box.querySelector('[name="'+c.key+'"]')||{}).value||'0')||0;if(v>0){total+=v*100;c.modules.forEach(function(m){need[m]=1})}});
-if(total<=0){return}var best=null;d.packages.forEach(function(p){var ok=Object.keys(need).every(function(m){return p.modules.indexOf(m)>-1});if(ok&&(best===null||p.monthly<best.monthly)){best=p}});
-if(best===null){out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes. Hable con nosotros para un paquete con todo esto.':' a month. Talk to us for a package with all of this.');return}
-var diff=total-best.monthly;out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes en herramientas separadas. ':' a month for separate tools. ')+best.name+(es?' incluye todo esto por ':' includes all of this for ')+money(best.monthly)+(es?' al mes':' a month')+(diff>0?(es?' — ahorra ':' — you save ')+money(diff)+(es?' al mes, con una sola factura.':' a month, on one bill.'):(es?', con una sola factura y todo en un lugar.':', on one bill with everything in one place.'))}
+function calc(){var total=0,need={};d.categories.forEach(function(c){var el=box.querySelector('[name="'+c.key+'"]'),v=parseFloat((el||{}).value||'0')||0;if(v<0&&el){el.value='';v=0}if(v>0){total+=v*100;c.modules.forEach(function(m){need[m]=1})}});
+if(total<=0){out.textContent=start;return}var best=null;d.packages.forEach(function(p){var ok=Object.keys(need).every(function(m){return p.modules.indexOf(m)>-1});if(ok&&(best===null||p.monthly<best.monthly)){best=p}});
+if(best===null){out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes. Hable con nosotros para un paquete con todo esto.':' per month. Talk to us for a package with all of this.');return}
+var diff=total-best.monthly;out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes en herramientas separadas. ':' per month for separate tools. ')+best.name+(es?' incluye todo esto por ':' includes all of this for ')+money(best.monthly)+(es?' al mes':' per month')+(diff>0?(es?' — ahorra ':' — you save ')+money(diff)+(es?' al mes, con una sola factura.':' per month, on one bill.'):(es?', con una sola factura y todo en un lugar.':', on one bill with everything in one place.'))}
 box.addEventListener('input',calc)})})();</script>
             @break
         @case('cta')

@@ -67,7 +67,7 @@
         <div class="footer-brand">
             @if ($chrome['agent'])
                 <p class="footer-name">{{ $chrome['agent']['name'] }}</p>
-                @if ($chrome['agent']['licence'])<p class="footer-meta">{{ $chrome['agent']['licence']['state'] ? $chrome['agent']['licence']['state'].' ' : '' }}licence {{ $chrome['agent']['licence']['number'] }}</p>@endif
+                @if ($chrome['agent']['licence'])<p class="footer-meta">{{ $chrome['agent']['licence']['state'] ? $chrome['agent']['licence']['state'].' ' : '' }}license {{ $chrome['agent']['licence']['number'] }}</p>@endif
                 <p class="brokered">Brokered by {{ $site->displayName() }}</p>
             @else
                 @if (! empty($site->brand['logo_url']))<img class="footer-logo" src="{{ $site->brand['logo_url'] }}" alt="{{ $site->displayName() }}" height="44" loading="lazy">@else<p class="footer-name">{{ $site->displayName() }}</p>@endif
@@ -101,7 +101,7 @@
             @if ($chrome['agent'] && $chrome['agent']['email'])<p><a href="mailto:{{ $chrome['agent']['email'] }}">{{ $chrome['agent']['email'] }}</a></p>
             @elseif (! empty($site->info['email']))<p><a href="mailto:{{ $site->info['email'] }}">{{ $site->info['email'] }}</a></p>@endif
             @if (! empty($site->info['street']))<p>{{ $site->info['street'] }}<br>{{ $site->info['city'] ?? '' }}, {{ $site->info['state'] ?? '' }} {{ $site->info['zip'] ?? '' }}</p>@endif
-            @if (! empty($site->info['licence']))<p class="footer-meta">Licence {{ $site->info['licence'] }}</p>@endif
+            @if (! empty($site->info['licence']))<p class="footer-meta">License {{ $site->info['licence'] }}</p>@endif
             <p><a class="btn btn-primary footer-cta" href="/contact">Talk to an agent</a></p>
         </div>
     </div>

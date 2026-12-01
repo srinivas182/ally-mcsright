@@ -20,7 +20,7 @@ use Modules\Core\Tenancy\TenantContext;
 final class FairHousing
 {
     /** The channels in the audit pack. */
-    public const CHANNELS = ['ads' => 'Ads', 'messages' => 'Texts and emails', 'ailly' => 'AIlly website assistant', 'websites' => 'Websites and funnels',
+    public const CHANNELS = ['ads' => 'Ads', 'messages' => 'Texts and emails', 'ailly' => 'Ally website assistant', 'websites' => 'Websites and funnels',
         'ai_content' => 'AI drafts and summaries', 'templates' => 'Templates and plans', 'listings' => 'Listing descriptions'];
 
     public const FLAGS = ['safe neighborhood', 'safe neighbourhood', 'safe area', 'safe community', 'safe place to live', 'family-friendly', 'family friendly', 'good for families', 'perfect for families', 'ideal for families', 'young professionals', 'empty nesters',

@@ -24,6 +24,6 @@ final class NotConfiguredVerifier implements LicenceVerifier
 
     public function lookup(string $state, string $number, string $lastName): array
     {
-        throw new RuntimeException('Licence verification is not configured.');
+        throw new RuntimeException('License verification is not configured.');
     }
 }

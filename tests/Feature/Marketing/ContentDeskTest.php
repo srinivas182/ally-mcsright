@@ -46,7 +46,7 @@ function cdDraft(string $topic, string $extra = '', array $override = []): strin
     // Distinct wording per topic, so drafts are not lookalikes of each other.
     $words = fn (int $n, string $seed): string => implode(' ', array_map(fn (int $k): string => strtr(substr(md5($seed.$k), 0, 7), '0123456789', 'ghijklmnop'), range(1, $n)));
     $sections = [];
-    foreach (['Licence first', 'Plan the money', 'Pick your tools', 'Hire and train'] as $i => $h) {
+    foreach (['License first', 'Plan the money', 'Pick your tools', 'Hire and train'] as $i => $h) {
         $sections[] = ['heading' => $h, 'body' => $words(60, $topic.$extra.$i)];
     }
 
@@ -55,8 +55,8 @@ function cdDraft(string $topic, string $extra = '', array $override = []): strin
         'description' => str_pad('What it takes to open and run a brokerage in Texas, step by step, for '.$topic.'.', 130, '.'),
         'answer' => $words(45, 'answer'.$topic.$extra),
         'sections' => $sections,
-        'faq' => [['q' => 'Do I need a broker licence?', 'a' => 'Yes, from TREC.'], ['q' => 'How long does it take?', 'a' => 'Usually three to six months.'], ['q' => 'Can I start alone?', 'a' => 'Yes.']],
-        'facts' => [['fact' => 'TREC issues broker licences.', 'source' => 'https://www.trec.texas.gov/'], ['fact' => 'Brokers need 4 years of experience.', 'source' => 'https://www.trec.texas.gov/apply-for-a-license'],
+        'faq' => [['q' => 'Do I need a broker license?', 'a' => 'Yes, from TREC.'], ['q' => 'How long does it take?', 'a' => 'Usually three to six months.'], ['q' => 'Can I start alone?', 'a' => 'Yes.']],
+        'facts' => [['fact' => 'TREC issues broker licenses.', 'source' => 'https://www.trec.texas.gov/'], ['fact' => 'Brokers need 4 years of experience.', 'source' => 'https://www.trec.texas.gov/apply-for-a-license'],
             ['fact' => 'E&O cover is required.', 'source' => 'https://www.trec.texas.gov/errors-omissions']],
     ]);
 }
@@ -94,7 +94,7 @@ it('never gives two desks the same topic in a city, and refuses lookalikes', fun
     $b = Topics::next($other, Topics::HQ);
     expect([$a['city'], $a['topic'], $a['angle']])->not->toBe([$b['city'], $b['topic'], $b['angle']]);
 
-    $text = str_repeat('Running a brokerage in Houston means planning licences, money and agents carefully. ', 10);
+    $text = str_repeat('Running a brokerage in Houston means planning licenses, money and agents carefully. ', 10);
     expect(Similarity::score($text, $text))->toBe(1.0)->and(Similarity::score($text, 'Something completely different about Austin homes and markets today.'))->toBe(0.0);
 });
 

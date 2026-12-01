@@ -22,7 +22,7 @@ export default function Dashboard({
             <div className="flex flex-col gap-6 p-4 md:p-8">
                 <WelcomeHero
                     firstName={firstName}
-                    line="What needs you across the brokerage today: leads, deals, money and licences."
+                    line="What needs you across the brokerage today: leads, deals, money and licenses."
                 >
                     {setup && (
                         <Link

@@ -37,8 +37,8 @@ final class RosterServiceProvider extends ServiceProvider
         $workflows->subject('agent', 'agent', fn (int $id): ?Subject => ($u = User::query()->find($id)) instanceof User ? new Subject('agent', $u->id, $u, $u->name, $u->id) : null);
         $workflows->trigger('agent.onboarding_started', 'An agent starts onboarding', 'agent', ['kind' => 'Type of person (agent, staff)']);
         $workflows->trigger('agent.offboarding_started', 'An agent starts leaving', 'agent', ['kind' => 'Type of person (agent, staff)', 'reason' => 'Why they are leaving']);
-        $workflows->trigger('credential.expiring', 'A licence, E&O or membership is about to expire', 'agent',
-            ['what' => 'What expires (licence, eo, association, mls)', 'state' => 'State (e.g. TX)', 'days_left' => 'Days left']);
+        $workflows->trigger('credential.expiring', 'A license, E&O or membership is about to expire', 'agent',
+            ['what' => 'What expires (license, eo, association, mls)', 'state' => 'State (e.g. TX)', 'days_left' => 'Days left']);
         Brief\LicenceBriefItems::register($this->app->make(DailyBriefs::class));
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
@@ -47,13 +47,13 @@ final class RosterServiceProvider extends ServiceProvider
         }
 
         $this->app->make(PermissionRegistry::class)->register('People', [
-            'roster.manage' => ['Manage the agent roster: licences, E&O, memberships and documents'],
+            'roster.manage' => ['Manage the agent roster: licenses, E&O, memberships and documents'],
         ]);
         Gate::define('roster.view', fn (User $user): bool => Roster::manages($user));
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('People', 'Roster and compliance', '/roster', 'id-card', 12, ability: 'roster.view'));
-        $nav->add(new NavItem('Overview', 'My licences and onboarding', '/roster/me', 'id-card', 33, kinds: [UserKind::Agent]));
+        $nav->add(new NavItem('Overview', 'My licenses and onboarding', '/roster/me', 'id-card', 33, kinds: [UserKind::Agent]));
         $nav->add(new NavItem('People', 'Directory', '/directory', 'users', 11, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent]));
-        $nav->add(new NavItem('Settings', 'Licences', '/settings/licences', 'badge-check', 64, kinds: [UserKind::Owner])); // LV2
+        $nav->add(new NavItem('Settings', 'Licenses', '/settings/licences', 'badge-check', 64, kinds: [UserKind::Owner])); // LV2
     }
 }

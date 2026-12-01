@@ -101,8 +101,8 @@ export default function Agents({
 
                 {!licensed ? (
                     <EmptyState
-                        title="Needs an agent production licence"
-                        description="Agent production comes from your MLS, under a licence that allows it. Ask RightAlly to add “agent production” to your MLS licence; the database fills in the next morning."
+                        title="Needs an agent production license"
+                        description="Agent production comes from your MLS, under a license that allows it. Ask RightAlly to add “agent production” to your MLS license; the database fills in the next morning."
                     />
                 ) : (
                     <>

@@ -332,7 +332,7 @@ function Manage({
                             href="/settings/licences"
                             className="font-medium underline"
                         >
-                            See your licences
+                            See your licenses
                         </Link>
                     </p>
                 )}
@@ -341,14 +341,14 @@ function Manage({
                         role="status"
                         className="w-full rounded-md border border-sky-300 bg-sky-50 p-3 text-base text-sky-950"
                     >
-                        While we check your licence with the state, your website
+                        While we check your license with the state, your website
                         shows as a landing page about your brokerage, without
                         listings. Listings switch on once it is confirmed.{' '}
                         <Link
                             href="/settings/licences"
                             className="font-medium underline"
                         >
-                            See your licences
+                            See your licenses
                         </Link>
                     </p>
                 )}
@@ -384,9 +384,9 @@ function Manage({
                 {/* LV3: without an active licence, only landing page designs; switch back once it is confirmed. */}
                 {!listing_designs ? (
                     <p className="rounded-md border border-sky-300 bg-sky-50 p-3 text-base text-sky-950">
-                        Until your licence is active, your website can use a
+                        Until your license is active, your website can use a
                         landing page design: a page about your brokerage,
-                        without listings. Once your licence is confirmed, the
+                        without listings. Once your license is confirmed, the
                         listing designs appear here and you can switch.
                     </p>
                 ) : (
@@ -394,7 +394,7 @@ function Manage({
                         (t) => t.key === site.template && t.landing,
                     ) && (
                         <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-950">
-                            Your licence is active. You can switch to a listing
+                            Your license is active. You can switch to a listing
                             design to show homes for sale; your own pages come
                             back as they were.
                         </p>
@@ -413,7 +413,7 @@ function Manage({
                 />
                 <div className="grid gap-3 sm:grid-cols-2">
                     <label className="grid gap-1">
-                        Brand colour
+                        Brand color
                         <Input
                             type="color"
                             value={form.data.brand.primary}
@@ -421,7 +421,7 @@ function Manage({
                         />
                     </label>
                     <label className="grid gap-1">
-                        Accent colour
+                        Accent color
                         <Input
                             type="color"
                             value={form.data.brand.accent}
@@ -470,7 +470,7 @@ function Manage({
                         onChange={(e) => brand('hero_image', e.target.value)}
                     />
                     <label className="grid gap-1 sm:col-span-2">
-                        Colours inside RightAlly
+                        Colors inside RightAlly
                         <select
                             className="h-9 rounded-md border bg-background px-3 text-sm"
                             value={form.data.brand.office}
@@ -483,11 +483,11 @@ function Manage({
                             <option value="accent">
                                 Your brand on buttons and highlights only
                             </option>
-                            <option value="off">RightAlly's own colours</option>
+                            <option value="off">RightAlly's own colors</option>
                         </select>
                         <span className="text-xs text-muted-foreground">
                             Your logo and website photo also show on your team's
-                            sign-in page. Colours that are hard to read on are
+                            sign-in page. Colors that are hard to read on are
                             darkened automatically.
                         </span>
                     </label>
@@ -1223,7 +1223,7 @@ function AgentsPanel({
             <p className="text-muted-foreground">
                 Each agent can have a page at /agents/their-name with their
                 listings and a contact form; their leads go straight to them.
-                Your brokerage name, licence and the required notices are always
+                Your brokerage name, license and the required notices are always
                 shown.
             </p>
             <form
@@ -1236,7 +1236,7 @@ function AgentsPanel({
                 {box('enabled', 'Agents can have websites')}
                 {box('sections', 'Agents can edit their page sections')}
                 {box('template', 'Agents can choose their own design')}
-                {box('colours', 'Agents can change colours')}
+                {box('colours', 'Agents can change colors')}
                 {box('domain', 'Agents can use their own domain')}
                 {box(
                     'referrals',

@@ -39,12 +39,12 @@ final class Verification
         $db = DB::connection(Connections::cell());
         $c = $db->table('roster_credentials')->where('ulid', $credentialUlid)->where('kind', 'licence')->where('status', 'current')->first();
         if ($c === null) {
-            throw ValidationException::withMessages(['verify' => 'Only a current licence can be checked.']);
+            throw ValidationException::withMessages(['verify' => 'Only a current license can be checked.']);
         }
         $agent = User::query()->findOrFail((int) $c->user_id);
         $r = $this->verifier->lookup((string) $c->state_code, (string) $c->number, $agent->last_name ?? $agent->name);
         if ($r['status'] === 'unknown') { // LN4: no records for that state; verify by hand
-            throw ValidationException::withMessages(['verify' => 'There are no state records for '.$c->state_code.' yet; verify this licence by hand.']);
+            throw ValidationException::withMessages(['verify' => 'There are no state records for '.$c->state_code.' yet; verify this license by hand.']);
         }
         $result = match (true) {
             $r['status'] === 'not_found' => 'not_found',
@@ -61,8 +61,8 @@ final class Verification
             }
         } else {
             $update += ['verified_at' => null, 'verification_method' => null, 'verification_note' => match ($result) {
-                'not_found' => 'Not found in state records (automatic check)', 'mismatch' => 'Licence number belongs to a different name (automatic check)',
-                default => 'State records show the licence as '.$r['status'].' (automatic check)'
+                'not_found' => 'Not found in state records (automatic check)', 'mismatch' => 'License number belongs to a different name (automatic check)',
+                default => 'State records show the license as '.$r['status'].' (automatic check)'
             }];
             Notification::send(User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get(),
                 new LicenceProblem($agent->name, (string) $c->state_code, (string) $update['verification_note']));

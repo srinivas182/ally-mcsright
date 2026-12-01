@@ -37,7 +37,7 @@ beforeEach(function (): void {
 function booksJournal(string $key, string $date = '2026-11-15'): void
 {
     $a = app(ChartOfAccounts::class);
-    app(LedgerService::class)->post(JournalDraft::make('commission_recognised', $key)->effectiveOn(CarbonImmutable::parse($date))->describe('Commission recognised for 44 Pecan Dr')
+    app(LedgerService::class)->post(JournalDraft::make('commission_recognised', $key)->effectiveOn(CarbonImmutable::parse($date))->describe('Commission recognized for 44 Pecan Dr')
         ->debit($a->account('1100'), Money::of(1_000_000))
         ->credit($a->subAccount('2000', 'user', test()->agent->id, 'Commission payable — Jane'), Money::of(800_000))
         ->credit($a->account('4000'), Money::of(200_000)));
@@ -102,7 +102,7 @@ it('shows why QuickBooks refused a journal and tries it again next run', functio
         ->and((int) $c->fresh()?->cursor)->toBe(0);
 });
 
-it('posts to Xero as manual journals with the organisation and an idempotency key', function (): void {
+it('posts to Xero as manual journals with the organization and an idempotency key', function (): void {
     Http::fake([
         'identity.xero.com/connect/token' => Http::response(['access_token' => 'xe-at', 'refresh_token' => 'xe-rt', 'expires_in' => 1800]),
         'identity.xero.com/connect/userinfo' => Http::response(['email' => 'owner@acme.test']),

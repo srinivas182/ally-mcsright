@@ -14,7 +14,7 @@ final class RosterVerify extends Command
 {
     protected $signature = 'roster:verify';
 
-    protected $description = 'Re-check agents\' licences against state records';
+    protected $description = 'Re-check agents\' licenses against state records';
 
     public function handle(TenantContext $tenants): int
     {

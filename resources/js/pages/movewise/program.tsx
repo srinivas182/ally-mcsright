@@ -246,7 +246,7 @@ function Application({
                     </label>
                 )}
                 <label className={field}>
-                    Licence number
+                    License number
                     <Input
                         value={form.data.licence_number}
                         onChange={(e) =>
@@ -896,7 +896,7 @@ export default function MovewiseProgram(props: Props) {
                             >
                                 <strong>{a.name}</strong>
                                 <span className="text-muted-foreground">
-                                    {a.state} · licence {a.licence_number}
+                                    {a.state} · license {a.licence_number}
                                 </span>
                                 {statusBadge(a.status)}
                                 <span className="grow" />

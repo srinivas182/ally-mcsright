@@ -64,7 +64,7 @@ export function AillyWhatIf({ replyCents }: Props) {
         >
             <div>
                 <h2 id="what-if" className="text-lg font-semibold">
-                    AIlly what-if calculator
+                    Ally what-if calculator
                 </h2>
                 <p className="text-sm text-muted-foreground">
                     Try numbers before changing a package. The reply cost starts
@@ -79,7 +79,7 @@ export function AillyWhatIf({ replyCents }: Props) {
                     'reply',
                     'Cost of one reply ($)',
                     replyCents === null
-                        ? 'No AIlly use yet: an estimate'
+                        ? 'No Ally use yet: an estimate'
                         : 'From real use',
                 )}
                 {field('price', 'Package price a month ($)')}
@@ -114,7 +114,7 @@ export function AillyWhatIf({ replyCents }: Props) {
                     role="status"
                     className="text-sm text-amber-700 dark:text-amber-400"
                 >
-                    AIlly would use more than a fifth of the package price.
+                    Ally would use more than a fifth of the package price.
                     Consider a smaller allowance, reused answers or a lighter
                     model.
                 </p>

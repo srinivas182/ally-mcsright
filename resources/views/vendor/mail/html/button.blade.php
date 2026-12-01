@@ -13,7 +13,7 @@
 <tr>
 <td>
 @php($b = $mailBrand ?? \Modules\Core\Mail\MailBrand::current())
-{{-- EM3: the main button in the sender's colour. --}}
+{{-- EM3: the main button in the sender's color. --}}
 <a href="{{ $url }}" class="button button-{{ $color }}" target="_blank" rel="noopener" @if ($color === 'primary') style="background-color: {{ $b['color'] }}; border-bottom: 12px solid {{ $b['color'] }}; border-left: 24px solid {{ $b['color'] }}; border-right: 24px solid {{ $b['color'] }}; border-top: 12px solid {{ $b['color'] }};" @endif>{!! $slot !!}</a>
 </td>
 </tr>

@@ -29,7 +29,7 @@ final class PlanIncludes
 
     /** Spanish names for the modules (English is in the catalog). */
     private const ES = [
-        'back_office' => 'Gestión de transacciones', 'crm' => 'CRM', 'crm_ai' => 'IA para contactos', 'todays_ten' => 'Los 10 de hoy', 'website' => 'Sitio web con AIlly',
+        'back_office' => 'Gestión de transacciones', 'crm' => 'CRM', 'crm_ai' => 'IA para contactos', 'todays_ten' => 'Los 10 de hoy', 'website' => 'Sitio web con Ally',
         'texting' => 'Mensajes de texto', 'calling' => 'Llamadas y transcripciones', 'ai_voice' => 'Llamadas con IA', 'transactions' => 'Tratos, formularios y firma electrónica',
         'compensation' => 'Comisiones y pagos', 'accounting' => 'Contabilidad y cuentas fiduciarias', 'studio' => 'Ally Studio', 'marketing' => 'Email marketing',
         'property_data' => 'Datos de propiedades y dueños', 'learn' => 'Cursos y coaching', 'blog_writer' => 'Redactor de blog con IA', 'recruiting' => 'Reclutamiento',
@@ -56,12 +56,12 @@ final class PlanIncludes
                     }
                     $label = $es ? self::ES[$key] : (self::EN[$key] ?? ModuleCatalog::MODULES[$key]['label']);
                     if ($key === 'website' && $audience === 'brokerage') {
-                        $label = $es ? 'Sitio web IDX con AIlly y 1 junta MLS' : 'IDX website with AIlly and 1 MLS board';
+                        $label = $es ? 'Sitio web IDX con Ally y 1 junta MLS' : 'IDX website with Ally and 1 MLS board';
                     }
                     $lines[] = $label;
                 }
                 if ((int) $p->ailly_conversations > 0) {
-                    $lines[] = $es ? number_format((int) $p->ailly_conversations).' conversaciones de AIlly al mes' : number_format((int) $p->ailly_conversations).' AIlly conversations a month';
+                    $lines[] = $es ? number_format((int) $p->ailly_conversations).' conversaciones de Ally al mes' : number_format((int) $p->ailly_conversations).' Ally conversations a month';
                 }
                 $out[(string) $p->ulid] = $lines;
             }

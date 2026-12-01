@@ -179,7 +179,7 @@ final class ThemeBuilder
             $adjusted = ColorMath::toGamut($adjusted->withLightness($adjusted->l + $step));
         }
 
-        return [$adjusted, $text, "Primary colour ({$mode} mode) was ".($step < 0 ? 'darkened' : 'lightened').' slightly so button text stays readable.'];
+        return [$adjusted, $text, "Primary color ({$mode} mode) was ".($step < 0 ? 'darkened' : 'lightened').' slightly so button text stays readable.'];
     }
 
     /**

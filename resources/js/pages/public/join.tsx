@@ -341,8 +341,8 @@ export default function Join({
                             </p>
                             <p className="text-slate-600">
                                 {sponsor
-                                    ? `${sponsor.name} invited you. You join under them as soon as your licence checks out${packs.length > 0 ? ' and your pack is paid' : ''}.`
-                                    : `You join ${brokerage} directly, and can start as soon as your licence checks out${packs.length > 0 ? ' and your pack is paid' : ''}.`}
+                                    ? `${sponsor.name} invited you. You join under them as soon as your license checks out${packs.length > 0 ? ' and your pack is paid' : ''}.`
+                                    : `You join ${brokerage} directly, and can start as soon as your license checks out${packs.length > 0 ? ' and your pack is paid' : ''}.`}
                             </p>
                         </div>
                         {(unknownCode || cancelled) && (
@@ -364,7 +364,7 @@ export default function Join({
                                     Joining online opens soon
                                 </h2>
                                 <p>
-                                    {brokerage} is adding its brokerage licence.
+                                    {brokerage} is adding its brokerage license.
                                     Agents can join online once it is on file.
                                     Until then, please contact {brokerage}{' '}
                                     directly.
@@ -675,7 +675,7 @@ export default function Join({
                                     </Field>
                                 </div>
 
-                                <Step n={2} title="Your licence" />
+                                <Step n={2} title="Your license" />
                                 <div className="-mt-2 grid gap-4 sm:grid-cols-2">
                                     <Field
                                         label="State"
@@ -706,7 +706,7 @@ export default function Join({
                                         </select>
                                     </Field>
                                     <Field
-                                        label="Licence number"
+                                        label="License number"
                                         error={e.licence_number}
                                     >
                                         <Input
@@ -726,9 +726,9 @@ export default function Join({
                                             className="mt-0.5 size-4 shrink-0 text-emerald-600"
                                             aria-hidden="true"
                                         />
-                                        We check your licence with the
+                                        We check your license with the
                                         state&apos;s public records right away.
-                                        Only active licences can join.
+                                        Only active licenses can join.
                                     </p>
                                 </div>
 
@@ -921,10 +921,10 @@ export default function Join({
                                     disabled={form.processing || !ready}
                                 >
                                     {form.processing
-                                        ? 'Checking your licence…'
+                                        ? 'Checking your license…'
                                         : packs.length > 0
-                                          ? 'Check my licence and continue to payment'
-                                          : 'Check my licence and join'}
+                                          ? 'Check my license and continue to payment'
+                                          : 'Check my license and join'}
                                 </Button>
                             </form>
                         )}

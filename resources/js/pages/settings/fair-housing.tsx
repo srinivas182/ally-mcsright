@@ -56,7 +56,7 @@ export default function FairHousing({
             <div className="grid max-w-3xl gap-6 p-4 text-base">
                 <PageHeader
                     title="Fair Housing"
-                    description="Every ad, text, email, AIlly reply, website page, AI draft and template passes the same check. Here is what it caught, and a monthly audit pack for your records."
+                    description="Every ad, text, email, Ally reply, website page, AI draft and template passes the same check. Here is what it caught, and a monthly audit pack for your records."
                 />
                 <section className="grid gap-2">
                     <h2 className="font-medium">

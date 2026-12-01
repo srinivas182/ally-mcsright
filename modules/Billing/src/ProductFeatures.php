@@ -23,7 +23,7 @@ final class ProductFeatures
             'backoffice.basic' => 'CRM: contacts, tasks, pipelines, follow-up plans',
             'crm.ai' => 'AI contact brief, Ask your database, voice',
             'crm.intelligence' => "Today's 10, opportunity scores and alerts",
-            'website' => 'Own website with AIlly',
+            'website' => 'Own website with Ally',
             'content.blog' => 'AI blog writer (MK4)',
         ];
     }

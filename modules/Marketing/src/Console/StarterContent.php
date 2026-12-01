@@ -90,7 +90,7 @@ final class StarterContent extends Command
                     ['title' => 'Every change recorded', 'text' => 'A tamper-evident record of who did what, which you can export.'],
                     ['title' => 'Never sold', 'text' => 'Your leads and your clients\' details are never sold or shared.'],
                 ]],
-                ['type' => 'pricing', 'heading' => 'Public prices', 'note' => 'Prices in US dollars, monthly or yearly. Taxes may apply.', 'audience' => 'brokerage'],
+                ['type' => 'pricing', 'heading' => 'Public prices', 'note' => '', 'audience' => 'brokerage'],
                 ['type' => 'faq', 'heading' => '', 'items' => [
                     ['q' => 'Do I need a demo before signing up?', 'a' => 'No. Prices are public and you can sign up online. We set up your people and deals for you.'],
                     ['q' => 'Can agents use it on their phone?', 'a' => 'Yes. RightAlly works in the phone\'s browser and can be added to the home screen like an app.'],
@@ -105,7 +105,7 @@ final class StarterContent extends Command
                 ['type' => 'answer', 'question' => 'Why do brokerages choose RightAlly?', 'answer' => 'Because it replaces many separate tools with one system, one login and one bill; it is easy for agents of every age; client data is kept safe and apart; and RightAlly moves your people, agents and deals over for you.'],
                 ['type' => 'modules', 'heading' => 'What your brokerage gets', 'audience' => 'brokerage'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up what your brokerage pays for separate tools now.', 'audience' => 'brokerage'],
-                ['type' => 'pricing', 'heading' => 'Brokerage packages', 'note' => 'Prices in US dollars, monthly or yearly. Need more texts or an extra module later? Add it on its own.', 'audience' => 'brokerage'],
+                ['type' => 'pricing', 'heading' => 'Brokerage packages', 'note' => 'Need more texts or an extra module later? Add it on its own.', 'audience' => 'brokerage'],
                 $startEn,
             ], true],
             ['es', '', 'RightAlly: la plataforma todo en uno para corredurías', 'Sitio web, CRM, operaciones, cumplimiento, comisiones, contabilidad y asistentes de IA para corredurías en EE. UU., en un solo lugar.', [
@@ -126,8 +126,8 @@ final class StarterContent extends Command
             ], true],
             ['en', 'pricing', 'RightAlly prices: public, monthly or yearly', 'RightAlly prices for brokerages, shown in full. Sign up online, pay monthly or yearly, and cancel any time.', [
                 ['type' => 'hero', 'heading' => 'Simple, public prices', 'text' => 'No demo needed to see what it costs. Pay monthly or yearly.', 'cta_label' => '', 'cta_href' => '', 'second_label' => '', 'second_href' => ''],
-                ['type' => 'pricing', 'heading' => 'For brokerages', 'note' => 'Prices are in US dollars. Taxes may apply.'],
-                ['type' => 'seats', 'heading' => 'For agents', 'note' => 'Monthly, in US dollars. The brokerage chooses whether it pays for its agents or each agent pays for their own seat.'],
+                ['type' => 'pricing', 'heading' => 'For brokerages', 'note' => ''],
+                ['type' => 'seats', 'heading' => 'For agents', 'note' => 'The brokerage chooses whether it pays for its agents or each agent pays for their own seat.'],
                 ['type' => 'faq', 'heading' => '', 'items' => [
                     ['q' => 'Can agents pay for their own plan?', 'a' => 'Yes. The brokerage can pay for everyone, or agents can pay RightAlly for their own plan.'],
                     ['q' => 'What are credits?', 'a' => 'Some AI and messaging features use credits, so you only pay for what you use. Every package includes some.'],
@@ -136,8 +136,8 @@ final class StarterContent extends Command
             ], true],
             ['es', 'pricing', 'Precios de RightAlly: públicos, mensuales o anuales', 'Precios de RightAlly para corredurías, completos. Regístrese en línea, pague mensual o anualmente y cancele cuando quiera.', [
                 ['type' => 'hero', 'heading' => 'Precios simples y públicos', 'text' => 'No necesita una demostración para saber cuánto cuesta.', 'cta_label' => '', 'cta_href' => '', 'second_label' => '', 'second_href' => ''],
-                ['type' => 'pricing', 'heading' => 'Para corredurías', 'note' => 'Precios en dólares estadounidenses. Pueden aplicarse impuestos.'],
-                ['type' => 'seats', 'heading' => 'Para agentes', 'note' => 'Mensual, en dólares estadounidenses. La correduría decide si paga por sus agentes o si cada agente paga su propio puesto.'],
+                ['type' => 'pricing', 'heading' => 'Para corredurías', 'note' => ''],
+                ['type' => 'seats', 'heading' => 'Para agentes', 'note' => 'La correduría decide si paga por sus agentes o si cada agente paga su propio puesto.'],
                 ['type' => 'faq', 'heading' => '', 'items' => [
                     ['q' => '¿Los agentes pueden pagar su propio plan?', 'a' => 'Sí. La correduría puede pagar por todos, o cada agente puede pagar su propio plan.'],
                 ]],
@@ -157,7 +157,7 @@ final class StarterContent extends Command
                     'second_label' => '', 'second_href' => ''],
                 ['type' => 'modules', 'heading' => 'What you get', 'audience' => 'agent'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up the tools you pay for yourself now.', 'audience' => 'agent'],
-                ['type' => 'pricing', 'heading' => 'Plans for agents', 'note' => 'Prices in US dollars, monthly or yearly.', 'audience' => 'agent'],
+                ['type' => 'pricing', 'heading' => 'Plans for agents', 'note' => '', 'audience' => 'agent'],
                 ['type' => 'answer', 'question' => 'Can a solo agent use RightAlly?', 'answer' => 'Yes. Solo agents can sign up for their own plan, use the CRM, follow-up, website and deal tools on their phone, and keep their contacts if they move brokerages. Brokerages can also give every agent access as part of their package.'],
                 $startEn,
             ], true],
@@ -165,7 +165,7 @@ final class StarterContent extends Command
                 ['type' => 'hero', 'heading' => 'Your data stays yours', 'text' => 'Each brokerage\'s data is kept apart, encrypted, and never sold.', 'cta_label' => '', 'cta_href' => '', 'second_label' => '', 'second_href' => ''],
                 ['type' => 'features', 'heading' => 'How we protect it', 'items' => [
                     ['title' => 'Safe sign-in', 'text' => 'Fingerprint or face sign-in (passkeys), and a second step for everyone.'],
-                    ['title' => 'Audit trail', 'text' => 'Who did what and when is recorded and can be exported.'],
+                    ['title' => 'Every change recorded', 'text' => 'Who did what and when is recorded and can be exported.'],
                     ['title' => 'Support asks first', 'text' => 'Brokerages can require RightAlly support to ask before viewing their account, and see every visit.'],
                     ['title' => 'Texting consent', 'text' => 'Only people who agreed can be texted, between 8am and 9pm their time.'],
                 ]],
@@ -194,7 +194,7 @@ final class StarterContent extends Command
                 ['type' => 'answer', 'question' => '¿Por qué las corredurías eligen RightAlly?', 'answer' => 'Porque reemplaza muchas herramientas separadas con un solo sistema, un solo inicio de sesión y una sola factura; es fácil para agentes de todas las edades; los datos de los clientes se mantienen seguros y separados; y RightAlly traslada a su gente, sus agentes y sus operaciones por usted.'],
                 ['type' => 'modules', 'heading' => 'Lo que recibe su correduría', 'audience' => 'brokerage'],
                 ['type' => 'savings', 'heading' => '¿Cuánto paga hoy?', 'text' => 'Sume lo que su correduría paga hoy por herramientas separadas.', 'audience' => 'brokerage'],
-                ['type' => 'pricing', 'heading' => 'Paquetes para corredurías', 'note' => 'Precios en dólares estadounidenses, mensuales o anuales. ¿Necesita más mensajes de texto o un módulo adicional? Agréguelo por separado.', 'audience' => 'brokerage'],
+                ['type' => 'pricing', 'heading' => 'Paquetes para corredurías', 'note' => '¿Necesita más mensajes de texto o un módulo adicional? Agréguelo por separado.', 'audience' => 'brokerage'],
                 $startEs,
             ], true],
             ['es', 'for-agents', 'RightAlly para agentes: su negocio en su teléfono', 'Para agentes: contactos, seguimiento, operaciones y comisiones en su teléfono, con IA que redacta y le recuerda.', [
@@ -202,7 +202,7 @@ final class StarterContent extends Command
                     'second_label' => '', 'second_href' => ''],
                 ['type' => 'modules', 'heading' => 'Lo que recibe', 'audience' => 'agent'],
                 ['type' => 'savings', 'heading' => '¿Cuánto paga hoy?', 'text' => 'Sume las herramientas que hoy paga usted mismo.', 'audience' => 'agent'],
-                ['type' => 'pricing', 'heading' => 'Planes para agentes', 'note' => 'Precios en dólares estadounidenses, mensuales o anuales.', 'audience' => 'agent'],
+                ['type' => 'pricing', 'heading' => 'Planes para agentes', 'note' => '', 'audience' => 'agent'],
                 ['type' => 'answer', 'question' => '¿Un agente independiente puede usar RightAlly?', 'answer' => 'Sí. Los agentes independientes pueden registrarse en su propio plan, usar el CRM, el seguimiento, el sitio web y las herramientas de operaciones en su teléfono, y conservar sus contactos si cambian de correduría. Las corredurías también pueden dar acceso a todos sus agentes como parte de su paquete.'],
                 $startEs,
             ], true],

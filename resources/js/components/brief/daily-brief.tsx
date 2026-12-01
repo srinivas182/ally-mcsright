@@ -84,7 +84,7 @@ export function DailyBrief({
             {items.length === 0 ? (
                 <EmptyState
                     title="Nothing needs you right now"
-                    description="New leads, replies, deadlines, problems on deals, money and licences show up here as they need you."
+                    description="New leads, replies, deadlines, problems on deals, money and licenses show up here as they need you."
                 />
             ) : (
                 <ol className="grid gap-2">
