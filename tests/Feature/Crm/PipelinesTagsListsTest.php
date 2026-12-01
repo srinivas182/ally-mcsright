@@ -134,3 +134,17 @@ it('saves personal lists; only owners and staff share lists, which still respect
     $this->actingAs($this->agent)->delete("/smart-lists/{$mine->ulid}")->assertRedirect('/contacts');
     expect(SmartList::query()->count())->toBe(1);
 });
+
+it('removes unused duplicate starter pipelines and plans, keeping the first and anything in use (QA3)', function (): void {
+    app(Pipelines::class)->all();
+    $first = Pipeline::query()->orderBy('id')->first();
+    $copy = Pipeline::query()->create(['name' => $first->name, 'kind' => $first->kind, 'sort' => 9]);
+    Stage::query()->create(['pipeline_id' => $copy->id, 'name' => 'New', 'sort' => 0]);
+    $usedCopy = Pipeline::query()->create(['name' => $first->name, 'kind' => $first->kind, 'sort' => 10]);
+    $this->pat->forceFill(['pipeline_id' => $usedCopy->id])->save();
+    $migration = require base_path('modules/Crm/database/migrations/2027_07_20_000001_remove_unused_duplicate_starters.php');
+    $migration->up();
+    expect(Pipeline::query()->whereKey($copy->id)->exists())->toBeFalse()
+        ->and(Pipeline::query()->whereKey($usedCopy->id)->exists())->toBeTrue()
+        ->and(Pipeline::query()->whereKey($first->id)->exists())->toBeTrue();
+});

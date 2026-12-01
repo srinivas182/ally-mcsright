@@ -100,14 +100,16 @@ export function CommandBar() {
 
     return (
         <>
+            {/* QA3: on a phone just the magnifier, so the top bar fits the screen. */}
             <Button
                 variant="outline"
                 size="sm"
-                className="w-full justify-start gap-2 text-muted-foreground sm:w-56"
+                aria-label={w.searchButton}
+                className="size-11 shrink-0 justify-center gap-2 p-0 text-muted-foreground sm:h-9 sm:w-56 sm:justify-start sm:px-3"
                 onClick={() => setOpen(true)}
             >
                 <SearchIcon aria-hidden="true" />
-                <span>{w.searchButton}</span>
+                <span className="hidden sm:inline">{w.searchButton}</span>
                 <kbd className="ml-auto hidden rounded border px-1 text-xs sm:inline">
                     Ctrl K
                 </kbd>

@@ -7,7 +7,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Team\Help\PageHelp;
 
 /*
-| MN3: each main menu has a help panel; it opens by itself once per person per menu, and each lesson can play a
+| MN3: each main menu has a help panel; a dot on its button shows it is not read yet (QA3: it no longer opens by itself), and each lesson can play a
 | 60-second video that HQ adds under Help videos with the address guide:<menu>:<lesson>.
 */
 

@@ -138,7 +138,7 @@ function BrokerageAside({
     const { platformUrl } = usePage().props;
 
     return (
-        <aside className="relative hidden overflow-hidden bg-sidebar text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+        <aside className="relative hidden overflow-hidden bg-sidebar text-sidebar-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
             {photo && (
                 <img
                     src={photo}
@@ -147,6 +147,7 @@ function BrokerageAside({
                     className="absolute inset-0 size-full object-cover"
                 />
             )}
+            {/* QA3: the text takes the panel's own text colour, so a white or black brand colour stays readable. */}
             <div
                 aria-hidden="true"
                 className="absolute inset-0 bg-gradient-to-b from-sidebar/80 via-sidebar/55 to-sidebar/95"
@@ -177,11 +178,11 @@ function BrokerageAside({
                 <p className="text-[2.35rem] leading-[1.12] font-semibold tracking-[-0.02em] text-balance">
                     Welcome to {name}
                 </p>
-                <p className="mt-4 text-[1.05rem] text-white/85">
+                <p className="mt-4 text-[1.05rem] text-sidebar-foreground/85">
                     Your clients, listings, deals and messages in one place.
                 </p>
             </div>
-            <p className="relative flex items-center gap-2 text-sm text-white/80">
+            <p className="relative flex items-center gap-2 text-sm text-sidebar-foreground/80">
                 <ShieldCheck className="size-4" />
                 Protected by two-step sign-in and encryption. Powered by{' '}
                 <a
@@ -191,7 +192,7 @@ function BrokerageAside({
                     aria-label="RightAlly (opens in a new tab)"
                     className="rounded-sm focus-visible:outline-2 focus-visible:outline-white"
                 >
-                    <Logo className="text-[0.95rem] text-white" />
+                    <Logo className="text-[0.95rem] text-sidebar-foreground" />
                 </a>
             </p>
         </aside>

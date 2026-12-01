@@ -154,6 +154,8 @@ final class AppsController
     {
         $paused = (bool) $request->validate(['paused' => ['required', 'boolean']])['paused'];
         $this->connections->pause($this->connections->find($connection, self::user($request)), $paused);
+        // QA3: say what happened when an app is turned off or back on.
+        Inertia::flash('toast', ['type' => 'success', 'message' => $paused ? 'Turned off. Nothing is sent or brought in until you turn it back on.' : 'Turned back on.']);
 
         return back();
     }

@@ -60,10 +60,11 @@ export default function TeamChat({
     const bottom = useRef<HTMLDivElement>(null);
 
     useEffect(() => setMessages(initial), [initial]);
-    useEffect(
-        () => bottom.current?.scrollIntoView({ block: 'end' }),
-        [messages],
-    );
+    // QA3: braces, so the effect returns nothing. Newer browsers return a promise from scrollIntoView, and React
+    // then tried to call that promise on the next update: the page went blank after Send.
+    useEffect(() => {
+        bottom.current?.scrollIntoView({ block: 'end' });
+    }, [messages]);
     useEffect(() => {
         if (!current) return;
         const timer = window.setInterval(async () => {

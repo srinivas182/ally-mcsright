@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Billing\Affiliates\Affiliates;
 use Modules\Billing\BrokeragePayments;
+use Modules\Billing\Credits\CreditLedger;
 use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\GoLive\GoLive;
 use Modules\Billing\Models\Package;
@@ -271,6 +272,15 @@ final class Signups
         }
         app(BrokeragePayments::class)->apply('checkout.session.completed', $object, ['tenant_id' => (string) $tenant->id] + $meta);
         app(GoLive::class)->start($tenant);
+        // QA3: the package's credits for this month straight away (not at the next nightly grant), so Ally works on day one.
+        $included = (int) (Package::query()->whereKey((int) $signup->package_id)->value('included_credits') ?? 0);
+        if ($included > 0) {
+            try {
+                $this->tenants->runAs($tenant, fn (): bool => app(CreditLedger::class)->grantIncluded($included));
+            } catch (Throwable $e) {
+                report($e); // the nightly grant tries again
+            }
+        }
         // LV2: the licences become the brokerage's own (Settings › Licences); without a good one the website waits.
         $licences = array_values(array_filter((array) json_decode((string) ($signup->licences ?? '[]'), true), 'is_array'));
         $holdWebsite = $licences !== [] && array_filter($licences, [LicenceCheck::class, 'allowsBoards']) === [];
@@ -280,6 +290,8 @@ final class Signups
                     app(BrokerageLicences::class)->save((string) $l['state'], (string) $l['number'], (string) $signup->owner_name, (string) $l['status'], isset($l['expires_on']) ? (string) $l['expires_on'] : null);
                 }
             });
+            // QA3 (LV3): a licence still being checked gives a live landing page; only "coming soon" waits.
+            $holdWebsite = $this->tenants->runAs($tenant, fn (): bool => ! app(BrokerageLicences::class)->mayPublish());
         }
         // SU2: the website goes live at once in the design chosen while signing up (sample listings until a board is approved).
         if (class_exists(SiteSetup::class)) {

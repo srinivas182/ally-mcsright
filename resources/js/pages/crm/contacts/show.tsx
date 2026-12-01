@@ -713,18 +713,22 @@ export default function ContactShow({
                 <div className="flex flex-wrap gap-2">
                     {contact.phones.map((p) => (
                         <span key={p.e164} className="flex gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                asChild
-                                disabled={contact.consent.do_not_call}
-                            >
-                                <a href={`tel:${p.e164}`}>
+                            {/* QA3: a link can't be disabled, so on the do-not-call list the number shows without one. */}
+                            {contact.consent.do_not_call ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm text-muted-foreground">
                                     <PhoneIcon aria-hidden="true" />{' '}
-                                    {formatUsPhone(p.e164)}
-                                </a>
-                            </Button>
-                            {p.can_text && (
+                                    {formatUsPhone(p.e164)} · do not call
+                                </span>
+                            ) : (
+                                <Button variant="outline" size="sm" asChild>
+                                    <a href={`tel:${p.e164}`}>
+                                        <PhoneIcon aria-hidden="true" />{' '}
+                                        {formatUsPhone(p.e164)}
+                                    </a>
+                                </Button>
+                            )}
+                            {/* QA3: the Text button only with texting consent (TCPA: opt-in only). */}
+                            {p.can_text && contact.consent.sms && (
                                 <Button variant="outline" size="sm" asChild>
                                     <a href={`sms:${p.e164}`}>
                                         <MessageSquareIcon aria-hidden="true" />{' '}
