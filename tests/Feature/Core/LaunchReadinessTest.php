@@ -16,7 +16,7 @@ use Modules\Core\Tenancy\TenantContext;
 */
 
 beforeEach(function (): void {
-    config(['core.hq_host' => 'app.rightally.io']);
+    config(['core.hq_host' => 'app.rightally.io', 'studio.chrome' => PHP_BINARY, 'studio.ffmpeg' => PHP_BINARY]); // QA1: picture tools present
     $this->artisan('tenants:bootstrap-hq');
     $this->staff = app(TenantContext::class)->runAs(Tenant::query()->where('type', 'hq')->sole(),
         fn () => User::factory()->hqStaff()->create(['two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP')]));
