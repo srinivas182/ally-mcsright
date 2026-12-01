@@ -135,3 +135,12 @@ it('keeps plans inside their brokerage', function (): void {
 
     expect($names)->toBe([])->and(Plan::query()->where('status', PlanStatus::Active)->count())->toBe(1);
 });
+
+it('brings an archived plan back (QA2)', function (): void {
+    $plan = publishedPlan();
+    $this->plans->archive($plan);
+    expect($plan->fresh()->status)->toBe(PlanStatus::Archived);
+    $this->plans->restore($plan->fresh());
+    expect($plan->fresh()->status)->toBe(PlanStatus::Active)
+        ->and(fn () => $this->plans->restore($plan->fresh()))->toThrow(ValidationException::class, 'not archived');
+});

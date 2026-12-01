@@ -62,12 +62,24 @@ final class TestLibrary implements FormLibrary
         if ($f['extra'] !== '') {
             $pdf->Text(72, 160, $f['extra']);
         }
-
-        return ['pdf' => $pdf->Output('S'), 'edition' => $f['edition'], 'fields' => [
+        // QA2: the sample forms show their fill-in lines and signature boxes, so testers can see what was placed.
+        $fields = [
             ['key' => 'address', 'type' => 'text', 'page' => 1, 'x' => 72, 'y' => 200, 'w' => 400, 'h' => 14, 'bind' => 'deal.address', 'label' => 'Property address'],
-            ['key' => 'price', 'type' => 'text', 'page' => 1, 'x' => 72, 'y' => 230, 'w' => 200, 'h' => 14, 'bind' => 'deal.price', 'label' => 'Price'],
+            ['key' => 'price', 'type' => 'text', 'page' => 1, 'x' => 72, 'y' => 240, 'w' => 200, 'h' => 14, 'bind' => 'deal.price', 'label' => 'Price'],
+            ['key' => 'end_date', 'type' => 'date', 'page' => 1, 'x' => 320, 'y' => 240, 'w' => 150, 'h' => 14, 'label' => 'Listing ends on'],
+            ['key' => 'seller_initials', 'type' => 'initials', 'page' => 1, 'x' => 72, 'y' => 560, 'w' => 50, 'h' => 20, 'role' => 'seller1', 'label' => 'Seller initials'],
             ['key' => 'seller_sig', 'type' => 'signature', 'page' => 1, 'x' => 72, 'y' => 650, 'w' => 200, 'h' => 20, 'role' => 'seller1', 'label' => 'Seller signature'],
+            ['key' => 'seller_date', 'type' => 'date_signed', 'page' => 1, 'x' => 72, 'y' => 690, 'w' => 120, 'h' => 14, 'role' => 'seller1', 'label' => 'Date signed (seller)'],
             ['key' => 'agent_sig', 'type' => 'signature', 'page' => 1, 'x' => 320, 'y' => 650, 'w' => 200, 'h' => 20, 'role' => 'listing_agent', 'label' => 'Agent signature'],
-        ]];
+            ['key' => 'agent_date', 'type' => 'date_signed', 'page' => 1, 'x' => 320, 'y' => 690, 'w' => 120, 'h' => 14, 'role' => 'listing_agent', 'label' => 'Date signed (agent)'],
+        ];
+        $pdf->SetFont('Helvetica', '', 8);
+        foreach ($fields as $field) {
+            $bottom = $field['y'] + $field['h'];
+            $pdf->Line($field['x'], $bottom, $field['x'] + $field['w'], $bottom);
+            $pdf->Text($field['x'], $bottom + 9, $field['label']);
+        }
+
+        return ['pdf' => $pdf->Output('S'), 'edition' => $f['edition'], 'fields' => $fields];
     }
 }

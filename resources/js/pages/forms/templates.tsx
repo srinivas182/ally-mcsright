@@ -58,6 +58,15 @@ const blank: Field = {
     label: '',
 };
 const cell = 'rounded border bg-background px-1 py-1 text-xs';
+/** Who signs: the roles a packet's signers get (buyer1, seller1, the agents). */
+const SIGNERS: [string, string][] = [
+    ['buyer1', 'Buyer 1'],
+    ['buyer2', 'Buyer 2'],
+    ['seller1', 'Seller 1'],
+    ['seller2', 'Seller 2'],
+    ['buyer_agent', "Buyer's agent"],
+    ['listing_agent', 'Listing agent'],
+];
 
 function FieldEditor({
     t,
@@ -69,6 +78,7 @@ function FieldEditor({
     types: string[];
 }) {
     const [fields, setFields] = useState<Field[]>(t.fields);
+    const [signer, setSigner] = useState<string>(SIGNERS[0][0]);
     const [mode, setMode] = useState<'visual' | 'table'>('visual');
     const set = (i: number, patch: Partial<Field>) =>
         setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
@@ -262,6 +272,55 @@ function FieldEditor({
                     </table>
                 </div>
             )}
+            {/* QA2: signing fields in two taps: who signs, then what they sign. */}
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded border bg-muted/30 p-2 text-xs">
+                <span className="font-medium">Add a signing field for</span>
+                <select
+                    aria-label="Who signs"
+                    className={cell}
+                    value={signer}
+                    onChange={(e) => setSigner(e.target.value)}
+                >
+                    {SIGNERS.map(([role, label]) => (
+                        <option key={role} value={role}>
+                            {label}
+                        </option>
+                    ))}
+                </select>
+                {(
+                    [
+                        ['signature', 'Signature', 180, 24],
+                        ['initials', 'Initials', 50, 20],
+                        ['date_signed', 'Date signed', 90, 14],
+                    ] as const
+                ).map(([type, label, w, h]) => (
+                    <Button
+                        key={type}
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                            setFields([
+                                ...fields,
+                                {
+                                    ...blank,
+                                    key: `${signer}_${type}_${fields.length + 1}`,
+                                    type,
+                                    label: `${SIGNERS.find(([r]) => r === signer)?.[1] ?? signer} ${label.toLowerCase()}`,
+                                    role: signer,
+                                    required: type !== 'date_signed',
+                                    w,
+                                    h,
+                                },
+                            ])
+                        }
+                    >
+                        + {label}
+                    </Button>
+                ))}
+                <span className="text-muted-foreground">
+                    Then drag it into place on the page and save.
+                </span>
+            </div>
             <span className="mt-2 flex gap-2">
                 <Button
                     size="sm"

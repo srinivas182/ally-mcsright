@@ -711,7 +711,9 @@ const OWNER: Record<string, Guide> = {
                     'Set the split (for example 70/30), the cap and any fees.',
                     'Assign the plan to agents.',
                 ],
-                tips: ['Test a plan in the Simulator before you assign it.'],
+                tips: [
+                    'Try a plan in the commission calculator before you give it to an agent.',
+                ],
                 try: {
                     label: 'Open Commission plans',
                     href: '/compensation/plans',
@@ -785,12 +787,12 @@ const OWNER: Record<string, Guide> = {
                 title: 'Try a plan before you use it',
                 why: 'See what an agent and the brokerage would earn, before you change anything.',
                 steps: [
-                    'Open the Simulator tab.',
+                    'Open the Commission calculator tab.',
                     'Pick a plan and type a sale price.',
                     "See the agent's pay, the brokerage share and the fees.",
                 ],
                 try: {
-                    label: 'Open the Simulator',
+                    label: 'Open the commission calculator',
                     href: '/compensation/simulator',
                 },
             },

@@ -27,6 +27,7 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property list<int> $role_ids
  * @property int|null $assisted_user_id
  * @property int|null $invited_by
+ * @property array<string, string>|null $extras
  * @property int|null $sponsor_user_id
  * @property string $token_hash
  * @property CarbonImmutable $expires_at

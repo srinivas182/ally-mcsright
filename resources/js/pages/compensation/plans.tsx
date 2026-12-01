@@ -115,7 +115,7 @@ function PlanTable({ plans }: { plans: Plan[] }) {
                                         ? 'Flat fee'
                                         : split.mode === 'tiered'
                                           ? 'Tiered'
-                                          : 'Revenue share'}
+                                          : 'Percentage split'}
                                 </td>
                                 <td className="px-4 py-3">
                                     {split.mode === 'flat_fee'
@@ -133,7 +133,7 @@ function PlanTable({ plans }: { plans: Plan[] }) {
                                 <td className="px-4 py-3">
                                     {rs?.levels?.length
                                         ? `${rs.levels.length} levels (${rs.levels.join(' / ')}%)${rs.pool_percent && rs.pool_percent !== '100' ? ` of a ${rs.pool_percent}% pool` : ''}`
-                                        : 'None'}
+                                        : 'Off'}
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                     {p.agents}
@@ -189,7 +189,11 @@ function PlanCard({
                         <Badge variant="secondary">New agents can pick</Badge>
                     )}
                     {plan.status !== 'active' && (
-                        <Badge variant="secondary">{plan.status}</Badge>
+                        <Badge variant="secondary">
+                            {plan.status === 'archived'
+                                ? 'Archived'
+                                : plan.status}
+                        </Badge>
                     )}
                 </span>
                 <span className="text-muted-foreground">
@@ -256,7 +260,22 @@ function PlanCard({
                                         : 'Let new agents pick this plan'}
                                 </Button>
                             )}
-                        {!plan.default && (
+                        {plan.status === 'archived' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    router.post(
+                                        `/compensation/plans/${plan.ulid}/restore`,
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Restore
+                            </Button>
+                        )}
+                        {!plan.default && plan.status !== 'archived' && (
                             <Button
                                 size="sm"
                                 variant="ghost"

@@ -54,7 +54,7 @@ final class CompensationServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Compensation', 'Plans', '/compensation/plans', 'scale', 10, ability: 'compensation.plans.view'));
         $nav->add(new NavItem('Compensation', 'Fees', '/compensation/fees', 'receipt', 20, ability: 'compensation.plans.view'));
         $nav->add(new NavItem('Compensation', 'Credits', '/compensation/credits', 'gift', 30, ability: 'compensation.credits.grant'));
-        $nav->add(new NavItem('Compensation', 'Simulator', '/compensation/simulator', 'calculator', 40, ability: 'compensation.plans.view'));
+        $nav->add(new NavItem('Compensation', 'Commission calculator', '/compensation/simulator', 'calculator', 40, ability: 'compensation.plans.view'));
         $nav->add(new NavItem('Compensation', 'Profitability', '/compensation/profitability', 'trending-up', 50, ability: 'finance.amounts.view'));
         $nav->add(new NavItem('Overview', 'My plan', '/my-plan', 'badge-dollar-sign', 30, kinds: [UserKind::Agent], mobile: true));
         $nav->add(new NavItem('Overview', 'Revenue share', '/revenue-share', 'network', 35, kinds: [UserKind::Agent]));

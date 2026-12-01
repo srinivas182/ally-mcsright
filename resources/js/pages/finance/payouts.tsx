@@ -82,6 +82,7 @@ type Run = {
     approved_by: string | null;
     sent_at: string | null;
     held?: { deal: string; street: string; reason: string }[];
+    mine?: boolean;
     lines: Line[];
 };
 type Props = {
@@ -95,6 +96,7 @@ type Props = {
         next_check_number: number;
     };
     canApprove: boolean;
+    soleApprover?: boolean;
     canChangeSettings: boolean;
     rail: RailInfo;
     instant: {
@@ -113,9 +115,20 @@ const method: Record<string, string> = {
     none: '—',
 };
 
-function RunCard({ run, canApprove }: { run: Run; canApprove: boolean }) {
+function RunCard({
+    run,
+    canApprove,
+    soleApprover = false,
+}: {
+    run: Run;
+    canApprove: boolean;
+    soleApprover?: boolean;
+}) {
     const opts = { preserveScroll: true };
     const [override, setOverride] = useState('');
+    // QA2: the approver is paid in this run. Only when nobody else can approve may they approve it, with a reason.
+    const ownPay = run.status === 'draft' && canApprove && !!run.mine;
+    const needsReason = (run.held ?? []).length > 0 || (ownPay && soleApprover);
 
     return (
         <section className="grid gap-2 rounded-lg border p-4 text-sm">
@@ -228,7 +241,8 @@ function RunCard({ run, canApprove }: { run: Run; canApprove: boolean }) {
                                 : 'default'
                         }
                         disabled={
-                            (run.held ?? []).length > 0 && override.length < 10
+                            (ownPay && !soleApprover) ||
+                            (needsReason && override.trim().length < 10)
                         }
                         onClick={() =>
                             router.post(
@@ -241,6 +255,21 @@ function RunCard({ run, canApprove }: { run: Run; canApprove: boolean }) {
                         {(run.held ?? []).length > 0
                             ? 'Approve anyway'
                             : 'Approve'}
+                    </Button>
+                )}
+                {ownPay && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                            router.post(
+                                `/finance/payouts/${run.ulid}/leave-out`,
+                                {},
+                                opts,
+                            )
+                        }
+                    >
+                        Take my pay out of this run
                     </Button>
                 )}
                 {run.status === 'approved' && (
@@ -325,6 +354,28 @@ function RunCard({ run, canApprove }: { run: Run; canApprove: boolean }) {
                     </>
                 )}
             </span>
+            {ownPay && (
+                <div
+                    role="status"
+                    className="grid gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950"
+                >
+                    <p>
+                        You are paid in this run.{' '}
+                        {soleApprover
+                            ? 'Nobody else in your brokerage can approve payouts, so say why you are approving your own pay. It is recorded in the audit log.'
+                            : 'Someone else must approve it, or take your pay out of this run and approve the rest. Your pay goes in the next run.'}
+                    </p>
+                    {soleApprover && (run.held ?? []).length === 0 && (
+                        <Input
+                            aria-label="Why you are approving your own pay"
+                            placeholder="Why you are approving your own pay (recorded)"
+                            className="bg-background"
+                            value={override}
+                            onChange={(e) => setOverride(e.target.value)}
+                        />
+                    )}
+                </div>
+            )}
             {run.status === 'draft' && (
                 <p className="text-xs text-muted-foreground">
                     Someone who isn't paid in this run, and hasn't changed a
@@ -347,6 +398,7 @@ export default function Payouts({
     runs,
     settings,
     canApprove,
+    soleApprover = false,
     canChangeSettings,
     rail,
     instant,
@@ -582,6 +634,7 @@ export default function Payouts({
                                         key={r.ulid}
                                         run={r}
                                         canApprove={canApprove}
+                                        soleApprover={soleApprover}
                                     />
                                 ))}
                             </section>
@@ -602,6 +655,7 @@ export default function Payouts({
                                         key={r.ulid}
                                         run={r}
                                         canApprove={canApprove}
+                                        soleApprover={soleApprover}
                                     />
                                 ))
                             )}

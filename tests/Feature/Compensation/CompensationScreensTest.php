@@ -111,6 +111,6 @@ it('reports company dollar by plan and agent, and replays the last year through 
 it('shows agents My commission plan and owners the Compensation menu', function (): void {
     $menu = fn (User $u) => collect($this->actingAs($u)->get('/contacts')->viewData('page')['props']['navigation'])->flatMap(fn ($g) => collect($g['items'])->pluck('title'))->all();
 
-    expect($menu($this->agent))->toContain('My commission plan')->not->toContain('Simulator')
-        ->and($menu($this->owner))->toContain('Commission plans', 'Fees', 'Credits', 'Simulator', 'Profitability')->not->toContain('My commission plan');
+    expect($menu($this->agent))->toContain('My commission plan')->not->toContain('Commission calculator')
+        ->and($menu($this->owner))->toContain('Commission plans', 'Fees', 'Credits', 'Commission calculator', 'Profitability')->not->toContain('My commission plan');
 });

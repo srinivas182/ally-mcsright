@@ -64,6 +64,8 @@ final class PayoutRuns
                 ->whereNotIn('id', $busyUsers)->orderBy('first_name')->get() as $user) {
                 $commission = $ledger->balance($accounts->subAccount('2000', 'user', $user->id, 'Commission payable — '.$user->first_name))->cents;
                 $share = $ledger->balance($accounts->subAccount('2100', 'user', $user->id, 'Revenue share — '.$user->first_name))->cents;
+                // QA2: revenue share waits until the commission money for its deal has arrived.
+                $share -= Balances::revenueShareWaiting($user->id);
                 $amount = max(0, $commission) + max(0, $share);
                 if ($amount === 0) {
                     continue;
@@ -141,8 +143,17 @@ final class PayoutRuns
         }
         $db = DB::connection(Connections::cell());
         $payees = $db->table('pay_run_lines')->where('run_id', $run['id'])->where('status', 'included')->whereNotNull('user_id')->pluck('user_id')->map(fn ($v): int => (int) $v)->all();
+        $soleApprover = false;
         if (in_array($by->id, $payees, true)) {
-            throw ValidationException::withMessages(['run' => 'You are paid in this run, so someone else must approve it.']);
+            // QA2: someone paid in the run can't approve it. They can take themselves out (paid in the next run),
+            // or, when nobody else in the brokerage can approve payouts, approve it with a reason (recorded).
+            if (self::otherApprovers($by)) {
+                throw ValidationException::withMessages(['run' => 'You are paid in this run, so someone else must approve it. Or take yourself out of this run; you are paid in the next one.']);
+            }
+            if (mb_strlen(trim((string) $override)) < 10) {
+                throw ValidationException::withMessages(['override' => 'You are paid in this run and nobody else can approve payouts. Say why you are approving your own pay (at least 10 characters), or take yourself out of this run.']);
+            }
+            $soleApprover = true;
         }
         $changed = $db->table('pay_bank_accounts')->whereIn('user_id', $payees)->where('changed_by', $by->id)->where('created_at', '>=', now()->subDays(30))->exists();
         if ($changed) {
@@ -150,9 +161,44 @@ final class PayoutRuns
         }
         $db->table('pay_runs')->where('id', $run['id'])->update(['status' => 'approved', 'approved_by' => $by->id, 'approved_at' => now(), 'updated_at' => now()]);
         app(AuditLogger::class)->record('payouts.run.approved', metadata: ['run' => $ulid, 'total_cents' => $run['total_cents']], severity: 'warning');
+        if ($soleApprover) {
+            app(AuditLogger::class)->record('payouts.run.self_approved', metadata: ['run' => $ulid, 'reason' => trim((string) $override)], severity: 'critical');
+        }
         if ($held !== []) {
             app(AuditLogger::class)->record('payouts.run.hold_overridden', metadata: ['run' => $ulid, 'held' => $held, 'reason' => trim((string) $override)], severity: 'critical');
         }
+    }
+
+    /** Is there anyone else (active) in the brokerage who can approve payouts? */
+    public static function otherApprovers(User $by): bool
+    {
+        $others = User::query()->where('id', '!=', $by->id)->where('status', UserStatus::Active);
+        if ((clone $others)->where('kind', UserKind::Owner)->exists()) {
+            return true; // another owner can always approve
+        }
+
+        // Office staff given the "Approve payouts" permission (agents are paid in runs, so they don't approve them).
+        return (clone $others)->where('kind', UserKind::Staff)->get()->contains(fn (User $u): bool => $u->can('finance.payouts.approve'));
+    }
+
+    /** QA2: the person approving takes their own pay out of a draft run; it is paid in the next run. */
+    public function leaveOut(string $ulid, User $by): void
+    {
+        if (! ($by->isKind(UserKind::Owner) || $by->can('finance.payouts.approve'))) {
+            throw ValidationException::withMessages(['run' => 'Approving payouts needs the "Approve payouts" permission.']);
+        }
+        $run = $this->run($ulid, 'draft');
+        $db = DB::connection(Connections::cell());
+        $line = $db->table('pay_run_lines')->where('run_id', $run['id'])->where('user_id', $by->id)->where('status', 'included')->first();
+        if ($line === null) {
+            throw ValidationException::withMessages(['run' => 'You are not paid in this run.']);
+        }
+        $db->transaction(function () use ($db, $line, $run, $by): void {
+            $db->table('pay_run_lines')->where('id', $line->id)->update(['status' => 'skipped', 'method' => 'none', 'deduction_cents' => 0,
+                'skip_reason' => 'Taken out by '.$by->name.' so they could approve the rest; paid in the next run']);
+            $db->table('pay_runs')->where('id', $run['id'])->update(['total_cents' => max(0, (int) $run['total_cents'] - (int) $line->amount_cents), 'updated_at' => now()]);
+        });
+        app(AuditLogger::class)->record('payouts.run.self_removed', metadata: ['run' => $ulid, 'amount_cents' => (int) $line->amount_cents], severity: 'notice');
     }
 
     public function cancel(string $ulid, User $by): void

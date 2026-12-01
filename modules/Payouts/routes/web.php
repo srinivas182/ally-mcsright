@@ -18,6 +18,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::get('finance/payouts', [PayoutsController::class, 'runs'])->name('payouts.runs');
     Route::post('finance/payouts', [PayoutsController::class, 'buildRun'])->name('payouts.runs.build');
     Route::post('finance/payouts/{run}/approve', [PayoutsController::class, 'approveRun'])->name('payouts.runs.approve');
+    Route::post('finance/payouts/{run}/leave-out', [PayoutsController::class, 'leaveOut'])->name('payouts.runs.leave-out');
     Route::post('finance/payouts/{run}/cancel', [PayoutsController::class, 'cancelRun'])->name('payouts.runs.cancel');
     Route::post('finance/payouts/{run}/send', [PayoutsController::class, 'sendRun'])->middleware('password.confirm')->name('payouts.runs.send');
     Route::get('finance/payouts/{run}/files/{kind}', [PayoutsController::class, 'file'])->middleware('throttle:20,1')->name('payouts.runs.file');

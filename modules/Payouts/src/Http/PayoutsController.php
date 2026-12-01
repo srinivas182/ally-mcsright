@@ -130,6 +130,9 @@ final class PayoutsController
         $settings = $runs->settings();
         // CM2: the five newest runs explain each payment by deal and level.
         $runRows = $db->table('pay_runs')->orderByDesc('id')->limit(30)->get();
+        // QA2: the draft runs the person viewing is paid in (one query, not one per run).
+        $mineRuns = $db->table('pay_run_lines')->whereIn('run_id', $runRows->where('status', 'draft')->pluck('id'))->where('user_id', $user->id)->where('status', 'included')
+            ->pluck('run_id')->map(fn ($v): int => (int) $v)->all();
 
         return Inertia::render('finance/payouts', [
             'runs' => $runRows->map(fn ($r): array => [
@@ -137,6 +140,7 @@ final class PayoutsController
                 'status' => $r->status, 'pay_on' => $r->pay_on, 'same_day' => (bool) $r->same_day, 'total_cents' => (int) $r->total_cents,
                 'approved_by' => $r->approved_by !== null ? User::query()->find((int) $r->approved_by)?->name : null, 'sent_at' => $r->sent_at,
                 'held' => $r->status === 'draft' ? PayoutRuns::held((int) $r->id) : [],
+                'mine' => in_array((int) $r->id, $mineRuns, true),
                 'lines' => $db->table('pay_run_lines')->where('run_id', $r->id)->orderBy('id')->get()->map(fn ($l): array => [
                     'name' => $l->name, 'type' => $l->payee_type, 'commission_cents' => (int) $l->commission_cents, 'revenue_share_cents' => (int) $l->revenue_share_cents,
                     'referral_cents' => (int) $l->referral_cents, 'amount_cents' => (int) $l->amount_cents, 'method' => $l->method, 'status' => $l->status,
@@ -147,6 +151,7 @@ final class PayoutsController
                 'odfi_last4' => $settings['odfi_routing'] !== null ? substr($settings['odfi_routing'], -4) : null,
                 'operating_last4' => $settings['operating_account'] !== null ? substr($settings['operating_account'], -4) : null, 'next_check_number' => $settings['next_check_number']],
             'canApprove' => $user->isKind(UserKind::Owner) || $user->can('finance.payouts.approve'),
+            'soleApprover' => ! PayoutRuns::otherApprovers($user),
             'canChangeSettings' => $user->can('finance.bank_details.manage'),
             'rail' => (function (): array {
                 $s = app(Rails::class)->settings();
@@ -175,6 +180,14 @@ final class PayoutsController
     {
         $data = $request->validate(['override' => ['nullable', 'string', 'max:300']]);
         $runs->approve($run, self::user($request), $data['override'] ?? null);
+
+        return back();
+    }
+
+    /** QA2: the approver takes their own pay out of the run so they can approve the rest. */
+    public function leaveOut(Request $request, string $run, PayoutRuns $runs): RedirectResponse
+    {
+        $runs->leaveOut($run, self::user($request));
 
         return back();
     }

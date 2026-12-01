@@ -118,8 +118,10 @@ it('closes only when every required document is approved, then finalises commiss
         $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/documents", ['file' => pdf(), 'item' => $item->ulid]);
         $this->actingAs($this->owner)->post("/deals/items/{$item->ulid}/review", ['action' => 'approve']);
     }
-    $this->travelTo(CarbonImmutable::parse('2026-06-20 15:00'));
-    $this->actingAs($this->owner)->post("/deals/{$deal->ulid}/status", ['status' => 'closed'])->assertSessionHasNoErrors();
+    $this->travelTo(CarbonImmutable::parse('2026-06-22 15:00'));
+    // QA2: the broker confirms the closing date; it can't be in the future.
+    $this->actingAs($this->owner)->post("/deals/{$deal->ulid}/status", ['status' => 'closed', 'closed_on' => '2026-06-23'])->assertSessionHasErrors('closed_on');
+    $this->actingAs($this->owner)->post("/deals/{$deal->ulid}/status", ['status' => 'closed', 'closed_on' => '2026-06-20'])->assertSessionHasNoErrors();
 
     $deal->refresh();
     expect($deal->status)->toBe('closed')->and($deal->locked_at)->not->toBeNull()->and($deal->closed_on?->toDateString())->toBe('2026-06-20')

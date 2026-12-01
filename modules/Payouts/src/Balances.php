@@ -42,7 +42,23 @@ final class Balances
             }
         }
 
-        return ['commission_cents' => $commission, 'revenue_share_cents' => $revenueShare, 'available_cents' => $commission + $revenueShare,
-            'pending_cents' => $pending, 'pending_deals' => $deals];
+        // QA2: revenue share from a deal is paid once that deal's commission money has arrived.
+        $waiting = self::revenueShareWaiting($user->id);
+
+        return ['commission_cents' => $commission, 'revenue_share_cents' => $revenueShare - $waiting, 'available_cents' => $commission + $revenueShare - $waiting,
+            'pending_cents' => $pending + $waiting, 'pending_deals' => $deals];
+    }
+
+    /**
+     * QA2: revenue share credited to someone from deals whose commission money hasn't arrived yet (it is paid once it
+     * has). Deals where the agent was paid outside RightAlly count as arrived.
+     */
+    public static function revenueShareWaiting(int $userId): int
+    {
+        $db = DB::connection(Connections::cell());
+        $funded = $db->table('tx_deals')->where(fn ($q) => $q->whereIn('id', $db->table('pay_recognitions')->select('deal_id'))->orWhere('agent_paid_outside', true))->pluck('ulid')->all();
+
+        return max(0, (int) $db->table('rs_entries')->where('recipient_user_id', $userId)->whereNotNull('journal_id')->whereIn('kind', ['share', 'root', 'bonus'])
+            ->whereNotIn('deal_ref', $funded)->sum('amount_cents'));
     }
 }
