@@ -44,22 +44,29 @@
         <fieldset><legend>1. {{ $solo ? 'About you' : 'You and your brokerage' }}</legend>
             <div class="two">
                 @if ($solo)
-                    <label>Your name<input type="text" name="name" required maxlength="120" value="{{ $v('name') }}" autocomplete="name"></label>
-                    <label>Your email (your sign-in link goes here)<input type="email" name="email" required maxlength="190" value="{{ $v('email') }}" autocomplete="email"></label>
+                    <label>Your name<input type="text" name="name" required maxlength="120" value="{{ $v('name') }}" autocomplete="name" @error('name') aria-invalid="true" @enderror>
+                        @error('name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <label>Your email (your sign-in link goes here)<input type="email" name="email" required maxlength="190" value="{{ $v('email') }}" autocomplete="email" @error('email') aria-invalid="true" @enderror>
+                        @error('email')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label>Your phone (shown on your website)<input type="tel" name="phone" required maxlength="20" value="{{ $v('phone') }}" autocomplete="tel" inputmode="tel" placeholder="(713) 555-0142" data-us-phone @error('phone') aria-invalid="true" @enderror>
                         @error('phone')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
-                    <label>Team or business name (optional)<input type="text" name="business" maxlength="150" value="{{ $v('business') }}" autocomplete="organization"></label>
+                    <label>Team or business name (optional)<input type="text" name="business" maxlength="150" value="{{ $v('business') }}" autocomplete="organization" @error('business') aria-invalid="true" @enderror>
+                        @error('business')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     @include('billing::signup.state', ['value' => $v('state')])
                     @include('billing::signup.address', ['value' => $v('slug'), 'from' => 'name', 'hint' => 'Letters, numbers and dashes, for example jane-smith-homes.'])
                 @else
-                    <label>Brokerage name<input type="text" name="brokerage" required maxlength="150" value="{{ $v('brokerage') }}" autocomplete="organization"></label>
+                    <label>Brokerage name<input type="text" name="brokerage" required maxlength="150" value="{{ $v('brokerage') }}" autocomplete="organization" @error('brokerage') aria-invalid="true" @enderror>
+                        @error('brokerage')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label>Office phone (shown on your website)<input type="tel" name="phone" required maxlength="20" value="{{ $v('phone') }}" autocomplete="tel" inputmode="tel" placeholder="(713) 555-0142" data-us-phone @error('phone') aria-invalid="true" @enderror>
                         @error('phone')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     @include('billing::signup.state', ['value' => $v('state')])
                     @include('billing::signup.address', ['value' => $v('slug'), 'from' => 'brokerage', 'hint' => 'Letters, numbers and dashes. You can add your own domain later.'])
-                    <label>Number of agents (optional)<input type="number" name="agents" min="1" max="20000" value="{{ $v('agents') }}" inputmode="numeric"></label>
-                    <label>Owner's name<input type="text" name="owner_name" required maxlength="120" value="{{ $v('owner_name') }}" autocomplete="name"></label>
-                    <label>Owner's email (the sign-in link goes here)<input type="email" name="owner_email" required maxlength="190" value="{{ $v('owner_email') }}" autocomplete="email"></label>
+                    <label>Number of agents (optional)<input type="number" name="agents" min="1" max="20000" value="{{ $v('agents') }}" inputmode="numeric" @error('agents') aria-invalid="true" @enderror>
+                        @error('agents')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <label>Owner's name<input type="text" name="owner_name" required maxlength="120" value="{{ $v('owner_name') }}" autocomplete="name" @error('owner_name') aria-invalid="true" @enderror>
+                        @error('owner_name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
+                    <label>Owner's email (the sign-in link goes here)<input type="email" name="owner_email" required maxlength="190" value="{{ $v('owner_email') }}" autocomplete="email" @error('owner_email') aria-invalid="true" @enderror>
+                        @error('owner_email')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                 @endif
             </div>
         </fieldset>

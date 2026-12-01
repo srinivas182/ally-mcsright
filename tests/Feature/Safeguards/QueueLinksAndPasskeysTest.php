@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\URL;
+
+/*
+| QA1: a link built while a brokerage's job runs (an email's "Open contact") points at that brokerage's back office,
+| and a passkey is offered for the address the person is on (acme-office.rightally.app), not the platform's own.
+*/
+
+final class QaLinkJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue;
+
+    public function handle(): void
+    {
+        Cache::put('qa1.link', url('/contacts/abc'));
+    }
+}
+
+it('builds links in a brokerage job on that brokerage\'s back-office address', function (): void {
+    config(['queue.default' => 'database']);
+    $tenant = $this->onTenantHost('acme');
+    QaLinkJob::dispatch();
+    URL::forceRootUrl('http://app.rightally.io'); // as a worker sees it: the platform's own address
+    $this->artisan('queue:work', ['--once' => true, '--stop-when-empty' => true]);
+    $host = $tenant->primaryDomain()->host;
+    // The scheme follows the address the app runs on (https in production).
+    expect(parse_url((string) Cache::get('qa1.link'), PHP_URL_HOST))->toBe($host)
+        ->and(parse_url((string) Cache::get('qa1.link'), PHP_URL_PATH))->toBe('/contacts/abc');
+});
+
+it('offers passkeys for the address the person is on', function (): void {
+    $tenant = $this->onTenantHost('acme');
+    $user = User::factory()->owner()->create();
+    $host = $tenant->primaryDomain()->host;
+    $this->actingAs($user)->get('http://'.$host.'/settings/security');
+    expect(config('passkeys.relying_party_id'))->toBe($host)
+        ->and(config('passkeys.allowed_origins'))->toBe(['http://'.$host]);
+});

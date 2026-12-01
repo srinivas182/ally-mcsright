@@ -198,3 +198,13 @@ it('gives the Spanish website the same menu as the English one, each page linked
     $this->get(site('/for-agents'))->assertOk()->assertSee('hreflang="es" href="https://rightally.io/es/for-agents"', false);
     $this->get(site('/es/security'))->assertOk()->assertSee('Sus datos son suyos');
 });
+
+it('opens the agent sign-up with the matching plan from a seat card, and the agents page from its hero (QA1)', function (): void {
+    AgentPlan::query()->create(['key' => 'pro', 'name' => 'Pro', 'description' => 'For busy agents', 'list_cents' => 7_900, 'floor_cents' => 4_900,
+        'features' => ['backoffice.basic'], 'sort' => 1, 'active' => true]);
+    $solo = Package::query()->create(['name' => 'Solo agent Pro', 'audience' => 'agent', 'monthly_cents' => 7_900, 'yearly_cents' => 79_000, 'ailly_conversations' => 100, 'features' => [], 'active' => true]);
+    Cache::flush();
+    $html = (string) $this->get(site('/pricing'))->assertOk()->getContent();
+    expect($html)->toContain('/agents?package='.$solo->ulid.'">Start on your own');
+    expect((string) $this->get(site('/for-agents'))->assertOk()->getContent())->toContain('app.rightally.io/agents"');
+});

@@ -153,7 +153,7 @@ final class StarterContent extends Command
                 $startEn,
             ], false],
             ['en', 'for-agents', 'RightAlly for agents: your business on your phone', 'For agents: contacts, follow-up, deals and commissions on your phone, with AI that drafts and reminds, in English or Spanish.', [
-                ['type' => 'hero', 'heading' => 'Your business, on your phone', 'text' => 'See who to call today, follow up in a tap, track your deals and know what you will be paid.', 'cta_label' => 'Start now', 'cta_href' => '/start',
+                ['type' => 'hero', 'heading' => 'Your business, on your phone', 'text' => 'See who to call today, follow up in a tap, track your deals and know what you will be paid.', 'cta_label' => 'Start now', 'cta_href' => '/agents',
                     'second_label' => '', 'second_href' => ''],
                 ['type' => 'modules', 'heading' => 'What you get', 'audience' => 'agent'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up the tools you pay for yourself now.', 'audience' => 'agent'],
@@ -198,7 +198,7 @@ final class StarterContent extends Command
                 $startEs,
             ], true],
             ['es', 'for-agents', 'RightAlly para agentes: su negocio en su teléfono', 'Para agentes: contactos, seguimiento, operaciones y comisiones en su teléfono, con IA que redacta y le recuerda.', [
-                ['type' => 'hero', 'heading' => 'Su negocio, en su teléfono', 'text' => 'Vea a quién llamar hoy, haga seguimiento con un toque, siga sus operaciones y sepa cuánto le van a pagar.', 'cta_label' => 'Empezar', 'cta_href' => '/start',
+                ['type' => 'hero', 'heading' => 'Su negocio, en su teléfono', 'text' => 'Vea a quién llamar hoy, haga seguimiento con un toque, siga sus operaciones y sepa cuánto le van a pagar.', 'cta_label' => 'Empezar', 'cta_href' => '/agents',
                     'second_label' => '', 'second_href' => ''],
                 ['type' => 'modules', 'heading' => 'Lo que recibe', 'audience' => 'agent'],
                 ['type' => 'savings', 'heading' => '¿Cuánto paga hoy?', 'text' => 'Sume las herramientas que hoy paga usted mismo.', 'audience' => 'agent'],

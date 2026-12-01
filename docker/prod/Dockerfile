@@ -39,6 +39,12 @@ RUN composer dump-autoload --no-dev --optimize \
 
 # --- The app: code, PHP packages and built screens --------------------------------------------------------------
 FROM base AS app
+# QA1: pictures and videos are drawn on the server: headless Chromium (post covers, share pictures, Ally Studio
+# designs) and ffmpeg (Ally Studio reels). Without them every picture failed on the live site. Chromium runs without
+# its own sandbox: the container is the boundary, and the page it draws is our own HTML with no outside scripts.
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-color-emoji ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+ENV STUDIO_CHROME=/usr/bin/chromium STUDIO_CHROME_NO_SANDBOX=true STUDIO_FFMPEG=/usr/bin/ffmpeg
 COPY docker/prod/php.ini /usr/local/etc/php/conf.d/zz-rightally.ini
 COPY docker/prod/fpm.conf /usr/local/etc/php-fpm.d/zz-rightally.conf
 COPY --chown=www-data:www-data . .

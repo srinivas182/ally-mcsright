@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
@@ -67,6 +68,7 @@ use Modules\Core\Safeguards\DedicatedCells;
 use Modules\Core\Tenancy\CellRouting;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Exceptions\MissingTenantContext;
+use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\Cell;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantCache;
@@ -464,6 +466,9 @@ final class CoreServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Settings', 'Privacy requests', '/settings/privacy', 'shield-check', 87, ability: 'core.privacy.manage', kinds: [UserKind::Owner, UserKind::Staff])); // TR1
     }
 
+    /** @var list<string|null> QA1: the root address before each running job, put back after it */
+    private array $rootUrls = [];
+
     private function registerTenantAwareQueues(): void
     {
         Queue::createPayloadUsing(function (): array {
@@ -484,9 +489,21 @@ final class CoreServiceProvider extends ServiceProvider
                 // The brokerage is gone: never run its job without a brokerage (that would be unguarded).
                 throw MissingTenantContext::forJob($event->job->resolveName(), $tenantId);
             }
+            // QA1: links built in a worker (url('/contacts/…') in an email) point at the brokerage's back office,
+            // not at the platform's own address, where the page doesn't exist ("not found" when opened).
+            // The address in force before is put back after the job (a job run inside a request or a test keeps its own).
+            $this->rootUrls[] = (fn (): ?string => $this->forcedRoot)->call(URL::getFacadeRoot());
+            if ($tenant !== null && $this->app->runningInConsole()) {
+                URL::forceRootUrl('https://'.($tenant->primaryDomain()->host ?? Host::platformHostFor($tenant->slug)));
+            }
         });
 
-        Event::listen(JobAttempted::class, fn () => $this->app->make(TenantContext::class)->pop());
+        Event::listen(JobAttempted::class, function (): void {
+            $this->app->make(TenantContext::class)->pop();
+            if ($this->rootUrls !== []) {
+                URL::forceRootUrl(array_pop($this->rootUrls));
+            }
+        });
     }
 
     private function tenantIdFrom(Job $job): ?int

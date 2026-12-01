@@ -45,6 +45,10 @@ final class LaunchReadiness
                 'Set SESSION_DRIVER=redis, so every server sees the same sign-ins.'),
             $this->check('Shared cache', in_array(config('cache.default'), ['redis', 'database', 'memcached', 'dynamodb'], true), 'Cache: '.config('cache.default').'.',
                 'Set CACHE_STORE=redis: rate limits and kept counts must be shared by every server.'),
+            // QA1: covers, share pictures and Ally Studio are drawn with Chrome, and reels made with ffmpeg.
+            $this->check('Picture tools installed', config('studio.renderer') === 'fake' || (is_executable((string) config('studio.chrome')) && is_executable((string) config('studio.ffmpeg'))),
+                'Chrome: '.(is_executable((string) config('studio.chrome')) ? 'found' : 'missing').', ffmpeg: '.(is_executable((string) config('studio.ffmpeg')) ? 'found' : 'missing').'.',
+                'Rebuild with docker/prod/Dockerfile (it installs Chromium and ffmpeg), or set STUDIO_CHROME and STUDIO_FFMPEG.'),
             $this->check('Background work on a queue', ! in_array(config('queue.default'), ['sync', 'null'], true), 'Queue: '.config('queue.default').'.',
                 'Set QUEUE_CONNECTION=redis (or sqs) and run queue workers; "sync" makes visitors wait for emails and AI.'),
             $this->check('Real email', $this->realEmail(), $this->emailFound(),

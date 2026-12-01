@@ -23,6 +23,7 @@ use Modules\Core\Identity\Http\Middleware\EnsureSecondFactor;
 use Modules\Core\Identity\Http\Middleware\EnsureTenantHost;
 use Modules\Core\Identity\Http\Middleware\EnsureValidSignedInUser;
 use Modules\Core\Identity\Http\Middleware\ImpersonationGuard;
+use Modules\Core\Identity\Http\Middleware\PasskeysForThisHost;
 use Modules\Core\Safeguards\Http\BrokerageMoving;
 use Modules\Core\Switches\Http\EnsureAreaOn;
 use Modules\Core\Tenancy\Http\Middleware\ResolveTenant;
@@ -54,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Tenant resolution runs first on every web request (specs/core/01).
         $middleware->web(prepend: [
             ResolveTenant::class,
+            PasskeysForThisHost::class, // QA1: passkeys belong to the address the person signs in at
         ], append: [
             EnsureValidSignedInUser::class,
             EnsureSecondFactor::class,

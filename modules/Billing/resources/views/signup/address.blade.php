@@ -3,8 +3,9 @@
     Params: $value, $hint, $from (the name of the field it is suggested from, e.g. "brokerage"), $example.
 --}}
 <label>Your RightAlly address
-    <span style="display:flex;align-items:center;gap:6px"><input type="text" name="slug" id="slug" required maxlength="40" value="{{ $value }}" pattern="[a-z0-9-]+" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="slug-help slug-status"> <span class="muted">.{{ config('core.platform_domain') }}</span></span>
+    <span style="display:flex;align-items:center;gap:6px"><input type="text" name="slug" id="slug" required maxlength="40" value="{{ $value }}" pattern="[a-z0-9\-]+" title="Small letters, numbers and dashes only" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="slug-help slug-status" @error('slug') aria-invalid="true" @enderror> <span class="muted">.{{ config('core.platform_domain') }}</span></span>
     <span id="slug-status" class="small slug-status" role="status" aria-live="polite"></span>
+    @error('slug')<span class="error" role="alert">{{ $message }}</span>@enderror
     <span id="slug-help" class="muted small" style="font-weight:400">{{ $hint }}</span>
 </label>
 <script nonce="{{ Vite::cspNonce() }}">
