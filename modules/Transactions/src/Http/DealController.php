@@ -247,6 +247,7 @@ final class DealController
         $data = $request->validate([
             'status' => ['required', 'in:under_contract,closed,fell_through'], 'price' => ['nullable', 'numeric', 'min:0'], 'gci' => ['nullable', 'numeric', 'min:0'],
             'contract_date' => ['nullable', 'date'], 'closing_date' => ['nullable', 'date'], 'reason' => ['nullable', 'string', 'max:300'],
+            'closed_on' => ['nullable', 'date', 'before_or_equal:today'], // QA2: the day it actually closed
             'buyer_gci' => ['nullable', 'numeric', 'min:0'], // DA1: the buyer side's commission on a dual deal
         ]);
         abort_if($data['status'] === 'closed' && ! self::reviewer($user), 403, 'The brokerage closes deals after review.');
@@ -254,6 +255,7 @@ final class DealController
             'price_cents' => isset($data['price']) ? (int) round((float) $data['price'] * 100) : null, 'gci_cents' => isset($data['gci']) ? (int) round((float) $data['gci'] * 100) : null,
             'contract_date' => $data['contract_date'] ?? null, 'closing_date' => $data['closing_date'] ?? null, 'reason' => $data['reason'] ?? null,
             'buyer_gci_cents' => isset($data['buyer_gci']) ? (int) round((float) $data['buyer_gci'] * 100) : null,
+            'closed_on' => $data['closed_on'] ?? null,
         ]);
 
         return back();

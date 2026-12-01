@@ -177,7 +177,7 @@ export function RulesForm({
                             {[
                                 [
                                     'percentage',
-                                    'Revenue share plan',
+                                    'Percentage split plan',
                                     'The agent keeps a percentage of each commission; the brokerage keeps the rest.',
                                 ],
                                 [

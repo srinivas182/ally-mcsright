@@ -19,6 +19,7 @@ use Modules\Compensation\Calculator\DealSideInput;
 use Modules\Compensation\CommissionService;
 use Modules\Compensation\Credits;
 use Modules\Compensation\Enums\DealClass;
+use Modules\Compensation\Enums\PlanStatus;
 use Modules\Compensation\Enums\PlanType;
 use Modules\Compensation\Enums\Side;
 use Modules\Compensation\Exceptions\InvalidRules;
@@ -30,6 +31,7 @@ use Modules\Compensation\Models\PlanVersion;
 use Modules\Compensation\PlanReader;
 use Modules\Compensation\StarterPlans;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Support\Connections;
 use Modules\Ledger\Money\Money;
 use Throwable;
@@ -133,12 +135,30 @@ final class CompensationController
         return $this->attempt(fn () => $this->plans->archive($plan), 'Plan archived.');
     }
 
+    public function restore(Request $request, Plan $plan): RedirectResponse
+    {
+        $this->can($request, 'compensation.plans.manage');
+
+        return $this->attempt(fn () => $this->plans->restore($plan), 'Plan restored.');
+    }
+
     public function assign(Request $request): RedirectResponse
     {
         $user = $this->can($request, 'compensation.plans.manage');
         $data = $request->validate(['agent' => ['required', 'string', 'size:26'], 'plan' => ['required', 'string', 'size:26'], 'from' => ['required', 'date']]);
-        $agent = User::query()->where('ulid', $data['agent'])->firstOrFail();
         $plan = Plan::query()->where('ulid', $data['plan'])->firstOrFail();
+        // QA2: someone invited but not joined yet gets the plan when they accept.
+        $invitation = Invitation::query()->where('ulid', $data['agent'])->whereNull('accepted_at')->whereNull('revoked_at')->first();
+        if ($invitation !== null) {
+            if ($plan->status !== PlanStatus::Active || $plan->latestPublished() === null) {
+                return back()->withErrors(['plan' => 'Publish the plan before giving it to someone.']);
+            }
+            $invitation->update(['extras' => array_merge((array) $invitation->extras, ['comp_plan' => $plan->ulid])]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => "{$invitation->first_name} {$invitation->last_name} starts on {$plan->name} when they accept the invitation."]);
+
+            return back();
+        }
+        $agent = User::query()->where('ulid', $data['agent'])->firstOrFail();
 
         return $this->attempt(fn () => $this->plans->assign($agent->id, $plan, CarbonImmutable::parse($data['from']), $user->id), "{$agent->name} moved to {$plan->name}.");
     }
@@ -292,8 +312,17 @@ final class CompensationController
         }
         $names = Plan::query()->whereKey(array_values(array_unique($current)))->pluck('name', 'id');
 
-        return array_values($agents->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name,
+        $rows = array_values($agents->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name,
             'plan' => isset($current[$u->id]) ? ($names[$current[$u->id]] ?? null) : null])->all());
+        // QA2: people invited but not joined yet, with the plan they start on.
+        $invited = Invitation::query()->whereIn('kind', [UserKind::Agent->value, UserKind::Owner->value])->whereNull('accepted_at')->whereNull('revoked_at')
+            ->where('expires_at', '>', now())->orderBy('first_name')->get();
+        $invitedPlans = Plan::query()->whereIn('ulid', $invited->map(fn (Invitation $i): ?string => $i->extras['comp_plan'] ?? null)->filter()->all())->pluck('name', 'ulid');
+        foreach ($invited as $i) {
+            $rows[] = ['ulid' => $i->ulid, 'name' => trim($i->first_name.' '.$i->last_name).' (invited)', 'plan' => $invitedPlans[$i->extras['comp_plan'] ?? ''] ?? null, 'invited' => true];
+        }
+
+        return $rows;
     }
 
     private function attempt(callable $action, string $message): RedirectResponse

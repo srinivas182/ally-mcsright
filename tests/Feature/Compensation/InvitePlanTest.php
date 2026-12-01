@@ -55,3 +55,15 @@ it('refuses an unknown plan or sponsor', function (): void {
     $this->post('/users/invitations', ['email' => 'x@acme.test', 'first_name' => 'X', 'last_name' => 'Y', 'kind' => 'agent',
         'sponsor' => str_repeat('B', 26)])->assertSessionHasErrors('sponsor');
 });
+
+it('gives a plan to someone invited but not joined yet, from the plans page (QA2)', function (): void {
+    $this->actingAs($this->owner)->post('/users/invitations', ['email' => 'pat@acme.test', 'first_name' => 'Pat', 'last_name' => 'Kim', 'kind' => 'agent'])->assertSessionHasNoErrors();
+    $invitation = Invitation::query()->where('email', 'pat@acme.test')->sole();
+    $this->actingAs($this->owner)->get('/compensation/plans')->assertInertia(fn (Assert $p) => $p
+        ->where('agents', fn ($a): bool => collect($a)->contains(fn ($r): bool => $r['ulid'] === $invitation->ulid && $r['name'] === 'Pat Kim (invited)')));
+
+    $this->actingAs($this->owner)->post('/compensation/assignments', ['agent' => $invitation->ulid, 'plan' => $this->flat->ulid, 'from' => now()->toDateString()])->assertSessionHasNoErrors();
+    expect($invitation->fresh()->extras)->toBe(['comp_plan' => $this->flat->ulid]);
+    $pat = app(AcceptInvitation::class)->handle($invitation->fresh(), 'Pat', 'Kim', 'a-Long-password-123!');
+    expect(PlanAssignment::query()->where('agent_user_id', $pat->id)->sole()->plan_id)->toBe($this->flat->id);
+});

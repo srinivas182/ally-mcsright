@@ -365,6 +365,14 @@ export default function ShowDeal({
         closing_date: '',
     });
     const [reason, setReason] = useState('');
+    // QA2: closing asks first, with the day it closed (the expected closing date, or today; never later than today).
+    const today = new Date().toISOString().slice(0, 10);
+    const [confirmClose, setConfirmClose] = useState(false);
+    const [closedOn, setClosedOn] = useState(
+        deal.closing_date && deal.closing_date <= today
+            ? deal.closing_date
+            : today,
+    );
 
     // PG2: the deal in parts (Overview, Documents, People and portal, Closing, Money); the part is kept in the
     // address (#documents) so links and the back button land on it.
@@ -583,20 +591,70 @@ export default function ShowDeal({
                 )}
                 {['pre_contract', 'under_contract'].includes(deal.status) && (
                     <section className="flex flex-wrap items-center gap-2 rounded-lg border p-4 text-sm">
-                        {deal.status === 'under_contract' && reviewer && (
-                            <Button
-                                disabled={missing.length > 0}
-                                onClick={() =>
-                                    router.post(
-                                        `/deals/${deal.ulid}/status`,
-                                        { status: 'closed' },
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                Close the deal
-                            </Button>
-                        )}
+                        {deal.status === 'under_contract' &&
+                            reviewer &&
+                            !confirmClose && (
+                                <Button
+                                    disabled={missing.length > 0}
+                                    onClick={() => setConfirmClose(true)}
+                                >
+                                    Close the deal
+                                </Button>
+                            )}
+                        {deal.status === 'under_contract' &&
+                            reviewer &&
+                            confirmClose && (
+                                <div
+                                    role="group"
+                                    aria-label="Confirm closing"
+                                    className="flex w-full flex-wrap items-end gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950"
+                                >
+                                    <p className="w-full">
+                                        Closing works out the final commission
+                                        and revenue share and locks the deal. It
+                                        can't be undone here.
+                                    </p>
+                                    <label className="grid gap-1">
+                                        <span className="text-xs">
+                                            Closing date
+                                        </span>
+                                        <Input
+                                            type="date"
+                                            max={today}
+                                            className="bg-background"
+                                            value={closedOn}
+                                            onChange={(e) =>
+                                                setClosedOn(e.target.value)
+                                            }
+                                        />
+                                    </label>
+                                    <Button
+                                        disabled={!closedOn}
+                                        onClick={() =>
+                                            router.post(
+                                                `/deals/${deal.ulid}/status`,
+                                                {
+                                                    status: 'closed',
+                                                    closed_on: closedOn,
+                                                },
+                                                {
+                                                    preserveScroll: true,
+                                                    onFinish: () =>
+                                                        setConfirmClose(false),
+                                                },
+                                            )
+                                        }
+                                    >
+                                        Yes, close it
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        onClick={() => setConfirmClose(false)}
+                                    >
+                                        Not yet
+                                    </Button>
+                                </div>
+                            )}
                         {missing.length > 0 && (
                             <span className="text-muted-foreground">
                                 Still needed before closing:{' '}

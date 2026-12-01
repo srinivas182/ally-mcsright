@@ -17,6 +17,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
         Route::put('plans/{plan}/draft', [CompensationController::class, 'saveDraft'])->name('plans.draft');
         Route::post('plans/{plan}/default', [CompensationController::class, 'makeDefault'])->name('plans.default');
         Route::post('plans/{plan}/archive', [CompensationController::class, 'archive'])->name('plans.archive');
+        Route::post('plans/{plan}/restore', [CompensationController::class, 'restore'])->name('plans.restore');
         Route::post('plans/{plan}/join', [CompensationController::class, 'offerOnJoin'])->name('plans.join'); // AG4
         Route::post('plans/starter', [CompensationController::class, 'starter'])->name('plans.starter'); // AG5
         Route::post('versions/{version}/publish', [CompensationController::class, 'publish'])->name('versions.publish');

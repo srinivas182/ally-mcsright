@@ -58,76 +58,113 @@ export default function Simulator({ agents, dealClasses }: Props) {
 
     return (
         <>
-            <Head title="Simulator" />
+            <Head title="Commission calculator" />
             <div className="flex flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="Simulator"
-                    description="What would this deal pay? Uses each agent's real plan and cap progress. Nothing is saved."
+                    title="Commission calculator"
+                    description="See what a deal would pay each agent before it closes. It uses each agent's own plan and how close they are to their cap. Nothing is saved."
                 />
                 <div className="grid gap-2 md:grid-cols-3">
-                    <Input
-                        aria-label="GCI ($)"
-                        placeholder="GCI $"
-                        type="number"
-                        value={form.gci}
-                        onChange={(e) =>
-                            setForm({ ...form, gci: e.target.value })
-                        }
-                    />
-                    <Input
-                        aria-label="Sale price ($)"
-                        placeholder="Sale price $"
-                        type="number"
-                        value={form.sale_price}
-                        onChange={(e) =>
-                            setForm({ ...form, sale_price: e.target.value })
-                        }
-                    />
-                    <Input
-                        aria-label="Closing date"
-                        type="date"
-                        value={form.closing_date}
-                        onChange={(e) =>
-                            setForm({ ...form, closing_date: e.target.value })
-                        }
-                    />
-                    <select
-                        aria-label="Side"
-                        className="rounded border bg-background px-2 py-1.5"
-                        value={form.side}
-                        onChange={(e) =>
-                            setForm({ ...form, side: e.target.value })
-                        }
-                    >
-                        <option value="listing">Listing side</option>
-                        <option value="buying">Buying side</option>
-                    </select>
-                    <select
-                        aria-label="Deal class"
-                        className="rounded border bg-background px-2 py-1.5 capitalize"
-                        value={form.deal_class}
-                        onChange={(e) =>
-                            setForm({ ...form, deal_class: e.target.value })
-                        }
-                    >
-                        {dealClasses.map((c) => (
-                            <option key={c} value={c}>
-                                {c.replace('_', ' ')}
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Commission on this deal (GCI), $
+                        </span>
+                        <Input
+                            aria-label="GCI ($)"
+                            placeholder="12000"
+                            type="number"
+                            value={form.gci}
+                            onChange={(e) =>
+                                setForm({ ...form, gci: e.target.value })
+                            }
+                        />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Sale price, $
+                        </span>
+                        <Input
+                            aria-label="Sale price ($)"
+                            placeholder="400000"
+                            type="number"
+                            value={form.sale_price}
+                            onChange={(e) =>
+                                setForm({ ...form, sale_price: e.target.value })
+                            }
+                        />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Closing date
+                        </span>
+                        <Input
+                            aria-label="Closing date"
+                            type="date"
+                            value={form.closing_date}
+                            onChange={(e) =>
+                                setForm({
+                                    ...form,
+                                    closing_date: e.target.value,
+                                })
+                            }
+                        />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Which side
+                        </span>
+                        <select
+                            aria-label="Side"
+                            className="rounded border bg-background px-2 py-1.5"
+                            value={form.side}
+                            onChange={(e) =>
+                                setForm({ ...form, side: e.target.value })
+                            }
+                        >
+                            <option value="listing">
+                                Listing side (the seller&apos;s agent)
                             </option>
-                        ))}
-                    </select>
-                    <Input
-                        aria-label="Outside referral %"
-                        placeholder="Outside referral % (optional)"
-                        type="number"
-                        value={form.referral_percent}
-                        onChange={(e) =>
-                            setForm({
-                                ...form,
-                                referral_percent: e.target.value,
-                            })
-                        }
-                    />
+                            <option value="buying">
+                                Buying side (the buyer&apos;s agent)
+                            </option>
+                        </select>
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Type of deal
+                        </span>
+                        <select
+                            aria-label="Deal class"
+                            className="rounded border bg-background px-2 py-1.5 capitalize"
+                            value={form.deal_class}
+                            onChange={(e) =>
+                                setForm({ ...form, deal_class: e.target.value })
+                            }
+                        >
+                            {dealClasses.map((c) => (
+                                <option key={c} value={c}>
+                                    {c.replace('_', ' ')}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        <span className="text-muted-foreground">
+                            Referral fee to another brokerage, % (optional)
+                        </span>
+                        <Input
+                            aria-label="Outside referral %"
+                            placeholder="0"
+                            type="number"
+                            value={form.referral_percent}
+                            onChange={(e) =>
+                                setForm({
+                                    ...form,
+                                    referral_percent: e.target.value,
+                                })
+                            }
+                        />
+                    </label>
                 </div>
                 <div className="grid gap-2">
                     {people.map((p, i) => (
@@ -211,7 +248,7 @@ export default function Simulator({ agents, dealClasses }: Props) {
                                 >
                                     <span className="font-medium">
                                         {a.name} · {a.plan}
-                                        {a.capped ? ' · capped' : ''}
+                                        {a.capped ? ' · reached their cap' : ''}
                                     </span>
                                     <span>
                                         Agent receives{' '}
@@ -220,7 +257,7 @@ export default function Simulator({ agents, dealClasses }: Props) {
                                         </strong>
                                     </span>
                                     <span className="text-muted-foreground">
-                                        Company dollar {usd(a.company_cents)}
+                                        Brokerage keeps {usd(a.company_cents)}
                                         {a.team_split_cents
                                             ? ` · team split ${usd(a.team_split_cents)}`
                                             : ''}
@@ -228,7 +265,13 @@ export default function Simulator({ agents, dealClasses }: Props) {
                                 </li>
                             ))}
                         </ul>
-                        <ol className="grid content-start gap-1 rounded-lg bg-muted/40 p-3 text-sm">
+                        <ol
+                            aria-label="How it was worked out"
+                            className="grid content-start gap-1 rounded-lg bg-muted/40 p-3 text-sm"
+                        >
+                            <li className="font-medium">
+                                How it was worked out
+                            </li>
                             {result.steps.map((s, i) => (
                                 <li key={i}>{s}</li>
                             ))}
@@ -241,5 +284,7 @@ export default function Simulator({ agents, dealClasses }: Props) {
 }
 
 Simulator.layout = {
-    breadcrumbs: [{ title: 'Simulator', href: '/compensation/simulator' }],
+    breadcrumbs: [
+        { title: 'Commission calculator', href: '/compensation/simulator' },
+    ],
 };

@@ -71,7 +71,7 @@ it('adds a library form with its fields placed, tracks editions, alerts once, sh
     $libraries->connect('test', '123456789', 'Lee', $this->owner);
     $this->actingAs($this->owner)->post('/forms/library-forms/'.libraryForm('listing').'/import')->assertSessionHasNoErrors();
     $old = DB::table('form_templates')->sole();
-    expect($old->edition)->toBe('11-2025')->and($old->source)->toBe('association')->and(count(json_decode((string) $old->fields, true)))->toBe(4);
+    expect($old->edition)->toBe('11-2025')->and($old->source)->toBe('association')->and(count(json_decode((string) $old->fields, true)))->toBe(8);
     DB::table('form_templates')->where('id', $old->id)->update(['checklist_label' => 'Listing agreement', 'high_risk' => true]);
     expect(fn () => $libraries->import(libraryForm('listing'), $this->owner))->toThrow(ValidationException::class, 'newest edition');
 

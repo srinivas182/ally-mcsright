@@ -165,6 +165,17 @@ final class ManagePlans
         return $plan;
     }
 
+    /** QA2: brings an archived plan back, so it can be used and assigned again. */
+    public function restore(Plan $plan): Plan
+    {
+        if ($plan->status !== PlanStatus::Archived) {
+            throw ValidationException::withMessages(['plan' => 'This plan is not archived.']);
+        }
+        $plan->update(['status' => PlanStatus::Active]);
+
+        return $plan;
+    }
+
     /**
      * Puts an agent on a plan from a date; an open earlier assignment of the same type ends the
      * day before. Overlapping future assignments are refused.

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
+import { journalSource, journalType } from '@/lib/journal-labels';
 import { formatMoney, type Money } from '@/lib/money';
 
 type Props = {
@@ -54,13 +55,15 @@ export default function ShowJournal({ journal, lines, can }: Props) {
                         </h1>
                         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             <span>{journal.date}</span>
-                            <span className="font-mono text-xs">
-                                {journal.type}
+                            <span className="text-xs">
+                                {journalType(journal.type)}
                             </span>
                             {journal.is_manual && (
                                 <Badge variant="outline">Manual</Badge>
                             )}
-                            {journal.source && <span>{journal.source}</span>}
+                            {journal.source && (
+                                <span>{journalSource(journal.source)}</span>
+                            )}
                         </p>
                         {journal.reversal_of && (
                             <p className="text-sm">

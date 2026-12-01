@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
+import { journalType } from '@/lib/journal-labels';
 import { formatMoney } from '@/lib/money';
 
 type JournalRow = {
@@ -98,8 +99,8 @@ export default function JournalsIndex({ journals }: Props) {
                                             </Badge>
                                         )}
                                     </td>
-                                    <td className="p-3 font-mono text-xs">
-                                        {journal.type}
+                                    <td className="p-3 text-xs">
+                                        {journalType(journal.type)}
                                     </td>
                                     <td className="p-3 text-right tabular-nums">
                                         {formatMoney({

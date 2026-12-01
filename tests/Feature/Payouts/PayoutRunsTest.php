@@ -13,6 +13,7 @@ use Modules\Compensation\Enums\PlanType;
 use Modules\Compensation\Models\Calculation;
 use Modules\Ledger\ChartOfAccounts;
 use Modules\Ledger\LedgerService;
+use Modules\Payouts\Balances;
 use Modules\Payouts\BankAccounts;
 use Modules\Payouts\PayoutRuns;
 use Modules\Payouts\Receipts;
@@ -150,4 +151,43 @@ it('writes check amounts in words', function (): void {
     expect(Words::dollars(123_450))->toBe('One thousand two hundred thirty-four and 50/100')
         ->and(Words::dollars(1_200_000))->toBe('Twelve thousand and 00/100')
         ->and(Words::dollars(99))->toBe('Zero and 99/100');
+});
+
+it('lets an owner paid in the run take their pay out and approve the rest, or approve with a reason when nobody else can (QA2)', function (): void {
+    settledDeal($this->owner);
+    settledDeal($this->ann);
+    $run = $this->runs->build(CarbonImmutable::today(), false, $this->owner);
+    expect(fn () => $this->runs->approve($run, $this->owner))->toThrow(ValidationException::class, 'take yourself out');
+
+    $this->actingAs($this->owner)->post("/finance/payouts/{$run}/leave-out")->assertSessionHasNoErrors();
+    $rows = collect(lines($run))->keyBy(fn ($l) => explode(' ', $l['name'])[0]);
+    expect($rows['Olive']['status'])->toBe('skipped')->and($rows['Olive']['skip_reason'])->toContain('paid in the next run')
+        ->and((int) DB::table('pay_runs')->value('total_cents'))->toBe((int) $rows['Ann']['amount_cents']);
+    $this->runs->approve($run, $this->owner);
+    expect(DB::table('pay_runs')->value('status'))->toBe('approved');
+});
+
+it('lets the only person who can approve payouts approve their own pay, with a recorded reason (QA2)', function (): void {
+    $this->second->forceFill(['kind' => 'agent'])->save();
+    settledDeal($this->owner);
+    $run = $this->runs->build(CarbonImmutable::today(), false, $this->owner);
+    expect(fn () => $this->runs->approve($run, $this->owner))->toThrow(ValidationException::class, 'nobody else can approve');
+    $this->runs->approve($run, $this->owner, 'I am the only broker here');
+    expect(DB::table('pay_runs')->value('status'))->toBe('approved')
+        ->and(DB::table('audit_events')->where('action', 'payouts.run.self_approved')->exists())->toBeTrue();
+});
+
+it('waits to pay revenue share until the commission money for its deal has arrived (QA2)', function (): void {
+    $deal = settledDeal($this->ann); // money received
+    $this->actingAs($this->ben)->post('/deals', ['type' => 'listing', 'street' => '9 Waiting St', 'city' => 'Austin', 'state_code' => 'TX', 'price' => '400000']);
+    $waiting = Deal::query()->latest('id')->firstOrFail(); // no money yet
+    $calc = (int) $deal->calculation_id;
+    foreach ([[$deal->ulid, 30_000], [$waiting->ulid, 20_000]] as [$ref, $cents]) {
+        DB::table('rs_entries')->insert(['tenant_id' => $this->tenant->id, 'calculation_id' => $calc, 'deal_ref' => $ref, 'source_agent_user_id' => $this->ann->id,
+            'recipient_user_id' => $this->cat->id, 'level' => 1, 'kind' => 'share', 'basis' => 'company', 'base_cents' => 100_000, 'percent' => '5', 'amount_cents' => $cents,
+            'journal_id' => 1, 'closing_date' => '2026-06-01', 'created_at' => now()]);
+    }
+    expect(Balances::revenueShareWaiting($this->cat->id))->toBe(20_000);
+    $waiting->forceFill(['agent_paid_outside' => true])->save();
+    expect(Balances::revenueShareWaiting($this->cat->id))->toBe(0);
 });

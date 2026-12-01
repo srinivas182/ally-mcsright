@@ -115,7 +115,7 @@ final class Deals
 
         match ($status) {
             'under_contract' => $this->underContract($deal, $data),
-            'closed' => $this->close($deal, $by),
+            'closed' => $this->close($deal, $by, isset($data['closed_on']) ? CarbonImmutable::parse((string) $data['closed_on']) : null),
             'fell_through' => $this->fellThrough($deal, (string) ($data['reason'] ?? '')),
             default => throw ValidationException::withMessages(['status' => 'Unknown status.']),
         };
@@ -194,8 +194,10 @@ final class Deals
         app(Timeline\Timeline::class)->refresh($deal); // the timeline from the contract date (specs/ai/02, §8)
     }
 
-    private function close(Deal $deal, User $by): void
+    private function close(Deal $deal, User $by, ?CarbonImmutable $on = null): void
     {
+        // QA2: the broker confirms the day it closed (today unless they say otherwise; never in the future).
+        $on = $on === null || $on->isFuture() ? CarbonImmutable::today() : $on->startOfDay();
         if ($deal->status !== 'under_contract') {
             throw ValidationException::withMessages(['status' => 'Only a deal under contract can close.']);
         }
@@ -204,9 +206,9 @@ final class Deals
             throw ValidationException::withMessages(['status' => 'Before closing, these still need approval: '.implode(', ', array_column($missing, 'label')).'.']);
         }
         // Recalculate on the actual closing date, then finalise (commission, caps and revenue share).
-        $pending = $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, CarbonImmutable::today()), $deal->ulid);
+        $pending = $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, $on), $deal->ulid);
         $final = $this->commissions->finalise($pending, $by->id);
-        $deal->update(['status' => 'closed', 'closed_on' => CarbonImmutable::today()->toDateString(), 'calculation_id' => $final->id, 'locked_at' => now()]);
+        $deal->update(['status' => 'closed', 'closed_on' => $on->toDateString(), 'calculation_id' => $final->id, 'locked_at' => now()]);
     }
 
     private function fellThrough(Deal $deal, string $reason): void

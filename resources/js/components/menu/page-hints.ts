@@ -274,7 +274,7 @@ export const PAGE_HINTS: Record<string, PageHint> = {
 
     // Commissions
     '/compensation/plans': {
-        tip: 'Try a plan in the Simulator before you give it to an agent.',
+        tip: 'Try a plan in the commission calculator before you give it to an agent.',
     },
     '/compensation/ranks': {
         tip: 'Reaching a rank never moves anyone to a new plan by itself. You decide under "Ready to move up".',
