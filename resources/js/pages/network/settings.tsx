@@ -94,8 +94,8 @@ export default function NetworkSettings({ brokerage, profiles }: Props) {
                                 <span>
                                     <strong>{p.name}</strong>{' '}
                                     {p.licence
-                                        ? `· ${p.state} licence ${p.licence}`
-                                        : '· no licence number yet'}
+                                        ? `· ${p.state} license ${p.licence}`
+                                        : '· no license number yet'}
                                     {p.status === 'paused' && ' · paused'}
                                 </span>
                                 {p.licence && (
@@ -116,8 +116,8 @@ export default function NetworkSettings({ brokerage, profiles }: Props) {
                                             }
                                         >
                                             {p.verified
-                                                ? 'Undo licence check'
-                                                : 'I checked this licence'}
+                                                ? 'Undo license check'
+                                                : 'I checked this license'}
                                         </Button>
                                     </span>
                                 )}

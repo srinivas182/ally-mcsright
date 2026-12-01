@@ -26,7 +26,7 @@ final class SyncLicenceData extends Command
 
     protected $signature = 'roster:licence-sync {--state= : Only this state}';
 
-    protected $description = 'Download and load the public licence lists states publish (Texas, Florida)';
+    protected $description = 'Download and load the public license lists states publish (Texas, Florida)';
 
     public function handle(): int
     {
@@ -38,13 +38,13 @@ final class SyncLicenceData extends Command
             }
             $tmp = (string) tempnam(sys_get_temp_dir(), 'lic');
             try {
-                Http::timeout(600)->withHeaders(['User-Agent' => 'RightAlly licence check'])->sink($tmp)->get($url)->throw();
+                Http::timeout(600)->withHeaders(['User-Agent' => 'RightAlly license check'])->sink($tmp)->get($url)->throw();
                 $n = ServiceVerifier::loadFile($state, $tmp, $columns);
-                $n > 0 ? $this->info("{$state}: {$n} licences loaded.") : $this->warn("{$state}: the file had no licences; the last list is kept.");
+                $n > 0 ? $this->info("{$state}: {$n} licenses loaded.") : $this->warn("{$state}: the file had no licenses; the last list is kept.");
                 $failed += $n > 0 ? 0 : 1;
             } catch (Throwable $e) {
                 $failed++;
-                $this->warn("{$state}: could not download the licence list ({$e->getMessage()}); the last list is kept.");
+                $this->warn("{$state}: could not download the license list ({$e->getMessage()}); the last list is kept.");
             } finally {
                 @unlink($tmp);
             }

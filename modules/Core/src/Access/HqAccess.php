@@ -23,7 +23,7 @@ final class HqAccess
         'today' => ['Today', ['/hq/today', '/hq/dashboard']],
         'customers' => ['Customers', ['/hq/tenants', '/hq/signups', '/hq/go-live', '/hq/health-checks', '/hq/texting']],
         'support' => ['Support', ['/hq/support', '/hq/cards']],
-        'billing' => ['Billing: packages, pricing, credits, referral programme', ['/hq/packages', '/hq/billing', '/hq/credits', '/hq/affiliates']],
+        'billing' => ['Billing: packages, pricing, credits, referral program', ['/hq/packages', '/hq/billing', '/hq/credits', '/hq/affiliates']],
         'payments' => ['Payments and payout rails', ['/hq/payments', '/hq/payout-rails']],
         'websites' => ['Websites and content', ['/hq/website', '/hq/content', '/hq/sites']],
         'mls' => ['MLS and IDX', ['/hq/mls', '/hq/idx']],

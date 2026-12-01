@@ -13,5 +13,5 @@
 <h2>How agents are chosen</h2>
 <p>The three agents you see cover the area and price of the home, are licensed in the state and have room for new clients. They're ranked by published rules: how quickly they reply, how clients rate them and their results nearby, with a fair turn for newer agents. We never use anything about you except the home, the area, the price and the language you asked for.</p>
 <h2>Who runs Movewise</h2>
-<p>Movewise Homes is run by RightAlly. In each state, a licensed managing broker is the broker of record for Movewise: see <a href="/brokers">Brokers and licences</a>.</p>
+<p>Movewise Homes is run by RightAlly. In each state, a licensed managing broker is the broker of record for Movewise: see <a href="/brokers">Brokers and licenses</a>.</p>
 @endsection

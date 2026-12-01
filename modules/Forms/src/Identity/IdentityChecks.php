@@ -282,7 +282,7 @@ final class IdentityChecks
     public static function documentLabel(?string $type, ?string $country): string
     {
         $label = match ($type) {
-            'driving_license' => 'driver\'s licence',
+            'driving_license' => 'driver\'s license',
             'passport' => 'passport',
             'id_card' => 'ID card',
             default => 'government ID',

@@ -15,9 +15,16 @@
 <section class="hero welcome"><div class="wrap">
     @if ($s->status === 'live')
         {{-- EM5: a personal welcome, from the founder, with the one thing to do next. --}}
-        <p class="welcome-kicker">Payment confirmed · {{ $s->brokerage }} is live</p>
-        <h1>Welcome to the RightAlly family, {{ $first }}.</h1>
-        <p class="lead">Thank you for choosing us to run {{ $s->brokerage }}. It means a great deal that you trusted us with something you have worked so hard to build, and we will look after it as if it were our own.</p>
+        @if (($s->type ?? 'brokerage') === 'solo')
+            {{-- QA4 (Deeksha): an agent signing up on their own has an account, not a brokerage. --}}
+            <p class="welcome-kicker">Payment confirmed · Your account is created</p>
+            <h1>Welcome to the RightAlly family, {{ $first }}.</h1>
+            <p class="lead">Your account is created and ready. Thank you for trusting us with your business; we will look after it as if it were our own.</p>
+        @else
+            <p class="welcome-kicker">Payment confirmed · {{ $s->brokerage }} is live</p>
+            <h1>Welcome to the RightAlly family, {{ $first }}.</h1>
+            <p class="lead">Thank you for choosing us to run {{ $s->brokerage }}. It means a great deal that you trusted us with something you have worked so hard to build, and we will look after it as if it were our own.</p>
+        @endif
 
         <div class="welcome-next card">
             <span class="welcome-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2zm8 7 8-5H4l8 5zm0 2L4 8v10h16V8l-8 5z"/></svg></span>
@@ -53,7 +60,7 @@
         <h2 class="welcome-h2">Your first week</h2>
         <ol class="welcome-steps">
             <li><strong>Set your password</strong> from the welcome email.</li>
-            <li><strong>Add your licence and your MLS board</strong> under Settings, so real listings replace the samples.</li>
+            <li><strong>Add your license and your MLS board</strong> under Settings, so real listings replace the samples.</li>
             <li><strong>Bring your contacts and deals</strong> with Switch to RightAlly. We do the heavy lifting.</li>
             <li><strong>Invite your agents</strong> under Team when you are ready.</li>
         </ol>
@@ -70,7 +77,7 @@
     @else
         {{-- EM5: live progress while the payment is confirmed and everything is built (usually under a minute). --}}
         <p class="welcome-kicker">Thank you, {{ $first }}</p>
-        <h1>We are setting up {{ $s->brokerage }}</h1>
+        <h1>{{ ($s->type ?? 'brokerage') === 'solo' ? 'We are creating your account' : 'We are setting up '.$s->brokerage }}</h1>
         <p class="lead" role="status" data-setup-message>Your payment went through. We are now setting up RightAlly and your website. This usually takes under a minute; please keep this page open.</p>
         <div class="setup-bar" role="progressbar" aria-label="Setting up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8" data-setup-bar><span style="width:8%"></span></div>
         <ol class="setup-steps" data-setup-steps>

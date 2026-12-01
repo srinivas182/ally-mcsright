@@ -170,7 +170,7 @@ export default function DesignGallery() {
                     </div>
                 </header>
 
-                <Section title="Colour scales">
+                <Section title="Color scales">
                     {['brand', 'neutral'].map((name) => (
                         <div key={name} className="grid gap-1">
                             <span className="text-sm font-medium capitalize">
@@ -214,8 +214,8 @@ export default function DesignGallery() {
                 <Section title="Form controls">
                     <div className="grid gap-6 md:grid-cols-2">
                         <FormField
-                            label="Licence number"
-                            help="As shown on your state licence"
+                            label="License number"
+                            help="As shown on your state license"
                             required
                         >
                             {(control) => (
@@ -474,7 +474,7 @@ export default function DesignGallery() {
 
                 <Section title="Feedback and loading">
                     <Alert>
-                        <AlertTitle>Licence renews in 30 days</AlertTitle>
+                        <AlertTitle>License renews in 30 days</AlertTitle>
                         <AlertDescription>
                             Upload the renewal before 14 December to keep
                             listing.

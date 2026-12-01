@@ -29,7 +29,7 @@ it('resolves a tenant from its platform subdomain', function (): void {
     probe(Host::platformHostFor($tenant->slug))->assertOk()->assertSeeText('tenant:jones-homes');
 });
 
-it('normalises upper case and ports', function (): void {
+it('normalizes upper case and ports', function (): void {
     Tenant::factory()->withPlatformDomain()->create(['slug' => 'jones-homes']);
 
     probe('JONES-HOMES.rightally.app:8080')->assertOk()->assertSeeText('tenant:jones-homes');

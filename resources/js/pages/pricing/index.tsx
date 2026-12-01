@@ -100,9 +100,9 @@ export default function PricingIndex({
                 />
                 {!sold && (
                     <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-                        Your MLS licence doesn't include sold data yet, so CMAs
+                        Your MLS license doesn't include sold data yet, so CMAs
                         use asking prices of homes for sale. Ask RightAlly to
-                        add a back-office or VOW licence (as the MLS calls them)
+                        add a back-office or VOW license (as the MLS calls them)
                         for sold comps.
                     </p>
                 )}

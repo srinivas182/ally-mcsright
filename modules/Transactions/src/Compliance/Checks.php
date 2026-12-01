@@ -23,7 +23,7 @@ final class Checks
         'docs.buyer_agreement' => ['A buyer agreement is on file for buyer deals (NAR settlement)', 'blocker'],
         'docs.wire' => ['No wiring or bank instructions in the file', 'warning'],
         'docs.sensitive' => ['Documents with Social Security or bank numbers are shared only as safe copies', 'info'],
-        'agent.licence' => ['The agent\'s licence was current for the deal\'s state on the contract date', 'blocker'],
+        'agent.licence' => ['The agent\'s license was current for the deal\'s state on the contract date', 'blocker'],
         'agent.eo' => ['The agent\'s E&O cover was current on the contract date', 'warning'],
         'forms.old_edition' => ['Forms were sent on the current edition', 'warning'],
         'forms.owner_override' => ['Ownership mismatches accepted by the brokerage are visible to the reviewer', 'info'],

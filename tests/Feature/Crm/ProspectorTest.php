@@ -48,7 +48,7 @@ function prospectorRegistryFile(string $lines): UploadedFile
     return UploadedFile::fake()->createWithContent('512.txt', $lines);
 }
 
-it('finds expired and withdrawn listings only with a back-office licence, in the chosen areas, a few a day per agent', function (): void {
+it('finds expired and withdrawn listings only with a back-office license, in the chosen areas, a few a day per agent', function (): void {
     $p = app(Prospector::class);
     $p->saveSettings(['agent_ids' => [$this->ann->id, $this->bob->id], 'per_agent_daily' => 1, 'zips' => '78704'], $this->owner);
     prospectorLicence($this, ['idx']);

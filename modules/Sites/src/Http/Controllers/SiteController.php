@@ -177,7 +177,7 @@ final class SiteController
             $out[] = '';
         }
         $facts = array_filter(['Areas served: '.($i['area'] ?? ''), 'Phone: '.($i['phone'] ?? ''), 'Email: '.($i['email'] ?? ''),
-            'Office: '.trim(implode(', ', array_filter([$i['street'] ?? '', $i['city'] ?? '', trim(($i['state'] ?? '').' '.($i['zip'] ?? ''))]))), 'Brokerage licence: '.($i['licence'] ?? '')],
+            'Office: '.trim(implode(', ', array_filter([$i['street'] ?? '', $i['city'] ?? '', trim(($i['state'] ?? '').' '.($i['zip'] ?? ''))]))), 'Brokerage license: '.($i['licence'] ?? '')],
             fn (string $l): bool => ! str_ends_with($l, ': '));
         foreach ($facts as $f) {
             $out[] = '- '.$f;

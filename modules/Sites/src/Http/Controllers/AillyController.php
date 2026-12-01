@@ -175,7 +175,7 @@ final class AillyController
         $user = self::manager($request);
         $data = $request->validate(['id' => ['nullable', 'integer'], 'question' => ['required', 'string', 'max:200'], 'answer' => ['required', 'string', 'max:1200']]);
         $answers->save(isset($data['id']) ? (int) $data['id'] : null, $data['question'], $data['answer'], $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Answer saved. AIlly uses it from now on.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Answer saved. Ally uses it from now on.']);
 
         return back();
     }
@@ -236,7 +236,7 @@ final class AillyController
             'team' => ['nullable', 'array', 'max:200'], 'team.*' => ['integer'], 'nudge' => ['nullable', 'boolean']]);
         $site = Site::query()->where('kind', 'brokerage')->first() ?? throw ValidationException::withMessages(['enabled' => 'Set up your website first.']);
         AillySettings::save($site, $data, $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? 'AIlly is on your website.' : 'AIlly is off.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? 'Ally is on your website.' : 'Ally is off.']);
 
         return back();
     }

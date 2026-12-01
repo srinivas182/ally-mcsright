@@ -54,7 +54,7 @@ final class FunnelAdminController
         abort_if($site === null, 409, 'Set up the brokerage website first.');
         $data = $request->validate(['kind' => ['required', 'string'], 'area' => ['required', 'string', 'max:80'], 'max_price' => ['nullable', 'string', 'max:20'],
             'min_price' => ['nullable', 'string', 'max:20'], 'beds' => ['nullable', 'integer', 'min:0', 'max:10'], 'headline' => ['nullable', 'string', 'max:120'],
-            'intro' => ['nullable', 'string', 'max:400'], 'for_brokerage' => ['boolean']], ['area.required' => 'Name the area: a city, a neighbourhood or a ZIP code.']);
+            'intro' => ['nullable', 'string', 'max:400'], 'for_brokerage' => ['boolean']], ['area.required' => 'Name the area: a city, a neighborhood or a ZIP code.']);
         $funnel = $funnels->create($site, $user, ['kind' => (string) $data['kind'], 'area' => (string) $data['area'], 'min_price' => self::dollars($data['min_price'] ?? null),
             'max_price' => self::dollars($data['max_price'] ?? null), 'beds' => isset($data['beds']) ? (int) $data['beds'] : null, 'headline' => $data['headline'] ?? null,
             'intro' => $data['intro'] ?? null, 'for_brokerage' => (bool) ($data['for_brokerage'] ?? true)]);

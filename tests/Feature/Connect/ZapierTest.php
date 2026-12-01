@@ -48,7 +48,7 @@ it('gives made-up sample data, never a real person', function (): void {
     $this->getJson('/api/zapier/samples/nope.nope', ['Authorization' => 'Bearer '.$this->key])->assertNotFound();
 });
 
-it('recognises Opcity, Homesnap and Facebook lead ad emails', function (): void {
+it('recognizes Opcity, Homesnap and Facebook lead ad emails', function (): void {
     expect(PortalEmail::portal('leads@opcity.com'))->toBe('realtor_com')
         ->and(PortalEmail::portal('notify@homesnap.com'))->toBe('homes_com')
         ->and(PortalEmail::portal('notification@facebookmail.com'))->toBe('facebook');

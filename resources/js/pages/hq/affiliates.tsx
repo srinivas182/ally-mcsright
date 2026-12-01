@@ -43,10 +43,10 @@ export default function Affiliates({
 
     return (
         <>
-            <Head title="Referral programme" />
+            <Head title="Referral program" />
             <div className="flex flex-col gap-6 p-4 md:p-6">
                 <PageHeader
-                    title="Referral programme"
+                    title="Referral program"
                     description={`People earn ${share}% of a referred brokerage's first-year payments (cash). Brokerages earn ${brokerageShare}% as credit on their own bill. Rewards are confirmed 30 days after the first payment; you pay them and mark them paid here.`}
                 />
                 <form
@@ -236,5 +236,5 @@ export default function Affiliates({
 }
 
 Affiliates.layout = {
-    breadcrumbs: [{ title: 'Referral programme', href: '/hq/affiliates' }],
+    breadcrumbs: [{ title: 'Referral program', href: '/hq/affiliates' }],
 };

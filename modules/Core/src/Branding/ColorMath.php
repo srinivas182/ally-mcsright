@@ -27,7 +27,7 @@ final class ColorMath
         $hex = ltrim(trim($hex), '#');
 
         if (preg_match('/^[0-9a-fA-F]{6}$/', $hex) !== 1) {
-            throw new InvalidArgumentException("Invalid hex colour [#{$hex}]; use #RRGGBB.");
+            throw new InvalidArgumentException("Invalid hex color [#{$hex}]; use #RRGGBB.");
         }
 
         $channels = array_map(fn (string $pair): float => hexdec($pair) / 255, str_split($hex, 2));

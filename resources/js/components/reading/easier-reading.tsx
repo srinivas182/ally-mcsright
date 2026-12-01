@@ -77,7 +77,7 @@ export function EasierReadingPanel({ reading }: { reading: Reading }) {
         {
             key: 'contrast',
             title: 'Stronger contrast',
-            hint: 'Darker grey text and clearer borders.',
+            hint: 'Darker gray text and clearer borders.',
         },
         {
             key: 'links',

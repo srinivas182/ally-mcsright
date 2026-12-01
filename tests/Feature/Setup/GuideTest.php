@@ -77,12 +77,12 @@ it('reads the broker\'s own words into answers for them to check, setting nothin
     $model = AiModel::factory()->create(['capabilities' => ['chat', 'json']]);
     AiFeatureRoute::query()->create(['feature_key' => 'setup.describe', 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.setup_describe']);
     app(ProviderRegistry::class)->fake($model->provider->key, $ai = new FakeAiProvider);
-    $ai->respond('{"pay_mode": "split", "agent_percent": 80, "cap_dollars": 18000, "fee_dollars": 395, "lead_routing": "round_robin", "ai_first_reply": true, "website_style": "neon", "unclear": ["The website colour neon is not one of the choices."]}');
+    $ai->respond('{"pay_mode": "split", "agent_percent": 80, "cap_dollars": 18000, "fee_dollars": 395, "lead_routing": "round_robin", "ai_first_reply": true, "website_style": "neon", "unclear": ["The website color neon is not one of the choices."]}');
 
     $this->actingAs($this->owner)->post('/setup/guide/describe', ['words' => 'Agents get 80/20 with an $18k cap and a $395 fee. Round robin leads.'])->assertRedirect();
     $this->actingAs($this->owner)->get('/setup/guide')->assertInertia(fn (Assert $page) => $page->where('suggested', true)
         ->where('answers.agent_percent', 80)->where('answers.lead_routing', 'round_robin')->missing('answers.website_style')
-        ->where('unclear.0', 'The website colour neon is not one of the choices.'));
+        ->where('unclear.0', 'The website color neon is not one of the choices.'));
 
     expect(Plan::query()->count())->toBe(0);
 });

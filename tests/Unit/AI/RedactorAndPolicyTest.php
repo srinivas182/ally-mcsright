@@ -6,7 +6,7 @@ use Modules\AI\Security\OutputPolicy;
 use Modules\AI\Security\Redactor;
 use Modules\AI\Support\JsonShape;
 
-it('redacts SSNs, Luhn-valid cards, labelled bank numbers and dates of birth', function (): void {
+it('redacts SSNs, Luhn-valid cards, labeled bank numbers and dates of birth', function (): void {
     $redactor = new Redactor;
     $out = $redactor->redact('SSN 123-45-6789 / SSN: 987654320 / card 4111-1111-1111-1111 / account no. 12345678 / DOB 1/2/1980');
 

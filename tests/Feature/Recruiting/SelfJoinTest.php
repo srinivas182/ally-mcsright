@@ -58,7 +58,7 @@ it('shows the join page with the sponsor and the packs', function (): void {
     $this->get('/join/zzzzzzzz')->assertInertia(fn (Assert $page) => $page->where('sponsor', null)->where('unknownCode', true));
 });
 
-it('checks the licence, sends the new agent to pay, and places them under the sponsor once paid', function (): void {
+it('checks the license, sends the new agent to pay, and places them under the sponsor once paid', function (): void {
     $this->post("/join/{$this->code}", joinForm(), ['X-Inertia' => 'true'])->assertStatus(409)->assertHeader('X-Inertia-Location', 'https://checkout.example/session/1');
     $nina = User::query()->where('email', 'nina@example.test')->sole();
     expect($nina->status)->toBe(UserStatus::Invited)

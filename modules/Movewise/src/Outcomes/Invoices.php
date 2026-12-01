@@ -51,7 +51,7 @@ final class Invoices
         app(TenantContext::class)->runAs($tenant, function () use ($inv, $partner, $tenant): void {
             $host = $tenant->primaryDomain()?->host;
             foreach (User::query()->where('kind', UserKind::Owner)->get() as $owner) {
-                $owner->notify(new IntroductionClosed('Movewise referral invoice '.$inv->number, 'A Movewise referral closed. '.$partner->name.' (licence '.$partner->licence_number
+                $owner->notify(new IntroductionClosed('Movewise referral invoice '.$inv->number, 'A Movewise referral closed. '.$partner->name.' (license '.$partner->licence_number
                     .') invoices '.$tenant->name.' $'.number_format($inv->amount_cents / 100, 2).' ('.$inv->share_pct.'% of $'.number_format($inv->commission_cents / 100, 2)
                     .'), due '.$inv->due_on.', broker to broker. Contact '.($partner->email ?? $partner->phone ?? 'the partner').' for payment details.',
                     ($host !== null ? 'https://'.$host : rtrim((string) config('app.url'), '/')).'/movewise'));

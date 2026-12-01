@@ -62,12 +62,12 @@ function textPdf(string $text): UploadedFile
 function approveVoice(object $t, array $over = []): void
 {
     $t->actingAs($t->owner)->post('/settings/brand-voice', $over + ['tone' => 'warm', 'use_words' => ['neighbours'], 'avoid_words' => ['cheap', 'deal of a lifetime'],
-        'emojis' => false, 'sign_off' => 'Your neighbours at Hill Country Realty', 'spanish' => 'usted', 'name_brokerage' => true])->assertSessionHasNoErrors();
+        'emojis' => false, 'sign_off' => 'Your neighbors at Hill Country Realty', 'spanish' => 'usted', 'name_brokerage' => true])->assertSessionHasNoErrors();
 }
 
 it('reads the brand guide with AI, and nothing is used until the owner approves it', function (): void {
     $this->ai->respond((string) json_encode(['tone' => 'warm', 'use_words' => ['home', 'neighbours'], 'avoid_words' => ['cheap'], 'emojis' => false,
-        'sign_off' => 'Your neighbours at Hill Country Realty', 'colors' => ['#1F4D3A', '#E8DCC4', 'not-a-colour'], 'fonts' => ['Playfair Display', 'Inter'],
+        'sign_off' => 'Your neighbors at Hill Country Realty', 'colors' => ['#1F4D3A', '#E8DCC4', 'not-a-colour'], 'fonts' => ['Playfair Display', 'Inter'],
         'taglines' => ['Rooted here'], 'disclaimer' => 'Equal Housing Opportunity']));
     $this->actingAs($this->owner)->post('/settings/brand-voice/guide', ['guide' => textPdf("Hill Country Realty brand guide\nOur voice is warm and plain. Never say cheap.\nColours: #1F4D3A and #E8DCC4")])
         ->assertSessionHasNoErrors();
@@ -88,7 +88,7 @@ it('reads the brand guide with AI, and nothing is used until the owner approves 
 
 it('gives people-facing AI writing the brand voice, checks it, and removes emojis when the brand says none', function (): void {
     approveVoice($this);
-    $this->ai->respond((string) json_encode(['message' => 'Hi Rosa, a cheap question 😊 Your neighbours at Hill Country Realty'], JSON_UNESCAPED_UNICODE));
+    $this->ai->respond((string) json_encode(['message' => 'Hi Rosa, a cheap question 😊 Your neighbors at Hill Country Realty'], JSON_UNESCAPED_UNICODE));
     app(AiGateway::class)->run(new AiTask('network.intro', 'network.intro', 'bv-1', inputs: ['writer' => 'Ann', 'brokerage' => 'Hill Country Realty', 'client' => 'buying in Austin']));
     expect($this->ai->requests[0]->system)->toContain('<brand_voice>')->toContain('Never use these words: cheap, deal of a lifetime')
         ->toContain('"usted"')->toContain('No emojis');

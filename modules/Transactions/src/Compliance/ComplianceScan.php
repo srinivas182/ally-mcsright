@@ -473,9 +473,9 @@ final class ComplianceScan
         $licence = $db->table('roster_credentials')->where('user_id', $deal->agent_user_id)->where('kind', 'licence')->where('status', 'current')
             ->where(fn ($q) => $q->where('state_code', $deal->state_code)->orWhereNull('state_code'))->orderByDesc('expires_on')->first();
         if ($licence === null) {
-            $this->add('agent.licence', null, 'licence', "{$name} has no {$deal->state_code} licence on the roster.", null, $roster);
+            $this->add('agent.licence', null, 'licence', "{$name} has no {$deal->state_code} license on the roster.", null, $roster);
         } elseif ($licence->expires_on !== null && substr((string) $licence->expires_on, 0, 10) < $on) {
-            $this->add('agent.licence', null, 'licence', "{$name}'s {$deal->state_code} licence expired on ".CarbonImmutable::parse((string) $licence->expires_on)->format('m/d/Y').', before '.CarbonImmutable::parse($on)->format('m/d/Y').'.', null, $roster);
+            $this->add('agent.licence', null, 'licence', "{$name}'s {$deal->state_code} license expired on ".CarbonImmutable::parse((string) $licence->expires_on)->format('m/d/Y').', before '.CarbonImmutable::parse($on)->format('m/d/Y').'.', null, $roster);
         }
         $required = (bool) ($db->table('roster_settings')->value('eo_required') ?? true);
         if ($required) {

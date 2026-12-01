@@ -32,7 +32,7 @@ const statusText: Record<string, string> = {
     pending: 'Waiting for RightAlly to confirm with the MLS',
     active: 'Active: listings show on your websites',
     revoked: 'Access ended',
-    expired: 'Licence expired: renew your IDX agreement',
+    expired: 'License expired: renew your IDX agreement',
 };
 
 type Board = {
@@ -567,7 +567,7 @@ function BoardCard({
                         )}
                     </FormField>
                     <FormField
-                        label="Real estate licence number"
+                        label="Real estate license number"
                         error={form.errors.license_number}
                         required
                     >
@@ -712,7 +712,7 @@ function SourceRow({ source: s }: { source: Source }) {
                             ? ''
                             : `Updated ${s.minutes_behind} min ago`}
                         {s.licence.expires_on
-                            ? ` · licence to ${s.licence.expires_on}`
+                            ? ` · license to ${s.licence.expires_on}`
                             : ''}
                     </span>
                 )}

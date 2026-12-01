@@ -82,7 +82,7 @@ final class Recruiters
             throw ValidationException::withMessages(['share_levels' => 'Recruiters can receive levels 1 or 2 at most.']);
         }
         if ($shareLevels > 0 && ! $confirmed) {
-            throw ValidationException::withMessages(['confirmed' => 'Confirm that your state allows paying revenue share to people without a licence (check with your lawyer).']);
+            throw ValidationException::withMessages(['confirmed' => 'Confirm that your state allows paying revenue share to people without a license (check with your lawyer).']);
         }
         DB::connection(Connections::cell())->table('rs_settings')->updateOrInsert(['tenant_id' => $this->tenants->id()], [
             'recruiter_bonus_cents' => $bonusCents, 'recruiter_share_levels' => $shareLevels,

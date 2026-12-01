@@ -56,7 +56,7 @@ final class AillyLiveController
     {
         $user = self::user($request);
         $this->live->handBack($this->live->find($chat, $user), $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'AIlly is answering again.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ally is answering again.']);
 
         return back();
     }

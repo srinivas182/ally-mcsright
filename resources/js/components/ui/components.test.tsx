@@ -112,7 +112,7 @@ describe('Combobox', () => {
         );
     }
 
-    it('is labelled, searchable and selects an option', async () => {
+    it('is labeled, searchable and selects an option', async () => {
         const { container } = render(<Harness />);
         const trigger = screen.getByRole('combobox', { name: 'Agent' });
 
@@ -128,7 +128,7 @@ describe('Combobox', () => {
 });
 
 describe('StatCard', () => {
-    it('states the trend in words, not only colour', () => {
+    it('states the trend in words, not only color', () => {
         render(<StatCard label="GCI" value="$84,000" change={12.5} comparison="vs last month" />);
 
         expect(screen.getByText(/Up 12\.5%/)).toBeTruthy();

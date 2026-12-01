@@ -73,7 +73,7 @@ final class FeeCatalogue
             $v = $fee !== null ? $db->table('comp_fee_versions')->where('fee_id', $fee->id)->whereDate('effective_from', '<=', $date->toDateString())
                 ->orderByDesc('effective_from')->orderByDesc('version')->first() : null;
             if ($fee === null || $v === null) {
-                $missing["fees.{$code}"] = "Fee {$code} is not in the catalogue on {$date->toDateString()}.";
+                $missing["fees.{$code}"] = "Fee {$code} is not in the catalog on {$date->toDateString()}.";
 
                 continue;
             }

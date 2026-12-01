@@ -77,7 +77,7 @@ final class RailSetup
     {
         $this->guard($by, 'modern_treasury');
         if (trim($orgId) === '' || trim($apiKey) === '' || trim($webhookKey) === '' || trim($internalAccountId) === '') {
-            throw ValidationException::withMessages(['rail' => 'Give your Modern Treasury organisation ID, API key, webhook key and the bank account (internal account) to pay from.']);
+            throw ValidationException::withMessages(['rail' => 'Give your Modern Treasury organization ID, API key, webhook key and the bank account (internal account) to pay from.']);
         }
         $this->merge(['org_id' => trim($orgId), 'api_key' => trim($apiKey), 'webhook_key' => trim($webhookKey), 'internal_account_id' => trim($internalAccountId)]);
         app(AuditLogger::class)->record('payouts.rail.modern_treasury', metadata: ['org_id' => $orgId], severity: 'critical');

@@ -826,7 +826,7 @@ function QueueRow({
                     <p className="text-sm text-muted-foreground">
                         {q.state} · MLS ID {q.member_id ?? '—'}
                         {q.office_id ? ` · office ${q.office_id}` : ''} ·
-                        licence {q.license_number ?? '—'}
+                        license {q.license_number ?? '—'}
                     </p>
                     <p className="text-sm text-muted-foreground">
                         Managing broker: {q.managing_broker_name ?? '—'}{' '}

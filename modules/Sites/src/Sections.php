@@ -124,7 +124,7 @@ final class Sections
             'neighbourhoods' => ['title' => 'Neighborhoods we know', 'places' => []],
             'agent' => ['home_value' => true, 'search' => true],
             'recruit' => ['headline' => 'Grow your business with us', 'body' => '', 'button' => 'Join us', 'link' => '/join', 'image' => DemoPhotos::pick('neighbourhood', 1),
-                'points' => [['text' => 'Start the same day your licence checks out']], 'plans' => true],
+                'points' => [['text' => 'Start the same day your license checks out']], 'plans' => true],
             default => [],
         }]])[0] ?? [];
     }

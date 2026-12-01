@@ -16,7 +16,7 @@ function parseOklch(string $css): Oklch
     return new Oklch((float) $m[1], (float) $m[2], (float) $m[3]);
 }
 
-it('gives readable text for any brand colour, in light and dark mode (property test)', function (): void {
+it('gives readable text for any brand color, in light and dark mode (property test)', function (): void {
     mt_srand(20261110);
     $builder = new ThemeBuilder;
 
@@ -41,7 +41,7 @@ it('gives readable text for any brand colour, in light and dark mode (property t
     }
 });
 
-it('limits the back-office accent to primary and focus colours', function (): void {
+it('limits the back-office accent to primary and focus colors', function (): void {
     $accent = (new ThemeBuilder)->backOfficeAccent('#B91C1C');
 
     expect(array_keys($accent->light))->toEqualCanonicalizing([

@@ -34,16 +34,16 @@ final class LicenceCheck
         $confirm = null;
         $status = $found['status'];
         if (in_array($status, ['not_found', 'suspended', 'expired', 'inactive'], true)) {
-            $what = $status === 'not_found' ? "We could not find {$stateName} licence {$number} in the state's records."
-                : "The state's records show {$stateName} licence {$number} as {$status}.";
+            $what = $status === 'not_found' ? "We could not find {$stateName} license {$number} in the state's records."
+                : "The state's records show {$stateName} license {$number} as {$status}.";
             $found['blocking'] = false;
             $found['message'] = $withoutLicence && $status !== 'not_found'
-                ? "{$what} Your website stays as a \"coming soon\" page until you have an active licence. You can set everything else up."
+                ? "{$what} Your website stays as a \"coming soon\" page until you have an active license. You can set everything else up."
                 : null;
             $confirm = $withoutLicence ? null : $what;
         }
         if ($found['status'] === 'new') {
-            $found['message'] = "We will keep checking {$stateName} licence {$number} with the state. Until it is confirmed, your website is a landing page about your brokerage, without listings.";
+            $found['message'] = "We will keep checking {$stateName} license {$number} with the state. Until it is confirmed, your website is a landing page about your brokerage, without listings.";
         }
         $review = in_array($found['status'], ['unchecked', 'new'], true);
         if ($found['status'] === 'active') {

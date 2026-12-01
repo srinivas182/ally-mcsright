@@ -61,7 +61,7 @@ final class InvitationNotification extends Notification
                 ->line("You sign in to RightAlly at **{$where}**. Bookmark it: it is where you and your agents will sign in every day.")
                 ->lines($this->websiteLines())
                 ->line('When you are in, these three steps make the biggest difference in your first week:')
-                ->line('**1. Add your licence and your MLS board** under Settings, so your real listings replace the samples on your website.')
+                ->line('**1. Add your license and your MLS board** under Settings, so your real listings replace the samples on your website.')
                 ->line('**2. Bring your contacts and deals** with Switch to RightAlly. We do the heavy lifting.')
                 ->line('**3. Invite your agents** under Team › People whenever you are ready.')
                 ->line("{$first}, our whole team is here for you, from today and for as long as you are with us. If anything is unclear, simply reply to this email and a real person will answer.")
@@ -97,6 +97,6 @@ final class InvitationNotification extends Notification
 
         return $this->websiteLive
             ? ["Your website, the one your clients see, is at **[{$this->websiteHost}]({$url})**. It is live now, with sample homes until your MLS board is approved. This is the address to share with clients; the back office above is only for you and your team."]
-            : ["Your website, the one your clients see, will be at **{$this->websiteHost}**. It goes live as soon as your licence is checked. The back office above is only for you and your team."];
+            : ["Your website, the one your clients see, will be at **{$this->websiteHost}**. It goes live as soon as your license is checked. The back office above is only for you and your team."];
     }
 }

@@ -72,12 +72,12 @@ function open(Deal $deal): array
     return DB::table('tx_findings')->where('deal_id', $deal->id)->where('status', 'open')->orderBy('id')->pluck('severity', 'message')->all();
 }
 
-it('checks the checklist for the deal stage and the agent\'s licence and E&O, and scores the file', function (): void {
+it('checks the checklist for the deal stage and the agent\'s license and E&O, and scores the file', function (): void {
     $r = app(ComplianceScan::class)->run($this->deal);
     expect(open($this->deal))->toBe([
         'Missing: Listing agreement.' => 'blocker',
         'Missing: Seller property disclosure.' => 'blocker',
-        'Pat Lee has no TX licence on the roster.' => 'blocker',
+        'Pat Lee has no TX license on the roster.' => 'blocker',
         'Pat Lee has no E&O cover on the roster.' => 'warning',
     ])->and($r)->toBe(['score' => 35, 'blockers' => 3, 'warnings' => 1]);
 
@@ -89,7 +89,7 @@ it('checks the checklist for the deal stage and the agent\'s licence and E&O, an
     DB::table('roster_credentials')->where('kind', 'licence')->update(['expires_on' => '2026-05-15']);
     $this->deal->update(['contract_date' => '2026-05-20']);
     app(ComplianceScan::class)->run($this->deal);
-    expect(array_keys(open($this->deal)))->toContain("Pat Lee's TX licence expired on 05/15/2026, before 05/20/2026.");
+    expect(array_keys(open($this->deal)))->toContain("Pat Lee's TX license expired on 05/15/2026, before 05/20/2026.");
 
     // Fixed problems resolve themselves on the next scan.
     DB::table('roster_credentials')->where('kind', 'licence')->update(['expires_on' => '2027-03-31']);
@@ -163,7 +163,7 @@ it('lets reviewers dismiss with a reason, keeps dismissals, tracks accuracy and 
     $licence = DB::table('tx_findings')->where('code', 'agent.licence')->sole();
     $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/compliance/findings/{$licence->id}/dismiss", ['reason' => 'I am licensed'])->assertSessionHasErrors('finding');
     $this->actingAs($this->owner)->post("/deals/{$this->deal->ulid}/compliance/findings/{$licence->id}/dismiss", ['reason' => 'no'])->assertSessionHasErrors('reason');
-    $this->actingAs($this->owner)->post("/deals/{$this->deal->ulid}/compliance/findings/{$licence->id}/dismiss", ['reason' => 'Licence verified on TREC today'])->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->post("/deals/{$this->deal->ulid}/compliance/findings/{$licence->id}/dismiss", ['reason' => 'License verified on TREC today'])->assertSessionHasNoErrors();
     app(ComplianceScan::class)->run($this->deal);
     expect(DB::table('tx_findings')->where('id', $licence->id)->value('status'))->toBe('dismissed');
 
@@ -214,7 +214,7 @@ it('turns a plain-English rule into a check only after the broker confirms how i
     app(ComplianceScan::class)->run($this->deal);
     expect(DB::table('tx_findings')->where('message', 'like', '%Pool safety%')->exists())->toBeFalse();
 
-    $this->ai->respond(json_encode(['applies_to' => [], 'requires' => ['kind' => 'unsupported', 'document' => null], 'severity' => 'warning', 'summary' => 'Needs a judgement call']));
+    $this->ai->respond(json_encode(['applies_to' => [], 'requires' => ['kind' => 'unsupported', 'document' => null], 'severity' => 'warning', 'summary' => 'Needs a judgment call']));
     expect(fn () => app(Rules::class)->draft('Agents must be nice to clients at all times.', $this->owner))->toThrow(ValidationException::class, 'cannot check that rule');
 });
 
@@ -224,7 +224,7 @@ it('lets the broker turn checks off or change their severity', function (): void
     $this->actingAs($this->owner)->post('/deals/compliance/checks/agent.licence', ['enabled' => true, 'severity' => 'info'])->assertSessionHasNoErrors();
     $this->actingAs($this->owner)->post('/deals/compliance/checks/agent.licence', ['enabled' => true, 'severity' => 'fatal'])->assertSessionHasErrors('check');
     app(ComplianceScan::class)->run($this->deal);
-    expect(open($this->deal))->not->toHaveKey('Pat Lee has no E&O cover on the roster.')->and(open($this->deal)['Pat Lee has no TX licence on the roster.'])->toBe('info');
+    expect(open($this->deal))->not->toHaveKey('Pat Lee has no E&O cover on the roster.')->and(open($this->deal)['Pat Lee has no TX license on the roster.'])->toBe('info');
 });
 
 it('sends the deal and compliance pages what they need', function (): void {

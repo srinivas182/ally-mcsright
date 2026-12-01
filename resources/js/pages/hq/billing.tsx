@@ -291,7 +291,7 @@ export default function HqBilling({ plans, tiers, features, packages }: Props) {
                                 ? 'solo agents'
                                 : 'brokerages'}
                             ): {usd(p.monthly_cents)}/month or{' '}
-                            {usd(p.yearly_cents)}/year · AIlly{' '}
+                            {usd(p.yearly_cents)}/year · Ally{' '}
                             {p.ailly_conversations} conversations
                         </span>
                     ))}
@@ -346,7 +346,7 @@ export default function HqBilling({ plans, tiers, features, packages }: Props) {
                             }
                         />
                         <Input
-                            aria-label="AIlly conversations a month"
+                            aria-label="Ally conversations a month"
                             type="number"
                             className="w-28"
                             value={pkg.data.ailly}

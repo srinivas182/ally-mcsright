@@ -87,12 +87,12 @@ final class SitesServiceProvider extends ServiceProvider
         $features->declare(Ai\ContentStudio::PAGE, 'ai.site_page', 'AI page drafts for websites');
         $features->declare(Ai\ContentStudio::ASSIST, 'ai.site_assist', 'AI editing help on websites (rewrite, FAQ, meta, bio)');
         $features->declare(Ai\ContentStudio::MARKET, 'ai.site_market', 'Monthly AI market update drafts');
-        $features->declare(Ailly\Assistant::FEATURE, 'ai.ailly', 'AIlly website assistant replies');
+        $features->declare(Ailly\Assistant::FEATURE, 'ai.ailly', 'Ally website assistant replies');
         $features->declare(Visitors\ClosingBrief::FEATURE, 'ai.closing_brief', 'Closing brief on website leads (chat and journey)');
 
         Gate::define('hq.sites.manage', fn (User $user): bool => $user->kind === UserKind::HqStaff);
         $this->app->make(PermissionRegistry::class)->register('Websites', [
-            'sites.manage' => ['Manage the brokerage website, AIlly assistant and reviews, and take over live chats'],
+            'sites.manage' => ['Manage the brokerage website, Ally assistant and reviews, and take over live chats'],
         ]);
         Gate::define('sites.admin', fn (User $user): bool => SiteAccess::manager($user));
         $nav = $this->app->make(NavigationRegistry::class);
@@ -105,7 +105,7 @@ final class SitesServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Settings', 'Photos and videos', '/settings/website/media', 'camera', 64, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Settings', 'Communities', '/settings/website/areas', 'map', 64, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Settings', 'My website', '/settings/my-website', 'layout-grid', 65, kinds: [UserKind::Agent]));
-        $nav->add(new NavItem('Settings', 'AIlly assistant', '/settings/ailly', 'sparkles', 66, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
+        $nav->add(new NavItem('Settings', 'Ally assistant', '/settings/ailly', 'sparkles', 66, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Websites and MLS', 'Websites', '/hq/sites', 'layout-grid', 12, ability: 'hq.sites.manage', kinds: [UserKind::HqStaff]));
     }
 }

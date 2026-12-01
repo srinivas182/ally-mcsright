@@ -120,7 +120,7 @@ final class Subscriptions
             $states = $offered['states'];
             $good = app(TenantContext::class)->runAs($tenant, fn (): array => app(BrokerageLicences::class)->goodStates());
             if (array_intersect($states, $good) === []) {
-                throw ValidationException::withMessages(['board' => 'Add your active '.implode(' or ', array_filter($states)).' licence in Settings › Licences first: an MLS board needs an active licence in its state.']);
+                throw ValidationException::withMessages(['board' => 'Add your active '.implode(' or ', array_filter($states)).' license in Settings › Licenses first: an MLS board needs an active license in its state.']);
             }
         }
         $existing = $this->db()->table('idx_subscriptions')->where('tenant_id', $tenantId)->where('board_id', $board->id)->first();
@@ -163,7 +163,7 @@ final class Subscriptions
             'managing_broker_name' => ['required', 'string', 'max:120'],
             'managing_broker_email' => ['required', 'email:rfc', 'max:190'],
             'own_key' => ['nullable', 'string', 'min:10', 'max:2000'],
-        ], [], ['member_id' => 'MLS member ID', 'license_number' => 'licence number', 'managing_broker_email' => 'managing broker email'])->validate();
+        ], [], ['member_id' => 'MLS member ID', 'license_number' => 'license number', 'managing_broker_email' => 'managing broker email'])->validate();
         $row = ['member_id' => trim($data['member_id']), 'office_id' => trim((string) ($data['office_id'] ?? '')) ?: null, 'license_number' => trim($data['license_number']),
             'managing_broker_name' => trim($data['managing_broker_name']), 'managing_broker_email' => mb_strtolower(trim($data['managing_broker_email'])),
             'status' => $ownForm ? 'review' : 'awaiting_signature', 'client_note' => null, 'reminders' => 0, 'status_at' => now(), 'submitted_at' => now(),

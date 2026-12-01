@@ -147,7 +147,7 @@ function AnswerForm({
             <Textarea
                 aria-label="Answer"
                 rows={3}
-                placeholder="Your answer, as you want AIlly to give it"
+                placeholder="Your answer, as you want Ally to give it"
                 value={form.data.answer}
                 onChange={(e) => form.setData('answer', e.target.value)}
                 maxLength={1200}
@@ -203,15 +203,15 @@ export default function AillySettings({
 
     return (
         <>
-            <Head title="AIlly assistant" />
+            <Head title="Ally assistant" />
             <div className="flex max-w-5xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="AIlly assistant"
+                    title="Ally assistant"
                     description="The chat on your website that answers questions, shows matching homes and turns visitors into leads for you and your agents."
                 />
                 {site === null && (
                     <p className="rounded-lg border p-4 text-sm text-muted-foreground">
-                        Set up your website first (Settings → Website); AIlly
+                        Set up your website first (Settings → Website); Ally
                         appears on it once switched on.
                     </p>
                 )}
@@ -478,7 +478,7 @@ export default function AillySettings({
                                                               : m.role ===
                                                                   'note'
                                                                 ? 'Note'
-                                                                : 'AIlly'}
+                                                                : 'Ally'}
                                                         :
                                                     </strong>{' '}
                                                     {m.body}
@@ -503,10 +503,10 @@ export default function AillySettings({
                     <TabsContent value="answers" className="grid gap-4 text-sm">
                         <section className="grid gap-2">
                             <h2 className="font-semibold">
-                                Questions AIlly couldn't answer
+                                Questions Ally couldn't answer
                             </h2>
                             <p className="text-muted-foreground">
-                                Add an answer once and AIlly gives it word for
+                                Add an answer once and Ally gives it word for
                                 word from then on, for free.
                             </p>
                             {open_questions.length === 0 && (
@@ -641,7 +641,7 @@ export default function AillySettings({
                                     }
                                 />
                                 <span className="font-medium">
-                                    Show AIlly on our website
+                                    Show Ally on our website
                                 </span>
                                 {settings.enabled ? (
                                     <Badge>On</Badge>
@@ -694,7 +694,7 @@ export default function AillySettings({
                             </div>
                             <fieldset className="grid gap-2">
                                 <legend className="mb-1 font-medium">
-                                    When should AIlly ask for name, email and
+                                    When should Ally ask for name, email and
                                     phone?
                                 </legend>
                                 {(
@@ -869,7 +869,7 @@ export default function AillySettings({
                                 </span>
                             </label>
                             <p className="text-muted-foreground">
-                                To keep credits for real people, AIlly ignores
+                                To keep credits for real people, Ally ignores
                                 bots, answers a repeated first question for
                                 free, ends chats that aren't about homes, and
                                 asks for details instead of answering when
@@ -894,7 +894,7 @@ export default function AillySettings({
 }
 
 AillySettings.layout = {
-    breadcrumbs: [{ title: 'AIlly assistant', href: '/settings/ailly' }],
+    breadcrumbs: [{ title: 'Ally assistant', href: '/settings/ailly' }],
 };
 
 /** A page path people can read: a home page shows its address, not its record id. */

@@ -24,6 +24,10 @@ final class TitleCase
         if ($title === '') {
             return '';
         }
+        // QA4: Spanish titles keep sentence case ("Cómo vender su casa en Austin"), as Spanish writes them.
+        if (self::spanish($title)) {
+            return $title;
+        }
         // Each part after ":", "|", "–", "—", "?" or "!" starts again with a capital.
         $parts = preg_split('/(\s*[:|–—?!]\s*|\s+-\s+)/u', $title, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$title];
         $out = '';
@@ -66,5 +70,16 @@ final class TitleCase
 
         // The first letter (after any opening quote or bracket) in capitals.
         return (string) preg_replace_callback('/\p{L}/u', fn (array $m): string => mb_strtoupper($m[0]), $word, 1);
+    }
+
+    /** QA4: a title in Spanish: its accents and question marks, or two or more of its common small words. */
+    public static function spanish(string $title): bool
+    {
+        if (preg_match('/[áéíóúñ¿¡]/iu', $title) === 1) {
+            return true;
+        }
+        $words = preg_split('/[^\p{L}]+/u', mb_strtolower($title), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return count(array_intersect($words, ['de', 'la', 'el', 'los', 'las', 'del', 'para', 'su', 'sus', 'con', 'una', 'que', 'y', 'en', 'por', 'cómo', 'como', 'nuestro', 'nuestra'])) >= 2;
     }
 }

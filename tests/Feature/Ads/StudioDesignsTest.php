@@ -145,7 +145,7 @@ it('keeps designs honest: MLS status, Fair Housing, open house time, a photo of 
     expect($blank?->status)->toBe('failed')->and($blank?->checks)->toContain('The square design came out blank.');
 });
 
-it('makes colours readable and spots blurry photos', function (): void {
+it('makes colors readable and spots blurry photos', function (): void {
     $p = app(ArtDirector::class)->palette(['primary' => '#111111', 'accent' => '#F5E6A8', 'ink' => '#777777', 'paper' => '#FFFFFF'], 'modern');
     expect(ArtDirector::contrast($p['fg'], $p['bg']))->toBeGreaterThanOrEqual(7.0)->and(ArtDirector::contrast($p['metal'], $p['bg']))->toBeGreaterThanOrEqual(3.0);
     $flat = imagecreatetruecolor(1600, 1067);

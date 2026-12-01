@@ -184,7 +184,7 @@ it('runs a listing launch campaign across the first week on Luxury, and moves po
     expect($items->pluck('moment')->all())->toBe(['just_listed', 'listing_feature', 'neighbourhood'])->and($items->pluck('status')->unique()->all())->toBe(['awaiting'])
         ->and($items->map(fn (QueuedPost $q): string => (string) $q->post_at?->toIso8601String())->all())
         ->toBe(['2026-06-01T23:00:00+00:00', '2026-06-03T14:30:00+00:00', '2026-06-05T14:30:00+00:00'])
-        ->and(Design::query()->where('batch', $items[2]->batch)->first()?->content)->toMatchArray(['kicker' => 'The neighbourhood', 'headline' => 'Austin', 'sub' => 'Around 201 Pine Rd'])
+        ->and(Design::query()->where('batch', $items[2]->batch)->first()?->content)->toMatchArray(['kicker' => 'The neighborhood', 'headline' => 'Austin', 'sub' => 'Around 201 Pine Rd'])
         ->and(Design::query()->where('batch', $items[2]->batch)->first()?->content)->not->toHaveKey('price');
 
     $this->actingAs($this->jane)->post('/studio/autopilot/'.$items[1]->ulid.'/move', ['date' => '2026-06-10'])->assertSessionHasNoErrors();

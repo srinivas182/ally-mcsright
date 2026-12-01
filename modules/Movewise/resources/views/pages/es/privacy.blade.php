@@ -6,7 +6,7 @@
 <ul>
     <li><strong>Navegación:</strong> las páginas que ves, para que el sitio funcione y mejore. Sin rastreadores publicitarios de terceros. Respetamos las opciones Global Privacy Control y Do Not Track de tu navegador.</li>
     <li><strong>Si creas una cuenta:</strong> tu correo electrónico, y las casas y búsquedas que guardas. El teléfono es opcional.</li>
-    <li><strong>Si le preguntas a AIlly:</strong> la conversación, para ayudarte y recordar lo que preguntaste.</li>
+    <li><strong>Si le preguntas a Ally:</strong> la conversación, para ayudarte y recordar lo que preguntaste.</li>
     <li><strong>Si eliges un agente:</strong> el agente que elegiste, cómo quieres que te contacten y un registro de esa elección (hora, página, dispositivo y dirección IP), que demuestra que lo pediste.</li>
 </ul>
 <h2>Quién la ve</h2>

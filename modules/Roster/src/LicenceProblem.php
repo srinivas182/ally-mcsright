@@ -25,9 +25,9 @@ final class LicenceProblem extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Check {$this->agent}'s {$this->state} licence")
-            ->line("{$this->agent}'s {$this->state} licence: {$this->finding}.")
-            ->line("Confirm with the state. While this stands, the licence guard (when on) stops the agent's deals going under contract.")
+            ->subject("Check {$this->agent}'s {$this->state} license")
+            ->line("{$this->agent}'s {$this->state} license: {$this->finding}.")
+            ->line("Confirm with the state. While this stands, the license guard (when on) stops the agent's deals going under contract.")
             ->action('Open the roster', url('/roster'));
     }
 }

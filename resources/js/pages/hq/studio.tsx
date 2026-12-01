@@ -62,7 +62,7 @@ function MusicSection({
         <section className="grid gap-3">
             <h2 className="font-medium">Reels music library</h2>
             <p className="text-sm text-muted-foreground">
-                Only add tracks RightAlly holds a licence for that covers
+                Only add tracks RightAlly holds a license for that covers
                 customers&apos; social videos (for example a royalty-free
                 library subscription). Agents choose a mood; Studio picks from
                 these.
@@ -142,7 +142,7 @@ function MusicSection({
                     </select>
                 </label>
                 <label className="grid gap-1 text-sm">
-                    Licence RightAlly holds
+                    License RightAlly holds
                     <Input
                         value={form.data.licence}
                         onChange={(e) =>
@@ -151,7 +151,7 @@ function MusicSection({
                     />
                 </label>
                 <label className="grid gap-1 text-sm">
-                    Licence link (optional)
+                    License link (optional)
                     <Input
                         type="url"
                         value={form.data.licence_url}

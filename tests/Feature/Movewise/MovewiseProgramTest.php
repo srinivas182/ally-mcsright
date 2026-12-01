@@ -62,7 +62,7 @@ function mwHqPrice(object $t): void
         'connection_buyer' => 300, 'connection_seller' => 450, 'appointment' => 0, 'share_pct' => 25])->assertSessionHasNoErrors();
 }
 
-it('applies an agent with an automatic licence check, a Fair-Housing-safe card, the broker\'s confirmation, HQ review and signed terms', function (): void {
+it('applies an agent with an automatic license check, a Fair-Housing-safe card, the broker\'s confirmation, HQ review and signed terms', function (): void {
     $this->actingAs($this->ann)->post('/movewise/apply', ['state' => 'TX', 'licence_number' => '0999999'])->assertSessionHasNoErrors();
     expect(Agent::query()->sole()->licence_status)->toBe('mismatch'); // that number is someone else's
     $this->actingAs($this->ann)->post('/movewise/apply', ['state' => 'TX', 'licence_number' => '0654321', 'bio' => 'Perfect for young couples with no kids looking for a starter home in Houston, call me today.'])

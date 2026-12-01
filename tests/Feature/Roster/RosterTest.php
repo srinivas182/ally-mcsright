@@ -47,8 +47,8 @@ function contract(Deal $deal): TestResponse
         'contract_date' => '2026-06-01', 'closing_date' => '2026-07-01']);
 }
 
-it('keeps licences, E&O and memberships, replacing old records but keeping them on file', function (): void {
-    expect(fn () => $this->roster->add($this->agent, 'licence', ['state_code' => 'TX'], $this->owner))->toThrow(ValidationException::class, 'state, the licence number')
+it('keeps licenses, E&O and memberships, replacing old records but keeping them on file', function (): void {
+    expect(fn () => $this->roster->add($this->agent, 'licence', ['state_code' => 'TX'], $this->owner))->toThrow(ValidationException::class, 'state, the license number')
         ->and(fn () => $this->roster->add($this->agent, 'licence', ['state_code' => 'TX', 'number' => '1', 'expires_on' => '2027-01-01'], $this->agent))->toThrow(ValidationException::class);
 
     $this->roster->add($this->agent, 'licence', ['state_code' => 'tx', 'number' => '0612345', 'expires_on' => '2026-08-31'], $this->owner);
@@ -63,13 +63,13 @@ it('keeps licences, E&O and memberships, replacing old records but keeping them 
     $this->actingAs($this->agent)->post("/roster/{$this->agent->ulid}/credentials", ['kind' => 'mls', 'issuer' => 'ACTRIS'])->assertForbidden();
 });
 
-it('stops a deal going under contract without an active licence in its state and E&O once the guard is on', function (): void {
+it('stops a deal going under contract without an active license in its state and E&O once the guard is on', function (): void {
     contract(rosterDeal())->assertSessionHasNoErrors(); // off by default for a new brokerage
 
     expect(fn () => $this->roster->saveSettings(true, true, $this->staff))->toThrow(ValidationException::class);
     $this->roster->saveSettings(true, true, $this->owner);
     $deal = rosterDeal();
-    contract($deal)->assertSessionHasErrors(['status' => "{$this->agent->name} has no active TX licence on file. Add or renew it in the roster (or an owner can allow this deal with a reason)."]);
+    contract($deal)->assertSessionHasErrors(['status' => "{$this->agent->name} has no active TX license on file. Add or renew it in the roster (or an owner can allow this deal with a reason)."]);
 
     $this->roster->add($this->agent, 'licence', ['state_code' => 'OK', 'number' => '1', 'expires_on' => '2027-01-01'], $this->owner);
     contract($deal)->assertSessionHasErrors('status');

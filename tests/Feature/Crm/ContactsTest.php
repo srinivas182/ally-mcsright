@@ -68,7 +68,7 @@ it('never shows another brokerage\'s contacts', function (): void {
     expect(app(TenantContext::class)->runAs($other, fn () => visibleTo($otherAgent)))->toBe([]);
 });
 
-it('quick-adds with a name and an email or phone, normalised for search', function (): void {
+it('quick-adds with a name and an email or phone, normalized for search', function (): void {
     Event::fake([ContactCreated::class]);
 
     $this->actingAs($this->agentB)->post('/contacts', ['first_name' => 'Nia', 'phone' => '(601) 555-0123', 'source' => 'open_house'])->assertRedirect();

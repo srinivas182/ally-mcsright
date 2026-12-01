@@ -63,7 +63,7 @@ final class ProviderGuides
         'inbound_email.mailgun' => ['site' => 'https://app.mailgun.com', 'steps' => ['In Mailgun, copy your API key and your receiving domain.', 'Open Receiving, then Routes, and create a route that forwards to https://<HQ address>/webhooks/inbound/mailgun.', 'Copy the HTTP webhook signing key from the webhooks settings.']],
         'idx_spark.spark' => ['site' => 'https://sparkplatform.com', 'steps' => ['Spark sends an access token once your MLS approves the data agreement. Copy it here.', 'Leave the address empty unless Spark gave you a different one.']],
         'idx_repliers.repliers' => ['site' => 'https://repliers.com', 'steps' => ['Sign in to Repliers; your API key is in your account dashboard once your MLS access is approved. Copy it.']],
-        'platform_email.brevo' => ['site' => 'https://app.brevo.com', 'steps' => ['In Brevo, open your name (top right), then SMTP and API, then the API keys tab.', 'Click Generate a new API key, name it RightAlly, and copy it (it starts xkeysib-).', 'Under Senders, Domains and dedicated IPs, add the address you send from and click the link Brevo emails you (or verify your whole domain).', 'If Brevo blocks unknown IP addresses for API keys, add your server\'s IP address under Security, then Authorised IPs.']],
+        'platform_email.brevo' => ['site' => 'https://app.brevo.com', 'steps' => ['In Brevo, open your name (top right), then SMTP and API, then the API keys tab.', 'Click Generate a new API key, name it RightAlly, and copy it (it starts xkeysib-).', 'Under Senders, Domains and dedicated IPs, add the address you send from and click the link Brevo emails you (or verify your whole domain).', 'If Brevo blocks unknown IP addresses for API keys, add your server\'s IP address under Security, then Authorized IPs.']],
         'platform_email.postmark_send' => ['site' => 'https://account.postmarkapp.com', 'steps' => ['In Postmark, open your server, then API Tokens, and copy the Server API token.', 'Verify the address or domain you send from under Sender Signatures.']],
         'platform_email.ses' => ['site' => 'https://console.aws.amazon.com/ses/', 'steps' => ['In Amazon SES, verify your sending domain.', 'Open SMTP settings, click Create SMTP credentials, and copy the user name and password.']],
         'error_tracking.sentry' => ['site' => 'https://sentry.io', 'steps' => ['In Sentry, open your project, then Settings, then Client Keys (DSN). Copy the DSN.']],
@@ -80,9 +80,9 @@ final class ProviderGuides
         ]],
         'custom_domains.approximated' => ['site' => 'https://approximated.app', 'steps' => ['In Approximated, create a cluster pointed at the web server, then copy the API key from your account settings.']],
         'custom_domains.dns_only' => ['site' => '', 'steps' => ['Nothing to connect: RightAlly checks that each domain points to the CNAME target. Your web server must issue the certificates itself (for example Caddy on-demand TLS).']],
-        'licence_lookup.state_data' => ['site' => '', 'steps' => ['Free: RightAlly reads each state\'s public licence data. Nothing to connect.']],
-        'licence_lookup.arello' => ['site' => 'https://www.arello.org', 'steps' => ['Ask ARELLO for licence verification access; copy the key they give you.']],
-        'licence_lookup.manual' => ['site' => '', 'steps' => ['Nothing to connect: licences are typed in by hand.']],
+        'licence_lookup.state_data' => ['site' => '', 'steps' => ['Free: RightAlly reads each state\'s public license data. Nothing to connect.']],
+        'licence_lookup.arello' => ['site' => 'https://www.arello.org', 'steps' => ['Ask ARELLO for license verification access; copy the key they give you.']],
+        'licence_lookup.manual' => ['site' => '', 'steps' => ['Nothing to connect: licenses are typed in by hand.']],
     ];
 
     /**

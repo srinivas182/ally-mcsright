@@ -68,7 +68,7 @@ it('reminds agents with unfinished CE at 90 and 60 days before renewal, and not 
     Notification::assertSentToTimes($this->agent, CeIncomplete::class, 2);
 });
 
-it('checks licences against state records unless HQ switches it off, and blocks deals for a licence the state shows as suspended', function (): void {
+it('checks licenses against state records unless HQ switches it off, and blocks deals for a license the state shows as suspended', function (): void {
     // LV2: the free state records are used until HQ sets up licence look-up itself; switched off, nothing is checked.
     expect(app(Verification::class)->available())->toBeTrue();
     DB::connection(Connections::control())->table('outside_services')

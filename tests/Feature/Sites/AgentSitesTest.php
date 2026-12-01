@@ -78,7 +78,7 @@ function janeSite(object $t, bool $live = true): Site
     return $site->refresh();
 }
 
-it('gives each agent a website with their own listings, licence and brokerage credit', function (): void {
+it('gives each agent a website with their own listings, license and brokerage credit', function (): void {
     assertPageContract($this->actingAs($this->jane)->get('/settings/my-website'), 'settings/my-website');
     $site = janeSite($this, false);
     expect($site->slug)->toBe('jane-doe')->and($site->template)->toBe('aurum');
@@ -87,7 +87,7 @@ it('gives each agent a website with their own listings, licence and brokerage cr
 
     $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
     expect($html)->toContain('<title>Jane Doe | Real Estate Agent at ')->toContain('South Austin specialist') // long brokerage names are shortened in the title
-        ->toContain('<small>'.e($this->tenant->name).'</small>')->toContain('Brokered by')->toContain('TX licence 0712345')
+        ->toContain('<small>'.e($this->tenant->name).'</small>')->toContain('Brokered by')->toContain('TX license 0712345')
         ->toContain('tel:5125550177')->toContain('201 Pine Rd')->toContain('203 Pine Rd')->not->toContain('202 Pine Rd') // only her listings
         ->toContain('"@type":"RealEstateAgent","@id":"http://acme.rightally.site/agents/jane-doe#agent"')
         ->toContain('"parentOrganization":{"@id":"http://acme.rightally.site/#organization"}')->toContain('"value":"0712345"')
@@ -286,7 +286,7 @@ it('opens an agent\'s page with their profile: photo or initials, Call/Text/Emai
         ->toContain('Real estate agent with <strong>')->toContain('South Austin specialist')
         ->toContain('<li>Travis Heights</li>')->toContain('href="tel:5125550177"')->toContain('href="sms:5125550177"')->toContain('href="mailto:jane@acme.test"')
         ->toContain('class="agent-monogram"')->toContain('>JD</span>') // no photo yet: her initials
-        ->toContain('class="agent-dock"')->toContain('TX real estate licence 0712345')
+        ->toContain('class="agent-dock"')->toContain('TX real estate license 0712345')
         ->toContain('Twelve years helping buyers.') // "About Jane" uses her bio
         ->toContain('Message Jane')->not->toContain('Office hours')->not->toContain('Send us a message')
         ->not->toContain('Helping you buy and sell with'); // the old opening is gone

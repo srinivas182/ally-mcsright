@@ -251,7 +251,7 @@ final class PlatformEmail extends AbstractTransport
         try {
             $account = $brevo('/account');
             if ($account->status() === 401) {
-                return 'Brevo did not accept the API key, or blocked this server\'s IP address. Copy the key again, or add the server\'s IP under Security, then Authorised IPs, in Brevo.';
+                return 'Brevo did not accept the API key, or blocked this server\'s IP address. Copy the key again, or add the server\'s IP under Security, then Authorized IPs, in Brevo.';
             }
             if (! $account->successful()) {
                 return 'Brevo answered with an error ('.$account->status().'). Try again in a minute.';

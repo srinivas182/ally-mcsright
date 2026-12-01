@@ -94,7 +94,7 @@ function PartnerForm({
         >
             {field('name', 'Brokerage (licensed name)')}
             {field('broker_name', 'Managing broker')}
-            {field('licence_number', 'Brokerage licence number')}
+            {field('licence_number', 'Brokerage license number')}
             <label className="grid gap-1 text-sm">
                 Licensed in
                 <select

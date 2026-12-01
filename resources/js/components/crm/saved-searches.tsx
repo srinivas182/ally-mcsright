@@ -111,7 +111,7 @@ export function SavedSearches({
             >
                 <Input
                     aria-label="Place"
-                    placeholder="City, ZIP or neighbourhood"
+                    placeholder="City, ZIP or neighborhood"
                     className="sm:col-span-3"
                     value={form.data.q}
                     onChange={(e) => form.setData('q', e.target.value)}

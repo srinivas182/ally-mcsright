@@ -14,7 +14,7 @@ final class RosterReminders extends Command
 {
     protected $signature = 'roster:reminders';
 
-    protected $description = 'Email agents and owners about expiring licences, E&O and memberships';
+    protected $description = 'Email agents and owners about expiring licenses, E&O and memberships';
 
     public function handle(TenantContext $tenants): int
     {

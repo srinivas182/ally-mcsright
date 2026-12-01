@@ -195,7 +195,7 @@ final class FollowUpPlans
         }
         $trigger = in_array($data['trigger'] ?? 'manual', ['manual', 'source', 'stage'], true) ? (string) ($data['trigger'] ?? 'manual') : 'manual';
         if ($trigger !== 'manual' && ! $isManager && ($data['shared'] ?? false)) {
-            $errors['trigger'] = 'Only owners and staff can enrol the whole brokerage automatically.';
+            $errors['trigger'] = 'Only owners and staff can enroll the whole brokerage automatically.';
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);

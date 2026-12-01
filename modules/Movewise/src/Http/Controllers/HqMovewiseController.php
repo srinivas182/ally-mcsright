@@ -75,7 +75,7 @@ final class HqMovewiseController
     {
         $source = MlsSource::query()->where('ulid', (string) $request->input('mls'))->firstOrFail();
         $this->movewise->requestFeed(State::query()->findOrFail($state), $source, (string) $request->input('broker_mls_id', ''), self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Requested. Approve it under HQ → MLS once the licence is in place.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Requested. Approve it under HQ → MLS once the license is in place.']);
 
         return back();
     }

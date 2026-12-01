@@ -130,7 +130,7 @@ final class RosterController
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:300']]);
         $guard->override($deal, $data['reason'], self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'This deal is allowed past the licence guard.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'This deal is allowed past the license guard.']);
 
         return back();
     }

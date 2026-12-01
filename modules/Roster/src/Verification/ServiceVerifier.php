@@ -142,7 +142,7 @@ final class ServiceVerifier implements LicenceVerifier
                     }
                 }
                 if ($total === 0) {
-                    throw new RuntimeException('No licences in the file.'); // keep the state's last list
+                    throw new RuntimeException('No licenses in the file.'); // keep the state's last list
                 }
             });
         } catch (RuntimeException) {

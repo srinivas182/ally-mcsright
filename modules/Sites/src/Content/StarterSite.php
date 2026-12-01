@@ -231,7 +231,7 @@ final class StarterSite
                     'body' => 'Keep more of what you earn, get the tools and support to close more deals, and build income from the agents you bring with you. Joining takes a few minutes online.',
                     'button' => 'Start joining', 'link' => '/join', 'image' => $p('exterior_luxury', 2), 'plans' => true, 'points' => [
                         ['text' => 'Pick the plan that fits how you work'], ['text' => 'Your own website, leads and app from day one'],
-                        ['text' => 'A broker who answers the phone'], ['text' => 'Start the same day your licence checks out'],
+                        ['text' => 'A broker who answers the phone'], ['text' => 'Start the same day your license checks out'],
                     ]]],
                 ['type' => 'features', 'id' => 'why', 'props' => ['title' => "Why agents choose {$name}", 'items' => [
                     ['title' => 'Keep more of what you earn', 'body' => 'Clear plans with a cap or a flat fee per deal. You see what you keep on every deal before it closes.'],
@@ -248,19 +248,19 @@ final class StarterSite
                     'body' => "Every agent gets a personal join link. Share it with agents you respect; when they join and close deals, you can earn revenue share, as your plan allows.\n\nYou can see everyone you brought in, and what they earned you, at any time.",
                     'button' => 'Start joining', 'link' => '/join', 'image' => $p('neighbourhood', 3)]],
                 ['type' => 'features', 'id' => 'how', 'props' => ['title' => 'How joining works', 'items' => [
-                    ['title' => '1. Check your licence', 'body' => 'Enter your licence number. We check it with the state right away.'],
+                    ['title' => '1. Check your license', 'body' => 'Enter your license number. We check it with the state right away.'],
                     ['title' => '2. Pick how you are paid', 'body' => 'Choose the plan that suits you. Each one is explained in plain words.'],
                     ['title' => '3. Set up in minutes', 'body' => 'Your app, website and agent page are ready as soon as you join.'],
-                    ['title' => '4. Meet your broker', 'body' => 'We call to welcome you, move your licence over with you and answer your questions.'],
+                    ['title' => '4. Meet your broker', 'body' => 'We call to welcome you, move your license over with you and answer your questions.'],
                 ]]],
                 ['type' => 'faq', 'id' => 'faq', 'props' => ['title' => 'Questions agents ask', 'items' => [
-                    ['q' => "Do I need to move my licence to {$name}?", 'a' => 'Yes, your licence is held by the brokerage you work with. We walk you through the change with the state after you join.'],
+                    ['q' => "Do I need to move my license to {$name}?", 'a' => 'Yes, your license is held by the brokerage you work with. We walk you through the change with the state after you join.'],
                     ['q' => 'Can I bring my clients with me?', 'a' => 'Your clients are your relationships. You can bring your contacts into your CRM on day one. Deals already under contract stay with your current brokerage until they close.'],
                     ['q' => 'What does it cost?', 'a' => 'The plan you pick shows what you keep on every deal. Any monthly or yearly fees are shown before you join, so there are no surprises.'],
                     ['q' => 'When do I get paid?', 'a' => 'Once a deal closes and the money reaches us, your commission is paid to your bank account. You can follow every step in the app.'],
                     ['q' => 'Can I talk to someone first?', 'a' => 'Of course. Send us a message or call, and our broker will set a time to talk, with no pressure.'],
                 ]]],
-                ['type' => 'cta', 'id' => 'ready', 'props' => ['title' => 'Ready when you are', 'body' => 'Joining takes a few minutes. Have your licence number ready.',
+                ['type' => 'cta', 'id' => 'ready', 'props' => ['title' => 'Ready when you are', 'body' => 'Joining takes a few minutes. Have your license number ready.',
                     'button' => 'Start joining', 'link' => '/join']],
             ])];
     }

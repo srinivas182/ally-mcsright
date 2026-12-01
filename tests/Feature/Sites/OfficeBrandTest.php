@@ -29,7 +29,7 @@ beforeEach(function (): void {
     };
 });
 
-it('shows the whole back office in the brokerage\'s colours by default, with its logo in the menu', function (): void {
+it('shows the whole back office in the brokerage\'s colors by default, with its logo in the menu', function (): void {
     ($this->setBrand)(['logo_url' => 'https://cdn.acme.test/logo.png']);
     $html = (string) $this->actingAs($this->owner)->get('/dashboard')->assertOk()->getContent();
     expect($html)->toMatch('/html:root:root\s*\{[^}]*--sidebar:/')->toMatch('/--primary:/');
@@ -37,7 +37,7 @@ it('shows the whole back office in the brokerage\'s colours by default, with its
         ->where('tenant.branded', true)->where('tenant.photo', fn ($v): bool => is_string($v) && $v !== ''));
 });
 
-it('can keep the colour to buttons and highlights, or use RightAlly\'s own look', function (): void {
+it('can keep the color to buttons and highlights, or use RightAlly\'s own look', function (): void {
     ($this->setBrand)(['office' => 'accent']);
     expect(Site::query()->whereKey($this->site->id)->value('brand')['office'])->toBe('accent');
     $html = (string) $this->actingAs($this->owner)->get('/dashboard')->getContent();
@@ -49,14 +49,14 @@ it('can keep the colour to buttons and highlights, or use RightAlly\'s own look'
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('tenant.branded', false)->where('tenant.logo', null));
 });
 
-it('puts the brokerage\'s name, photo and colours on its sign-in page', function (): void {
+it('puts the brokerage\'s name, photo and colors on its sign-in page', function (): void {
     ($this->setBrand)([]);
     auth()->logout();
     $this->get('/login')->assertOk()->assertInertia(fn (Assert $p) => $p->where('tenant.name', $this->tenant->name)->where('tenant.branded', true)
         ->where('tenant.photo', fn ($v): bool => is_string($v) && $v !== ''));
 });
 
-it('keeps menu and button text readable even with a very light brand colour', function (): void {
+it('keeps menu and button text readable even with a very light brand color', function (): void {
     $theme = app(ThemeBuilder::class)->backOfficeFull('#f4e3a1'); // pale gold
     $parse = function (string $css): Oklch {
         preg_match('/oklch\(([\d.]+)%?\s+([\d.]+)\s+([\d.]+)/', $css, $m);

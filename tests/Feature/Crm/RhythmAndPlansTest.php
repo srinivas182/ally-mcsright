@@ -64,7 +64,7 @@ it('records the closing date and ranks a new past client A when their deal close
     $this->actingAs($this->agent)->patch("/contacts/{$pat->ulid}", ['rhythm' => 'Z'])->assertSessionHasErrors('rhythm');
 });
 
-it('runs a plan: steps arrive as tasks on their day, texts respect consent, messages are personalised', function (): void {
+it('runs a plan: steps arrive as tasks on their day, texts respect consent, messages are personalized', function (): void {
     $sam = $this->contacts->create(['first_name' => 'Sam', 'email' => 'sam@x.test', 'phone' => '6015550101'], $this->agent);
     $plan = $this->plans->plansFor($this->agent)->firstWhere('name', 'New online lead (10 days)');
     expect(FollowUpPlan::query()->count())->toBe(count(FollowUpPlans::TEMPLATES)); // the ready-made plans (SO2)
@@ -101,7 +101,7 @@ it('stops the plan when the person responds or the deal moves on, removing open 
     expect(PlanEnrollment::query()->where('contact_id', $kim->id)->value('status'))->toBe('stopped');
 });
 
-it('enrols new contacts automatically by source, for brokerage plans set up by owners', function (): void {
+it('enrolls new contacts automatically by source, for brokerage plans set up by owners', function (): void {
     $plan = $this->plans->save(null, ['name' => 'Zillow speed plan', 'trigger' => 'source', 'trigger_value' => 'zillow', 'shared' => true,
         'steps' => [['day' => 0, 'type' => 'call', 'title' => 'Call within 5 minutes']]], $this->owner);
 

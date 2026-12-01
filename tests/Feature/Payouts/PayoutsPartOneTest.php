@@ -55,7 +55,7 @@ function balanceOf(string $code, ?int $userId = null, ?int $dealId = null): int
     return app(LedgerService::class)->balance($account)->cents;
 }
 
-it('recognises the commission and brings the cash in when title pays what the CDA says', function (): void {
+it('recognizes the commission and brings the cash in when title pays what the CDA says', function (): void {
     $deal = payDeal();
     $this->travelTo(CarbonImmutable::parse('2026-06-21 15:00'));
     $this->actingAs($this->owner)->post("/finance/receipts/{$deal->ulid}", ['amount' => '15000', 'received_on' => '2026-06-21', 'method' => 'wire', 'reference' => 'FED-1'])->assertSessionHasNoErrors();

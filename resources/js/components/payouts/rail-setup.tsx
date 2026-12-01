@@ -237,7 +237,7 @@ export function RailSetup({ info }: { info: RailInfo }) {
                         mt.post('/finance/payout-rail/modern-treasury', opts);
                     }}
                 >
-                    {field(mt, 'org_id', 'Organisation ID')}
+                    {field(mt, 'org_id', 'Organization ID')}
                     {field(mt, 'api_key', 'API key', 'password')}
                     {field(mt, 'webhook_key', 'Webhook key', 'password')}
                     {field(

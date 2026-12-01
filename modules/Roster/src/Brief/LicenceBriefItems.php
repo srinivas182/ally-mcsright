@@ -29,10 +29,10 @@ final class LicenceBriefItems
         $items = [];
         foreach ($rows as $c) {
             $on = CarbonImmutable::parse(substr((string) $c->expires_on, 0, 10));
-            $what = $c->kind === 'eo' ? 'E&O cover' : trim(($c->state_code ?? '').' licence');
+            $what = $c->kind === 'eo' ? 'E&O cover' : trim(($c->state_code ?? '').' license');
             $who = (int) $c->user_id === $user->id ? 'Your' : (($names->get((int) $c->user_id)->name ?? 'An agent')."'s");
             $items[] = ['key' => 'cred:'.$c->id, 'title' => $who.' '.$what.($on->lt($today) ? ' expired ' : ' expires ').$on->format('M j'),
-                'why' => 'No licence or cover, no commission: deals can\'t close or be paid without it.', 'action' => (int) $c->user_id === $user->id ? 'Renew' : 'Remind them',
+                'why' => 'No license or cover, no commission: deals can\'t close or be paid without it.', 'action' => (int) $c->user_id === $user->id ? 'Renew' : 'Remind them',
                 'url' => (int) $c->user_id === $user->id ? '/roster/me' : '/roster', 'urgency' => $on->lte($today->addDays(7)) ? 3 : 2, 'stakes_cents' => null];
         }
 

@@ -25,7 +25,7 @@ use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Models\RulesProfile;
 
 /** HQ → MLS connections: feeds, credentials (write-only), display rules, freshness and brokerage licences. */
-#[CrossTenantAccess('HQ reviews MLS licence requests from every brokerage')]
+#[CrossTenantAccess('HQ reviews MLS license requests from every brokerage')]
 final class HqMlsController
 {
     public function index(): Response

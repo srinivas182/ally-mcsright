@@ -95,7 +95,7 @@ it('shows only live states\' homes, each with the true monthly cost, the listing
     $la = Listing::query()->where('listing_key', 'H2')->sole();
     $this->get(MW.'/')->assertOk()->assertSee('Find your next home')->assertSee('12 Oak St')->assertDontSee('Shreveport')
         ->assertSee('Texas Real Estate Commission Information About Brokerage Services')->assertSee('https://lonestar.test/iabs.pdf', false)
-        ->assertSee('Texas Real Estate Commission Consumer Protection Notice')->assertSee('Lone Star Partners LLC, licence 9001234');
+        ->assertSee('Texas Real Estate Commission Consumer Protection Notice')->assertSee('Lone Star Partners LLC, license 9001234');
     $this->get(MW.'/homes?q=Houston')->assertOk()->assertSee('1 home')->assertSee('noindex', false);
     $this->get(MW.'/homes?state=LA')->assertOk()->assertSee('12 Oak St'); // LA is off: the live states instead
 

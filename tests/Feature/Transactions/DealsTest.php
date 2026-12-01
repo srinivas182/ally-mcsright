@@ -55,7 +55,7 @@ function pdf(string $name = 'contract.pdf'): UploadedFile
 it('creates a deal from a contact with its checklist and the client as a party, visible only to its agent and the brokerage', function (): void {
     $deal = newDeal();
     expect($deal->state_code)->toBe('TX')->and($deal->status)->toBe('pre_contract')
-        ->and(Item::query()->where('deal_id', $deal->id)->pluck('label')->all())->toContain('Buyer representation agreement', 'Purchase contract', 'Commission disbursement authorisation (CDA)')
+        ->and(Item::query()->where('deal_id', $deal->id)->pluck('label')->all())->toContain('Buyer representation agreement', 'Purchase contract', 'Commission disbursement authorization (CDA)')
         ->and(DB::table('tx_parties')->where('deal_id', $deal->id)->value('name'))->toBe('Jordan Buyer');
 
     $this->actingAs($this->other)->get("/deals/{$deal->ulid}")->assertNotFound();
@@ -108,7 +108,7 @@ it('lets the brokerage approve, request fixes from a learning library, and waive
         ->and(DB::table('tx_fix_reasons')->pluck('text')->all())->toBe(['Buyer initials missing on page 4']);
 });
 
-it('closes only when every required document is approved, then finalises commission, pays revenue share and locks the file', function (): void {
+it('closes only when every required document is approved, then finalizes commission, pays revenue share and locks the file', function (): void {
     $deal = newDeal();
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'under_contract', 'price' => '400000', 'gci' => '12000', 'contract_date' => '2026-06-01', 'closing_date' => '2026-06-20']);
     $this->actingAs($this->owner)->post("/deals/{$deal->ulid}/status", ['status' => 'closed'])->assertSessionHasErrors('status');

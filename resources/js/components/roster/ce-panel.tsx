@@ -57,7 +57,7 @@ export function CePanel({
             <h2 className="font-semibold">Continuing education</h2>
             {ce.length === 0 && (
                 <p className="text-muted-foreground">
-                    No CE rule is set for this agent's licence states yet.
+                    No CE rule is set for this agent's license states yet.
                 </p>
             )}
             {ce.map((p) => (
@@ -126,7 +126,7 @@ export function CePanel({
                     }}
                 >
                     <select
-                        aria-label="Licence state"
+                        aria-label="License state"
                         className="rounded border bg-background px-2 py-1.5"
                         value={form.data.state}
                         onChange={(e) => form.setData('state', e.target.value)}

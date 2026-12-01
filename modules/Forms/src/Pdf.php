@@ -72,7 +72,7 @@ final class Pdf
             if (in_array($process->getExitCode(), [0, 3], true) && is_file($out) && filesize($out) > 0) {
                 return (string) file_get_contents($out);
             }
-            logger()->warning('qpdf could not normalise a PDF', ['exit' => $process->getExitCode(), 'error' => mb_substr($process->getErrorOutput(), 0, 500)]);
+            logger()->warning('qpdf could not normalize a PDF', ['exit' => $process->getExitCode(), 'error' => mb_substr($process->getErrorOutput(), 0, 500)]);
         } catch (\Throwable $e) {
             logger()->warning('qpdf is not available', ['error' => $e->getMessage()]);
         } finally {

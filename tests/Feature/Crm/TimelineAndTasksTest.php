@@ -88,7 +88,7 @@ it('completes a task in one tap, notes it on the timeline, and can reopen or res
 
 it('keeps tasks private: others cannot see or complete them; tasks without a contact are the assignee\'s alone', function (): void {
     $task = app(Tasks::class)->create($this->contact, ['title' => 'Private follow-up', 'due' => 'today'], $this->agent);
-    $solo = app(Tasks::class)->create(null, ['title' => 'Renew licence', 'due' => 'next_week'], $this->agent);
+    $solo = app(Tasks::class)->create(null, ['title' => 'Renew license', 'due' => 'next_week'], $this->agent);
 
     $this->actingAs($this->other)->post("/tasks/{$task->ulid}/complete")->assertNotFound();
     $this->actingAs($this->owner)->post("/tasks/{$solo->ulid}/complete")->assertNotFound();

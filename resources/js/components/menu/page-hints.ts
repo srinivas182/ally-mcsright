@@ -251,7 +251,7 @@ export const PAGE_HINTS: Record<string, PageHint> = {
         tip: 'Give each new agent a commission plan when you invite them, so their first deal pays correctly.',
     },
     '/roster': {
-        tip: 'You and the agent are both reminded before a licence expires.',
+        tip: 'You and the agent are both reminded before a license expires.',
     },
     '/recruiting': {
         ai: {

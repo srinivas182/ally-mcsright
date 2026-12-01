@@ -57,7 +57,7 @@ final class MovewiseServiceProvider extends ServiceProvider
             $view->with(['t' => fn (string $key, array $replace = []): string => I18n::t($key, $replace), 'u' => fn (string $path): string => I18n::url($path)]);
         });
         $this->app->make(PromptRegistry::class)->addPath(__DIR__.'/../prompts');
-        $this->app->make(FeatureCatalog::class)->declare(MovewiseAilly::FEATURE, 'ai.movewise', 'Movewise AIlly (HQ pays)');
+        $this->app->make(FeatureCatalog::class)->declare(MovewiseAilly::FEATURE, 'ai.movewise', 'Movewise Ally (HQ pays)');
         if ($this->app->runningInConsole()) {
             $this->commands([Console\SendAlerts::class, Console\RecheckLicences::class, Console\ExpireOffers::class, Console\Outcomes::class, Console\LaunchCheck::class]);
         }

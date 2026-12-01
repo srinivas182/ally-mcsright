@@ -150,7 +150,7 @@ final class SiteController
         $titles = $es ? ['how-movewise-is-paid' => 'Cómo se le paga a Movewise', 'privacy' => 'Aviso de privacidad', 'terms' => 'Términos de uso', 'fair-housing' => 'Vivienda justa',
             'brokers' => 'Corredores responsables y licencias', 'accessibility' => 'Accesibilidad']
             : ['how-movewise-is-paid' => 'How Movewise is paid', 'privacy' => 'Privacy notice', 'terms' => 'Terms of use', 'fair-housing' => 'Fair Housing',
-                'brokers' => 'Brokers of record and licences', 'accessibility' => 'Accessibility'];
+                'brokers' => 'Brokers of record and licenses', 'accessibility' => 'Accessibility'];
         // Spanish legal pages are courtesy translations; the English version prevails (specs/movewise/09).
         $view = $es ? 'movewise::pages.es.'.$page : 'movewise::pages.'.$page;
 

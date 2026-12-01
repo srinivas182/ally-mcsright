@@ -4,7 +4,7 @@
 <section class="hero"><div class="wrap">
     <h1>{{ $card['name'] }}</h1>
     <p class="lead">Real estate agent with {{ $card['brokerage'] }}. Helps {{ mb_strtolower($card['sides']) }} in {{ implode(', ', $card['areas']) }}.</p>
-    @if ($card['verified'])<p><strong>Licence checked by their broker.</strong></p>@endif
+    @if ($card['verified'])<p><strong>License checked by their broker.</strong></p>@endif
     @if ($card['trust']['score'] !== null)<p>Referral Trust Score: <strong>{{ $card['trust']['score'] }} out of 100</strong>, from {{ $card['trust']['count'] }} referrals.</p>@endif
 </div></section>
 <section><div class="wrap">

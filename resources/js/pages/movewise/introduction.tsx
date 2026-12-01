@@ -435,7 +435,7 @@ export default function MovewiseIntroduction(props: Props) {
                     </h2>
                     <p className="text-muted-foreground">{brief.consent}</p>
                     <h2 className="text-base font-semibold">
-                        Their conversation with AIlly
+                        Their conversation with Ally
                     </h2>
                     {brief.chat.length === 0 ? (
                         <p className="text-muted-foreground">None yet.</p>

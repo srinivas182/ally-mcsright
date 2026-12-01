@@ -69,7 +69,7 @@ final class Xero implements BooksApp
             $orgs = array_values(array_filter((array) self::check(Http::withToken($token)->acceptJson()->timeout(15)->get(self::CONNECTIONS))->json(),
                 fn ($c) => is_array($c) && ($c['tenantType'] ?? null) === 'ORGANISATION' && is_string($c['tenantId'] ?? null)));
             if ($orgs === []) {
-                throw new NeedsReconnect('That Xero sign-in has no organisation. Please connect again and choose your organisation.');
+                throw new NeedsReconnect('That Xero sign-in has no organization. Please connect again and choose your organization.');
             }
             $tenant = (string) $orgs[0]['tenantId'];
             $this->kit->saveSettings($connection, ['xero_tenant' => $tenant, 'xero_org' => (string) ($orgs[0]['tenantName'] ?? '')]);

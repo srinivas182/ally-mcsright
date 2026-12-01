@@ -377,7 +377,7 @@ const OWNER: Record<string, Guide> = {
             {
                 id: 'documents',
                 title: 'Complete files, checked for you',
-                why: 'A full, correct file protects your licence and gets you paid faster.',
+                why: 'A full, correct file protects your license and gets you paid faster.',
                 steps: [
                     'Open a deal and go to its Documents.',
                     'Drop in each signed document. RightAlly files it against the right checklist item.',
@@ -455,7 +455,7 @@ const OWNER: Record<string, Guide> = {
         title: 'Get seen everywhere',
         intro: 'Make posts, ads, postcards and landing pages in your brand in minutes, and keep sellers and buyers seeing your name.',
         start: [
-            'Set your brand colours, logo and voice once (Brand voice tab).',
+            'Set your brand colors, logo and voice once (Brand voice tab).',
             'Make your first post in Ally Studio.',
             'Connect Facebook, Instagram and LinkedIn in Social posts.',
         ],
@@ -599,10 +599,10 @@ const OWNER: Record<string, Guide> = {
 
     Agents: {
         title: 'Grow and keep your team',
-        intro: 'Everyone on your team in one place: invite agents, keep licences up to date, recruit new agents and spot anyone who may leave.',
+        intro: 'Everyone on your team in one place: invite agents, keep licenses up to date, recruit new agents and spot anyone who may leave.',
         start: [
             'Invite your agents in the People tab.',
-            'Check licences and onboarding in "Licences and onboarding".',
+            'Check licenses and onboarding in "Licenses and onboarding".',
             'Look at Retention once a month.',
         ],
         lessons: [
@@ -620,14 +620,14 @@ const OWNER: Record<string, Guide> = {
             },
             {
                 id: 'licences',
-                title: 'Licences and onboarding',
-                why: 'Never let an agent work with an expired licence.',
+                title: 'Licenses and onboarding',
+                why: 'Never let an agent work with an expired license.',
                 steps: [
-                    'Open the Licences and onboarding tab.',
-                    'Each agent shows their licence number and expiry date.',
+                    'Open the Licenses and onboarding tab.',
+                    'Each agent shows their license number and expiry date.',
                     'You and the agent are reminded before it expires.',
                 ],
-                try: { label: 'Open Licences and onboarding', href: '/roster' },
+                try: { label: 'Open Licenses and onboarding', href: '/roster' },
             },
             {
                 id: 'recruiting',
@@ -654,7 +654,7 @@ const OWNER: Record<string, Guide> = {
                     'Open the Join page tab.',
                     'Write your headline, your opportunity and the reasons to join; add a short video if you have one.',
                     'Tick any extra states where you work through a managing broker. Your licensed states are always included.',
-                    'New agents who use a link check their licence, pay their pack and are placed straight away.',
+                    'New agents who use a link check their license, pay their pack and are placed straight away.',
                 ],
                 try: {
                     label: 'Open the Join page',
@@ -756,11 +756,11 @@ const OWNER: Record<string, Guide> = {
             {
                 id: 'recruiters',
                 title: 'Recruiters',
-                why: 'People who bring agents to you without holding a licence or deals.',
+                why: 'People who bring agents to you without holding a license or deals.',
                 steps: [
                     'Open the Recruiters tab and press "Add a recruiter". They get an email to set up their account and their own join link.',
                     'Set the flat bonus they earn when someone they brought in closes their first deal.',
-                    'Revenue share for recruiters is off. Turn on level 1 or 2 only if your state allows paying people without a licence (ask your lawyer).',
+                    'Revenue share for recruiters is off. Turn on level 1 or 2 only if your state allows paying people without a license (ask your lawyer).',
                 ],
                 tips: ['Recruiters can never be the agent on a deal.'],
                 try: {
@@ -928,7 +928,7 @@ const OWNER: Record<string, Guide> = {
         title: 'Set up in minutes',
         intro: 'Your brokerage details, who can do what, billing, compliance and connected apps. Most of this is done once.',
         start: [
-            'Fill in your brokerage details and licences (Brokerage section).',
+            'Fill in your brokerage details and licenses (Brokerage section).',
             'Check who can do what (Brokerage › Roles).',
             'Follow the setup guide in Getting started.',
         ],
@@ -936,11 +936,11 @@ const OWNER: Record<string, Guide> = {
             {
                 id: 'brokerage',
                 title: 'Your brokerage details',
-                why: 'Your name, licences and logo appear on contracts, emails and your website.',
+                why: 'Your name, licenses and logo appear on contracts, emails and your website.',
                 steps: [
                     'Open Brokerage › Offices and teams.',
                     'Fill in your name, address and phone.',
-                    'Add your licences in Brokerage › Licences.',
+                    'Add your licenses in Brokerage › Licenses.',
                 ],
                 try: {
                     label: 'Open Brokerage details',

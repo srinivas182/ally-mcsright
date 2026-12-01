@@ -2,7 +2,7 @@
     AG7: the top of an agent's page, built to be shared from a phone (Instagram, Facebook, a text): their photo, name
     and brokerage, one line on what they do, the areas they know, and Call, Text and Email in reach of a thumb. On a
     phone the three stay docked at the bottom of the screen. Numbers that are not there yet are left out, never
-    shown as zero; the brokerage's name and the licence are always shown.
+    shown as zero; the brokerage's name and the license are always shown.
 --}}
 @php
     $a = $block['agent'];
@@ -62,7 +62,7 @@
                 </dl>
             @endif
             @if ($a['licence'] !== null)
-                <p class="agent-licence">{{ trim(($a['licence']['state'] ?? '').' real estate licence') }} {{ $a['licence']['number'] }}</p>
+                <p class="agent-licence">{{ trim(($a['licence']['state'] ?? '').' real estate license') }} {{ $a['licence']['number'] }}</p>
             @endif
         </div>
     </div>

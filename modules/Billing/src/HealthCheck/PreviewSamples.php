@@ -19,7 +19,7 @@ final class PreviewSamples
         ] : [
             'label' => 'Sample data', 'agent' => 'Pat',
             'items' => ['Call a past client: one year in their home today', '12 Oak St: the inspection period ends Friday', 'Sign the listing agreement for 48 Pine Ave'],
-            'note' => 'This is how your agents would see RightAlly in simple view, in your colours.', 'switch' => 'Ver en español', 'back' => 'Back to the report',
+            'note' => 'This is how your agents would see RightAlly in simple view, in your colors.', 'switch' => 'Ver en español', 'back' => 'Back to the report',
         ];
     }
 }

@@ -28,7 +28,7 @@ final class ReconcileListings extends Command
 {
     protected $signature = 'listings:reconcile {--freshness-only}';
 
-    protected $description = 'Remove listings the MLS no longer shows, expire licences, and alert on stale feeds';
+    protected $description = 'Remove listings the MLS no longer shows, expire licenses, and alert on stale feeds';
 
     public function handle(ListingSync $sync, MlsAccess $access): int
     {

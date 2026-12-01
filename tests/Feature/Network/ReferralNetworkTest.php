@@ -64,7 +64,7 @@ it('needs the brokerage to switch the network on, then lets agents find each oth
     auth()->logout();
     $html = (string) $this->get('http://'.config('core.hq_host').'/agents/'.$rosa->code)->assertOk()->getContent();
     expect($html)->toContain('"@type":"RealEstateAgent"')->toContain('Denver, CO')->toContain('Spanish')->toContain('rel="canonical"')
-        ->toContain('Licence checked')->not->toContain('rosa@pine.test');
+        ->toContain('License checked')->not->toContain('rosa@pine.test');
     DB::connection(Connections::control())->table('network_profiles')->where('id', $rosa->id)->update(['public' => false]);
     $this->get('http://'.config('core.hq_host').'/agents/'.$rosa->code)->assertNotFound();
 });

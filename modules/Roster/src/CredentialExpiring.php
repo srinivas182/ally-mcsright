@@ -30,7 +30,7 @@ final class CredentialExpiring extends Notification
         return (new MailMessage)
             ->subject("{$this->agent}: {$this->what} {$when}")
             ->line("{$this->agent}'s {$this->what} {$when}.")
-            ->line('New deals cannot go under contract without an active licence and, where required, E&O. Upload the renewal to the roster.')
+            ->line('New deals cannot go under contract without an active license and, where required, E&O. Upload the renewal to the roster.')
             ->action('Open the roster', url('/roster'));
     }
 }

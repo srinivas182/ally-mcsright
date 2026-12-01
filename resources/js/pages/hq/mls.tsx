@@ -168,7 +168,7 @@ export default function HqMls({
                             done: licences.length > 0,
                             body: (
                                 <p>
-                                    Under Brokerage licences, add each brokerage
+                                    Under Brokerage licenses, add each brokerage
                                     that is a member of that MLS. Its website
                                     and search then show that MLS's listings.
                                     IDX coverage shows which boards brokerages
@@ -334,7 +334,7 @@ export default function HqMls({
                 </section>
 
                 <section className="grid gap-3 text-sm">
-                    <h2 className="font-semibold">Brokerage licences</h2>
+                    <h2 className="font-semibold">Brokerage licenses</h2>
                     {licences.length === 0 ? (
                         <p className="text-muted-foreground">
                             No requests yet.

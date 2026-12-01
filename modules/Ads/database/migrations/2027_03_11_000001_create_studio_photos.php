@@ -45,7 +45,7 @@ return new class extends Migration
 
         $now = now();
         DB::connection(Connections::control())->table('cost_catalog')->where('key', 'studio.enhance')
-            ->update(['note' => 'Autoenhance.ai per photo (HDR, colour, sky, lawn; virtual twilight is a second photo). Enter your real cost.', 'updated_at' => $now]);
+            ->update(['note' => 'Autoenhance.ai per photo (HDR, color, sky, lawn; virtual twilight is a second photo). Enter your real cost.', 'updated_at' => $now]);
         DB::connection(Connections::control())->table('cost_catalog')->insertOrIgnore([
             'key' => 'studio.upscale', 'label' => 'Ally Studio photo upscaling', 'unit' => 'photo', 'kind' => 'usage', 'cost_microcents' => 300_000, 'free_units_monthly' => 0,
             'source_url' => null, 'note' => 'Replicate (Real-ESRGAN 2x) per enhanced photo, when switched on. Enter your real cost.', 'checked_at' => null, 'updated_by' => null,

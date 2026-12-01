@@ -176,7 +176,7 @@ it('takes the consent from a verified mobile, tells only the chosen agent, and c
     mwAs($this)->post(MWH.'/connect/'.$show.'/choose', ['agent' => $this->agents['Ann'][0]->ulid, 'method' => 'text'], ['Origin' => 'https://evil.test'])->assertForbidden();
     mwAs($this)->post(MWH.'/connect/'.$show.'/choose', ['agent' => $this->agents['Ann'][0]->ulid, 'method' => 'text'], $this->from)->assertRedirect('/account#agent');
     $c = Connection::query()->sole();
-    expect($c->consent_text)->toContain('I choose Ann Agent of Acme Realty (licence 065430) and agree that they may text me at (***) ***-0142 about buying a home')
+    expect($c->consent_text)->toContain('I choose Ann Agent of Acme Realty (license 065430) and agree that they may text me at (***) ***-0142 about buying a home')
         ->and($c->accept_by->toDateTimeString())->toBe('2026-06-02 15:05:00')->and($c->status)->toBe('offered');
     Notification::assertSentTo($this->agents['Ann'][1], IntroductionOffered::class);
     Notification::assertNotSentTo($this->agents['Ben'][1], IntroductionOffered::class);
@@ -456,7 +456,7 @@ it('rates agents, scores them weekly with the reasons shown, and removes them on
 
 /* MW7: city, ZIP and neighbourhood pages with market facts; verified reviews on agent profiles; Movewise's ads stop-loss. */
 
-it('has a page for every city, ZIP code and neighbourhood, with market facts and plain answers', function (): void {
+it('has a page for every city, ZIP code and neighborhood, with market facts and plain answers', function (): void {
     $page = $this->get(MWH.'/texas/houston')->assertOk()->assertSee('Homes for sale in Houston, Texas')->assertSee('$400,000')->assertSee('"@type":"FAQPage"', false)
         ->assertSee('"@type":"Place"', false)->assertSee('Six-month market report')->assertSee('href="/texas/houston/oak-forest"', false)->assertSee('href="/texas/77001"', false)
         ->assertSee('<link rel="alternate" hreflang="es" href="https://movewisehomes.com/es/texas/houston">', false);
@@ -492,7 +492,7 @@ it('publishes verified reviews only with the person\'s say-so, lets the agent re
     $hq = 'http://app.rightally.io';
     $as = fn () => $this->actingAs($this->staff)->withSession(['auth.password_confirmed_at' => time()]);
     $as()->post($hq.'/hq/movewise/money/reviews/'.$c->ulid.'/remove', ['reason' => 'abuse'])->assertSessionHasErrors('reason');
-    $as()->post($hq.'/hq/movewise/money/reviews/'.$c->ulid.'/remove', ['reason' => 'personal_data', 'note' => 'Named a neighbour'])->assertSessionHasNoErrors();
+    $as()->post($hq.'/hq/movewise/money/reviews/'.$c->ulid.'/remove', ['reason' => 'personal_data', 'note' => 'Named a neighbor'])->assertSessionHasNoErrors();
     $this->get(MWH.'/agent/'.$annAgent->ulid)->assertDontSee('Ann was great')->assertSee('No Movewise reviews yet');
 });
 
@@ -570,7 +570,7 @@ it('caches the site header and footer, and drops the cache the moment a state ch
     State::query()->findOrFail('TX')->partner?->forceFill(['name' => 'Lone Star Realty Partners'])->save();
     $this->get(MWH.'/')->assertSee('Lone Star Realty Partners');
     app(Movewise::class)->switchState(State::query()->findOrFail('TX'), false, $this->staff);
-    $this->get(MWH.'/')->assertSee('noindex', false)->assertDontSee('Lone Star Realty Partners, licence');
+    $this->get(MWH.'/')->assertSee('noindex', false)->assertDontSee('Lone Star Realty Partners, license');
 });
 
 /* MW9: the gaps — status from the agent's work in RightAlly, ad spend pulled from the ad accounts, home values, and Spanish everywhere. */
@@ -611,7 +611,7 @@ it('pulls Movewise\'s ad spend from RightAlly\'s own Meta account, by day and st
     Http::assertSent(fn ($r): bool => str_contains($r->url(), 'level=campaign') && $r->hasHeader('Authorization', 'Bearer ra-system-token'));
 });
 
-it('gives home value estimates from ATTOM, paid by HQ, cached and capped, on the page and in AIlly', function (): void {
+it('gives home value estimates from ATTOM, paid by HQ, cached and capped, on the page and in Ally', function (): void {
     app(AppRegistry::class)->save(app(AppCatalog::class)->find('property_data'), true, ['api_key' => 'attom-key'], null, User::factory()->make(['id' => 999999]));
     Http::fake([
         'api.gateway.attomdata.com/propertyapi/v1.0.0/property/expandedprofile*' => Http::response(['status' => ['total' => 1], 'property' => [[

@@ -28,7 +28,7 @@ final class HqPhotosPlacesController
         $db = DB::connection(Connections::listings());
         $photos = $db->table('listing_media')->whereNotNull('tagged_at')->orderByDesc('tagged_at')->limit(12)
             ->get(['storage_path', 'room', 'tags', 'alt_text', 'caption'])
-            ->map(fn ($m): array => ['thumb' => Photos::url($m->storage_path, 'thumb'), 'room' => PhotoTags::ROOMS[(string) $m->room][0] ?? 'Not recognised',
+            ->map(fn ($m): array => ['thumb' => Photos::url($m->storage_path, 'thumb'), 'room' => PhotoTags::ROOMS[(string) $m->room][0] ?? 'Not recognized',
                 'features' => array_values(array_map(fn (string $f): string => PhotoTags::FEATURES[$f][0], array_filter((array) json_decode((string) $m->tags, true), fn ($f): bool => is_string($f) && isset(PhotoTags::FEATURES[$f])))),
                 'alt' => $m->alt_text, 'mls_caption' => $m->caption])->all();
         $places = [];

@@ -78,7 +78,7 @@
                         <label>Email <input type="email" name="email" required autocomplete="email" maxlength="190"></label>
                         <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>
                         <div class="form-row">
-                            <label>Licence number <input name="licence" maxlength="40"></label>
+                            <label>License number <input name="licence" maxlength="40"></label>
                             <label>Deals a year <input name="deals" type="number" min="0" max="500" inputmode="numeric"></label>
                         </div>
                         <label>Brokerage today <input name="brokerage" maxlength="120" autocomplete="organization"></label>

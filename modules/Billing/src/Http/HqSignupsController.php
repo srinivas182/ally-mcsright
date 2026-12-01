@@ -68,7 +68,7 @@ final class HqSignupsController
                 'licences' => collect((array) json_decode((string) ($s->licences ?? '[]'), true))->filter(fn ($l): bool => is_array($l))->map(fn (array $l): array => [
                     'label' => ($l['state'] ?? '').' '.($l['number'] ?? ''),
                     'status' => match ($l['status'] ?? '') {
-                        'active' => ($l['review'] ?? false) ? 'Active, name differs: check' : 'Confirmed active', 'test' => 'Test licence', default => 'Check by hand'
+                        'active' => ($l['review'] ?? false) ? 'Active, name differs: check' : 'Confirmed active', 'test' => 'Test license', default => 'Check by hand'
                     },
                     'review' => (bool) ($l['review'] ?? false),
                 ])->values()->all(),

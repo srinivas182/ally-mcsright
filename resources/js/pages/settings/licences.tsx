@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; note: string }> = {
         note: 'Confirmed in the state records. MLS boards in this state can be added.',
     },
     test: {
-        label: 'Test licence',
+        label: 'Test license',
         note: 'Accepted while payments are in test mode.',
     },
     unchecked: {
@@ -73,22 +73,22 @@ export default function Licences({
 
     return (
         <>
-            <Head title="Licences" />
+            <Head title="Licenses" />
             <div className="grid max-w-3xl gap-6 p-4 text-base">
                 <PageHeader
-                    title="Licences"
-                    description="Your brokerage's real estate licences. We check each one in the state's public records every day and email you 60, 30 and 7 days before one expires. MLS boards can be added in states where a licence is active."
+                    title="Licenses"
+                    description="Your brokerage's real estate licenses. We check each one in the state's public records every day and email you 60, 30 and 7 days before one expires. MLS boards can be added in states where a license is active."
                 />
                 {!mayPublish && (
                     <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                        None of your licences is active, so your website shows a
+                        None of your licenses is active, so your website shows a
                         &quot;coming soon&quot; page. It can go live as soon as
                         one is.
                     </p>
                 )}
                 {siteMode === 'landing' && (
                     <p className="rounded-md border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
-                        We are checking your licence with the state. Meanwhile
+                        We are checking your license with the state. Meanwhile
                         your website shows as a landing page about your
                         brokerage, without listings.
                     </p>
@@ -96,7 +96,7 @@ export default function Licences({
                 <section className="grid gap-3">
                     {licences.length === 0 && (
                         <p className="text-muted-foreground">
-                            No licences yet. Add yours below.
+                            No licenses yet. Add yours below.
                         </p>
                     )}
                     {licences.map((l) => {
@@ -112,7 +112,7 @@ export default function Licences({
                             >
                                 <div className="grid gap-1">
                                     <p className="font-medium">
-                                        {states[l.state] ?? l.state} licence{' '}
+                                        {states[l.state] ?? l.state} license{' '}
                                         {l.number}{' '}
                                         <Badge
                                             variant={
@@ -160,7 +160,7 @@ export default function Licences({
                         });
                     }}
                 >
-                    <h2 className="font-medium">Add a licence</h2>
+                    <h2 className="font-medium">Add a license</h2>
                     <div className="flex flex-wrap items-end gap-3">
                         <label className="grid gap-1 text-sm">
                             State
@@ -179,7 +179,7 @@ export default function Licences({
                             </select>
                         </label>
                         <label className="grid gap-1 text-sm">
-                            Licence number
+                            License number
                             <Input
                                 className="w-56"
                                 autoComplete="off"
@@ -201,7 +201,7 @@ export default function Licences({
                                 form.setData('new', e.target.checked)
                             }
                         />
-                        My licence is new (issued in the last few days)
+                        My license is new (issued in the last few days)
                     </label>
                     {(form.errors.number || form.errors.state) && (
                         <p className="text-sm text-destructive" role="alert">
@@ -215,5 +215,5 @@ export default function Licences({
 }
 
 Licences.layout = {
-    breadcrumbs: [{ title: 'Licences', href: '/settings/licences' }],
+    breadcrumbs: [{ title: 'Licenses', href: '/settings/licences' }],
 };

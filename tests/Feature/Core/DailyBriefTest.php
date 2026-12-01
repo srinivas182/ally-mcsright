@@ -56,7 +56,7 @@ it('gives the agent one ranked list: what is due now first, the most commission 
         ->where('brief.1.title', 'Option period ends: 12 Oak St, Austin')->where('brief.1.url', fn (string $u) => str_starts_with($u, '/deals/'))
         ->where('brief.2.title', 'Answer Jane Doe, a new lead')->where('brief.2.stakes_cents', 1_250_000)->where('brief.2.why', fn (string $w) => str_starts_with($w, 'Waiting 2 h'))
         ->where('brief.3.title', '1 overdue task')
-        ->where('brief.4.title', 'Your TX licence expires Jun 5'));
+        ->where('brief.4.title', 'Your TX license expires Jun 5'));
 });
 
 it('gives brokers the brokerage view: slow agents, payouts to approve, credits running low', function (): void {
@@ -65,7 +65,7 @@ it('gives brokers the brokerage view: slow agents, payouts to approve, credits r
         'created_by' => $this->owner->id, 'created_at' => now(), 'updated_at' => now()]);
     $titles = collect(app(DailyBriefs::class)->for($this->owner))->pluck('title')->all();
     expect($titles)->toContain('Approve the payout run of $8,450.00')->toContain('Ann Agent hasn\'t answered 1 lead')->toContain('Fix 1 problem on 12 Oak St, Austin')
-        ->toContain('Ann Agent\'s TX licence expires Jun 5')->not->toContain('1 overdue task');
+        ->toContain('Ann Agent\'s TX license expires Jun 5')->not->toContain('1 overdue task');
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->component('dashboard')->where('firstName', 'Olive')->has('brief', count($titles)));
 });
 

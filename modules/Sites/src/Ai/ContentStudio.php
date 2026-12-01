@@ -246,7 +246,7 @@ final class ContentStudio
             $keep = [];
             foreach ($parts as $sentence) {
                 $bad = array_values(array_map(fn (array $f): string => $f[0], array_filter(self::figures($sentence), fn (array $f): bool => ! self::allowedNumber($f[0], $f[1], $allowed))));
-                $flags = FairHousing::screen($sentence, $channel, 'removed', $channel === 'ailly' ? 'AIlly chat reply' : 'AI website content');
+                $flags = FairHousing::screen($sentence, $channel, 'removed', $channel === 'ailly' ? 'Ally chat reply' : 'AI website content');
                 if ($bad !== []) {
                     $warnings[] = 'Removed a sentence with a figure we could not verify ('.$bad[0].'): "'.Str::limit(trim($sentence), 90).'"';
 

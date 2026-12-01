@@ -63,7 +63,7 @@ final class RateCard
         'ai.network_intro' => [1, false, 'Networking assistant: an introduction draft to another agent'],
         'ai.brand_guide' => [3, false, 'Brand guide: reading the brokerage\'s brand rules from its PDF'],
         'ai.compliance_rule' => [2, false, 'Deal-IQ rule'],
-        'ai.ailly' => [1, true, 'AIlly assistant reply'],
+        'ai.ailly' => [1, true, 'Ally assistant reply'],
         'ai.closing_brief' => [2, true, 'Closing brief on a website lead'],
         'ai.ads_copy' => [1, false, 'AI listing ad copy'],
         'ads.boost' => [1, false, 'RightAlly Boost ad spend (keep at 1: the quantity is the credits)'],
@@ -76,7 +76,7 @@ final class RateCard
         'studio.tour' => [120, false, 'Ally Studio YouTube listing tour beyond the allowance'],
         'studio.enhance' => [40, false, 'Ally Studio photo enhancement beyond the allowance'],
         'studio.voice' => [25, false, 'Ally Studio voice narration beyond the allowance'],
-        'ai.movewise' => [0, true, 'Movewise AIlly reply (HQ pays)'],
+        'ai.movewise' => [0, true, 'Movewise Ally reply (HQ pays)'],
         'ai.idx_agreement_check' => [0, true, 'Check of a signed MLS agreement (HQ pays)'],
         // Movewise introductions (specs/movewise/04): charged as the state's price in credits, one credit per unit.
         'movewise.connection' => [1, false, 'Movewise introduction, charged when the agent accepts (the state\'s price, in credits)'],

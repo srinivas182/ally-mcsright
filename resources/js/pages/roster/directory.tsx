@@ -84,7 +84,7 @@ export default function Directory({
                             )}
                             {p.licences.length > 0 && (
                                 <span className="text-muted-foreground">
-                                    Licence {p.licences.join(', ')}
+                                    License {p.licences.join(', ')}
                                 </span>
                             )}
                         </li>

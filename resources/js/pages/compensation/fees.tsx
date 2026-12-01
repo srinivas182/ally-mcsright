@@ -60,7 +60,7 @@ export default function Fees({ fees, canManage }: Props) {
             <Head title="Fees" />
             <div className="flex flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="Fee catalogue"
+                    title="Fee catalog"
                     description="Plans pick fees from here. A change is a new version from a date; deals use the version in force when they close."
                 />
                 <ul className="grid gap-3 md:grid-cols-2">

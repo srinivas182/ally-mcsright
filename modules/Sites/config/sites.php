@@ -26,7 +26,7 @@ return [
         'modern' => ['name' => 'Modern', 'description' => 'Light, clean and bright; the default for agents.', 'fonts' => 'Inter',
             'theme' => '#ffffff', 'css' => 'family=Inter:wght@400;500;600;700', 'brand' => ['primary' => '#1d4ed8', 'accent' => '#0f172a'], 'layout' => 'hdr-solid hero-full cards-classic shape-soft btn-solid title-left', 'hero_photo' => ['exterior_luxury', 0]],
         // SO2: solo agent designs.
-        'hearth' => ['name' => 'Hearth', 'description' => 'Warm and welcoming, with soft colours and a friendly serif; suits family and neighbourhood agents.', 'fonts' => 'Fraunces + Source Sans 3',
+        'hearth' => ['name' => 'Hearth', 'description' => 'Warm and welcoming, with soft colors and a friendly serif; suits family and neighborhood agents.', 'fonts' => 'Fraunces + Source Sans 3',
             'theme' => '#fbf7f2', 'css' => 'family=Fraunces:wght@500;600&family=Source+Sans+3:wght@400;600', 'brand' => ['primary' => '#b4532a', 'accent' => '#3b2f2a'], 'layout' => 'hdr-solid hero-split cards-classic shape-round btn-pill title-left', 'hero_photo' => ['exterior_family', 4]],
         'coastal' => ['name' => 'Coastal', 'description' => 'Airy and calm, rounded and easy to read; suits coastal, lake and resort markets.', 'fonts' => 'Nunito Sans',
             'theme' => '#f3f8fa', 'css' => 'family=Nunito+Sans:wght@400;600;700;800', 'brand' => ['primary' => '#0e7490', 'accent' => '#164e63'], 'layout' => 'hdr-overlay hero-center cards-classic shape-round btn-pill title-center', 'hero_photo' => ['exterior_coastal', 4]],

@@ -62,11 +62,11 @@ final class Catalog
         'corefact' => 'Corefact and ProspectsPLUS print for agents through their own sites; ask them for partner (API) access. RightAlly Postcards (Lob) works today.',
         'mojo' => 'Mojo Dialer has no public API. Ask Mojo (mojosells.com) for partner access; meanwhile agents can export a smart list to CSV and import it into Mojo.',
         'real_geeks' => 'Real Geeks shares leads only with approved partners (Lead Router). Apply through Real Geeks partner support.',
-        'boomtown' => 'BoomTown\'s API is for approved partners only. Apply through BoomTown (Inside Real Estate) partner programme.',
+        'boomtown' => 'BoomTown\'s API is for approved partners only. Apply through BoomTown (Inside Real Estate) partner program.',
         'top_producer' => 'Top Producer has no public API. Ask Constellation Real Estate Group for partner access.',
         'cinc' => 'CINC\'s API is for approved partners only. Apply through CINC (Fathom Realty) partner support.',
         'brivity' => 'Brivity\'s API is for approved partners only. Ask Brivity for partner API access.',
-        'liondesk' => 'LionDesk\'s API (Lone Wolf) needs a partner agreement. Apply through the Lone Wolf partner programme.',
+        'liondesk' => 'LionDesk\'s API (Lone Wolf) needs a partner agreement. Apply through the Lone Wolf partner program.',
         'rechat' => 'Rechat shares data with approved partners. Ask Rechat for partner API access.',
         'cloze' => 'Cloze has a public API with a personal API key, but its people-feed reference is only in its OpenAPI file (api.cloze.com/api-docs). Built once that is confirmed with Cloze; one-click connect needs a Cloze partner app.',
         'paperless_pipeline' => 'Paperless Pipeline offers no data API to other apps (only single sign-on and Zapier). Ask Paperless Pipeline for partner API access. Meanwhile its file export comes over with Deals → Switch from another app.',
@@ -391,7 +391,7 @@ final class Catalog
             guide: ['steps' => ['In SkySlope, open My Account → Integrations, and generate an access key (a broker or admin login brings the whole brokerage).',
                 'Copy the access key and the access secret.', 'Paste both below and press Connect. Your deals start coming over straight away; big brokerages take a few hours.']]));
         $catalog->add(new App('lone_wolf', 'Lone Wolf', 'transactions', 'Bring every Lone Wolf deal (TransactionDesk and brokerWOLF) over, with its agent, contacts, dates and price. Changes keep coming over every hour.',
-            scope: 'brokerage', auth: 'api_key', syncs: ['Every deal: address, price, status, agent', 'Client and business contacts, other-side agents', 'Offer, firm, closing and finalised dates', 'Your roster, to match agents', 'Changes, hourly', 'Documents: from Lone Wolf\'s file export (Deals → Switch from another app)'],
+            scope: 'brokerage', auth: 'api_key', syncs: ['Every deal: address, price, status, agent', 'Client and business contacts, other-side agents', 'Offer, firm, closing and finalized dates', 'Your roster, to match agents', 'Changes, hourly', 'Documents: from Lone Wolf\'s file export (Deals → Switch from another app)'],
             fields: [['key' => 'email', 'label' => 'Email of the RightAlly user in Lone Wolf', 'type' => 'text'],
                 ['key' => 'password', 'label' => 'That user\'s password', 'type' => 'text', 'secret' => true, 'help' => 'Use a separate, read-only Lone Wolf user made just for RightAlly, never a person\'s own login. It stays encrypted and is never shown again.']],
             driver: LoneWolf::class, vendorCost: 'Your Lone Wolf plan',
@@ -458,9 +458,9 @@ final class Catalog
                 'steps' => ['At developer.xero.com, create a Web app called RightAlly, with the return address shown above as its redirect URI.',
                     'It uses Xero\'s granular scopes (accounting.manualjournals and accounting.settings).', 'Generate a client secret and paste the client ID and secret here.',
                     'Switch Xero on, and choose the Xero developer tier as brokerages connect (see below).'],
-                'partner' => 'Xero charges per app by connected organisations (2026, AUD a month): Starter free up to 5, Core A$35 up to 50, Plus A$245 up to 1,000. RightAlly uses one app; listing on the Xero App Store needs App Partner certification.',
+                'partner' => 'Xero charges per app by connected organizations (2026, AUD a month): Starter free up to 5, Core A$35 up to 50, Plus A$245 up to 1,000. RightAlly uses one app; listing on the Xero App Store needs App Partner certification.',
                 'docs' => 'https://developer.xero.com/documentation/api/accounting/manualjournals'],
-            guide: ['steps' => ['Press Connect, sign in to Xero, and choose your organisation.', 'Press Allow access.', 'Then map your accounts once under Finance → Books. Journals start posting straight away.']]));
+            guide: ['steps' => ['Press Connect, sign in to Xero, and choose your organization.', 'Press Allow access.', 'Then map your accounts once under Finance → Books. Journals start posting straight away.']]));
 
         // Email marketing (specs/connect/15, C7a): consented contacts out, unsubscribes back.
         $catalog->add(new App('mailchimp', 'Mailchimp', 'marketing', 'Contacts who agreed to email go to your Mailchimp audience with their tags; unsubscribes come back and stop email here.',
@@ -510,7 +510,7 @@ final class Catalog
             guide: ['steps' => ['An Aircall admin makes an API key under Integrations → API Keys.', 'Paste the API ID and token below and press Connect.']]));
 
         // Direct mail (specs/connect/18, C7c): postcards through Lob on RightAlly's account, paid with credits.
-        $catalog->add(new App('direct_mail', 'Postcards', 'marketing', 'Just listed, just sold, open house and neighbourhood postcards to a smart list, printed and mailed for you, paid with RightAlly Credits.',
+        $catalog->add(new App('direct_mail', 'Postcards', 'marketing', 'Just listed, just sold, open house and neighborhood postcards to a smart list, printed and mailed for you, paid with RightAlly Credits.',
             scope: 'both', auth: 'link', syncs: ['Addresses checked before printing', 'Price shown first; undeliverable and cancelled cards refunded', 'QR code to the listing or funnel'],
             link: '/postcards', vendorCost: 'Printing and postage, paid with credits',
             setup: ['needs' => 'keys', 'fields' => [['key' => 'api_key', 'label' => 'Lob live secret API key', 'secret' => true],
@@ -584,7 +584,7 @@ final class Catalog
                 'steps' => ['Open a remove.bg account for RightAlly and buy a subscription or credits.', 'Copy the API key here and switch Headshot cut-out on.'],
                 'partner' => 'remove.bg bills RightAlly per image.', 'docs' => 'https://www.remove.bg/api']));
 
-        $catalog->add(new App('studio_enhance', 'Photo enhancement', 'marketing', 'AI enhancement of listing photos for Ally Studio: light, colour, straight lines, a blue sky, a green lawn, and virtual twilight.',
+        $catalog->add(new App('studio_enhance', 'Photo enhancement', 'marketing', 'AI enhancement of listing photos for Ally Studio: light, color, straight lines, a blue sky, a green lawn, and virtual twilight.',
             scope: 'both', auth: 'link', syncs: ['Enhanced listing photos (the MLS originals are never changed)', 'Virtual twilight of the cover photo'], link: '/studio/photos',
             vendorCost: 'Included with Ally Studio packages',
             setup: ['needs' => 'keys', 'fields' => [['key' => 'api_key', 'label' => 'Autoenhance.ai API key', 'secret' => true]],
@@ -610,7 +610,7 @@ final class Catalog
             setup: ['needs' => 'keys', 'fields' => [['key' => 'api_key', 'label' => 'ATTOM API key', 'secret' => true]],
                 'steps' => ['Open an ATTOM API account for RightAlly (api.developer.attomdata.com) with the Property, Sale and AVM endpoints.', 'Paste the API key here and switch it on.',
                     'Enter the real cost per lookup under HQ → Costs (data.property) and check the credits under Rate card.'],
-                'partner' => 'ATTOM bills RightAlly per call under its data licence. Data is shown to the brokerage only; it is not published on websites.', 'docs' => 'https://api.developer.attomdata.com/docs']));
+                'partner' => 'ATTOM bills RightAlly per call under its data license. Data is shown to the brokerage only; it is not published on websites.', 'docs' => 'https://api.developer.attomdata.com/docs']));
         $catalog->add(new App('batchdata', 'BatchData', 'data', 'Owner names and mailing address for any address, for letters and postcards. Phones and emails aren\'t taken: people who never asked can\'t be texted.',
             scope: 'both', auth: 'link', syncs: ['Owner names and mailing address, per address'], link: '/property-lookup', vendorCost: 'Paid with credits per lookup',
             setup: ['needs' => 'keys', 'fields' => [['key' => 'api_key', 'label' => 'BatchData API token', 'secret' => true]],
@@ -638,8 +638,8 @@ final class Catalog
                 'steps' => ['Open a TaxBandits API account for RightAlly (Console, Settings, API credentials).', 'Paste the client ID, secret and user token; start with "sandbox" and file a test return.',
                     'Switch to "live" before January filing season; set the per-return price brokerages see.'],
                 'partner' => 'TaxBandits bills RightAlly per return filed and per copy mailed.', 'docs' => 'https://developer.taxbandits.com']));
-        $catalog->add(new App('listing_staging', 'Virtual staging', 'marketing', 'Furnishes empty rooms in listing photos, always labelled "Virtually staged", with the original kept.',
-            scope: 'both', auth: 'link', syncs: ['Staged copies of listing photos in List-IQ, labelled'], link: '/list-iq', vendorCost: 'Credits per staged photo',
+        $catalog->add(new App('listing_staging', 'Virtual staging', 'marketing', 'Furnishes empty rooms in listing photos, always labeled "Virtually staged", with the original kept.',
+            scope: 'both', auth: 'link', syncs: ['Staged copies of listing photos in List-IQ, labeled'], link: '/list-iq', vendorCost: 'Credits per staged photo',
             setup: ['needs' => 'keys', 'fields' => [['key' => 'api_token', 'label' => 'Replicate API token', 'secret' => true],
                 ['key' => 'model_version', 'label' => 'Interior staging model version id']],
                 'steps' => ['Open a Replicate account for RightAlly and add billing.', 'Test an interior-design model that keeps walls, windows and floors as they are; copy its version id.',
@@ -664,7 +664,7 @@ final class Catalog
             ['liondesk', 'LionDesk', 'crm', 'Bring over contacts and notes from LionDesk.', 'agent', 'Your LionDesk plan'],
             ['rechat', 'Rechat', 'crm', 'Bring over contacts, deals and marketing history from Rechat.', 'both', 'Your Rechat plan'],
             ['cloze', 'Cloze', 'crm', 'Bring over contacts, notes and relationship history from Cloze.', 'agent', 'Your Cloze plan'],
-            ['nextdoor_ads', 'Nextdoor Ads', 'ads', 'Neighbourhood ads for your listings and open houses.', 'both', 'Ad spend paid to Nextdoor'],
+            ['nextdoor_ads', 'Nextdoor Ads', 'ads', 'Neighborhood ads for your listings and open houses.', 'both', 'Ad spend paid to Nextdoor'],
             ['paperless_pipeline', 'Paperless Pipeline', 'transactions', 'Bring transactions and documents from Paperless Pipeline.', 'brokerage', 'Your Paperless Pipeline plan'],
             ['authentisign', 'Authentisign', 'transactions', 'Signed Authentisign documents filed on the right deal.', 'both', 'Your Authentisign plan'],
             ['zipform', 'zipForm', 'transactions', 'zipForm transactions and forms into RightAlly deals.', 'agent', 'Your zipForm plan'],

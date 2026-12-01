@@ -60,7 +60,7 @@ function suXlsx(string $name, array $rows): UploadedFile
     return new UploadedFile($path, $name, null, null, true);
 }
 
-it('recognises a SkySlope export, shows what will happen, and files the deals under their agents only when the owner says yes', function (): void {
+it('recognizes a SkySlope export, shows what will happen, and files the deals under their agents only when the owner says yes', function (): void {
     $file = suCsv('skyslope.csv', [
         ['Property Address', 'City', 'State', 'Zip Code', 'Status', 'Sale Price', 'Escrow Closing Date', 'Agent Name', 'Type'],
         ['12 Oak St', 'Austin', 'TX', '78704', 'Closed', '$450,000.00', '09/15/2026', 'Kim Agent', 'Seller'],

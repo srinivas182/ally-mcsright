@@ -29,7 +29,7 @@ beforeEach(function (): void {
     $this->owner = User::factory()->owner()->create(['first_name' => 'Dana', 'last_name' => 'Brooks']);
 });
 
-it('lets owners add licences, checking each in the state records, and only owners', function (): void {
+it('lets owners add licenses, checking each in the state records, and only owners', function (): void {
     $this->actingAs($this->owner)->get('/settings/licences')->assertOk();
     $this->actingAs($this->owner)->post('/settings/licences', ['state' => 'TX', 'number' => '0123999'])->assertSessionHasErrors('number');
     $this->actingAs($this->owner)->post('/settings/licences', ['state' => 'TX', 'number' => '0654321'])->assertSessionHasNoErrors();
@@ -40,20 +40,20 @@ it('lets owners add licences, checking each in the state records, and only owner
     $this->actingAs($agent)->get('/settings/licences')->assertForbidden();
 });
 
-it('keeps the website "coming soon" until a licence is active', function (): void {
+it('keeps the website "coming soon" until a license is active', function (): void {
     $licences = app(BrokerageLicences::class);
     $licences->save('TX', '0777777', 'Dana Brooks', 'expired', '2025-01-31');
     $site = app(SiteSetup::class)->create('modern', ['area' => 'Austin'], $this->owner);
-    expect(fn () => app(SiteSetup::class)->publish($site, true, $this->owner))->toThrow(ValidationException::class, 'once one of your licences is active');
+    expect(fn () => app(SiteSetup::class)->publish($site, true, $this->owner))->toThrow(ValidationException::class, 'once one of your licenses is active');
     // UX1: the Website page says why Publish cannot work yet, beside the button.
-    $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn ($page) => $page->where('publish_blocked', fn ($v): bool => str_contains((string) $v, 'once one of your licences is active')));
+    $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn ($page) => $page->where('publish_blocked', fn ($v): bool => str_contains((string) $v, 'once one of your licenses is active')));
     $licences->save('TX', '0654321', 'Dana Brooks', 'active', null);
     $this->actingAs($this->owner)->get('/settings/website')->assertInertia(fn ($page) => $page->where('publish_blocked', null));
     app(SiteSetup::class)->publish($site, true, $this->owner);
     expect($site->fresh()->status)->toBe('live');
 });
 
-it('checks licences again every day and warns owners before one expires, once per step', function (): void {
+it('checks licenses again every day and warns owners before one expires, once per step', function (): void {
     app(BrokerageLicences::class)->save('TX', '0654321', 'Dana Brooks', 'active', null);
     $this->artisan('roster:brokerage-licences')->assertSuccessful();
     Notification::assertSentTo($this->owner, LicenceNotice::class, fn (LicenceNotice $n): bool => str_contains($n->what, 'expires in 45 days'));
@@ -62,7 +62,7 @@ it('checks licences again every day and warns owners before one expires, once pe
     expect(app(BrokerageLicences::class)->all()[0]['expires_on'])->toBe(CarbonImmutable::today()->addDays(45)->toDateString());
 });
 
-it('lets HQ mark a licence as checked by hand, so boards can be added in that state', function (): void {
+it('lets HQ mark a license as checked by hand, so boards can be added in that state', function (): void {
     app(BrokerageLicences::class)->save('LA', 'BR-1234', 'Dana Brooks', 'new', null);
     expect(app(BrokerageLicences::class)->goodStates())->toBe([]);
     $id = app(BrokerageLicences::class)->all()[0]['id'];

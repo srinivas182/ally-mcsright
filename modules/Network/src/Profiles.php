@@ -113,7 +113,7 @@ final class Profiles
         $n = DB::connection(Connections::control())->table('network_profiles')->where('tenant_id', $this->tenants->id())->where('ulid', $ulid)->whereNotNull('licence')
             ->update(['verified_at' => $checked ? now() : null, 'updated_at' => now()]);
         if ($n === 0) {
-            throw ValidationException::withMessages(['profile' => 'Only profiles with a licence number can be checked.']);
+            throw ValidationException::withMessages(['profile' => 'Only profiles with a license number can be checked.']);
         }
         app(AuditLogger::class)->record('network.profile.verified', metadata: ['profile' => $ulid, 'checked' => $checked, 'by' => $by->id], severity: 'notice');
     }

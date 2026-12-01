@@ -34,7 +34,7 @@ final class ModuleCatalog
             'features' => ['crm.ai'], 'usage' => [['ai_credits', self::AI_CREDIT, 150, 'seat']]],
         'todays_ten' => ['label' => "Today's 10", 'about' => 'Who to call today and why, opportunity scores and alerts.', 'audience' => ['brokerage', 'agent'],
             'features' => ['crm.intelligence'], 'usage' => [['ai_credits', self::AI_CREDIT, 50, 'seat']]],
-        'website' => ['label' => 'Website with AIlly', 'about' => 'A website with listings search, maps and the AIlly chat assistant.', 'audience' => ['brokerage', 'agent'],
+        'website' => ['label' => 'Website with Ally', 'about' => 'A website with listings search, maps and the Ally chat assistant.', 'audience' => ['brokerage', 'agent'],
             'features' => ['website'], 'usage' => [['map_views', 'mapbox.map_load', 2000, 'package'], ['ai_credits', self::AI_CREDIT, 100, 'package']]],
         'texting' => ['label' => 'Texting', 'about' => 'Two-way texts with clients who agreed to them.', 'audience' => ['brokerage', 'agent'],
             'features' => [], 'usage' => [['texts', 'twilio.sms_segment', 300, 'seat']]],

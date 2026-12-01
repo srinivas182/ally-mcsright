@@ -195,7 +195,7 @@ final class LoneWolf implements Connector
             $person($a, 'co_op_agent');
         }
         $dates = [];
-        foreach (['entryDate' => 'Entered in Lone Wolf', 'firmDate' => 'Firm (conditions removed)', 'finalizeDate' => 'Finalised in Lone Wolf'] as $key => $label) {
+        foreach (['entryDate' => 'Entered in Lone Wolf', 'firmDate' => 'Firm (conditions removed)', 'finalizeDate' => 'Finalized in Lone Wolf'] as $key => $label) {
             if (($v = $str($d[$key] ?? null)) !== null) {
                 $dates[] = ['label' => $label, 'due_on' => $v];
             }

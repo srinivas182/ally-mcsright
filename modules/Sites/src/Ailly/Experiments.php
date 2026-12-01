@@ -47,12 +47,12 @@ final class Experiments
         $gate = in_array($gate, ['before', 'after', 'booking'], true) ? $gate : null;
         $current = AillySettings::for($brokerage);
         if ($greeting === '' && $gate === null) {
-            throw ValidationException::withMessages(['greeting_b' => 'Change the greeting, when AIlly asks for details, or both.']);
+            throw ValidationException::withMessages(['greeting_b' => 'Change the greeting, when Ally asks for details, or both.']);
         }
         if ($greeting === AillySettings::greeting($current, $current['name']) && ($gate === null || $gate === $current['gate'])) {
             throw ValidationException::withMessages(['greeting_b' => 'Version B is the same as what visitors see now.']);
         }
-        if (($flags = FairHousing::screen($greeting, 'ailly', 'blocked', 'AIlly greeting test')) !== []) {
+        if (($flags = FairHousing::screen($greeting, 'ailly', 'blocked', 'Ally greeting test')) !== []) {
             throw ValidationException::withMessages(['greeting_b' => 'Fair Housing: reword "'.implode('", "', $flags).'".']);
         }
         $this->store($brokerage, ['on' => true, 'greeting_b' => $greeting, 'gate_b' => $gate, 'started_at' => CarbonImmutable::now()->toIso8601String()]);

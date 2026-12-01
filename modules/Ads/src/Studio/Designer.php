@@ -38,7 +38,7 @@ final class Designer
         'under_contract' => ['Under contract', 'listing', ['Pending', 'Active Under Contract']],
         'just_sold' => ['Just sold', 'listing', ['Closed']],
         'listing_feature' => ['Inside', 'listing', ['Active', 'Coming Soon']],
-        'neighbourhood' => ['The neighbourhood', 'listing', ['Active', 'Coming Soon']],
+        'neighbourhood' => ['The neighborhood', 'listing', ['Active', 'Coming Soon']],
         'just_closed' => ['Welcome home', 'agent', null],
         'market_update' => ['Market update', 'text', null],
         'testimonial' => ['Client words', 'text', null],

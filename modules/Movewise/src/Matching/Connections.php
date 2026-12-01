@@ -153,7 +153,7 @@ final class Connections
             'call' => 'call me',
             default => 'call me for our appointment on '.$slotAt->setTimezone($package->hours['tz'])->format('l j F \a\t g:i a T').', and text me about it',
         };
-        $consent = 'I choose '.$name.' of '.$agent->brokerage_name.' (licence '.$agent->licence_number.') and agree that they may '.$how.' at '.self::mask((string) $p->phone)
+        $consent = 'I choose '.$name.' of '.$agent->brokerage_name.' (license '.$agent->licence_number.') and agree that they may '.$how.' at '.self::mask((string) $p->phone)
             .' about '.($context['lead_type'] === 'seller' ? 'selling my home' : 'buying a home').'. Calls and texts may use automated technology. Agreeing isn\'t a condition of any purchase. '
             .'Message and data rates may apply. Reply STOP to stop texts. No other agent will contact me through Movewise.';
         $now = CarbonImmutable::now();

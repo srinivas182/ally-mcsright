@@ -71,7 +71,7 @@ final class EngageServiceProvider extends ServiceProvider
             if (Recognitions::leads($user)) {
                 $n = count(app(Recognitions::class)->milestones());
                 if ($n > 0) {
-                    $items[] = ['key' => 'engage:milestones', 'title' => "{$n} agent milestone(s) to recognise", 'why' => 'A short note from you means a lot.',
+                    $items[] = ['key' => 'engage:milestones', 'title' => "{$n} agent milestone(s) to recognize", 'why' => 'A short note from you means a lot.',
                         'action' => 'Send a note', 'url' => '/engage/activity', 'urgency' => 1];
                 }
             }

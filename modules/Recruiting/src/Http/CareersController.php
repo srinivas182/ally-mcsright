@@ -43,7 +43,7 @@ final class CareersController
         $faqs = [
             ['q' => "How much would I keep at {$name}?", 'a' => $c['calculator'] ? 'Enter your deals a year and average price above: we run them through our real commission plan, the same one that pays our agents, and compare it with your plan today.' : 'Ask us: we will work it out from your own last 12 months.'],
             ['q' => "How do I join {$name}?", 'a' => 'Send the form on this page. A broker calls you within one business day to talk it through, with no obligation.'],
-            ['q' => 'Do I need my own real estate licence?', 'a' => 'Yes, an active real estate licence in '.(($i['state'] ?? '') !== '' ? $i['state'] : 'our state').', or one in progress.'],
+            ['q' => 'Do I need my own real estate license?', 'a' => 'Yes, an active real estate license in '.(($i['state'] ?? '') !== '' ? $i['state'] : 'our state').', or one in progress.'],
         ];
         $extra = [];
         if (($i['city'] ?? '') !== '' && ($i['state'] ?? '') !== '') {

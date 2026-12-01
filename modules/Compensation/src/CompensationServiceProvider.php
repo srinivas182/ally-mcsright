@@ -43,7 +43,7 @@ final class CompensationServiceProvider extends ServiceProvider
         $this->app->make(PermissionRegistry::class)->register('Compensation', [
             'compensation.plans.view' => ['See compensation plans'],
             'compensation.plans.manage' => ['Create, publish and assign compensation plans and fees'],
-            'compensation.calculations.manage' => ['Calculate, finalise, reverse and exclude deals'],
+            'compensation.calculations.manage' => ['Calculate, finalize, reverse and exclude deals'],
             'compensation.credits.grant' => ['Give agents credits and bonuses'],
         ]);
 

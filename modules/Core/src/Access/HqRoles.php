@@ -44,7 +44,7 @@ final class HqRoles
                 'manage' => ['customers', 'support', 'movewise'], 'view' => ['websites', 'mls']],
             'hq_sales' => ['name' => 'Sales', 'description' => 'Brings in brokerages: sign-ups, go-live and health checks; sees prices.',
                 'manage' => ['customers'], 'view' => ['billing']],
-            'hq_finance' => ['name' => 'Finance', 'description' => 'Packages, prices, credits and the referral programme; sees payments and payout rails.',
+            'hq_finance' => ['name' => 'Finance', 'description' => 'Packages, prices, credits and the referral program; sees payments and payout rails.',
                 'manage' => ['billing'], 'view' => ['payments', 'customers', 'movewise']],
             'hq_content' => ['name' => 'Content and MLS', 'description' => 'RightAlly\'s website, the content desk, brokerage websites, MLS and IDX, products.',
                 'manage' => ['websites', 'mls', 'products'], 'view' => ['customers']],

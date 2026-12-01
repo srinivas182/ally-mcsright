@@ -48,7 +48,7 @@ final class RiskRegister
         $people = $names($creds->pluck('user_id')->map(fn ($v): int => (int) $v)->all());
         foreach ($creds as $c) {
             $expired = substr((string) $c->expires_on, 0, 10) < CarbonImmutable::today()->toDateString();
-            $what = $c->kind === 'eo' ? 'E&O cover' : trim(($c->state_code ?? '').' licence');
+            $what = $c->kind === 'eo' ? 'E&O cover' : trim(($c->state_code ?? '').' license');
             $user = User::query()->find((int) $c->user_id);
             if ($user === null || ! $user->isActive()) {
                 continue;

@@ -96,7 +96,7 @@ it('shows every style with the person\'s own listing, made once and kept until t
     expect($this->renderer->pages)->toHaveCount(16); // not made again
 });
 
-it('saves a style, a finish and favourites, matches styles to taste, and rotates favourites on Autopilot designs', function (): void {
+it('saves a style, a finish and favorites, matches styles to taste, and rotates favorites on Autopilot designs', function (): void {
     $this->actingAs($this->jane)->post('/studio/styles', ['style' => 'architect', 'finish' => 'platinum', 'favorites' => ['horizon', 'arch', 'nonsense']])
         ->assertSessionHasNoErrors();
     $kit = app(BrandKits::class)->forUser($this->jane);

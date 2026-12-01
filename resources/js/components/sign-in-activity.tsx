@@ -43,7 +43,7 @@ export default function SignInActivity({
             <Heading
                 variant="small"
                 title="Where you're signed in"
-                description="Sign out of devices you don't recognise. Changing your password signs you out everywhere else."
+                description="Sign out of devices you don't recognize. Changing your password signs you out everywhere else."
             />
             <ul className="divide-y rounded-lg border">
                 {sessions.map((session) => (

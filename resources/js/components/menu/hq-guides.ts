@@ -162,7 +162,7 @@ export const HQ_GUIDES: Record<string, Guide> = {
     },
     Billing: {
         title: 'Price it right and get paid',
-        intro: 'Packages and prices, RightAlly credits, the referral programme, and how money moves.',
+        intro: 'Packages and prices, RightAlly credits, the referral program, and how money moves.',
         start: [
             'Build packages from modules and check the margin.',
             'Set list prices. Increases reach brokerages after 60 days.',

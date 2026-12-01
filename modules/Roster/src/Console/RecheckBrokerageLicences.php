@@ -15,7 +15,7 @@ final class RecheckBrokerageLicences extends Command
 {
     protected $signature = 'roster:brokerage-licences';
 
-    protected $description = "Check brokerages' licences against the latest state records and warn owners before they expire";
+    protected $description = "Check brokerages' licenses against the latest state records and warn owners before they expire";
 
     public function handle(TenantContext $tenants): int
     {
@@ -27,7 +27,7 @@ final class RecheckBrokerageLicences extends Command
                 report($e);
             }
         }
-        $this->info("Brokerage licences checked; {$sent} message(s) sent to owners.");
+        $this->info("Brokerage licenses checked; {$sent} message(s) sent to owners.");
 
         return self::SUCCESS;
     }

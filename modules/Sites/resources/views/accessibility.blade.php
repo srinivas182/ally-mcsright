@@ -15,7 +15,7 @@
             <li>A "Skip to content" link at the top of each page takes you straight past the menu.</li>
             <li>Headings, labels and buttons are named so screen readers can read them out.</li>
             <li>Text can be made larger with your browser's zoom (up to 200%) without losing anything.</li>
-            <li>Colours have enough contrast to read, and nothing depends on colour alone.</li>
+            <li>Colors have enough contrast to read, and nothing depends on color alone.</li>
             <li>Nothing flashes, and nothing moves on its own if your device asks for less motion.</li>
         </ul>
 

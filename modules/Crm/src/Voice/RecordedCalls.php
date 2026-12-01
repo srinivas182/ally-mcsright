@@ -144,7 +144,7 @@ final class RecordedCalls
         }
         $contact = Contact::query()->find((int) $call->contact_id);
         $agent = User::query()->find((int) $call->user_id);
-        $notes = ['summary' => 'The call was too short to summarise.', 'next_step' => '', 'follow_up' => 'none', 'wants_agent' => false, 'stop_calls' => false];
+        $notes = ['summary' => 'The call was too short to summarize.', 'next_step' => '', 'follow_up' => 'none', 'wants_agent' => false, 'stop_calls' => false];
         if ($contact !== null && trim($text) !== '') {
             try {
                 $notes = app(CallNotes::class)->write($contact, $text, 'recorded', $agent?->id);
