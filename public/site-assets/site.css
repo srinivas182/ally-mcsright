@@ -2725,6 +2725,13 @@ a.contact-value:hover {
 .ailly-home .ailly-chip {
     margin: 0 0.75rem;
 }
+.ailly-near {
+    margin: 0 0.75rem;
+    font-size: 0.75rem;
+    font-style: normal;
+    font-weight: 600;
+    color: var(--brand);
+}
 .ailly-home small {
     color: var(--muted);
     font-size: 0.72rem;

@@ -54,12 +54,15 @@ final class AillyController
     public function message(Request $request): JsonResponse
     {
         $site = self::site($request);
-        $data = $request->validate(['conversation' => ['required', 'string', 'size:26'], 'message' => ['required', 'string', 'max:800']]);
+        $data = $request->validate(['conversation' => ['required', 'string', 'size:26'], 'message' => ['required', 'string', 'max:800'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'], 'lng' => ['nullable', 'numeric', 'between:-180,180']]);
+        // AI-3: the visitor's location, only when they tapped "Use my location" for this question; rounded (about 100 m), never kept.
+        $location = isset($data['lat'], $data['lng']) ? ['lat' => round((float) $data['lat'], 3), 'lng' => round((float) $data['lng'], 3)] : null;
         if ($site === null || ! RateLimiter::attempt('ailly-msg:'.$request->ip(), 20, fn (): bool => true)) {
             return response()->json(['ok' => false, 'reply' => 'Too many messages at once. Please wait a moment.'], 429);
         }
 
-        return response()->json(['ok' => true] + $this->ailly->reply($site, $data['conversation'], $data['message'], $request));
+        return response()->json(['ok' => true] + $this->ailly->reply($site, $data['conversation'], $data['message'], $request, $location));
     }
 
     /** A visitor's thumbs up or down on one of Ally's answers (the chat and the answer's place in it, nothing else). */

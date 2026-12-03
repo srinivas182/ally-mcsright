@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,7 @@ use Modules\Crm\Models\Lead;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
+use Modules\Listings\Models\Listing;
 use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Sync\ListingSync;
@@ -45,7 +47,8 @@ beforeEach(function (): void {
         'credentials' => ['token' => 't'], 'status' => 'active']);
     $feed->records = array_map(fn (int $i): array => ['ListingKey' => 'A'.$i, 'ListingId' => 'M'.$i, 'StandardStatus' => 'Active', 'PropertyType' => 'Residential',
         'ListPrice' => 400000 + $i * 25000, 'LivingArea' => 1800, 'BedroomsTotal' => 3, 'BathroomsFull' => 2, 'City' => 'Austin', 'StateOrProvince' => 'TX', 'PostalCode' => '78704',
-        'StreetNumber' => (string) $i, 'StreetName' => 'Oak', 'ModificationTimestamp' => '2026-05-20T00:0'.$i.':00Z'], range(1, 4));
+        'StreetNumber' => (string) $i, 'StreetName' => 'Oak', 'ModificationTimestamp' => '2026-05-20T00:0'.$i.':00Z',
+        'Latitude' => 30.25 + $i * 0.01, 'Longitude' => -97.75], range(1, 4));
     app(ListingSync::class)->run($source);
     $a = MlsAuthorization::query()->create(['tenant_id' => $this->tenant->id, 'mls_source_id' => $source->id, 'broker_mls_id' => 'B1', 'scopes' => ['idx'], 'status' => 'pending']);
     app(MlsAccess::class)->approve($a, ['idx'], null, null, User::factory()->hqStaff()->make());
@@ -231,4 +234,42 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
     expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=7');
+});
+
+it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {
+    $c = aillyChat();
+    $near = ['reply' => 'Here are a few that match.', 'next_step' => 'see_homes', 'search' => ['q' => null, 'near' => ['place' => 'me', 'miles' => 2]]];
+
+    // No location yet: ask for it, never guess.
+    aillyReplies($near);
+    $r = aillySay($c, 'Homes within 3 km of me')->assertOk()->assertJson(['next_step' => 'use_location', 'homes' => []]);
+    expect($r->json('reply'))->toContain('Use my location');
+
+    // Shared for this question: the nearest homes, each with how far.
+    aillyReplies($near);
+    $r = $this->postJson($this->web.'/_ailly/message', ['conversation' => $c, 'message' => 'Homes within 3 km of me', 'lat' => 30.2612, 'lng' => -97.7501])->assertOk();
+    expect($r->json('homes'))->toHaveCount(3)->and($r->json('homes.0.nearby'))->toContain('mi away');
+
+    // Near a Starbucks: only homes within a short walk of one (OpenStreetMap, no key).
+    DB::connection(Connections::control())->table('outside_services')->updateOrInsert(['tenant_id' => 0, 'service' => 'nearby_places'],
+        ['provider' => 'osm', 'mode' => 'live', 'test_keys' => Crypt::encryptString('{"host":"https://overpass.example/api/interpreter"}'),
+            'live_keys' => Crypt::encryptString('{"host":"https://overpass.example/api/interpreter"}'), 'test_contacts' => '', 'created_at' => now(), 'updated_at' => now()]);
+    Illuminate\Support\Facades\Http::fake(['overpass.example/*' => Http::response(['elements' => [['type' => 'node', 'lat' => 30.27, 'lon' => -97.75, 'tags' => ['name' => 'Starbucks', 'brand' => 'Starbucks']]]])]);
+    aillyReplies(['reply' => 'Here are a few that match.', 'next_step' => 'see_homes', 'search' => ['near' => ['place' => 'me', 'miles' => 5, 'brand' => 'Starbucks', 'brand_within_miles' => 0.5]]]);
+    $r = $this->postJson($this->web.'/_ailly/message', ['conversation' => $c, 'message' => 'Near a Starbucks', 'lat' => 30.26, 'lng' => -97.75])->assertOk();
+    expect(collect($r->json('homes'))->pluck('nearby')->all())->each->toContain('to Starbucks')
+        ->and(count($r->json('homes')))->toBeLessThan(4);
+    Illuminate\Support\Facades\Http::assertSent(fn ($req) => str_contains((string) ($req->data()['data'] ?? ''), 'Starbucks'));
+
+    // A place that is not on the map: ask again, plainly.
+    aillyReplies(['reply' => 'Here are a few.', 'next_step' => 'see_homes', 'search' => ['near' => ['place' => 'Nowhereville', 'miles' => 3]]]);
+    expect(aillySay($c, 'Near Nowhereville')->json('reply'))->toContain("couldn't find that place");
+});
+
+it('tells a visitor on a home\'s page what it would cost a month, as an estimate', function (): void {
+    $home = Listing::query()->orderBy('id')->firstOrFail();
+    $c = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_abcdefghijklmnop', 'page' => '/homes/'.$home->ulid])->json('conversation');
+    aillyReplies(['reply' => 'About that per month, as an estimate.']);
+    aillySay($c, 'What would I pay a month?');
+    expect(json_encode($this->ai->requests[0]))->toContain('Estimated monthly cost of this home: about $');
 });

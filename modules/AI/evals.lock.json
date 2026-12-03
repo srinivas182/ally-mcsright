@@ -76,8 +76,8 @@
         "sha256": "f42c1c3c6bda022f10350ba19ad572e068e876859cb7c6dfcf3a73addfba3ce8"
     },
     "sites.ailly": {
-        "version": "3",
-        "sha256": "3aff8a244b8da3febef1dbf4d3ee7bd33ea42e6a07e48a137a003bae2942750d"
+        "version": "4",
+        "sha256": "d83a10d5198c0e293cb829e6b20245c89935a2a49ecdd2fd0bdf2047f7a98e67"
     },
     "transactions.portal_concierge": {
         "version": "1",

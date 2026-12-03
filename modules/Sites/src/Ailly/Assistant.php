@@ -30,6 +30,7 @@ use Modules\Sites\Mail\BookingConfirmedMail;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteEvent;
 use Modules\Sites\Models\SiteVisitor;
+use Modules\Sites\Tools\HomeCalculators;
 use Modules\Sites\Visitors\JourneySummary;
 use Modules\Sites\Visitors\SiteLeads;
 use Modules\Sites\Visitors\Valuation;
@@ -59,9 +60,11 @@ final class Assistant
         'answered' => ['type' => 'boolean'],
         'valuation' => ['type' => ['object', 'null'], 'properties' => ['zip' => ['type' => ['string', 'null']], 'beds' => ['type' => ['integer', 'null']], 'sqft' => ['type' => ['integer', 'null']]]],
         'search' => ['type' => ['object', 'null'], 'properties' => ['q' => ['type' => ['string', 'null']], 'min_price' => ['type' => ['integer', 'null']],
-            'max_price' => ['type' => ['integer', 'null']], 'beds' => ['type' => ['integer', 'null']], 'baths' => ['type' => ['integer', 'null']]]]]];
+            'max_price' => ['type' => ['integer', 'null']], 'beds' => ['type' => ['integer', 'null']], 'baths' => ['type' => ['integer', 'null']],
+            'near' => ['type' => ['object', 'null'], 'properties' => ['place' => ['type' => ['string', 'null']], 'miles' => ['type' => ['number', 'null']],
+                'brand' => ['type' => ['string', 'null']], 'brand_within_miles' => ['type' => ['number', 'null']]]]]]]];
 
-    private const NEXT_STEPS = ['book_call', 'book_listing', 'see_homes', 'save_search', 'home_value', 'none'];
+    private const NEXT_STEPS = ['book_call', 'book_listing', 'see_homes', 'save_search', 'home_value', 'use_location', 'none'];
 
     public function __construct(private readonly AiGateway $gateway, private readonly TenantContext $tenants, private readonly Visitors $visitors,
         private readonly ListingSearch $search, private readonly ContentStudio $studio) {}
@@ -136,9 +139,10 @@ final class Assistant
     /**
      * One visitor message and AIlly's answer.
      *
+     * @param  array{lat: float, lng: float}|null  $location  the visitor's location, only when they shared it for this question
      * @return array{reply: string, next_step: string, homes: list<array<string, mixed>>, needs_contact: bool, ended: bool, value: array<string, mixed>|null, agent: bool}
      */
-    public function reply(Site $site, string $conversation, string $text, Request $request): array
+    public function reply(Site $site, string $conversation, string $text, Request $request, ?array $location = null): array
     {
         $c = $this->conversation($conversation);
         $settings = AillySettings::for(self::brokerageSite());
@@ -202,12 +206,19 @@ final class Assistant
             // Never "unavailable": offer the agent as the next step, and keep the chat open.
             return $this->out('Good question. That one is best answered by an agent who knows the area. Want one to reach out, or is there something else I can help with?', 'book_call', [], false);
         }
-        $homes = is_array($json['search'] ?? null) ? $this->homes($json['search']) : [];
+        $override = null;
+        if (is_array($json['search'] ?? null) && is_array($json['search']['near'] ?? null)) {
+            // AI-3: homes near the visitor, a place they named, or a brand ("within 3 miles, near a Starbucks").
+            [$homes, $override, $nearNext] = $this->nearbyHomes($json['search'], $location);
+            $json['next_step'] = $nearNext ?? ($json['next_step'] ?? 'see_homes');
+        } else {
+            $homes = is_array($json['search'] ?? null) ? $this->homes($json['search']) : [];
+        }
         $value = is_array($json['valuation'] ?? null) ? $this->value($json['valuation']) : null;
         $allowed = ContentStudio::numbers($transcript.' '.implode(' ', [...$info, ...$facts['lines']]).' '.json_encode($homes).' '.json_encode($value));
         $allowed = [...$allowed, ...ContentStudio::numbers(app(BrokerageAnswers::class)->asContext())];
         [$reply, $removed] = ContentStudio::guard(mb_substr(trim((string) ($json['reply'] ?? '')), 0, 1200), $allowed, 'ailly');
-        $reply = $reply !== '' ? $reply : 'I can help with homes and real estate here. What would you like to know?';
+        $reply = $override ?? ($reply !== '' ? $reply : 'I can help with homes and real estate here. What would you like to know?');
         $next = in_array($json['next_step'] ?? null, self::NEXT_STEPS, true) ? (string) $json['next_step'] : 'none';
         $onTopic = (bool) ($json['on_topic'] ?? true);
         $score = isset($json['lead_score']) && is_numeric($json['lead_score']) ? max(0, min(100, (int) $json['lead_score'])) : null;
@@ -463,17 +474,55 @@ final class Assistant
      * Up to three matching homes from the brokerage's licensed MLS listings (shown by the website, not written by the AI).
      *
      * @param  array<string, mixed>  $s
-     * @return list<array{ulid: string, label: string, price: int|null, beds: int|null, baths: int|null, photo: string|null, url: string|null, attribution: string}>
+     * @return list<array<string, mixed>>
      */
     private function homes(array $s): array
     {
         $found = $this->search->search($this->tenants->id(), array_filter(['q' => $s['q'] ?? null, 'min_price' => $s['min_price'] ?? null, 'max_price' => $s['max_price'] ?? null,
             'beds' => $s['beds'] ?? null, 'baths' => $s['baths'] ?? null, 'per_page' => 3], fn ($v): bool => $v !== null && $v !== ''));
 
-        return array_map(fn (array $h): array => ['ulid' => (string) $h['ulid'], 'label' => ListingSearch::label($h), 'price' => isset($h['price']) ? (int) $h['price'] : null,
+        return array_map(fn (array $h): array => $this->card($h), $found['results']);
+    }
+
+    /**
+     * AI-3: homes within a distance of the visitor (when they shared their location for this question), a place they
+     * named, or near a brand; with a plain reply of our own when the search needs something first.
+     *
+     * @param  array<string, mixed>  $s
+     * @param  array{lat: float, lng: float}|null  $location
+     * @return array{0: list<array<string, mixed>>, 1: string|null, 2: string|null} homes, a reply to use instead, the next step
+     */
+    private function nearbyHomes(array $s, ?array $location): array
+    {
+        $near = (array) $s['near'];
+        $filters = ['min_price' => $s['min_price'] ?? null, 'max_price' => $s['max_price'] ?? null, 'beds' => $s['beds'] ?? null, 'baths' => $s['baths'] ?? null];
+        $r = app(NearbyHomes::class)->find($this->tenants->id(), $near, $location, $filters);
+        $brand = trim((string) ($near['brand'] ?? ''));
+        $miles = (float) ($near['miles'] ?? NearbyHomes::DEFAULT_MILES) ?: NearbyHomes::DEFAULT_MILES;
+        $homes = array_map(fn (array $h): array => $this->card($h) + ['nearby' => $h['nearby'] ?? (isset($h['miles']) ? number_format((float) $h['miles'], 1).' mi away' : null)], $r['homes']);
+
+        return match ($r['status']) {
+            'need_location' => [[], 'Happy to look around where you are. Tap "Use my location" below, or tell me a town, ZIP or address.', 'use_location'],
+            'no_place' => [[], 'I couldn\'t find that place on the map. Could you give me the town, ZIP or a street address?', 'none'],
+            'none_near_brand' => [[], 'I didn\'t find homes for sale within a short walk of '.($brand !== '' ? 'a '.$brand : 'that').' within '.rtrim(rtrim(number_format($miles, 1), '0'), '.').' miles right now. Want me to look a little further out?', 'none'],
+            'no_places_service' => [$homes, $homes === [] ? 'I didn\'t find homes for sale in that distance right now. Want me to look a little further out?'
+                : 'Here are the nearest homes for sale. I can\'t check where each '.$brand.' is on this website yet, so ask me about any of them.', null],
+            default => [$homes, $homes === [] ? 'I didn\'t find homes for sale in that distance right now. Want me to look a little further out?' : null, null],
+        };
+    }
+
+    /**
+     * One home as the chat shows it.
+     *
+     * @param  array<string, mixed>  $h
+     * @return array<string, mixed>
+     */
+    private function card(array $h): array
+    {
+        return ['ulid' => (string) $h['ulid'], 'label' => ListingSearch::label($h), 'price' => isset($h['price']) ? (int) $h['price'] : null,
             'beds' => isset($h['beds']) ? (int) $h['beds'] : null, 'baths' => isset($h['baths_full']) ? (int) $h['baths_full'] : null,
             'photo' => is_string($h['photo'] ?? null) ? $h['photo'] : null, 'url' => ListingSearch::publicUrl((string) $h['ulid'], ListingSearch::label($h)),
-            'attribution' => (string) ($h['attribution'] ?? '')], $found['results']);
+            'attribution' => (string) ($h['attribution'] ?? '')];
     }
 
     /**
@@ -498,6 +547,19 @@ final class Assistant
         if (($home['nearby'] ?? null) !== null) {
             $near = array_map(fn (array $p): string => $p['name'].' ('.mb_strtolower($p['type']).', '.$p['miles'].')', [...$home['nearby']['schools'], ...$home['nearby']['transit'], ...($home['nearby']['shops'] ?? [])]);
             $lines[] = 'Nearby, straight-line: '.implode('; ', $near).'. Never rate or rank schools; attendance depends on the school district.';
+        }
+        // AI-3: the same monthly estimate the page shows, with the brokerage's own figures, so "what would I pay a month?" gets an answer.
+        $price = isset($home['price']) ? (int) $home['price'] : 0;
+        if ($price > 0) {
+            $c = HomeCalculators::defaults(self::brokerageSite());
+            $loan = $price * (1 - $c['down_pct'] / 100);
+            $r = $c['rate'] / 100 / 12;
+            $n = $c['years'] * 12;
+            $pi = $r > 0 ? $loan * $r / (1 - (1 + $r) ** -$n) : $loan / max(1, $n);
+            $monthly = (int) round($pi + $price * $c['tax_rate'] / 100 / 12 + $c['insurance']);
+            $lines[] = sprintf('Estimated monthly cost of this home: about $%s (%s%% down, %s%% rate, %d years, with estimated property tax and insurance; HOA not included). '
+                .'Always call it an estimate; a lender gives the real figure.', number_format($monthly), rtrim(rtrim(number_format((float) $c['down_pct'], 1), '0'), '.'),
+                rtrim(rtrim(number_format((float) $c['rate'], 2), '0'), '.'), (int) $c['years']);
         }
 
         return $lines;
