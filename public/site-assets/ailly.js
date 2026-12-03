@@ -161,6 +161,12 @@
             '¿Preguntas sobre esta casa? Puedo reservar una visita en un minuto.',
         ],
         typing: [' is typing…', ' está escribiendo…'],
+        useLocation: ['Use my location', 'Usar mi ubicación'],
+        nearMe: ['Homes near me', 'Casas cerca de mí'],
+        noLocation: [
+            "I couldn't get your location. Tell me a town, ZIP or address instead.",
+            'No pude obtener su ubicación. Dígame una ciudad, código postal o dirección.',
+        ],
         helpful: ['Helpful', 'Útil'],
         notHelpful: ['Not helpful', 'No fue útil'],
         thanksVote: ['Thanks for telling us.', 'Gracias por decirnos.'],
@@ -304,6 +310,7 @@
                 a.appendChild(img);
             }
             a.appendChild(el('strong', null, money(h.price)));
+            if (h.nearby) a.appendChild(el('em', 'ailly-near', h.nearby));
             a.appendChild(
                 el(
                     'span',
@@ -373,11 +380,47 @@
                         location.href = '/homes';
                     },
                 );
+            if (next === 'use_location')
+                chip('📍 ' + t('useLocation'), function () {
+                    if (!navigator.geolocation) {
+                        add({ role: 'note', text: t('noLocation') });
+                        return;
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                        function (pos) {
+                            var last = state.items
+                                .filter(function (i) {
+                                    return i.role === 'visitor';
+                                })
+                                .pop();
+                            ask(last ? last.text : t('nearMe'), {
+                                lat:
+                                    Math.round(pos.coords.latitude * 1000) /
+                                    1000,
+                                lng:
+                                    Math.round(pos.coords.longitude * 1000) /
+                                    1000,
+                            });
+                        },
+                        function () {
+                            add({ role: 'note', text: t('noLocation') });
+                        },
+                        {
+                            enableHighAccuracy: false,
+                            timeout: 10000,
+                            maximumAge: 600000,
+                        },
+                    );
+                });
             if (next === 'home_value')
                 chip(t('worth'), function () {
                     location.href = '/home-value';
                 });
-            if (next !== 'book_call' && next !== 'book_listing')
+            if (
+                next !== 'book_call' &&
+                next !== 'book_listing' &&
+                next !== 'use_location'
+            )
                 chip(t('agent'), function () {
                     add({ role: 'contact', want: 'call' });
                 });
@@ -850,7 +893,7 @@
         grow();
         ask(text);
     });
-    function ask(text) {
+    function ask(text, where) {
         if (!state.id) return;
         log.querySelectorAll('.ailly-starters').forEach(function (n) {
             n.remove();
@@ -858,7 +901,7 @@
         state.items.forEach(function (i) {
             i.starters = false;
         });
-        add({ role: 'visitor', text: text });
+        if (!where) add({ role: 'visitor', text: text });
         var typing = el('div', 'ailly-msg ailly-ailly ailly-typing');
         var tl = el('div', 'ailly-line');
         var tf = el('span', 'ailly-face');
@@ -878,6 +921,8 @@
             conversation: state.id,
             message: text,
             website: form.website.value,
+            lat: where ? where.lat : null,
+            lng: where ? where.lng : null,
         }).then(function (d) {
             typing.remove();
             if (d && d.agent) {
