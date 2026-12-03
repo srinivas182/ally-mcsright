@@ -161,6 +161,9 @@
             '¿Preguntas sobre esta casa? Puedo reservar una visita en un minuto.',
         ],
         typing: [' is typing…', ' está escribiendo…'],
+        helpful: ['Helpful', 'Útil'],
+        notHelpful: ['Not helpful', 'No fue útil'],
+        thanksVote: ['Thanks for telling us.', 'Gracias por decirnos.'],
         listening: ['Listening… speak now', 'Escuchando… hable ahora'],
         micAria: ['Speak your question', 'Diga su pregunta'],
         micStop: ['Stop listening', 'Dejar de escuchar'],
@@ -220,6 +223,7 @@
                     id: state.id,
                     items: state.items.slice(-30),
                     last: state.last || 0,
+                    answers: state.answers || 0,
                 }),
             );
         } catch (e) {
@@ -325,6 +329,7 @@
             b.appendChild(card);
         });
         if (item.value) b.appendChild(valueCard(item.value));
+        if (item.answerNo && state.id) b.appendChild(thumbs(item.answerNo));
         if (item.link) {
             var go = el('a', 'ailly-chip', t('seeNew'));
             go.href = item.link;
@@ -380,6 +385,32 @@
         }
         log.appendChild(b);
     }
+    // AI-2: thumbs up or down under an answer (only the chat and the answer's number are sent).
+    function thumbs(n) {
+        var row = el('div', 'ailly-thumbs');
+        var vote = function (helpful) {
+            row.textContent = t('thanksVote');
+            post('/_ailly/feedback', {
+                conversation: state.id,
+                answer: n,
+                helpful: helpful,
+            });
+        };
+        [
+            ['👍', true, t('helpful')],
+            ['👎', false, t('notHelpful')],
+        ].forEach(function (x) {
+            var btn = el('button', null, x[0]);
+            btn.type = 'button';
+            btn.setAttribute('aria-label', x[2]);
+            btn.addEventListener('click', function () {
+                vote(x[1]);
+            });
+            row.appendChild(btn);
+        });
+        return row;
+    }
+
     // The gentle offer to take details: shown with an answer, never instead of one.
     function askCard(want) {
         var b = el('div', 'ailly-msg ailly-ailly');
@@ -861,12 +892,14 @@
                 });
                 return;
             }
+            state.answers = (state.answers || 0) + 1;
             add({
                 role: 'ailly',
                 text: d.reply,
                 homes: d.homes,
                 value: d.value || null,
                 next: d.next_step,
+                answerNo: state.answers,
             });
             if (d.needs_contact && !hasForm())
                 add({

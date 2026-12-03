@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
+import { SpeakButton } from '@/components/ai/speak-button';
 import { postJson } from '@/lib/http';
 
 type Stage = { key: string; state: string; label: string; note: string };
@@ -710,6 +711,23 @@ export default function MyDealShow(p: Props) {
                                 value={question}
                                 maxLength={1000}
                                 onChange={(e) => setQuestion(e.target.value)}
+                            />
+                            <SpeakButton
+                                lang={
+                                    access.locale === 'es' ? 'es-US' : 'en-US'
+                                }
+                                label={
+                                    access.locale === 'es' ? 'Hablar' : 'Speak'
+                                }
+                                stopLabel={
+                                    access.locale === 'es' ? 'Detener' : 'Stop'
+                                }
+                                blocked={
+                                    access.locale === 'es'
+                                        ? 'Permita el micrófono para hablar. También puede escribir.'
+                                        : 'Allow the microphone for this site to speak. You can always type instead.'
+                                }
+                                onText={(t) => setQuestion(t)}
                             />
                             <Button
                                 type="submit"

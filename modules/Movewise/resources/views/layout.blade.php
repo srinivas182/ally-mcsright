@@ -127,7 +127,7 @@
     <form data-ailly>
         <label class="skip" for="mw-ailly-q">{{ $t('ailly.placeholder') }}</label>
         <input id="mw-ailly-q" name="message" maxlength="1000" required placeholder="{{ $t('ailly.placeholder') }}" autocomplete="off">
-        <div style="display:flex;gap:8px"><button class="btn">{{ $t('ailly.send') }}</button><button class="btn ghost" type="button" data-close>×</button></div>
+        <div style="display:flex;gap:8px"><button class="btn">{{ $t('ailly.send') }}</button><button class="btn ghost" type="button" data-mic hidden aria-pressed="false" aria-label="{{ $t('ailly.speak') }}">🎤 {{ $t('ailly.speak') }}</button><button class="btn ghost" type="button" data-close>×</button></div>
     </form>
 </dialog>
 <dialog id="mw-signin" aria-labelledby="mw-signin-h">
@@ -135,7 +135,7 @@
     @include('movewise::_signin')
 </dialog>
 <script type="application/json" id="mw-i18n">{!! json_encode(['saved' => $t('saved'), 'save' => $t('save'), 'error' => $t('ailly.error'), 'search_saved' => $t('search.saved'), 'prefix' => $u('')], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) !!}</script>
-<script src="/assets/movewise.js?v=2" defer></script>
+<script src="/assets/movewise.js?v=3" defer></script>
 @endunless
 </body>
 </html>

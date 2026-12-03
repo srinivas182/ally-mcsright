@@ -1,6 +1,8 @@
+import { PaperclipIcon } from 'lucide-react';
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { AnswerFeedback } from '@/components/ai/answer-feedback';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -73,6 +75,30 @@ export function DealIqPanel({
         note: '',
     });
     const base = `/deals/${dealUlid}`;
+    // AI-2: drop a contract, addendum or inspection report straight onto the deal; DocIQ reads it and files its pages.
+    const [filing, setFiling] = useState<string | null>(null);
+    const fileOnDeal = (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+        setFiling(`Adding ${file.name}…`);
+        router.post(
+            `${base}/documents`,
+            { file },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () =>
+                    setFiling(
+                        `${file.name} is on the deal. Deal-IQ is reading it; ask about it in a minute.`,
+                    ),
+                onError: (e) =>
+                    setFiling(
+                        Object.values(e)[0] ?? 'That file could not be added.',
+                    ),
+            },
+        );
+    };
 
     const ask = () => {
         setBusy(true);
@@ -154,6 +180,21 @@ export function DealIqPanel({
                             onText={(t) => setText(t)}
                             label="Speak to Deal-IQ"
                         />
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-3 py-1.5 hover:bg-muted">
+                            <PaperclipIcon
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            Add a document
+                            <input
+                                type="file"
+                                className="sr-only"
+                                accept="application/pdf,image/jpeg,image/png,image/heic,.docx"
+                                onChange={(e) =>
+                                    fileOnDeal(e.target.files?.[0])
+                                }
+                            />
+                        </label>
                         <Button
                             disabled={busy || text.trim() === ''}
                             onClick={ask}
@@ -161,6 +202,11 @@ export function DealIqPanel({
                             Go
                         </Button>
                     </span>
+                    {filing && (
+                        <p role="status" className="text-muted-foreground">
+                            {filing}
+                        </p>
+                    )}
                     {error && (
                         <p role="alert" className="text-destructive">
                             {error}
@@ -169,6 +215,12 @@ export function DealIqPanel({
                     {turn && (
                         <div className="grid gap-2 rounded-md bg-muted/40 p-3">
                             {turn.answer && <p>{turn.answer}</p>}
+                            {turn.answer && (
+                                <AnswerFeedback
+                                    feature="docs.assistant"
+                                    refId={turn.ulid}
+                                />
+                            )}
                             {turn.actions.length > 0 && (
                                 <>
                                     <p className="font-medium">

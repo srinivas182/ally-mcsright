@@ -2,6 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Mail, MessageSquare, Phone, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { AnswerFeedback } from '@/components/ai/answer-feedback';
+import { VoiceButton } from '@/components/crm/voice-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -756,6 +758,19 @@ function Thread({
                     value={form.data.body}
                     onChange={(e) => form.setData('body', e.target.value)}
                 />
+                <span>
+                    <VoiceButton
+                        onText={(t) =>
+                            form.setData(
+                                'body',
+                                form.data.body.trim() === ''
+                                    ? t
+                                    : `${form.data.body} ${t}`,
+                            )
+                        }
+                        label="Speak the reply"
+                    />
+                </span>
                 {blocks.length > 0 && (
                     <ul
                         role="alert"
@@ -788,9 +803,13 @@ function Thread({
                         </span>
                     )}
                     {form.data.ai_drafted && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                             AI suggested this reply. Read and edit it before you
                             send.
+                            <AnswerFeedback
+                                feature="crm.reply_draft"
+                                refId={current.ulid}
+                            />
                         </span>
                     )}
                 </div>

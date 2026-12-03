@@ -182,6 +182,45 @@
         }
     });
 
+    // AI-2: speak instead of typing, with the browser's own speech recognition (no audio reaches us, no cost).
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = form?.querySelector('[data-mic]');
+    if (Speech && micBtn) {
+        micBtn.hidden = false;
+        let rec = null;
+        micBtn.addEventListener('click', () => {
+            if (rec) {
+                rec.stop();
+                return;
+            }
+            rec = new Speech();
+            rec.lang =
+                document.documentElement.lang === 'es' ? 'es-US' : 'en-US';
+            rec.interimResults = false;
+            rec.onresult = (ev) => {
+                let text = '';
+                for (let i = 0; i < ev.results.length; i++) {
+                    text += ev.results[i][0].transcript;
+                }
+                const input = form.querySelector('input');
+                input.value = text.trim();
+                if (input.value) {
+                    form.requestSubmit();
+                }
+            };
+            rec.onend = () => {
+                rec = null;
+                micBtn.setAttribute('aria-pressed', 'false');
+            };
+            try {
+                rec.start();
+                micBtn.setAttribute('aria-pressed', 'true');
+            } catch {
+                rec = null;
+            }
+        });
+    }
+
     document.getElementById('mw-ailly-open')?.removeAttribute('hidden');
     document
         .querySelectorAll('[data-ailly-open]')

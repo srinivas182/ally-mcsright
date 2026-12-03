@@ -11,7 +11,7 @@ return [
     'promise.money' => 'Claros con el dinero.', 'promise.money_body' => 'Los agentes pagan a Movewise por las presentaciones.',
     'home.new' => 'Nuevas en el mercado', 'home.by_state' => 'Casas por estado', 'home.state_link' => 'Casas en venta en :state',
     'save' => 'Guardar', 'saved' => 'Guardada', 'save_search' => 'Guardar esta búsqueda y enviarme casas nuevas',
-    'ailly.open' => 'Pregúntale a Ally', 'ailly.title' => 'Pregúntale a Ally', 'ailly.intro' => 'Hola, soy Ally, la asistente de Movewise (una inteligencia artificial, no una persona). Pregúntame sobre cualquier casa, cuánto puedes pagar, el valor de una casa o tu mudanza. Nadie te va a contactar.',
+    'ailly.speak' => 'Hablar', 'ailly.open' => 'Pregúntale a Ally', 'ailly.title' => 'Pregúntale a Ally', 'ailly.intro' => 'Hola, soy Ally, la asistente de Movewise (una inteligencia artificial, no una persona). Pregúntame sobre cualquier casa, cuánto puedes pagar, el valor de una casa o tu mudanza. Nadie te va a contactar.',
     'ailly.placeholder' => 'Pregunta lo que quieras sobre comprar, vender o mudarte', 'ailly.send' => 'Enviar', 'ailly.error' => 'Lo siento, no pude responder ahora. Inténtalo de nuevo.',
     'signin.title' => 'Inicia sesión para guardar casas y recibir alertas', 'signin.lead' => 'Solo tu correo: te enviamos un código de 6 dígitos. Sin contraseña ni teléfono.',
     'signin.email' => 'Correo electrónico', 'signin.send' => 'Enviarme un código', 'signin.code' => 'Código de 6 dígitos', 'signin.verify' => 'Iniciar sesión',

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\AI\Feedback\AnswerFeedback;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Credits\CreditSpend;
 use Modules\Core\Identity\Enums\UserKind;
@@ -59,6 +60,21 @@ final class AillyController
         }
 
         return response()->json(['ok' => true] + $this->ailly->reply($site, $data['conversation'], $data['message'], $request));
+    }
+
+    /** A visitor's thumbs up or down on one of Ally's answers (the chat and the answer's place in it, nothing else). */
+    public function feedback(Request $request, AnswerFeedback $feedback): JsonResponse
+    {
+        $data = $request->validate(['conversation' => ['required', 'string', 'size:26'], 'answer' => ['required', 'integer', 'min:0', 'max:500'], 'helpful' => ['required', 'boolean']]);
+        if (self::site($request) === null || Assistant::isBot($request) || ! RateLimiter::attempt('ailly-feedback:'.$request->ip(), 30, fn (): bool => true)) {
+            return response()->json(['ok' => false], 429);
+        }
+        $exists = DB::connection(Connections::cell())->table('ailly_conversations')->where('ulid', $data['conversation'])->exists();
+        if ($exists) {
+            $feedback->record(Assistant::FEATURE, $data['conversation'].':'.$data['answer'], null, (bool) $data['helpful']);
+        }
+
+        return response()->json(['ok' => $exists]);
     }
 
     public function contact(Request $request, SiteLeads $leads): JsonResponse

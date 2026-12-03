@@ -11,7 +11,7 @@ return [
     'promise.money' => 'Open about money.', 'promise.money_body' => 'Agents pay Movewise for introductions.',
     'home.new' => 'New on the market', 'home.by_state' => 'Homes by state', 'home.state_link' => 'Homes for sale in :state',
     'save' => 'Save', 'saved' => 'Saved', 'save_search' => 'Save this search and email me new homes',
-    'ailly.open' => 'Ask Ally', 'ailly.title' => 'Ask Ally', 'ailly.intro' => "Hi, I'm Ally, Movewise's assistant (an AI, not a person). Ask me about any home, what you can afford, a home's value, or planning your move. Nobody will contact you.",
+    'ailly.speak' => 'Speak', 'ailly.open' => 'Ask Ally', 'ailly.title' => 'Ask Ally', 'ailly.intro' => "Hi, I'm Ally, Movewise's assistant (an AI, not a person). Ask me about any home, what you can afford, a home's value, or planning your move. Nobody will contact you.",
     'ailly.placeholder' => 'Ask anything about buying, selling or moving', 'ailly.send' => 'Send', 'ailly.error' => "Sorry, I couldn't answer just now. Please try again.",
     'signin.title' => 'Sign in to save homes and get alerts', 'signin.lead' => "Just your email: we'll send you a 6-digit code. No password, no phone number.",
     'signin.email' => 'Email', 'signin.send' => 'Email me a code', 'signin.code' => '6-digit code', 'signin.verify' => 'Sign in',

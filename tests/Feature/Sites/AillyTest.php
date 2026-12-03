@@ -223,3 +223,12 @@ it('uses an agent\'s own name and photo for it on their website, or the brokerag
         ->and((string) $this->get($this->web.'/')->getContent())->toContain('data-ailly="Ally"');
     $this->actingAs($jane)->get('/settings/my-website')->assertInertia(fn (Assert $p) => $p->where('site.ailly.name', 'Ask Jane')->where('site.ailly.default_name', 'Ally'));
 });
+
+it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', function (): void {
+    $c = aillyChat();
+    $this->postJson($this->web.'/_ailly/feedback', ['conversation' => $c, 'answer' => 1, 'helpful' => false])->assertJson(['ok' => true]);
+    $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
+    $row = DB::table('ai_answer_feedback')->sole();
+    expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=7');
+});

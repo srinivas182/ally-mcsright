@@ -13,11 +13,15 @@ use Inertia\Response;
 use Modules\AI\Evals\EvalRunner;
 use Modules\AI\Evals\EvalSet;
 use Modules\AI\Evals\Jobs\RunEvals;
+use Modules\AI\Models\AiAnswerFeedback;
 use Modules\AI\Support\PromptRegistry;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Attributes\CrossTenantAccess;
+use Modules\Core\Tenancy\CrossTenant;
 
 /** HQ › AI quality (AQ1, specs/ai/08): each prompt's test set, its latest score, and what failed, in plain words. */
+#[CrossTenantAccess('HQ AI quality: thumbs up and down counts per AI feature across brokerages (no answers or names)')]
 final class AiQualityController
 {
     public function index(PromptRegistry $prompts): Response
@@ -47,6 +51,11 @@ final class AiQualityController
             'runs' => $db->table('ai_eval_runs')->orderByDesc('id')->limit(10)->get()->map(fn ($r): array => ['ulid' => (string) $r->ulid, 'status' => (string) $r->status,
                 'cases' => (int) $r->cases, 'passed' => (int) $r->passed, 'cost_cents' => intdiv((int) $r->cost_microcents, 1_000_000), 'started_at' => (string) $r->started_at])->all(),
             'budget_cents' => (int) config('ai.eval_budget_cents', 300),
+            // AI-2: what people said about AI answers in the last 30 days, worst first.
+            'feedback' => CrossTenant::query(AiAnswerFeedback::class, $this)->where('created_at', '>=', now()->subDays(30))
+                ->selectRaw('feature_key, sum(case when helpful then 1 else 0 end) as up, sum(case when helpful then 0 else 1 end) as down')
+                ->groupBy('feature_key')->orderByDesc('down')->limit(40)->get()
+                ->map(fn ($r): array => ['feature' => (string) $r->getAttribute('feature_key'), 'up' => (int) $r->getAttribute('up'), 'down' => (int) $r->getAttribute('down')])->all(),
         ]);
     }
 

@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
+import { AnswerFeedback } from '@/components/ai/answer-feedback';
+import { VoiceButton } from '@/components/crm/voice-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,15 +104,24 @@ export default function Reports({ catalogue, ops, saved, open }: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const ask = () => {
+    const [answered, setAnswered] = useState(0);
+    const ask = (spoken?: string) => {
+        const q = (spoken ?? question).trim();
+        if (q === '') {
+            return;
+        }
+        if (spoken !== undefined) {
+            setQuestion(spoken);
+        }
         setIntro('Working it out…');
         void postJson<{
             definition: Definition | null;
             intro: string;
             result: Result | null;
-        }>('/insights/reports/ask', { question })
+        }>('/insights/reports/ask', { question: q })
             .then((r) => {
                 setIntro(r.intro);
+                setAnswered((n) => n + 1);
                 if (r.definition && r.result) {
                     setDef({
                         ...r.definition,
@@ -118,7 +129,7 @@ export default function Reports({ catalogue, ops, saved, open }: Props) {
                     });
                     setResult(r.result);
                     setCurrent(null);
-                    setName(question.slice(0, 120));
+                    setName(q.slice(0, 120));
                 }
             })
             .catch((e: Error) => setIntro(e.message));
@@ -163,12 +174,27 @@ export default function Reports({ catalogue, ops, saved, open }: Props) {
                             placeholder="e.g. Which agents closed the most volume this year?"
                             value={question}
                             onChange={(e) => setQuestion(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && ask()}
                         />
-                        <Button disabled={question.trim() === ''} onClick={ask}>
+                        <VoiceButton
+                            onText={(t) => ask(t)}
+                            label="Ask by voice"
+                        />
+                        <Button
+                            disabled={question.trim() === ''}
+                            onClick={() => ask()}
+                        >
                             Ask
                         </Button>
                     </span>
                     {intro && <p className="text-muted-foreground">{intro}</p>}
+                    {answered > 0 && intro && intro !== 'Working it out…' && (
+                        <AnswerFeedback
+                            key={answered}
+                            feature="insights.ask"
+                            refId={`${answered}:${question.slice(0, 60)}`}
+                        />
+                    )}
                 </section>
                 {saved.length > 0 && (
                     <section className="grid gap-2">

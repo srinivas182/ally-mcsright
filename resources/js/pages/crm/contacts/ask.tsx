@@ -3,6 +3,7 @@ import { SparklesIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
+import { AnswerFeedback } from '@/components/ai/answer-feedback';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,9 @@ export default function Ask({
                     </p>
                 )}
 
+                {q && !error && (
+                    <AnswerFeedback feature="crm.ask" refId={q.slice(0, 80)} />
+                )}
                 {q && !error && results.length === 0 && (
                     <EmptyState
                         title="No matching contacts"

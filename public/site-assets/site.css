@@ -2754,6 +2754,25 @@ a.contact-value:hover {
     color: var(--ally-ink);
 }
 /* The offer to take details: one friendly card, never a wall. */
+.ailly-thumbs {
+    display: flex;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+.ailly-thumbs button {
+    border: 0;
+    background: none;
+    padding: 0.15rem 0.3rem;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0.65;
+}
+.ailly-thumbs button:hover,
+.ailly-thumbs button:focus-visible {
+    opacity: 1;
+    background: var(--ally-soft);
+}
 .ailly-ask {
     display: grid;
     gap: 0.6rem;
