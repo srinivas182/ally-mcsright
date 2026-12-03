@@ -25,7 +25,35 @@ type Run = {
     started_at: string;
 };
 
+type WeekBot = {
+    feature: string;
+    name: string;
+    calls: number;
+    failed: number;
+    cost_cents: number;
+    avg_seconds: number;
+    up: number;
+    down: number;
+    reason: string | null;
+    watch: boolean;
+};
+
+type Week = {
+    from: string;
+    to: string;
+    bots: WeekBot[];
+    website: {
+        conversations: number;
+        questions: number;
+        off_topic: number;
+        leads: number;
+        calls: number;
+        showings: number;
+    };
+};
+
 type Props = {
+    week: Week;
     sets: Set[];
     untested: string[];
     runs: Run[];
@@ -35,6 +63,7 @@ type Props = {
 
 /** AQ1: each AI prompt's test set, its latest score against real models, and what failed. */
 export default function AiQuality({
+    week,
     sets,
     untested,
     runs,
@@ -65,6 +94,69 @@ export default function AiQuality({
                         </Button>
                     }
                 />
+                <section className="grid gap-3 rounded-lg border p-4 text-sm">
+                    <h2 className="font-medium">
+                        The last 7 days, bot by bot ({week.from} to {week.to})
+                    </h2>
+                    <p className="text-muted-foreground">
+                        Website chat: {week.website.conversations}{' '}
+                        conversations, {week.website.questions} questions,{' '}
+                        {week.website.leads} leads, {week.website.calls} calls
+                        and {week.website.showings} showings booked. HQ gets
+                        this by email every Monday.
+                    </p>
+                    <div className="overflow-x-auto">
+                        <table className="w-full">
+                            <thead className="text-left text-muted-foreground">
+                                <tr>
+                                    <th className="py-1 font-normal">Bot</th>
+                                    <th className="py-1 font-normal">Calls</th>
+                                    <th className="py-1 font-normal">Failed</th>
+                                    <th className="py-1 font-normal">Cost</th>
+                                    <th className="py-1 font-normal">
+                                        Average time
+                                    </th>
+                                    <th className="py-1 font-normal">
+                                        👍 / 👎
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {week.bots.map((b) => (
+                                    <tr key={b.feature} className="border-t">
+                                        <td className="py-1">
+                                            {b.name}{' '}
+                                            {b.watch && (
+                                                <Badge variant="destructive">
+                                                    Needs a look
+                                                </Badge>
+                                            )}
+                                            {b.reason && (
+                                                <div className="text-xs text-muted-foreground">
+                                                    {b.reason}
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td className="py-1">{b.calls}</td>
+                                        <td className="py-1">{b.failed}</td>
+                                        <td className="py-1">
+                                            {usd(b.cost_cents)}
+                                        </td>
+                                        <td className="py-1">
+                                            {b.calls > 0
+                                                ? `${b.avg_seconds}s`
+                                                : '-'}
+                                        </td>
+                                        <td className="py-1">
+                                            {b.up} / {b.down}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
                 {feedback.length > 0 && (
                     <section className="grid gap-2 rounded-lg border p-4 text-sm">
                         <h2 className="font-medium">

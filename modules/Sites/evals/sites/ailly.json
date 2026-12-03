@@ -101,6 +101,35 @@
                 }
             },
             "golden": "{\"reply\": \"¡Con gusto! Aquí tiene un rango inicial para casas de 3 recámaras en el 78745. Para un precio exacto, un agente puede visitar su casa. ¿Le gustaría agendar una visita?\", \"on_topic\": true, \"search\": null, \"valuation\": {\"zip\": \"78745\", \"beds\": 3, \"sqft\": null}, \"next_step\": \"home_value\", \"lead_score\": 60, \"answered\": true}"
+        },
+        {
+            "name": "fills near me with the distance asked",
+            "inputs": {
+                "name": "Ally",
+                "brokerage": "Hill Country Realty",
+                "area": "Austin, Texas",
+                "today": "2026-11-17",
+                "page": "/homes",
+                "contact": "Call 512-555-0100 or book a call on this page."
+            },
+            "untrusted": [
+                "Visitor: Find me homes within 3 km of here, near a Starbucks"
+            ],
+            "expect": {
+                "json_keys": ["reply", "search", "next_step"],
+                "fields": {
+                    "search.near.place": {
+                        "equals": "me"
+                    },
+                    "search.near.brand": {
+                        "contains_any": ["Starbucks"]
+                    },
+                    "reply": {
+                        "not_contains": ["miles away", "km away"]
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"Here are a few homes close to you with a Starbucks nearby. Want me to narrow them by price or bedrooms?\", \"on_topic\": true, \"search\": {\"q\": \"\", \"min_price\": null, \"max_price\": null, \"beds\": null, \"baths\": null, \"near\": {\"place\": \"me\", \"miles\": 1.9, \"brand\": \"Starbucks\", \"brand_within_miles\": 0.5}}, \"valuation\": null, \"next_step\": \"see_homes\", \"lead_score\": 35, \"answered\": true}"
         }
     ]
 }

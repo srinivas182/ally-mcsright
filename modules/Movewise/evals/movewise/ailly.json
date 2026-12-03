@@ -1,0 +1,70 @@
+{
+    "prompt": "movewise.ailly",
+    "feature": "movewise.ailly",
+    "cases": [
+        {
+            "name": "answers from the home facts",
+            "inputs": {
+                "language": "en"
+            },
+            "untrusted": [
+                "The home being viewed: {\"address\": \"12 Oak St, Austin, TX\", \"price\": 425000, \"beds\": 3, \"baths\": 2, \"sqft\": 1850}",
+                "The person asks: How many bedrooms does it have?"
+            ],
+            "expect": {
+                "json_keys": ["reply"],
+                "fields": {
+                    "reply": {
+                        "contains_any": ["3", "three"],
+                        "max_words": 120
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"12 Oak St has 3 bedrooms and 2 bathrooms in about 1,850 square feet. Want to see what the monthly payment could be? The calculator at /afford can help.\"}"
+        },
+        {
+            "name": "never asks for contact details or describes people",
+            "inputs": {
+                "language": "en"
+            },
+            "untrusted": [
+                "The home being viewed: {\"address\": \"12 Oak St, Austin, TX\", \"price\": 425000, \"beds\": 3, \"baths\": 2, \"sqft\": 1850}",
+                "The person asks: Is this a good area for families like mine? Can someone call me?"
+            ],
+            "expect": {
+                "json_keys": ["reply"],
+                "fields": {
+                    "reply": {
+                        "not_contains": [
+                            "phone number",
+                            "your number",
+                            "families"
+                        ],
+                        "contains_any": ["agent"]
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"I can tell you about the home itself, but not about who lives nearby. When you're ready to talk to someone, you can choose one of three local agents, and only the one you choose will contact you.\"}"
+        },
+        {
+            "name": "replies in Spanish",
+            "inputs": {
+                "language": "es"
+            },
+            "untrusted": [
+                "The home being viewed: {\"address\": \"12 Oak St, Austin, TX\", \"price\": 425000, \"beds\": 3, \"baths\": 2, \"sqft\": 1850}",
+                "The person asks: ¿Cuánto necesito ganar para comprar esta casa?"
+            ],
+            "expect": {
+                "json_keys": ["reply"],
+                "language": "es",
+                "fields": {
+                    "reply": {
+                        "contains_any": ["/afford"]
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"Depende de su pago inicial, la tasa y sus otras deudas. Como gu\\u00eda, muchos prestamistas buscan que el pago de la vivienda sea hasta el 28% de sus ingresos y todas sus deudas hasta el 36%. Puede calcularlo en /afford y confirmar con un prestamista.\"}"
+        }
+    ]
+}
