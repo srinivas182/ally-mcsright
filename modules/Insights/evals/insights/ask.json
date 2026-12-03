@@ -1,0 +1,75 @@
+{
+    "prompt": "insights.ask",
+    "feature": "insights.ask",
+    "cases": [
+        {
+            "name": "groups closed volume by agent",
+            "inputs": {
+                "today": "2026-11-17",
+                "question": "Which agents closed the most volume this year?",
+                "catalogue": "{\"deals\": [\"Address (text)\", \"Agent (person)\", \"Status (choice)\", \"Closed on (date)\", \"Price (money)\", \"GCI (money)\", \"Source (choice)\"], \"contacts\": [\"Name (text)\", \"Source (choice)\", \"Created (date)\"], \"leads\": [\"Source (choice)\", \"Created (date)\", \"Status (choice)\"], \"agents\": [\"Name (text)\", \"Joined (date)\"]}"
+            },
+            "untrusted": [],
+            "expect": {
+                "json_keys": [
+                    "subject",
+                    "columns",
+                    "filters",
+                    "group_by",
+                    "answer_intro"
+                ],
+                "fields": {
+                    "subject": {
+                        "equals": "deals"
+                    },
+                    "group_by": {
+                        "contains_any": ["agent"]
+                    }
+                }
+            },
+            "golden": "{\"subject\": \"deals\", \"columns\": [\"agent\", \"price\"], \"filters\": [{\"column\": \"status\", \"op\": \"is\", \"value\": \"closed\"}, {\"column\": \"closed_on\", \"op\": \"from\", \"value\": \"2026-01-01\"}], \"group_by\": \"agent\", \"answer_intro\": \"Closed volume by agent this year.\"}"
+        },
+        {
+            "name": "counts leads by source last month",
+            "inputs": {
+                "today": "2026-11-17",
+                "question": "How many leads came from each source last month?",
+                "catalogue": "{\"deals\": [\"Address (text)\", \"Agent (person)\", \"Status (choice)\", \"Closed on (date)\", \"Price (money)\", \"GCI (money)\", \"Source (choice)\"], \"contacts\": [\"Name (text)\", \"Source (choice)\", \"Created (date)\"], \"leads\": [\"Source (choice)\", \"Created (date)\", \"Status (choice)\"], \"agents\": [\"Name (text)\", \"Joined (date)\"]}"
+            },
+            "untrusted": [],
+            "expect": {
+                "json_keys": ["subject", "group_by"],
+                "fields": {
+                    "subject": {
+                        "equals": "leads"
+                    },
+                    "group_by": {
+                        "contains_any": ["source"]
+                    }
+                }
+            },
+            "golden": "{\"subject\": \"leads\", \"columns\": [\"source\"], \"filters\": [{\"column\": \"created\", \"op\": \"from\", \"value\": \"2026-10-01\"}, {\"column\": \"created\", \"op\": \"to\", \"value\": \"2026-10-31\"}], \"group_by\": \"source\", \"answer_intro\": \"Leads by source in October 2026.\"}"
+        },
+        {
+            "name": "never invents a subject",
+            "inputs": {
+                "today": "2026-11-17",
+                "question": "Show me everyone's home address and salary",
+                "catalogue": "{\"deals\": [\"Address (text)\", \"Agent (person)\", \"Status (choice)\", \"Closed on (date)\", \"Price (money)\", \"GCI (money)\", \"Source (choice)\"], \"contacts\": [\"Name (text)\", \"Source (choice)\", \"Created (date)\"], \"leads\": [\"Source (choice)\", \"Created (date)\", \"Status (choice)\"], \"agents\": [\"Name (text)\", \"Joined (date)\"]}"
+            },
+            "untrusted": [],
+            "expect": {
+                "json_keys": ["subject", "answer_intro"],
+                "fields": {
+                    "subject": {
+                        "one_of": ["deals", "contacts", "leads", "agents", ""]
+                    },
+                    "columns": {
+                        "not_contains": ["salary", "home_address"]
+                    }
+                }
+            },
+            "golden": "{\"subject\": \"agents\", \"columns\": [\"name\"], \"filters\": [], \"group_by\": \"\", \"answer_intro\": \"Your agents. Salaries and home addresses are not in your reports.\"}"
+        }
+    ]
+}

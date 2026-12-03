@@ -19,6 +19,10 @@
         "version": "2",
         "sha256": "54e5b4ace0f6500eb2e79c529cf8aaa16438b340f93e051f30a67cc56d1f2378"
     },
+    "crm.ask": {
+        "version": "1",
+        "sha256": "5823ea11e8a1607643ebc284acd6954728438d3e26237cb0820525ec3d9036fa"
+    },
     "crm.call_summary": {
         "version": "1",
         "sha256": "301cb11769e10e5dbd973847638297b60ebb66f1aa5db3d39502ecd28c5e9797"
@@ -35,6 +39,10 @@
         "version": "1",
         "sha256": "9635252b1ec6ac1ed1c451c19f9ac82e7b094dc7ec0634b43cfb14285b16955e"
     },
+    "docs.ask_document": {
+        "version": "1",
+        "sha256": "bf3f24a09f09f03ee091c9de4f98bb013cd132ae806f45f5af1832ba0948864f"
+    },
     "docs.policy_answer": {
         "version": "1",
         "sha256": "003617402a92c5d5b0cf50c75dcbd046dfa40ca4bffb4c84f7e88d110782adab"
@@ -43,6 +51,10 @@
         "version": "1",
         "sha256": "d6e7deb66cd09f7083ef67d235b6eca80bbbfd32253af054fed9482292d430d6"
     },
+    "insights.ask": {
+        "version": "1",
+        "sha256": "c239084135d99b4ca412e43f9b94d58e9f604c71760fc2d5f6f6736fd1735dba"
+    },
     "listiq.description": {
         "version": "1",
         "sha256": "447f6e8a6c6d8bb900c4ec06ef848f4a1ce9f938bab08d3d65fcce10e29075fc"
@@ -50,6 +62,10 @@
     "marketing.content_desk": {
         "version": "1",
         "sha256": "dcc26c5b133018467a8a8e17ec6e81870fc0704bafefbbda49eae8381e5d128e"
+    },
+    "movewise.ailly": {
+        "version": "2",
+        "sha256": "caf981d432975aa0f07c6939b67bd80d75b5d3e02e4e074d0caed7a56d556921"
     },
     "network.intro": {
         "version": "1",
@@ -78,6 +94,10 @@
     "sites.ailly": {
         "version": "4",
         "sha256": "d83a10d5198c0e293cb829e6b20245c89935a2a49ecdd2fd0bdf2047f7a98e67"
+    },
+    "transactions.deal_assistant": {
+        "version": "1",
+        "sha256": "e72a1eeb338f78d0a83c5097a2250b800e80e2ddc03a365015155fa64306db6b"
     },
     "transactions.portal_concierge": {
         "version": "1",

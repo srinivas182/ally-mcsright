@@ -28,6 +28,8 @@ Schedule::command('ai:eval')->weeklyOn(1, '05:30')->onOneServer();
 Schedule::command('ai:cost-watch')->dailyAt('06:10')->onOneServer();
 // Every 15 minutes: email HQ when an AI feature fails more than a fifth of its calls in the last hour.
 Schedule::command('ai:failure-watch')->everyFifteenMinutes()->onOneServer();
+// AI-7: Mondays, HQ gets last week's AI report, bot by bot.
+Schedule::command('ai:weekly-report')->weeklyOn(1, '06:40')->onOneServer();
 // Referral rewards past the 30-day hold (specs/billing/08).
 Schedule::command('billing:affiliates-settle')->dailyAt('06:20')->onOneServer();
 Schedule::command('network:expire')->hourlyAt(17)->onOneServer(); // AR1
