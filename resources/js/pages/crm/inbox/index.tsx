@@ -432,7 +432,7 @@ function Thread({
             setNote(
                 e instanceof Error
                     ? e.message
-                    : 'The AI assistant is unavailable.',
+                    : "The AI didn't write a reply this time. Please press it again, or write the reply yourself.",
             );
         } finally {
             setDrafting(false);

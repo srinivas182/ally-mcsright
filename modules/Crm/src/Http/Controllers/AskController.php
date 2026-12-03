@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\AI\AiGateway;
+use Modules\AI\AiProblem;
 use Modules\AI\Exceptions\AiOutputBlocked;
 use Modules\AI\Exceptions\AllModelsFailed;
 use Modules\AI\Exceptions\InsufficientCredits;
@@ -119,7 +120,7 @@ final class AskController
     {
         foreach (self::AI_ERRORS as $class) {
             if ($e instanceof $class) {
-                return $e instanceof InsufficientCredits ? 'Out of AI credits. Ask your broker to top up.' : 'The AI assistant is unavailable right now. Please try again or type it in.';
+                return $e instanceof InsufficientCredits ? AiProblem::CREDITS : AiProblem::RETRY;
             }
         }
 

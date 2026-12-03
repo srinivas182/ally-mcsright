@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\AI\AiProblem;
 use Modules\AI\Exceptions\InsufficientCredits;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\ContactVisibility;
@@ -108,11 +109,11 @@ final class InboxController
         try {
             return response()->json($inbox->draft($conversation, $channel, $user));
         } catch (InsufficientCredits) {
-            return response()->json(['message' => 'Out of AI credits. Ask your broker to top up.'], 422);
+            return response()->json(['message' => AiProblem::CREDITS], 422);
         } catch (\Throwable $e) {
             report($e);
 
-            return response()->json(['message' => 'The AI assistant is unavailable right now. Please write the reply yourself.'], 422);
+            return response()->json(['message' => AiProblem::WRITE_YOURSELF], 422);
         }
     }
 

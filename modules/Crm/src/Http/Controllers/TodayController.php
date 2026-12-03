@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\AI\AiProblem;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\DatabaseIntelligence;
@@ -38,7 +39,7 @@ final class TodayController
             $found = $intelligence->analyseNow($contact, $user);
             Inertia::flash('toast', ['type' => 'success', 'message' => count($found) === 0 ? 'No new plans found in the notes.' : count($found).' plan(s) found in the notes.']);
         } catch (Throwable) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'The AI assistant is unavailable right now. Please try again.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::RETRY]);
         }
 
         return back();

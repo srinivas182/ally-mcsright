@@ -7,7 +7,9 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\AI\AiFailureAlert;
 use Modules\AI\Contracts\ProviderAdapter;
 use Modules\AI\Data\ProviderRequest;
 use Modules\AI\Data\ProviderResponse;
@@ -275,4 +277,53 @@ it('creates the missing routes with the main model HQ picks, leaving existing ro
         ->and(AiFeatureRoute::query()->where('feature_key', 'test.hear')->exists())->toBeFalse() // no model can hear yet
         ->and($this->route->refresh()->primary_model_id)->toBe($this->model->id);
     $this->actingAs($this->staff)->post('http://app.rightally.io/hq/ai/routes/sync', ['main_model_id' => 999])->assertSessionHasErrors('main_model_id');
+});
+
+it('tests every AI feature in one click, green or red with the provider\'s reason, without credits or brokerage data', function (): void {
+    $this->provider->forceFill(['status' => 'active', 'no_training_confirmed' => true, 'zero_retention_confirmed' => true])->save();
+    AiFeatureRoute::query()->create(['feature_key' => 'sites.ailly', 'primary_model_id' => $this->model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.ailly']);
+    app(ProviderRegistry::class)->fake('llm', new class implements ProviderAdapter
+    {
+        public function send(AiProvider $provider, ProviderRequest $request): ProviderResponse
+        {
+            return new ProviderResponse('OK', 5, 1);
+        }
+    });
+
+    $this->actingAs($this->staff)->post('http://app.rightally.io/hq/ai/features/check')->assertRedirect();
+    $this->actingAs($this->staff)->get('http://app.rightally.io/hq/ai')->assertInertia(fn (Assert $p) => $p
+        ->where('featureCheck.results', fn ($rows) => collect($rows)->contains(fn ($r) => $r['feature'] === 'sites.ailly' && $r['ok'] === true)
+            && collect($rows)->contains(fn ($r) => $r['ok'] === false && str_contains((string) $r['reason'], 'No model chosen'))));
+    expect(DB::table('ai_requests')->count())->toBe(0); // nothing billed or logged against a brokerage
+});
+
+it('puts short, high-volume jobs on the fast model in one click, keeping the main model as fallback and locked routes as they are', function (): void {
+    $this->actingAs($this->staff)->post('http://app.rightally.io/hq/ai/routes/recommended-mix')->assertSessionHasErrors('mix'); // Haiku not added yet
+
+    $haiku = AiModel::factory()->for($this->provider, 'provider')->create(['model_id' => 'claude-haiku-5-5', 'display_name' => 'Claude Haiku 5.5', 'status' => 'active']);
+    $chat = AiFeatureRoute::query()->create(['feature_key' => 'sites.ailly', 'primary_model_id' => $this->model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.ailly']);
+    $locked = AiFeatureRoute::query()->create(['feature_key' => 'crm.contact_brief', 'primary_model_id' => $this->model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.crm_brief', 'locked' => true]);
+    $docs = AiFeatureRoute::query()->create(['feature_key' => 'docs.read', 'primary_model_id' => $this->model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.doc_read']);
+
+    $this->actingAs($this->staff)->post('http://app.rightally.io/hq/ai/routes/recommended-mix')->assertSessionHasNoErrors();
+    expect($chat->fresh()->primary_model_id)->toBe($haiku->id)->and($chat->fresh()->fallback_model_ids)->toBe([$this->model->id])
+        ->and($locked->fresh()->primary_model_id)->toBe($this->model->id)
+        ->and($docs->fresh()->primary_model_id)->toBe($this->model->id);
+});
+
+it('emails HQ when an AI feature fails more than a fifth of its calls in an hour, once every six hours', function (): void {
+    Notification::fake();
+    $tenant = Tenant::factory()->create();
+    app(TenantContext::class)->runAs($tenant, function (): void {
+        foreach (['failed', 'failed', 'ok', 'ok', 'ok', 'failed'] as $status) {
+            AiRequest::query()->create(['feature_key' => 'sites.ailly', 'prompt_key' => 'p', 'prompt_version' => '1', 'provider_key' => 'llm', 'model_id' => 'fast-1',
+                'attempt' => 1, 'status' => $status, 'failure_reason' => $status === 'failed' ? 'ProviderRejected: HTTP 400. temperature: not supported' : null,
+                'source_record_ids' => [], 'idempotency_key' => uniqid(), 'created_at' => now()]);
+        }
+    });
+    $this->artisan('ai:failure-watch')->assertSuccessful();
+    Notification::assertSentTo($this->staff, AiFailureAlert::class, fn (AiFailureAlert $n) => $n->failing[0]['feature'] === 'sites.ailly' && $n->failing[0]['failed'] === 3);
+    $this->artisan('ai:failure-watch')->assertSuccessful();
+    Notification::assertSentToTimes($this->staff, AiFailureAlert::class, 1);
+    expect(collect(app(Schedule::class)->events())->contains(fn ($e) => str_contains((string) $e->command, 'ai:failure-watch')))->toBeTrue();
 });
