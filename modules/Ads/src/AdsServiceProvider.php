@@ -79,5 +79,6 @@ final class AdsServiceProvider extends ServiceProvider
         $this->app->make(McpToolbox::class)->add(Mcp\StudioQueueTool::class);
         $this->app->make(McpToolbox::class)->add(Mcp\StudioApproveTool::class);
         $this->app->make(McpToolbox::class)->add(Mcp\StudioResultsTool::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\MarketingCheckTool::class);
     }
 }

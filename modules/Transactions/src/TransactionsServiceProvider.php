@@ -133,6 +133,8 @@ final class TransactionsServiceProvider extends ServiceProvider
         $this->app->make(McpToolbox::class)->add(Mcp\StartDeal::class);
         $this->app->make(McpToolbox::class)->add(Mcp\AttachToDeal::class);
         $this->app->make(McpToolbox::class)->add(Mcp\CheckDealFile::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\DealDocuments::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\RiskThisWeek::class);
         $this->app->make(McpToolbox::class)->brief('deal_deadlines', Mcp\DealDeadlines::forBrief(...));
         Gate::define('transactions.queue', fn (User $user): bool => Can::manage($user, 'transactions.review'));
         $nav->add(new NavItem('Overview', 'Deals', '/deals', 'briefcase', 25, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant], mobile: true));
