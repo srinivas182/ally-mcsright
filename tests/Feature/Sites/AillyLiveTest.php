@@ -139,7 +139,7 @@ it('continues the chat by text in the assistant\'s name, and texts a booking con
 
     $thread = AiThread::query()->sole();
     expect($thread->only(['origin', 'assistant_name']))->toBe(['origin' => 'website_chat', 'assistant_name' => AillySettings::DEFAULT_NAME])
-        ->and($this->sms->delivered[0]['message'] ?? $this->sms->delivered[0][2] ?? null)->toStartWith("Hi, it's Ask Ally, the AI assistant from the")
+        ->and($this->sms->delivered[0]['message'] ?? $this->sms->delivered[0][2] ?? null)->toStartWith("Hi, it's Ask RightAlly, the AI assistant from the")
         ->and((string) json_encode($this->ai->requests))->toContain('yes: they were just chatting with you on the website');
 
     // A visitor who books a time: a confirmation text and a reminder, no qualifying texts.
@@ -153,16 +153,16 @@ it('continues the chat by text in the assistant\'s name, and texts a booking con
 
     expect(AiThread::query()->count())->toBe(1);
     $text = (string) json_encode(end($this->sms->delivered));
-    expect($text)->toContain('Ask Ally (AI assistant): your call with Jane is booked for Wed Jun 3 at 2:00 PM CDT')->toContain('STOP');
+    expect($text)->toContain('Ask RightAlly (AI assistant): your call with Jane is booked for Wed Jun 3 at 2:00 PM CDT')->toContain('STOP');
     $task = Task::query()->where('type', 'call')->sole();
     Queue::assertPushed(RemindBooking::class, fn (RemindBooking $j): bool => $j->taskId === $task->id);
 
     $sent = count($this->sms->delivered);
-    BookingTexts::remind($task->id, 'Ask Ally');
+    BookingTexts::remind($task->id, 'Ask RightAlly');
     expect(count($this->sms->delivered))->toBe($sent + 1)
-        ->and((string) json_encode(end($this->sms->delivered)))->toContain('Reminder from Ask Ally: your call with Jane is today at 2:00 PM CDT');
+        ->and((string) json_encode(end($this->sms->delivered)))->toContain('Reminder from Ask RightAlly: your call with Jane is today at 2:00 PM CDT');
     $task->forceFill(['completed_at' => now()])->save();
-    BookingTexts::remind($task->id, 'Ask Ally');
+    BookingTexts::remind($task->id, 'Ask RightAlly');
     expect(count($this->sms->delivered))->toBe($sent + 1); // done or moved: no reminder
 });
 
@@ -179,7 +179,7 @@ it('A/B tests a greeting and gate, with a plain verdict, and makes the winner th
         $r = $this->postJson($this->web.'/_ailly/start', ['vid' => $vid, 'page' => '/'])->assertOk();
         $v = Experiments::variant($this->site->refresh(), $vid);
         $seen[$v] = true;
-        expect($r->json('greeting'))->toBe($v === 'b' ? 'Hi! Tell me what you want in a home and I will find it.' : AillySettings::greeting(AillySettings::for($this->site), 'Ask Ally'))
+        expect($r->json('greeting'))->toBe($v === 'b' ? 'Hi! Tell me what you want in a home and I will find it.' : AillySettings::greeting(AillySettings::for($this->site), 'Ask RightAlly'))
             ->and($r->json('needs_contact'))->toBeFalse(); // value first in both versions
         expect($this->postJson($this->web.'/_ailly/start', ['vid' => $vid, 'page' => '/'])->json('greeting'))->toBe($r->json('greeting')); // sticky
     }

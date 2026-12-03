@@ -191,11 +191,16 @@ it('lets owners and staff set Ally up and read the latest chats', function (): v
     $this->actingAs(User::factory()->create())->get('/settings/ailly')->assertForbidden();
 });
 
-it('is "Ask Ally" with a built-in illustration by default, and brokers can rename it and add a photo', function (): void {
+it('is "Ask RightAlly" with a built-in illustration by default, and brokers can rename it and add a photo', function (): void {
     Storage::fake('public');
     AillySettings::save($this->site->fresh(), ['enabled' => true], $this->owner);
     $html = (string) $this->get($this->web.'/')->getContent();
-    expect($html)->toContain('data-ailly="Ask Ally"')->toContain('<svg class="ailly-avatar"');
+    expect($html)->toContain('data-ailly="Ask RightAlly"')->toContain('<svg class="ailly-avatar"')->toContain('data-ailly-mic');
+    // A brokerage still on the earlier default gets the new one; the greeting reads naturally.
+    AillySettings::save($this->site->fresh(), ['enabled' => true, 'name' => 'Ask Ally'], $this->owner);
+    expect(AillySettings::for($this->site->fresh())['name'])->toBe('Ask RightAlly')
+        ->and(AillySettings::greeting(AillySettings::for($this->site->fresh()), 'Ask RightAlly'))->toStartWith("Hi! I'm the RightAlly assistant.")
+        ->and(AillySettings::greeting(AillySettings::for($this->site->fresh()), 'Rae'))->toStartWith("Hi! I'm Rae.");
 
     $photo = app(MediaLibrary::class)->store($this->site, UploadedFile::fake()->image('ally.jpg', 600, 600), 'Our assistant', $this->owner);
     $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Ask Acme', 'photo' => $photo->ulid, 'gate' => 'after', 'gate_after' => 5,

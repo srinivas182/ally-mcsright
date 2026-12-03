@@ -22,6 +22,7 @@
     var form = root.querySelector('[data-ailly-form]');
     var input = form.querySelector('textarea[name="message"]');
     var sendBtn = form.querySelector('.ailly-send');
+    var micBtn = form.querySelector('[data-ailly-mic]');
     var closeBtn = root.querySelector('[data-ailly-close]');
     var avatar = root.querySelector('[data-ailly-avatar]');
     var es = /^es\b/i.test(navigator.language || '');
@@ -160,6 +161,13 @@
             '¿Preguntas sobre esta casa? Puedo reservar una visita en un minuto.',
         ],
         typing: [' is typing…', ' está escribiendo…'],
+        listening: ['Listening… speak now', 'Escuchando… hable ahora'],
+        micAria: ['Speak your question', 'Diga su pregunta'],
+        micStop: ['Stop listening', 'Dejar de escuchar'],
+        micBlocked: [
+            'To speak to me, allow the microphone for this site in your browser. You can always type instead.',
+            'Para hablarme, permita el micrófono para este sitio en su navegador. También puede escribir.',
+        ],
         wrong: [
             "That didn't go through. Please send it again.",
             'No se envió. Por favor, envíelo de nuevo.',
@@ -742,6 +750,67 @@
             else form.dispatchEvent(new Event('submit', { cancelable: true }));
         }
     });
+    // Speak instead of typing: the browser's own speech recognition (Chrome, Edge, Safari). No audio reaches
+    // RightAlly and no credits are used; where the browser has none, the mic button stays hidden.
+    var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Speech && micBtn) {
+        micBtn.hidden = false;
+        if (es) micBtn.setAttribute('aria-label', t('micAria'));
+        var rec = null;
+        var heard = '';
+        var stopMic = function () {
+            micBtn.setAttribute('aria-pressed', 'false');
+            micBtn.setAttribute('aria-label', t('micAria'));
+            input.placeholder = t('placeholder');
+        };
+        micBtn.addEventListener('click', function () {
+            if (rec) {
+                rec.stop();
+                return;
+            }
+            rec = new Speech();
+            rec.lang = es ? 'es-US' : 'en-US';
+            rec.interimResults = true;
+            rec.continuous = false;
+            heard = '';
+            rec.onresult = function (ev) {
+                var text = '';
+                for (var i = 0; i < ev.results.length; i++)
+                    text += ev.results[i][0].transcript;
+                heard = text.trim();
+                input.value = heard;
+                grow();
+            };
+            rec.onerror = function (ev) {
+                if (
+                    ev.error === 'not-allowed' ||
+                    ev.error === 'service-not-allowed'
+                )
+                    add({ role: 'note', text: t('micBlocked') });
+            };
+            rec.onend = function () {
+                rec = null;
+                stopMic();
+                // Sends what was heard, as if typed; the visitor can also edit it first by tapping the box.
+                if (heard && document.activeElement !== input) {
+                    if (form.requestSubmit) form.requestSubmit();
+                    else
+                        form.dispatchEvent(
+                            new Event('submit', { cancelable: true }),
+                        );
+                }
+            };
+            try {
+                rec.start();
+                micBtn.setAttribute('aria-pressed', 'true');
+                micBtn.setAttribute('aria-label', t('micStop'));
+                input.placeholder = t('listening');
+            } catch (err) {
+                rec = null;
+                stopMic();
+            }
+        });
+    }
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         var text = input.value.trim();

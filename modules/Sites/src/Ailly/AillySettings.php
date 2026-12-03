@@ -21,7 +21,11 @@ use Modules\Sites\Models\Site;
  */
 final class AillySettings
 {
-    public const DEFAULT_NAME = 'Ask Ally';
+    /** The default name carries the platform's name, so visitors learn it; brokers and agents can rename it. */
+    public const DEFAULT_NAME = 'Ask RightAlly';
+
+    /** The earlier default: a brokerage that never renamed it gets the new one. */
+    public const OLD_DEFAULT_NAME = 'Ask Ally';
 
     /** Answers before the first gentle offer to take details (and between offers). */
     public const GATE_AFTER = 5;
@@ -42,7 +46,9 @@ final class AillySettings
         $s = (array) (($brokerage !== null ? ($brokerage->settings ?? []) : [])['ailly'] ?? []);
 
         // FT1: on for every website unless the brokerage turns it off (within its daily limits).
-        return ['enabled' => (bool) ($s['enabled'] ?? true), 'name' => (string) ($s['name'] ?? self::DEFAULT_NAME) ?: self::DEFAULT_NAME,
+        $name = (string) ($s['name'] ?? '');
+
+        return ['enabled' => (bool) ($s['enabled'] ?? true), 'name' => $name === '' || $name === self::OLD_DEFAULT_NAME ? self::DEFAULT_NAME : $name,
             'photo' => is_string($s['photo'] ?? null) && $s['photo'] !== '' ? $s['photo'] : null, 'greeting' => (string) ($s['greeting'] ?? ''),
             'gate' => self::gate($s['gate'] ?? null), 'gate_after' => self::gateAfter($s['gate_after'] ?? null), 'visitor_daily' => max(5, min(100, (int) ($s['visitor_daily'] ?? 20))),
             'daily_cap' => max(10, min(10_000, (int) ($s['daily_cap'] ?? 300))),
@@ -69,7 +75,7 @@ final class AillySettings
 
     /**
      * Who the assistant is on a website: on an agent's website the agent's own name and photo for it (if they set
-     * them), otherwise the brokerage's; the brokerage's default is "Ask Ally" with the built-in illustration.
+     * them), otherwise the brokerage's; the brokerage's default is "Ask RightAlly" with the built-in illustration.
      *
      * @return array{name: string, photo: string|null}
      */
@@ -123,7 +129,10 @@ final class AillySettings
     /** @param array{name: string, greeting: string} $s */
     public static function greeting(array $s, string $name): string
     {
+        // "Ask RightAlly" introduces itself as "the RightAlly assistant", never "Hi, I'm Ask RightAlly".
+        $who = preg_match('/^Ask\s+(.+)$/i', trim($name), $m) === 1 ? 'the '.$m[1].' assistant' : $name;
+
         return $s['greeting'] !== '' ? $s['greeting']
-            : 'Hi, I\'m '.$name.'. I can help you find homes, answer questions about buying or selling, or connect you with an agent. What are you looking for?';
+            : 'Hi! I\'m '.$who.'. I can help you find homes, answer questions about buying or selling, or connect you with an agent. What are you looking for?';
     }
 }
