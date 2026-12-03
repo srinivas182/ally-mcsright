@@ -21,7 +21,7 @@ type Settings = {
     name: string;
     photo: string | null;
     greeting: string;
-    gate: 'before' | 'after' | 'booking';
+    gate: 'after' | 'booking';
     gate_after: number;
     visitor_daily: number;
     daily_cap: number;
@@ -694,20 +694,15 @@ export default function AillySettings({
                             </div>
                             <fieldset className="grid gap-2">
                                 <legend className="mb-1 font-medium">
-                                    When should Ally ask for name, email and
-                                    phone?
+                                    When should Ally offer to take their name
+                                    and phone?
                                 </legend>
                                 {(
                                     [
                                         [
-                                            'before',
-                                            'Before the first answer',
-                                            'Most leads per chat, but more visitors leave without asking.',
-                                        ],
-                                        [
                                             'after',
                                             'After a few answers (recommended)',
-                                            'Visitors see value first, then share details to keep going.',
+                                            'Visitors get real answers first. Ally then offers to have an agent follow up, and they can keep chatting.',
                                         ],
                                         [
                                             'booking',
@@ -737,7 +732,7 @@ export default function AillySettings({
                                                     (after{' '}
                                                     <Input
                                                         type="number"
-                                                        min={1}
+                                                        min={3}
                                                         max={10}
                                                         className="inline-block h-7 w-16"
                                                         value={
@@ -749,7 +744,7 @@ export default function AillySettings({
                                                                 parseInt(
                                                                     e.target
                                                                         .value ||
-                                                                        '1',
+                                                                        '5',
                                                                     10,
                                                                 ),
                                                             )

@@ -65,5 +65,5 @@ it('shows the areas served as photo tiles, adding the cities of every MLS board 
 it('lists "Agent login" with the footer resources and credits RightAlly in the assistant', function (): void {
     $html = (string) $this->get('http://acme.rightally.site/')->assertOk()->getContent();
     expect($html)->toContain('<li><a href="/backoffice" rel="nofollow">Agent login</a></li>')
-        ->toContain('class="ailly-powered"')->toContain('>RightAlly</a>');
+        ->toContain('class="ailly-foot"')->toContain('>RightAlly</a>');
 });

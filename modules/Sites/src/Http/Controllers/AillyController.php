@@ -231,7 +231,7 @@ final class AillyController
         $user = self::manager($request);
         $data = $request->validate(['enabled' => ['required', 'boolean'], 'name' => ['required', 'string', 'max:30'], 'photo' => ['nullable', 'string', 'size:26'],
             'greeting' => ['nullable', 'string', 'max:240'],
-            'gate' => ['required', 'in:before,after,booking'], 'gate_after' => ['required', 'integer', 'min:1', 'max:10'],
+            'gate' => ['required', 'in:after,booking'], 'gate_after' => ['required', 'integer', 'min:3', 'max:10'],
             'visitor_daily' => ['required', 'integer', 'min:5', 'max:100'], 'daily_cap' => ['required', 'integer', 'min:10', 'max:10000'],
             'team' => ['nullable', 'array', 'max:200'], 'team.*' => ['integer'], 'nudge' => ['nullable', 'boolean']]);
         $site = Site::query()->where('kind', 'brokerage')->first() ?? throw ValidationException::withMessages(['enabled' => 'Set up your website first.']);
@@ -249,7 +249,7 @@ final class AillyController
     public function startTest(Request $request, Experiments $experiments): RedirectResponse
     {
         $user = self::manager($request);
-        $data = $request->validate(['greeting_b' => ['nullable', 'string', 'max:240'], 'gate_b' => ['nullable', 'in:before,after,booking']]);
+        $data = $request->validate(['greeting_b' => ['nullable', 'string', 'max:240'], 'gate_b' => ['nullable', 'in:after,booking']]);
         $site = Site::query()->where('kind', 'brokerage')->first() ?? throw ValidationException::withMessages(['greeting_b' => 'Set up your website first.']);
         $experiments->start($site, (string) ($data['greeting_b'] ?? ''), $data['gate_b'] ?? null, $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Test started: half of new chats see version B.']);

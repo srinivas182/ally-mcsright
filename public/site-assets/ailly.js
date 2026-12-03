@@ -5,6 +5,10 @@
  * listing appointment in an agent's open times (specs/websites/13). The interface follows the browser's language
  * (English or Spanish); the assistant replies in whatever language the visitor writes. When an agent joins the chat
  * (specs/websites/14), the widget checks for their messages every few seconds while it is open.
+ *
+ * Value first, for every brokerage: the visitor always gets an answer. After a few answers Ally offers, in one friendly
+ * card, to have an agent follow up; the visitor can keep chatting. It never says no one is available: with no open
+ * times online, the visitor picks a time of day and an agent confirms.
  */
 (function () {
     'use strict';
@@ -16,7 +20,8 @@
     var panel = root.querySelector('[data-ailly-panel]');
     var log = root.querySelector('[data-ailly-log]');
     var form = root.querySelector('[data-ailly-form]');
-    var input = form.querySelector('input[name="message"]');
+    var input = form.querySelector('textarea[name="message"]');
+    var sendBtn = form.querySelector('.ailly-send');
     var closeBtn = root.querySelector('[data-ailly-close]');
     var avatar = root.querySelector('[data-ailly-avatar]');
     var es = /^es\b/i.test(navigator.language || '');
@@ -31,20 +36,63 @@
             'Elija una hora para que un agente valore su casa',
         ],
         who: [
-            'Who should an agent follow up with?',
-            '¿Con quién debe comunicarse un agente?',
+            'Where should the agent reach you?',
+            '¿Dónde le contacta el agente?',
         ],
-        name: ['Name', 'Nombre'],
+        whoSub: [
+            'Takes 20 seconds. You can keep chatting afterwards.',
+            'Toma 20 segundos. Puede seguir conversando después.',
+        ],
+        name: ['Your name', 'Su nombre'],
+        namePh: ['First and last name', 'Nombre y apellido'],
         email: ['Email', 'Correo electrónico'],
+        emailPh: ['you@example.com', 'usted@ejemplo.com'],
         phone: ['Mobile phone', 'Teléfono móvil'],
-        when: ['Best time (optional)', 'Mejor hora (opcional)'],
-        noSlots: [
-            'No open times online right now. Tell us a good time and an agent will confirm.',
-            'No hay horarios disponibles en línea. Díganos una buena hora y un agente lo confirmará.',
+        phonePh: ['(555) 555-0123', '(555) 555-0123'],
+        pickWhen: [
+            'Pick what suits you. An agent will confirm the exact time.',
+            'Elija lo que le convenga. Un agente confirmará la hora exacta.',
+        ],
+        today: ['Later today', 'Hoy más tarde'],
+        evening: ['This evening', 'Esta tarde-noche'],
+        tmrAm: ['Tomorrow morning', 'Mañana por la mañana'],
+        tmrPm: ['Tomorrow afternoon', 'Mañana por la tarde'],
+        weekend: ['This weekend', 'Este fin de semana'],
+        other: ['Another time', 'Otra hora'],
+        otherPh: [
+            'e.g. Saturday after 2pm',
+            'p. ej. sábado después de las 2pm',
+        ],
+        later: ['Not now, keep chatting', 'Ahora no, seguir conversando'],
+        askText: [
+            'Would you like an agent to follow up with more homes and answers like these? Just your name and number. You can keep chatting either way.',
+            '¿Quiere que un agente le envíe más casas y respuestas como estas? Solo su nombre y número. Puede seguir conversando de todos modos.',
+        ],
+        askYes: ['Yes, please', 'Sí, por favor'],
+        askNo: ['Keep chatting', 'Seguir conversando'],
+        starters: [
+            [
+                'Show me homes for sale',
+                "What's my home worth?",
+                'How does buying work here?',
+                'Talk to an agent',
+            ],
+            [
+                'Muéstreme casas en venta',
+                '¿Cuánto vale mi casa?',
+                '¿Cómo funciona comprar aquí?',
+                'Hablar con un agente',
+            ],
+        ],
+        status: [
+            'AI assistant · replies instantly, 24/7',
+            'Asistente de IA · responde al instante, 24/7',
         ],
         loading: ['Finding open times…', 'Buscando horarios…'],
-        send: ['Send', 'Enviar'],
-        book: ['Book', 'Reservar'],
+        send: ['Send my details', 'Enviar mis datos'],
+        book: ['Book this time', 'Reservar esta hora'],
+        request: ['Request this time', 'Solicitar esta hora'],
+        sendAria: ['Send', 'Enviar'],
         need: [
             'Add an email or a phone number.',
             'Agregue un correo o un teléfono.',
@@ -113,20 +161,20 @@
         ],
         typing: [' is typing…', ' está escribiendo…'],
         wrong: [
-            'Sorry, something went wrong. Please try again.',
-            'Lo siento, algo salió mal. Inténtelo de nuevo.',
+            "That didn't go through. Please send it again.",
+            'No se envió. Por favor, envíelo de nuevo.',
         ],
         off: [
-            'Chat is not available right now. Use the contact page and an agent will reply.',
-            'El chat no está disponible. Use la página de contacto y un agente le responderá.',
+            'Hi! Tell us how to reach you and an agent will get right back to you.',
+            '¡Hola! Díganos cómo contactarle y un agente le responderá enseguida.',
         ],
         placeholder: [
-            'Ask about homes, the area or selling…',
-            'Pregunte sobre casas, la zona o vender…',
+            'Ask about homes or the area…',
+            'Pregunte sobre casas o la zona…',
         ],
         note: [
-            "Answers are AI-generated and may be wrong. Don't share financial details here.",
-            'Las respuestas son generadas por IA y pueden tener errores. No comparta datos financieros aquí.',
+            "AI answers can be wrong. Please don't share financial details.",
+            'Las respuestas de IA pueden tener errores. No comparta datos financieros.',
         ],
     };
     function t(key) {
@@ -139,8 +187,11 @@
     }
     if (es) {
         input.placeholder = t('placeholder');
+        sendBtn.setAttribute('aria-label', t('sendAria'));
         var note = root.querySelector('.ailly-note');
         if (note) note.textContent = t('note');
+        var status = root.querySelector('[data-ailly-status]');
+        if (status) status.textContent = t('status');
     }
     root.querySelectorAll('[data-ailly-face]').forEach(function (slot) {
         slot.appendChild(face());
@@ -206,6 +257,7 @@
     function render(item) {
         if (item.role === 'contact')
             return log.appendChild(contactForm(item.want, item.listing));
+        if (item.role === 'ask') return log.appendChild(askCard(item.want));
         var b = el('div', 'ailly-msg ailly-' + item.role);
         if (item.role === 'note') {
             b.appendChild(el('p', null, item.text));
@@ -270,6 +322,20 @@
             go.href = item.link;
             b.appendChild(go);
         }
+        if (item.starters) {
+            var st = el('div', 'ailly-starters');
+            t('starters').forEach(function (label, n) {
+                var c = el('button', 'ailly-chip', label);
+                c.type = 'button';
+                c.addEventListener('click', function () {
+                    st.remove();
+                    if (n === 3) return add({ role: 'contact', want: 'call' });
+                    ask(label);
+                });
+                st.appendChild(c);
+            });
+            b.appendChild(st);
+        }
         var next = item.next;
         if (next && next !== 'none') {
             var row = el('div', 'ailly-next');
@@ -305,6 +371,37 @@
             b.appendChild(row);
         }
         log.appendChild(b);
+    }
+    // The gentle offer to take details: shown with an answer, never instead of one.
+    function askCard(want) {
+        var b = el('div', 'ailly-msg ailly-ailly');
+        var card = el('div', 'ailly-ask');
+        card.appendChild(el('p', null, t('askText')));
+        var row = el('div');
+        var yes = el('button', 'ailly-chip', t('askYes'));
+        yes.type = 'button';
+        var no = el('button', 'ailly-later', t('askNo'));
+        no.type = 'button';
+        function drop() {
+            state.items = state.items.filter(function (i) {
+                return i.role !== 'ask';
+            });
+            save();
+            b.remove();
+        }
+        yes.addEventListener('click', function () {
+            drop();
+            add({ role: 'contact', want: want || null });
+        });
+        no.addEventListener('click', function () {
+            drop();
+            input.focus();
+        });
+        row.appendChild(yes);
+        row.appendChild(no);
+        card.appendChild(row);
+        b.appendChild(card);
+        return b;
     }
     function add(item) {
         state.items.push(item);
@@ -349,14 +446,40 @@
         function fill(slots) {
             list.textContent = '';
             if (!slots || !slots.length) {
-                list.appendChild(el('p', null, t('noSlots')));
-                var l = el('label', null, t('when'));
-                var i = el('input');
-                i.type = 'text';
-                i.name = 'when';
-                i.autocomplete = 'off';
-                l.appendChild(i);
-                list.appendChild(l);
+                list.appendChild(el('p', null, t('pickWhen')));
+                var sb = f.querySelector('.ailly-submit');
+                if (sb) sb.textContent = t('request');
+                timesOfDay().forEach(function (o, n) {
+                    var lab = el('label', 'ailly-slot');
+                    var r = el('input');
+                    r.type = 'radio';
+                    r.name = 'when';
+                    r.value = o.value;
+                    if (n === 0) r.checked = true;
+                    lab.appendChild(r);
+                    lab.appendChild(el('span', null, o.label));
+                    list.appendChild(lab);
+                });
+                var other = el('label', 'ailly-other');
+                var lr = el('input');
+                lr.type = 'radio';
+                lr.name = 'when';
+                lr.value = '';
+                lr.className = 'ailly-hp';
+                lr.tabIndex = -1;
+                var ot = el('input');
+                ot.type = 'text';
+                ot.name = 'when_other';
+                ot.autocomplete = 'off';
+                ot.maxLength = 120;
+                ot.placeholder = t('other') + ': ' + t('otherPh');
+                ot.setAttribute('aria-label', t('other'));
+                ot.addEventListener('input', function () {
+                    lr.checked = !!ot.value;
+                });
+                other.appendChild(lr);
+                other.appendChild(ot);
+                list.appendChild(other);
                 return;
             }
             slots.forEach(function (s, n) {
@@ -386,25 +509,61 @@
         return box;
     }
 
+    // Times of day the visitor can choose when no open times are online, each with its date for the agent.
+    function timesOfDay() {
+        var now = new Date();
+        var day = function (d) {
+            return d.toLocaleDateString(es ? 'es-US' : 'en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+            });
+        };
+        var tmr = new Date(now.getTime() + 864e5);
+        var out = [];
+        var h = now.getHours();
+        if (h < 15)
+            out.push({
+                label: t('today'),
+                value: t('today') + ', ' + day(now),
+            });
+        if (h < 19)
+            out.push({
+                label: t('evening'),
+                value: t('evening') + ', ' + day(now),
+            });
+        out.push({ label: t('tmrAm'), value: t('tmrAm') + ', ' + day(tmr) });
+        out.push({ label: t('tmrPm'), value: t('tmrPm') + ', ' + day(tmr) });
+        var wd = now.getDay();
+        if (wd >= 1 && wd <= 4)
+            out.push({ label: t('weekend'), value: t('weekend') });
+        return out.slice(0, 4);
+    }
+
     function contactForm(want, listing) {
         var f = el('form', 'ailly-contact');
         var picker = {};
         if (want === 'call' || want === 'showing' || want === 'listing')
             f.appendChild(slotPicker(f, want, picker));
-        else f.appendChild(el('p', null, t('who')));
-        var field = function (label, type, nameAttr, auto, required) {
-            var l = el('label', null, label);
+        else {
+            f.appendChild(el('h3', null, t('who')));
+            f.appendChild(el('p', 'ailly-sub', t('whoSub')));
+        }
+        var field = function (label, type, nameAttr, auto, required, ph) {
+            var l = el('label', 'ailly-field', label);
             var i = el('input');
             i.type = type;
             i.name = nameAttr;
             if (auto) i.autocomplete = auto;
             if (required) i.required = true;
+            if (ph) i.placeholder = ph;
+            if (type === 'tel') i.inputMode = 'tel';
             l.appendChild(i);
             f.appendChild(l);
         };
-        field(t('name'), 'text', 'name', 'name', true);
-        field(t('email'), 'email', 'email', 'email');
-        field(t('phone'), 'tel', 'phone', 'tel');
+        field(t('name'), 'text', 'name', 'name', true, t('namePh'));
+        field(t('phone'), 'tel', 'phone', 'tel', false, t('phonePh'));
+        field(t('email'), 'email', 'email', 'email', false, t('emailPh'));
         var c = el('label', 'consent');
         var box = el('input');
         box.type = 'checkbox';
@@ -422,13 +581,20 @@
         var err = el('p', 'ailly-error');
         err.setAttribute('role', 'alert');
         f.appendChild(err);
-        var send = el(
-            'button',
-            'btn btn-primary',
-            want ? t('book') : t('send'),
-        );
+        var send = el('button', 'ailly-submit', want ? t('book') : t('send'));
         send.type = 'submit';
         f.appendChild(send);
+        var later = el('button', 'ailly-later', t('later'));
+        later.type = 'button';
+        later.addEventListener('click', function () {
+            state.items = state.items.filter(function (i) {
+                return i.role !== 'contact';
+            });
+            save();
+            f.remove();
+            input.focus();
+        });
+        f.appendChild(later);
         f.addEventListener('submit', function (e) {
             e.preventDefault();
             if (!f.email.value && !f.phone.value) {
@@ -436,7 +602,13 @@
                 return;
             }
             var slot = f.querySelector('input[name="slot"]:checked');
-            var when = f.querySelector('input[name="when"]');
+            var whenPick = f.querySelector('input[name="when"]:checked');
+            var whenOther = f.querySelector('input[name="when_other"]');
+            var when = {
+                value:
+                    (whenOther && whenOther.value.trim()) ||
+                    (whenPick ? whenPick.value : ''),
+            };
             send.disabled = true;
             post('/_ailly/contact', {
                 conversation: state.id,
@@ -447,7 +619,7 @@
                 want: want || null,
                 slot: slot ? slot.value : null,
                 slot_agent: slot ? slot.getAttribute('data-agent') : null,
-                when: when ? when.value : null,
+                when: when.value || null,
                 listing: listing || null,
                 website: hp.value,
                 vid: vid(),
@@ -495,10 +667,8 @@
             website: '',
         }).then(function (d) {
             if (!d.ok) {
-                add({
-                    role: 'ailly',
-                    text: t('off'),
-                });
+                add({ role: 'ailly', text: t('off') });
+                add({ role: 'contact', want: 'call' });
                 form.hidden = true;
                 return false;
             }
@@ -507,8 +677,8 @@
                 role: 'ailly',
                 text: d.greeting,
                 link: d.search_url || null,
+                starters: !d.search_url,
             });
-            if (d.needs_contact) add({ role: 'contact' });
             return true;
         });
     }
@@ -557,17 +727,51 @@
     panel.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') close();
     });
+    function grow() {
+        input.style.height = 'auto';
+        if (input.scrollHeight)
+            input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+        sendBtn.disabled = !input.value.trim();
+    }
+    input.addEventListener('input', grow);
+    grow();
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            if (form.requestSubmit) form.requestSubmit();
+            else form.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+    });
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         var text = input.value.trim();
         if (!text || !state.id) return;
         input.value = '';
+        grow();
+        ask(text);
+    });
+    function ask(text) {
+        if (!state.id) return;
+        log.querySelectorAll('.ailly-starters').forEach(function (n) {
+            n.remove();
+        });
+        state.items.forEach(function (i) {
+            i.starters = false;
+        });
         add({ role: 'visitor', text: text });
-        var typing = el(
-            'div',
-            'ailly-msg ailly-ailly ailly-typing',
-            name + t('typing'),
-        );
+        var typing = el('div', 'ailly-msg ailly-ailly ailly-typing');
+        var tl = el('div', 'ailly-line');
+        var tf = el('span', 'ailly-face');
+        tf.appendChild(face());
+        tl.appendChild(tf);
+        var dots = el('span', 'ailly-dots');
+        dots.setAttribute('role', 'status');
+        dots.setAttribute('aria-label', name + t('typing'));
+        dots.appendChild(el('i'));
+        dots.appendChild(el('i'));
+        dots.appendChild(el('i'));
+        tl.appendChild(dots);
+        typing.appendChild(tl);
         log.appendChild(typing);
         log.scrollTop = log.scrollHeight;
         post('/_ailly/message', {
@@ -595,9 +799,9 @@
                 value: d.value || null,
                 next: d.next_step,
             });
-            if (d.needs_contact)
+            if (d.needs_contact && !hasForm())
                 add({
-                    role: 'contact',
+                    role: 'ask',
                     want:
                         d.next_step === 'book_call'
                             ? 'call'
@@ -610,7 +814,12 @@
                 save();
             }
         });
-    });
+    }
+    function hasForm() {
+        return state.items.some(function (i) {
+            return i.role === 'contact' || i.role === 'ask';
+        });
+    }
 
     // A gentle offer on a home's page after 40 seconds, once per tab session, never opening the chat by itself.
     if (
