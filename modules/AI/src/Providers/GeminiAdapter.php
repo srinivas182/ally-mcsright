@@ -30,7 +30,7 @@ final class GeminiAdapter implements ProviderAdapter, StreamingProviderAdapter
                 ->timeout($request->timeoutSeconds)
                 ->withHeaders(['x-goog-api-key' => (string) $provider->apiKey()])
                 ->acceptJson()
-                ->post(rtrim($provider->base_url, '/').'/v1beta/models/'.rawurlencode($request->modelId).':generateContent', [
+                ->post($provider->apiBase().'/v1beta/models/'.rawurlencode($request->modelId).':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $request->system]]],
                     'contents' => [['role' => 'user', 'parts' => [['text' => $request->userMessage]]]],
                     'generationConfig' => [
@@ -73,7 +73,7 @@ final class GeminiAdapter implements ProviderAdapter, StreamingProviderAdapter
                 ->withOptions(['stream' => true])
                 ->withHeaders(['x-goog-api-key' => (string) $provider->apiKey()])
                 ->accept('text/event-stream')
-                ->post(rtrim($provider->base_url, '/').'/v1beta/models/'.rawurlencode($request->modelId).':streamGenerateContent?alt=sse', [
+                ->post($provider->apiBase().'/v1beta/models/'.rawurlencode($request->modelId).':streamGenerateContent?alt=sse', [
                     'systemInstruction' => ['parts' => [['text' => $request->system]]],
                     'contents' => [['role' => 'user', 'parts' => [['text' => $request->userMessage]]]],
                     'generationConfig' => ['maxOutputTokens' => $request->maxOutputTokens, 'temperature' => (float) $request->temperature],

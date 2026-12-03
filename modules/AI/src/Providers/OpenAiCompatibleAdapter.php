@@ -7,6 +7,7 @@ namespace Modules\AI\Providers;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Http\Client\Response;
 use Modules\AI\Contracts\ProviderAdapter;
 use Modules\AI\Contracts\StreamingProviderAdapter;
 use Modules\AI\Contracts\TranscriptionAdapter;
@@ -35,7 +36,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
         }
 
         try {
-            $response = $client->post(rtrim($provider->base_url, '/').'/v1/chat/completions', [
+            $response = $client->post($provider->apiBase().'/v1/chat/completions', [
                 'model' => $request->modelId,
                 'max_tokens' => $request->maxOutputTokens,
                 'temperature' => (float) $request->temperature,
@@ -53,7 +54,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
             throw new ProviderUnavailable("{$provider->name} returned HTTP {$status}.");
         }
         if ($response->failed()) {
-            throw new ProviderRejected("{$provider->name} rejected the request (HTTP {$status}).");
+            throw new ProviderRejected("{$provider->name} rejected the request (HTTP {$status}).".self::why($response));
         }
 
         return new ProviderResponse(
@@ -73,7 +74,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
         }
 
         try {
-            $response = $client->post(rtrim($provider->base_url, '/').'/v1/chat/completions', [
+            $response = $client->post($provider->apiBase().'/v1/chat/completions', [
                 'model' => $request->modelId,
                 'max_tokens' => $request->maxOutputTokens,
                 'temperature' => (float) $request->temperature,
@@ -93,7 +94,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
             throw new ProviderUnavailable("{$provider->name} returned HTTP {$status}.");
         }
         if ($response->failed()) {
-            throw new ProviderRejected("{$provider->name} rejected the request (HTTP {$status}).");
+            throw new ProviderRejected("{$provider->name} rejected the request (HTTP {$status}).".self::why($response));
         }
 
         $text = '';
@@ -140,7 +141,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
 
         try {
             $response = $client->attach('file', $audio, 'speech.'.$extension, ['Content-Type' => $mimeType])
-                ->post(rtrim($provider->base_url, '/').'/v1/audio/transcriptions', array_filter([
+                ->post($provider->apiBase().'/v1/audio/transcriptions', array_filter([
                     'model' => $modelId,
                     'language' => $language,
                     'response_format' => 'json',
@@ -154,7 +155,7 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
             throw new ProviderUnavailable("{$provider->name} returned HTTP {$status}.");
         }
         if ($response->failed()) {
-            throw new ProviderRejected("{$provider->name} rejected the audio (HTTP {$status}).");
+            throw new ProviderRejected("{$provider->name} rejected the audio (HTTP {$status}).".self::why($response));
         }
 
         // Per-minute models (e.g. Whisper) report {"type":"duration","seconds":N}; token-billed ones report tokens.
@@ -166,5 +167,13 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter, StreamingProvide
             (int) $response->json('usage.output_tokens', 0),
             audioSeconds: $seconds,
         );
+    }
+
+    /** The provider's own short explanation (never the request or the key), so HQ can see why a call failed. */
+    private static function why(Response $response): string
+    {
+        $message = trim((string) $response->json('error.message', ''));
+
+        return $message === '' ? '' : ' '.mb_substr(preg_replace('/\s+/', ' ', $message) ?? '', 0, 160);
     }
 }

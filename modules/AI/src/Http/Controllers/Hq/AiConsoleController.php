@@ -53,8 +53,17 @@ final class AiConsoleController
                 'blocked' => (int) $row->getAttribute('blocked'),
             ]);
 
+        // Why AI calls failed lately, most common first, so HQ can fix a model or key without reading server logs.
+        $errors = CrossTenant::query(AiRequest::class, $this)
+            ->where('created_at', '>=', $since)->whereIn('status', ['failed', 'skipped'])->whereNotNull('failure_reason')
+            ->selectRaw('provider_key, model_id, failure_reason, count(*) as n, max(created_at) as last_at')
+            ->groupBy('provider_key', 'model_id', 'failure_reason')->orderByDesc('n')->limit(6)->get()
+            ->map(fn ($row): array => ['provider' => (string) $row->getAttribute('provider_key'), 'model' => (string) $row->getAttribute('model_id'),
+                'reason' => (string) $row->getAttribute('failure_reason'), 'count' => (int) $row->getAttribute('n'), 'last_at' => (string) $row->getAttribute('last_at')]);
+
         return Inertia::render('hq/ai/index', [
             'days' => $days,
+            'errors' => $errors,
             'presets' => collect(self::PROVIDER_PRESETS)->map(fn (array $p, string $k): array => ['key' => $k, 'name' => $p['name']])->values(),
             'capabilities' => self::CAPABILITIES,
             'unrouted' => count(array_diff(array_keys(app(FeatureCatalog::class)->all()), AiFeatureRoute::query()->pluck('feature_key')->all())), // HQ3

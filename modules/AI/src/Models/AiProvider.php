@@ -111,4 +111,13 @@ final class AiProvider extends Model
     {
         return AiProviderFactory::new();
     }
+
+    /**
+     * The provider's address without a trailing slash or API version (HQ may paste "https://api.openai.com/v1"); the
+     * adapters add the version path themselves, so "/v1/v1/…" never happens.
+     */
+    public function apiBase(): string
+    {
+        return (string) preg_replace('#/(v1|v1beta)/?$#', '', rtrim((string) $this->base_url, '/'));
+    }
 }

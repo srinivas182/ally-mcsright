@@ -42,6 +42,41 @@ it('calls the Anthropic Messages API and maps the response', function (): void {
         && $r['messages'][0]['content'] === 'User message');
 });
 
+it('sends newer Claude models no temperature, low effort and room to think, and older ones their temperature', function (): void {
+    Http::fake(['https://api.anthropic.test/v1/messages' => Http::response([
+        'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'x'], ['type' => 'text', 'text' => 'Hi']],
+        'usage' => ['input_tokens' => 5, 'output_tokens' => 2],
+    ])]);
+    // HQ may paste the address with "/v1": it is not doubled.
+    $provider = AiProvider::factory()->make(['adapter' => 'anthropic', 'base_url' => 'https://api.anthropic.test/v1/']);
+
+    $new = new ProviderRequest('claude-sonnet-5-5', 'System rules', 'User message', 1024, '0.2', 30);
+    expect(app(AnthropicAdapter::class)->send($provider, $new)->text)->toBe('Hi'); // thinking blocks are skipped
+    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.anthropic.test/v1/messages' && $r['model'] === 'claude-sonnet-5-5'
+        && ! isset($r['temperature']) && $r['output_config'] === ['effort' => 'low'] && $r['max_tokens'] === AnthropicAdapter::THINKING_ROOM);
+
+    foreach (['claude-sonnet-4-5', 'claude-sonnet-4-5-20250929', 'claude-opus-4-1', 'claude-haiku-4-5', 'claude-3-7-sonnet-20250219', 'claude-sonnet-4-20250514'] as $old) {
+        expect(AnthropicAdapter::params(new ProviderRequest($old, 's', 'u', 512, '0.2', 30)))->toMatchArray(['temperature' => 0.2, 'max_tokens' => 512])->not->toHaveKey('output_config');
+    }
+    foreach (['claude-sonnet-4-6', 'claude-opus-4-7', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as $newer) {
+        expect(AnthropicAdapter::params(new ProviderRequest($newer, 's', 'u', 512, '0.2', 30)))->not->toHaveKey('temperature');
+    }
+});
+
+it('says why Anthropic refused a request, and asks again without an effort level when a model takes none', function (): void {
+    $provider = AiProvider::factory()->make(['adapter' => 'anthropic', 'base_url' => 'https://api.anthropic.test']);
+    Http::fake(['https://api.anthropic.test/v1/messages' => Http::sequence()
+        ->push(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'output_config.effort: not supported for this model']], 400)
+        ->push(['content' => [['type' => 'text', 'text' => 'Fine']], 'usage' => ['input_tokens' => 1, 'output_tokens' => 1]])
+        ->push(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'temperature: not supported']], 400)]);
+
+    expect(app(AnthropicAdapter::class)->send($provider, new ProviderRequest('claude-haiku-5-5', 's', 'u', 512, '0.2', 30))->text)->toBe('Fine');
+    Http::assertSent(fn (Request $r) => ! isset($r['output_config']));
+
+    expect(fn () => app(AnthropicAdapter::class)->send($provider, new ProviderRequest('claude-sonnet-5-5', 's', 'u', 512, '0.2', 30)))
+        ->toThrow(ProviderRejected::class, 'Anthropic rejected the request (HTTP 400). temperature: not supported');
+});
+
 it('maps Anthropic overload and errors to the right exceptions', function (int $status, string $exception): void {
     Http::fake(['*' => Http::response(['error' => 'x'], $status)]);
     $provider = AiProvider::factory()->make(['adapter' => 'anthropic', 'base_url' => 'https://api.anthropic.test']);

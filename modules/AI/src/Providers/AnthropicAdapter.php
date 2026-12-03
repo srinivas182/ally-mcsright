@@ -21,6 +21,11 @@ use Modules\AI\Support\SseReader;
 
 /**
  * Anthropic Messages API (Claude).
+ *
+ * Newer Claude models (Sonnet and Opus 4.6 and later, the 5 family, Fable and Mythos) refuse "temperature" with a
+ * 400 error and think before answering by default, with the thinking counted in max_tokens. For them this sends no
+ * sampling settings, asks for low thinking effort (these are short, single answers) and leaves room for the thinking.
+ * Older models keep the route's temperature.
  */
 final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, StreamingProviderAdapter
 {
@@ -38,13 +43,12 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
                     'anthropic-version' => self::API_VERSION,
                 ])
                 ->acceptJson()
-                ->post(rtrim($provider->base_url, '/').'/v1/messages', [
-                    'model' => $request->modelId,
-                    'max_tokens' => $request->maxOutputTokens,
-                    'temperature' => (float) $request->temperature,
-                    'system' => self::system($request->system),
-                    'messages' => [['role' => 'user', 'content' => $request->userMessage]],
-                ]);
+                ->post($provider->apiBase().'/v1/messages', $params = self::params($request));
+            if ($response->status() === 400 && isset($params['output_config']) && preg_match('/output_config|effort/i', self::why($response)) === 1) {
+                // A model that does not take an effort level: ask again without one.
+                unset($params['output_config']);
+                $response = $this->client($provider)->timeout($request->timeoutSeconds)->post($provider->apiBase().'/v1/messages', $params);
+            }
         } catch (ConnectionException $e) {
             throw new ProviderUnavailable("Anthropic connection failed: {$e->getMessage()}", previous: $e);
         }
@@ -74,14 +78,7 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
                 ->withOptions(['stream' => true])
                 ->withHeaders(['x-api-key' => (string) $provider->apiKey(), 'anthropic-version' => self::API_VERSION])
                 ->accept('text/event-stream')
-                ->post(rtrim($provider->base_url, '/').'/v1/messages', [
-                    'model' => $request->modelId,
-                    'max_tokens' => $request->maxOutputTokens,
-                    'temperature' => (float) $request->temperature,
-                    'system' => self::system($request->system),
-                    'messages' => [['role' => 'user', 'content' => $request->userMessage]],
-                    'stream' => true,
-                ]);
+                ->post($provider->apiBase().'/v1/messages', [...self::params($request), 'stream' => true]);
         } catch (ConnectionException $e) {
             throw new ProviderUnavailable("Anthropic connection failed: {$e->getMessage()}", previous: $e);
         }
@@ -123,17 +120,11 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
     {
         $payload = [];
         foreach ($requests as $customId => $request) {
-            $payload[] = ['custom_id' => (string) $customId, 'params' => [
-                'model' => $request->modelId,
-                'max_tokens' => $request->maxOutputTokens,
-                'temperature' => (float) $request->temperature,
-                'system' => self::system($request->system),
-                'messages' => [['role' => 'user', 'content' => $request->userMessage]],
-            ]];
+            $payload[] = ['custom_id' => (string) $customId, 'params' => self::params($request)];
         }
 
         try {
-            $response = $this->client($provider)->post(rtrim($provider->base_url, '/').'/v1/messages/batches', ['requests' => $payload]);
+            $response = $this->client($provider)->post($provider->apiBase().'/v1/messages/batches', ['requests' => $payload]);
         } catch (ConnectionException $e) {
             throw new ProviderUnavailable("Anthropic connection failed: {$e->getMessage()}", previous: $e);
         }
@@ -145,7 +136,7 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
     public function fetchBatch(AiProvider $provider, string $batchId): ?array
     {
         try {
-            $status = $this->client($provider)->get(rtrim($provider->base_url, '/').'/v1/messages/batches/'.rawurlencode($batchId));
+            $status = $this->client($provider)->get($provider->apiBase().'/v1/messages/batches/'.rawurlencode($batchId));
         } catch (ConnectionException $e) {
             throw new ProviderUnavailable("Anthropic connection failed: {$e->getMessage()}", previous: $e);
         }
@@ -197,12 +188,49 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
         $status = $response->status();
 
         if ($status === 429 || $status === 529 || $status >= 500) {
-            throw new ProviderUnavailable("Anthropic returned HTTP {$status}.");
+            throw new ProviderUnavailable("Anthropic returned HTTP {$status}.".self::why($response));
         }
 
         if ($response->failed()) {
-            throw new ProviderRejected("Anthropic rejected the request (HTTP {$status}).");
+            throw new ProviderRejected("Anthropic rejected the request (HTTP {$status}).".self::why($response));
         }
+    }
+
+    /** Anthropic's own short explanation (never the request or the key), so HQ can see why a call failed. */
+    private static function why(Response $response): string
+    {
+        $message = trim((string) $response->json('error.message', ''));
+
+        return $message === '' ? '' : ' '.mb_substr(preg_replace('/\s+/', ' ', $message) ?? '', 0, 160);
+    }
+
+    /** Thinking counts toward max_tokens on newer models; this much room keeps a short answer from being cut off. */
+    public const THINKING_ROOM = 4096;
+
+    /**
+     * The Messages API body for one request.
+     *
+     * @return array<string, mixed>
+     */
+    public static function params(ProviderRequest $request): array
+    {
+        $body = ['model' => $request->modelId, 'max_tokens' => $request->maxOutputTokens, 'system' => self::system($request->system),
+            'messages' => [['role' => 'user', 'content' => $request->userMessage]]];
+        if (self::takesSampling($request->modelId)) {
+            return [...$body, 'temperature' => (float) $request->temperature];
+        }
+
+        return [...$body, 'max_tokens' => max($request->maxOutputTokens, self::THINKING_ROOM), 'output_config' => ['effort' => 'low']];
+    }
+
+    /**
+     * Models that accept "temperature": Claude 2 and 3, and the 4 family up to 4.5 (claude-sonnet-4-5, claude-opus-4-1,
+     * claude-haiku-4-5 and their dated versions). Everything newer refuses it.
+     */
+    public static function takesSampling(string $modelId): bool
+    {
+        return preg_match('/^claude-(2|instant|3)/', $modelId) === 1
+            || preg_match('/^claude-(opus|sonnet|haiku)-4(-[015])?(-\d{8})?$/', $modelId) === 1;
     }
 
     /** Instructions long enough to cache (about 1,000 tokens) are marked for Anthropic's prompt cache (AQ2). */

@@ -189,8 +189,39 @@ type Props = {
     models: Model[];
     routes: Route[];
     usage: Usage[];
+    errors: AiError[];
     redTeam: RedTeamRun[];
 };
+
+type AiError = {
+    provider: string;
+    model: string;
+    reason: string;
+    count: number;
+    last_at: string;
+};
+
+/** Why AI calls failed lately, most common first: the provider's own words, so a model or key can be fixed here. */
+function LatestErrors({ errors }: { errors: AiError[] }) {
+    if (errors.length === 0) return null;
+    return (
+        <div className="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm dark:border-red-900 dark:bg-red-950/40">
+            <p className="font-medium">
+                Why AI calls failed (most common first)
+            </p>
+            <ul className="grid gap-1.5">
+                {errors.map((e) => (
+                    <li key={`${e.model}-${e.reason}`}>
+                        <span className="font-medium">
+                            {e.count.toLocaleString()} ×
+                        </span>{' '}
+                        {e.provider} · {e.model}: {e.reason}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
 
 /** HQ3: a link in the setup guide that opens a tab of this page. */
 function TabLink({ to, go }: { to: string; go: (tab: string) => void }) {
@@ -790,6 +821,7 @@ export default function AiConsole({
     models,
     routes,
     usage,
+    errors,
     redTeam,
 }: Props) {
     const [editing, setEditing] = useState<Provider | null>(null);
@@ -968,7 +1000,8 @@ export default function AiConsole({
                         <TabsTrigger value="security">Red team</TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="usage">
+                    <TabsContent value="usage" className="grid gap-3">
+                        <LatestErrors errors={errors} />
                         {usage.length === 0 ? (
                             <EmptyState title="No AI requests in this period" />
                         ) : (
