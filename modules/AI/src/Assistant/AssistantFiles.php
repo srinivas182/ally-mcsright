@@ -43,8 +43,11 @@ final class AssistantFiles
     public function find(User $user, string $id): ?array
     {
         $f = Cache::get(self::key($user, $id));
+        if (! is_array($f) || ! is_string($f['path'] ?? null) || ! Storage::disk('local')->exists($f['path'])) {
+            return null;
+        }
 
-        return is_array($f) && Storage::disk('local')->exists((string) $f['path']) ? $f : null;
+        return ['path' => $f['path'], 'name' => (string) ($f['name'] ?? 'file'), 'mime' => (string) ($f['mime'] ?? 'application/octet-stream')];
     }
 
     /** The file as an upload, for the code that files deal documents. */
