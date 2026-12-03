@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\AI\AiProblem;
 use Modules\AI\Contracts\ProviderAdapter;
 use Modules\AI\Contracts\TranscriptionAdapter;
 use Modules\AI\Data\ProviderRequest;
@@ -69,7 +70,7 @@ it('shows a friendly message when the assistant is unavailable', function (): vo
     AiFeatureRoute::query()->where('feature_key', AskDatabase::FEATURE)->delete();
 
     $this->actingAs($this->agent)->get('/contacts/ask?q=anything')->assertInertia(fn (Assert $page) => $page
-        ->where('error', \Modules\AI\AiProblem::RETRY));
+        ->where('error', AiProblem::RETRY));
 });
 
 it('proposes an update from what was said, and changes nothing until Confirm', function (): void {
