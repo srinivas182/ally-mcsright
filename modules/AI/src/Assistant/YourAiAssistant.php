@@ -44,13 +44,17 @@ final class YourAiAssistant
 
     /**
      * @param  array{path?: string, title?: string}  $page
+     * @param  list<array{id: string, name: string}>  $files  files the person attached (AssistantFiles), named for the AI by id
      * @return array{conversation: string, turns: list<array<string, mixed>>}
      */
-    public function ask(User $user, ?string $conversation, string $text, array $page = []): array
+    public function ask(User $user, ?string $conversation, string $text, array $page = [], array $files = []): array
     {
         $text = mb_substr(trim(strip_tags($text)), 0, 2000);
         if ($text === '') {
             throw ValidationException::withMessages(['text' => 'Ask me something.']);
+        }
+        foreach ($files as $f) {
+            $text .= "\n[Attached file: ".str_replace(['[', ']'], '', $f['name']).' (attachment id '.$f['id'].')]';
         }
         $conversation = is_string($conversation) && AssistantTurn::query()->where('user_id', $user->id)->where('conversation', $conversation)->exists()
             ? $conversation : (string) Str::ulid();

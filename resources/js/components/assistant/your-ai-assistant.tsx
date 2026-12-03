@@ -1,10 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
-import { MicIcon, SendIcon, SparklesIcon, XIcon } from 'lucide-react';
+import {
+    MicIcon,
+    PaperclipIcon,
+    SendIcon,
+    SparklesIcon,
+    XIcon,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Button } from '@/components/ui/button';
-import { getJson, postJson } from '@/lib/http';
+import { getJson, postForm, postJson } from '@/lib/http';
 
 type Turn = {
     ulid: string;
@@ -47,6 +53,29 @@ export function YourAiAssistant() {
     const [turns, setTurns] = useState<Turn[]>([]);
     const [conversation, setConversation] = useState<string | null>(null);
     const [text, setText] = useState('');
+    // Files to work with (a contract PDF, a phone photo): held privately for a day until a skill files them on a deal.
+    const [files, setFiles] = useState<{ id: string; name: string }[]>([]);
+    const [uploading, setUploading] = useState(false);
+    const fileInput = useRef<HTMLInputElement>(null);
+    const attach = (list: FileList | null) => {
+        const file = list?.[0];
+        if (!file || files.length >= 3) {
+            return;
+        }
+        const form = new FormData();
+        form.append('file', file);
+        setUploading(true);
+        setError(null);
+        postForm<{ id: string; name: string }>('/assistant/attachments', form)
+            .then((f) => setFiles((now) => [...now, f]))
+            .catch((e: Error) => setError(e.message))
+            .finally(() => {
+                setUploading(false);
+                if (fileInput.current) {
+                    fileInput.current.value = '';
+                }
+            });
+    };
     const [listen, setListen] = useState(0);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -110,24 +139,29 @@ export function YourAiAssistant() {
 
     const ask = useCallback(
         (question: string) => {
-            const q = question.trim();
-            if (q === '' || busy) {
+            const q =
+                question.trim() ||
+                (files.length > 0 ? 'Here is a document.' : '');
+            if (q === '' || busy || uploading) {
                 return;
             }
             setBusy(true);
             setError(null);
             setText('');
+            const attachments = files.map((f) => f.id);
+            setFiles([]);
             postJson<Reply>('/assistant/ask', {
                 text: q,
                 conversation,
                 path: page.url,
                 title: document.title,
+                attachments,
             })
                 .then(merge)
                 .catch((e: Error) => setError(e.message))
                 .finally(() => setBusy(false));
         },
-        [busy, conversation, page.url],
+        [busy, conversation, page.url, files, uploading],
     );
 
     // AS1: hand the conversation to a person (the broker, or RightAlly support).
@@ -357,6 +391,37 @@ export function YourAiAssistant() {
                 {error && <p className="text-destructive">{error}</p>}
                 <div ref={end} />
             </div>
+            {files.length > 0 && (
+                <ul
+                    className="flex flex-wrap gap-1.5 border-t px-2 pt-2 text-xs"
+                    aria-label="Attached files"
+                >
+                    {files.map((f) => (
+                        <li
+                            key={f.id}
+                            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1"
+                        >
+                            <PaperclipIcon
+                                className="size-3"
+                                aria-hidden="true"
+                            />
+                            {f.name}
+                            <button
+                                type="button"
+                                className="rounded-full p-0.5 hover:bg-background"
+                                aria-label={`Remove ${f.name}`}
+                                onClick={() =>
+                                    setFiles((now) =>
+                                        now.filter((x) => x.id !== f.id),
+                                    )
+                                }
+                            >
+                                <XIcon className="size-3" />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
             <form
                 className="flex items-center gap-2 border-t p-2"
                 onSubmit={(e) => {
@@ -379,6 +444,24 @@ export function YourAiAssistant() {
                         }
                     }}
                 />
+                <input
+                    ref={fileInput}
+                    type="file"
+                    className="hidden"
+                    accept="application/pdf,image/jpeg,image/png,image/heic,.docx"
+                    onChange={(e) => attach(e.target.files)}
+                />
+                <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Attach a document or photo"
+                    title="Attach a contract PDF or a photo of a document"
+                    disabled={uploading || files.length >= 3}
+                    onClick={() => fileInput.current?.click()}
+                >
+                    <PaperclipIcon />
+                </Button>
                 <VoiceButton
                     onText={(t) => ask(t)}
                     label="Speak"
@@ -388,7 +471,11 @@ export function YourAiAssistant() {
                     type="submit"
                     size="icon"
                     aria-label="Send"
-                    disabled={busy || text.trim() === ''}
+                    disabled={
+                        busy ||
+                        uploading ||
+                        (text.trim() === '' && files.length === 0)
+                    }
                 >
                     <SendIcon />
                 </Button>
