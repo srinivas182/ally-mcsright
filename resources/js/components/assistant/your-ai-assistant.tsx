@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { AnswerFeedback } from '@/components/ai/answer-feedback';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm, postJson } from '@/lib/http';
@@ -272,6 +273,12 @@ export function YourAiAssistant() {
                     >
                         {t.text && (
                             <p className="whitespace-pre-wrap">{t.text}</p>
+                        )}
+                        {t.role === 'assistant' && t.text && (
+                            <AnswerFeedback
+                                feature="ai.assistant"
+                                refId={t.ulid}
+                            />
                         )}
                         {t.card?.type === 'preview' && (
                             <div className="mt-2 grid gap-2 rounded-md border bg-background p-2">

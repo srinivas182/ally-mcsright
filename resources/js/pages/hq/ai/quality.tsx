@@ -30,6 +30,7 @@ type Props = {
     untested: string[];
     runs: Run[];
     budget_cents: number;
+    feedback: { feature: string; up: number; down: number }[];
 };
 
 /** AQ1: each AI prompt's test set, its latest score against real models, and what failed. */
@@ -38,6 +39,7 @@ export default function AiQuality({
     untested,
     runs,
     budget_cents,
+    feedback,
 }: Props) {
     return (
         <>
@@ -63,6 +65,37 @@ export default function AiQuality({
                         </Button>
                     }
                 />
+                {feedback.length > 0 && (
+                    <section className="grid gap-2 rounded-lg border p-4 text-sm">
+                        <h2 className="font-medium">
+                            What people said about AI answers (last 30 days)
+                        </h2>
+                        <table className="w-full">
+                            <thead className="text-left text-muted-foreground">
+                                <tr>
+                                    <th className="py-1 font-normal">
+                                        Feature
+                                    </th>
+                                    <th className="py-1 font-normal">
+                                        Helpful
+                                    </th>
+                                    <th className="py-1 font-normal">
+                                        Not helpful
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {feedback.map((f) => (
+                                    <tr key={f.feature} className="border-t">
+                                        <td className="py-1">{f.feature}</td>
+                                        <td className="py-1">👍 {f.up}</td>
+                                        <td className="py-1">👎 {f.down}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </section>
+                )}
 
                 <div className="overflow-x-auto rounded-lg border">
                     <table className="w-full text-sm">
