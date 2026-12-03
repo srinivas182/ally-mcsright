@@ -70,6 +70,7 @@ it('shows usage, cost and blocked answers across all brokerages', function (): v
                 AiRequest::query()->create([
                     'feature_key' => 'assistant.answer', 'prompt_key' => 'p', 'prompt_version' => '1', 'provider_key' => 'llm',
                     'model_id' => 'fast-1', 'attempt' => 1, 'status' => $status, 'cost_microcents' => 50_000_000, 'latency_ms' => 800,
+                    'failure_reason' => $status === 'failed' ? 'ProviderRejected: Anthropic rejected the request (HTTP 400). temperature: not supported' : null,
                     'source_record_ids' => [], 'output_policy_result' => $status === 'failed' ? 'blocked' : 'passed',
                     'idempotency_key' => uniqid(), 'created_at' => now(),
                 ]);
@@ -82,7 +83,9 @@ it('shows usage, cost and blocked answers across all brokerages', function (): v
         ->where('usage.0.requests', 6)
         ->where('usage.0.failures', 2)
         ->where('usage.0.blocked', 2)
-        ->where('usage.0.cost_cents', 300));
+        ->where('usage.0.cost_cents', 300)
+        // Why calls failed, in the provider's words, so HQ can fix it without the server logs.
+        ->where('errors.0.count', 2)->where('errors.0.model', 'fast-1')->where('errors.0.reason', fn ($r) => str_contains((string) $r, 'temperature: not supported')));
 });
 
 it('only activates providers that never train and whose retention HQ has chosen, zero or standard (AI2)', function (): void {

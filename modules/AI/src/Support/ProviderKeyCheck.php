@@ -23,7 +23,7 @@ final class ProviderKeyCheck
         if ($key === null || $key === '') {
             return 'No key saved yet.';
         }
-        $base = rtrim($provider->base_url, '/');
+        $base = $provider->apiBase();
         $client = $this->http->timeout(15)->acceptJson();
 
         try {
