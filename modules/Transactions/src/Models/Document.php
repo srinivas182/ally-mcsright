@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Transactions\Models;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Support\Connections;
@@ -25,6 +26,7 @@ use Modules\Transactions\DealAccess;
  * @property string $sha256
  * @property int $version
  * @property string $via
+ * @property CarbonImmutable|null $created_at
  */
 final class Document extends Model
 {

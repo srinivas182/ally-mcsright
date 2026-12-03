@@ -12,6 +12,7 @@ use Modules\AI\Support\PromptRegistry;
 use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Notices\NoticeTypes;
@@ -26,6 +27,7 @@ final class InsightsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->app->make(McpToolbox::class)->add(Mcp\AskNumbers::class);
         Brief\GoalBriefItems::register($this->app->make(DailyBriefs::class));
         Brief\DatabaseBriefItems::register($this->app->make(DailyBriefs::class));
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
