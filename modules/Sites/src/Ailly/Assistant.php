@@ -101,7 +101,7 @@ final class Assistant
         $greeting = $back['text'] ?? $seen['greeting'];
         $this->say($ulid, 'ailly', $greeting);
 
-        return ['conversation' => $ulid, 'greeting' => $greeting, 'name' => $persona['name'], 'needs_contact' => $seen['gate'] === 'before',
+        return ['conversation' => $ulid, 'greeting' => $greeting, 'name' => $persona['name'], 'needs_contact' => false,
             'search_url' => $back['url'] ?? null];
     }
 
@@ -156,12 +156,12 @@ final class Assistant
             return $this->out('', 'none', [], false, agent: true);
         }
         $hasContact = $c->lead_id !== null;
-        $answered = (int) $c->ai_replies + (int) $c->cached_replies;
-        if (! $hasContact && ($settings['gate'] === 'before' || ($settings['gate'] === 'after' && $answered >= $settings['gate_after']))) {
-            return $this->out('Before I go on, could you share your name, email and phone? Then an agent can follow up with exactly what you need.', 'none', [], true);
-        }
+        // Value first: every question gets an answer; the offer to take details rides along after enough answers.
+        $ask = self::offerNow($settings, $hasContact, (int) $c->ai_replies + (int) $c->cached_replies + 1);
         if ((int) $c->visitor_messages >= self::MAX_MESSAGES || $this->visitorMessagesToday($c) >= $settings['visitor_daily']) {
-            return $this->out('I\'ve answered all I can in this chat. Leave your details and an agent will pick it up from here.', 'book_call', [], ! $hasContact);
+            return $this->out($hasContact ? 'You\'ve asked great questions! Your agent has this whole chat and will pick it up from here.'
+                : 'You\'ve asked great questions! An agent who knows the area can take it from here. Leave your name and number and they\'ll pick up right where we left off.',
+                'book_call', [], ! $hasContact);
         }
         $this->say($conversation, 'visitor', $text);
         DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->increment('visitor_messages');
@@ -172,7 +172,7 @@ final class Assistant
             DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->increment('cached_replies');
             $this->say($conversation, 'ailly', $hit['answer'], cached: true);
 
-            return $this->out($hit['answer'], $hit['next_step'], [], false);
+            return $this->out($hit['answer'], $hit['next_step'], [], $ask);
         }
 
         // The brokerage's own answer to this question: word for word, free.
@@ -180,7 +180,7 @@ final class Assistant
             DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->increment('cached_replies');
             $this->say($conversation, 'ailly', $own, from: 'answers');
 
-            return $this->out($own, 'none', [], false);
+            return $this->out($own, 'none', [], $ask);
         }
 
         $transcript = $this->transcript((int) $c->id);
@@ -199,7 +199,8 @@ final class Assistant
         } catch (Throwable $e) {
             report($e);
 
-            return $this->out('I can\'t answer that right now. Leave your name, email and phone and an agent will get back to you shortly.', 'book_call', [], ! $hasContact);
+            // Never "unavailable": offer the agent as the next step, and keep the chat open.
+            return $this->out('Good question. That one is best answered by an agent who knows the area. Want one to reach out, or is there something else I can help with?', 'book_call', [], false);
         }
         $homes = is_array($json['search'] ?? null) ? $this->homes($json['search']) : [];
         $value = is_array($json['valuation'] ?? null) ? $this->value($json['valuation']) : null;
@@ -229,7 +230,18 @@ final class Assistant
             $this->remember($site, $hash, $reply, $next);
         }
 
-        return $this->out($reply, $value !== null && $next === 'none' ? 'book_listing' : $next, $homes, false, value: $value);
+        return $this->out($reply, $value !== null && $next === 'none' ? 'book_listing' : $next, $homes, $ask, value: $value);
+    }
+
+    /**
+     * Whether this answer carries the gentle offer to take the visitor's details: on the Nth answer and every N after,
+     * only on the "after" setting, and never once they have shared them.
+     *
+     * @param  array{gate: string, gate_after: int}  $settings
+     */
+    public static function offerNow(array $settings, bool $hasContact, int $answer): bool
+    {
+        return ! $hasContact && $settings['gate'] !== 'booking' && $answer >= $settings['gate_after'] && $answer % $settings['gate_after'] === 0;
     }
 
     /**

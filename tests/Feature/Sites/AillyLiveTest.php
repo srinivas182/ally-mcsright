@@ -169,7 +169,7 @@ it('continues the chat by text in the assistant\'s name, and texts a booking con
 it('A/B tests a greeting and gate, with a plain verdict, and makes the winner the setting', function (): void {
     $this->actingAs($this->owner)->post('/settings/ailly/test', ['greeting_b' => ''])->assertSessionHasErrors('greeting_b');
     $this->actingAs($this->owner)->post('/settings/ailly/test', ['greeting_b' => 'Hi! Looking for a safe neighborhood?'])->assertSessionHasErrors('greeting_b');
-    $this->actingAs($this->owner)->post('/settings/ailly/test', ['greeting_b' => 'Hi! Tell me what you want in a home and I will find it.', 'gate_b' => 'before'])
+    $this->actingAs($this->owner)->post('/settings/ailly/test', ['greeting_b' => 'Hi! Tell me what you want in a home and I will find it.', 'gate_b' => 'booking'])
         ->assertSessionHasNoErrors();
 
     $seen = [];
@@ -180,14 +180,11 @@ it('A/B tests a greeting and gate, with a plain verdict, and makes the winner th
         $v = Experiments::variant($this->site->refresh(), $vid);
         $seen[$v] = true;
         expect($r->json('greeting'))->toBe($v === 'b' ? 'Hi! Tell me what you want in a home and I will find it.' : AillySettings::greeting(AillySettings::for($this->site), 'Ask Ally'))
-            ->and($r->json('needs_contact'))->toBe($v === 'b');
+            ->and($r->json('needs_contact'))->toBeFalse(); // value first in both versions
         expect($this->postJson($this->web.'/_ailly/start', ['vid' => $vid, 'page' => '/'])->json('greeting'))->toBe($r->json('greeting')); // sticky
     }
     expect(array_keys($seen))->toEqualCanonicalizing(['a', 'b']);
-    $c = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_ab_0000000000001', 'page' => '/'])->json('conversation');
-    if (Experiments::variant($this->site, 'vid_ab_0000000000001') === 'b') {
-        liveSay($c, 'Hi')->assertJsonPath('needs_contact', true); // B asks before answering
-    }
+    $this->actingAs($this->owner)->post('/settings/ailly/test', ['greeting_b' => 'Hello!', 'gate_b' => 'before'])->assertSessionHasErrors('gate_b');
 
     // Enough chats for a verdict: B turns 30 in 100 into leads, A 10 in 100.
     $rows = [];
@@ -203,7 +200,7 @@ it('A/B tests a greeting and gate, with a plain verdict, and makes the winner th
 
     $this->actingAs($this->owner)->post('/settings/ailly/test/stop', ['use_b' => true])->assertSessionHasNoErrors();
     $s = AillySettings::for($this->site->refresh());
-    expect($s['greeting'])->toBe('Hi! Tell me what you want in a home and I will find it.')->and($s['gate'])->toBe('before')
+    expect($s['greeting'])->toBe('Hi! Tell me what you want in a home and I will find it.')->and($s['gate'])->toBe('booking')
         ->and(Experiments::for($this->site)['on'])->toBeFalse()
         ->and(Experiments::variant($this->site, 'vid_x'))->toBeNull();
 });

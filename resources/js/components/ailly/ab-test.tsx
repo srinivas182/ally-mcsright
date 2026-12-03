@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 export type AbTestSettings = {
     on: boolean;
     greeting_b: string;
-    gate_b: 'before' | 'after' | 'booking' | null;
+    gate_b: 'after' | 'booking' | null;
     started_at: string | null;
 };
 type Side = { chats: number; leads: number; booked: number; rate: number };
@@ -19,7 +19,6 @@ export type AbTestResults = {
 } | null;
 
 const gates = {
-    before: 'Before the first answer',
     after: 'After a few answers',
     booking: 'Only when booking',
 };
@@ -35,7 +34,7 @@ export function AbTest({
 }: {
     test: AbTestSettings;
     results: AbTestResults;
-    current: { greeting: string; gate: 'before' | 'after' | 'booking' };
+    current: { greeting: string; gate: 'after' | 'booking' };
 }) {
     const form = useForm({
         greeting_b: test.greeting_b,

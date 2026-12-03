@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=21">
+    <link rel="stylesheet" href="/site-assets/site.css?v=22">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
@@ -192,22 +192,23 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
 <div class="ailly" data-ailly="{{ $ally['name'] }}" data-consent="{{ $chrome['consent'] }}"@if ($ally['nudge']) data-nudge @endif>
     <template data-ailly-avatar>@if ($ally['photo'])<img class="ailly-avatar" src="{{ $ally['photo'] }}" alt="" width="32" height="32">@else<svg class="ailly-avatar" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="var(--brand)"/><path d="M16 31 32 18l16 13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 29v15h22V29" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="26" y="33" width="12" height="7" rx="3.5" fill="#fff"/><circle cx="29.5" cy="36.5" r="1.3" fill="var(--brand)"/><circle cx="34.5" cy="36.5" r="1.3" fill="var(--brand)"/></svg>@endif</template>
     <section class="ailly-panel" data-ailly-panel role="dialog" aria-label="Chat with {{ $ally['name'] }}" hidden>
-        <header class="ailly-head"><span class="ailly-face" data-ailly-face></span><span class="ailly-who"><strong>{{ $ally['name'] }}</strong> <span>AI assistant · an agent can take over any time</span></span>
+        <header class="ailly-head"><span class="ailly-face" data-ailly-face></span><span class="ailly-who"><strong>{{ $ally['name'] }}</strong> <span><i class="ailly-dot" aria-hidden="true"></i><span data-ailly-status>AI assistant · replies instantly, 24/7</span></span></span>
             <button type="button" class="ailly-x" data-ailly-close aria-label="Close chat">&times;</button></header>
         <div class="ailly-log" data-ailly-log aria-live="polite"></div>
         <form class="ailly-form" data-ailly-form>
             <label class="ailly-hp" aria-hidden="true">Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-            <label class="sr-only" for="ailly-input">Message</label>
-            <input id="ailly-input" name="message" maxlength="800" autocomplete="off" placeholder="Ask about homes, the area or selling…">
-            <button type="submit" class="btn btn-primary">Send</button>
+            <div class="ailly-compose">
+                <label class="sr-only" for="ailly-input">Message</label>
+                <textarea id="ailly-input" name="message" rows="1" maxlength="800" autocomplete="off" enterkeyhint="send" placeholder="Ask about homes or the area…"></textarea>
+                <button type="submit" class="ailly-send" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
         </form>
-        <p class="ailly-note">Answers are AI-generated and may be wrong. Don't share financial details here.</p>
-        {{-- UX1: always shown; not a brokerage setting. --}}
-        <p class="ailly-powered">Powered by <a href="https://{{ config('core.platform_domain') }}" target="_blank" rel="noopener">RightAlly</a></p>
+        {{-- UX1: "Powered by" always shown; not a brokerage setting. --}}
+        <p class="ailly-foot"><span class="ailly-note">AI answers can be wrong. Please don't share financial details.</span> · Powered by <a href="https://{{ config('core.platform_domain') }}" target="_blank" rel="noopener">RightAlly</a></p>
     </section>
     <button type="button" class="ailly-open" data-ailly-open aria-expanded="false"><span class="ailly-face" data-ailly-face></span><span class="ailly-name">{{ $ally['name'] }}</span></button>
 </div>
-<script src="/site-assets/ailly.js?v=4" defer></script>
+<script src="/site-assets/ailly.js?v=5" defer></script>
 @endif
 @stack('scripts')
 </body>

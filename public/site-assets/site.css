@@ -2497,28 +2497,45 @@ a.contact-value:hover {
     transform: translateY(-3px);
 }
 
-/* AIlly, the website assistant (specs/websites/11). */
+/* AIlly, the website assistant (specs/websites/11). A messenger-style panel: brand header, bubbles, one composer. */
 .ailly {
+    --ally-ink: var(--on-brand, #fff);
+    --ally-soft: color-mix(in srgb, var(--brand) 7%, var(--surface, var(--bg)));
+    --ally-field: var(--surface, var(--bg));
     position: fixed;
-    right: 1rem;
-    bottom: 1rem;
+    right: 1.25rem;
+    bottom: 1.25rem;
     z-index: 60;
     display: grid;
     justify-items: end;
     gap: 0.75rem;
+    font-family: var(--font-body);
 }
 .ailly-open {
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.4rem 1rem 0.4rem 0.4rem;
+    padding: 0.4rem 1.1rem 0.4rem 0.4rem;
     border: 0;
     border-radius: 999px;
     background: var(--brand);
-    color: #fff;
+    color: var(--ally-ink);
     font: 600 0.95rem/1 var(--font-body);
-    box-shadow: var(--shadow);
+    box-shadow:
+        0 10px 30px rgb(0 0 0 / 0.18),
+        0 2px 6px rgb(0 0 0 / 0.12);
     cursor: pointer;
+    transition: transform 0.15s ease;
+}
+.ailly-open:hover {
+    transform: translateY(-1px);
+}
+.ailly-open:focus-visible,
+.ailly-x:focus-visible,
+.ailly-send:focus-visible,
+.ailly-chip:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
 }
 .ailly-face {
     display: inline-flex;
@@ -2532,32 +2549,21 @@ a.contact-value:hover {
     background: var(--bg);
 }
 .ailly-open .ailly-avatar {
-    box-shadow: 0 0 0 2px #fff;
-}
-.ailly-who {
-    display: grid;
-    flex: 1;
-    line-height: 1.25;
-}
-.ailly-line {
-    display: flex;
-    gap: 0.45rem;
-    align-items: flex-end;
-}
-.ailly-line .ailly-avatar {
-    width: 26px;
-    height: 26px;
+    width: 36px;
+    height: 36px;
+    box-shadow: 0 0 0 2px var(--ally-ink);
 }
 .ailly-panel {
-    width: min(380px, calc(100vw - 2rem));
-    height: min(560px, calc(100vh - 6rem));
+    width: min(390px, calc(100vw - 2rem));
+    height: min(620px, calc(100vh - 6.5rem));
     display: grid;
     grid-template-rows: auto 1fr auto auto;
-    background: var(--bg);
+    background: var(--surface, var(--bg));
     color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    border-radius: 18px;
+    box-shadow:
+        0 24px 60px rgb(0 0 0 / 0.22),
+        0 4px 12px rgb(0 0 0 / 0.1);
     overflow: hidden;
 }
 .ailly-panel[hidden] {
@@ -2566,57 +2572,141 @@ a.contact-value:hover {
 .ailly-head {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--line);
-    font-size: 0.85rem;
+    gap: 0.7rem;
+    padding: 1rem 1rem 1rem 1.1rem;
+    background: var(--brand);
+    color: var(--ally-ink);
+}
+.ailly-head .ailly-avatar {
+    width: 40px;
+    height: 40px;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ally-ink) 70%, transparent);
+}
+.ailly-who {
+    display: grid;
+    flex: 1;
+    gap: 0.15rem;
+    line-height: 1.2;
+}
+.ailly-who strong {
+    font-size: 1rem;
 }
 .ailly-who span {
-    color: var(--muted);
+    display: inline-flex;
+    white-space: nowrap;
+    align-items: center;
+    gap: 0.35rem;
     font-size: 0.78rem;
+    opacity: 0.9;
+}
+.ailly-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ally-ink) 60%, transparent);
 }
 .ailly-x {
-    background: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
     border: 0;
-    font-size: 1.4rem;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-size: 1.5rem;
     line-height: 1;
     cursor: pointer;
-    color: var(--muted);
+}
+.ailly-x:hover {
+    background: color-mix(in srgb, var(--ally-ink) 16%, transparent);
 }
 .ailly-log {
     overflow-y: auto;
-    padding: 0.75rem 1rem;
+    overscroll-behavior: contain;
+    padding: 1rem;
     display: grid;
     align-content: start;
-    gap: 0.6rem;
-    font-size: 0.92rem;
+    gap: 0.75rem;
+    font-size: 0.94rem;
+    line-height: 1.45;
+    background: var(--bg);
+}
+.ailly-msg {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.ailly-line {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+}
+.ailly-line .ailly-avatar {
+    width: 28px;
+    height: 28px;
 }
 .ailly-msg p {
     margin: 0;
-    padding: 0.55rem 0.75rem;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--brand) 8%, var(--bg));
-    max-width: 90%;
+    padding: 0.65rem 0.85rem;
+    border-radius: 16px 16px 16px 4px;
+    background: var(--ally-soft);
+    max-width: 85%;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
 }
 .ailly-visitor {
     justify-self: end;
+    justify-items: end;
 }
 .ailly-visitor p {
     background: var(--brand);
-    color: #fff;
+    color: var(--ally-ink);
+    border-radius: 16px 16px 4px 16px;
 }
-.ailly-typing {
-    color: var(--muted);
-    font-style: italic;
+.ailly-msg > :not(.ailly-line):not(p) {
+    margin-left: 36px;
+}
+.ailly-typing .ailly-dots {
+    display: inline-flex;
+    gap: 4px;
+    padding: 0.8rem 0.9rem;
+    border-radius: 16px 16px 16px 4px;
+    background: var(--ally-soft);
+}
+.ailly-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ailly-dots i {
+        animation: ailly-dot 1.2s infinite ease-in-out;
+    }
+    .ailly-dots i:nth-child(2) {
+        animation-delay: 0.15s;
+    }
+    .ailly-dots i:nth-child(3) {
+        animation-delay: 0.3s;
+    }
+    @keyframes ailly-dot {
+        30% {
+            opacity: 1;
+            transform: translateY(-3px);
+        }
+    }
 }
 .ailly-home {
-    margin-top: 0.4rem;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 14px;
     overflow: hidden;
     display: grid;
     gap: 0.25rem;
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.65rem;
+    background: var(--surface, var(--bg));
 }
 .ailly-home a {
     display: grid;
@@ -2626,81 +2716,235 @@ a.contact-value:hover {
 }
 .ailly-home img {
     width: 100%;
-    height: 120px;
+    height: 130px;
     object-fit: cover;
 }
 .ailly-home strong,
 .ailly-home span,
 .ailly-home small,
 .ailly-home .ailly-chip {
-    margin: 0 0.6rem;
+    margin: 0 0.75rem;
 }
 .ailly-home small {
     color: var(--muted);
     font-size: 0.72rem;
 }
-.ailly-next {
+.ailly-next,
+.ailly-starters {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    margin-top: 0.4rem;
 }
 .ailly-chip {
-    border: 1px solid var(--brand);
+    border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--line));
     color: var(--brand);
-    background: var(--bg);
+    background: var(--surface, var(--bg));
     border-radius: 999px;
-    padding: 0.35rem 0.7rem;
-    font-size: 0.8rem;
+    padding: 0.45rem 0.85rem;
+    font: 600 0.82rem/1.2 var(--font-body);
+    text-decoration: none;
     cursor: pointer;
     justify-self: start;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+.ailly-chip:hover {
+    background: var(--brand);
+    color: var(--ally-ink);
+}
+/* The offer to take details: one friendly card, never a wall. */
+.ailly-ask {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface, var(--bg));
+}
+.ailly-ask p {
+    padding: 0;
+    background: none;
+    max-width: none;
+}
+.ailly-ask div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 .ailly-contact {
     display: grid;
-    gap: 0.4rem;
-    padding: 0.75rem;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface, var(--bg));
+    font-size: 0.85rem;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.05);
+}
+.ailly-contact h3,
+.ailly-slots legend {
+    margin: 0;
+    font: 600 0.98rem/1.3 var(--font-body);
+    color: var(--text);
+}
+.ailly-contact .ailly-sub {
+    margin: -0.4rem 0 0;
+    padding: 0;
+    background: none;
+    max-width: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+.ailly-field {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.8rem;
+}
+.ailly-field input,
+.ailly-other input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.6rem 0.8rem;
     border: 1px solid var(--line);
     border-radius: 10px;
-    font-size: 0.85rem;
+    background: var(--ally-field);
+    color: var(--text);
+    font: 400 16px/1.3 var(--font-body);
+    box-sizing: border-box;
 }
-.ailly-contact label {
-    display: grid;
-    gap: 0.2rem;
+.ailly-field input:focus,
+.ailly-other input:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.ailly-field input::placeholder,
+.ailly-other input::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
 }
 .ailly-contact .consent {
     display: flex;
-    gap: 0.4rem;
+    align-items: flex-start;
+    gap: 0.5rem;
     font-size: 0.72rem;
+    line-height: 1.4;
     color: var(--muted);
+}
+.ailly-contact .consent input {
+    margin-top: 0.15rem;
+    accent-color: var(--brand);
+}
+.ailly-submit {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: var(--ally-ink);
+    font: 600 0.95rem/1 var(--font-body);
+    cursor: pointer;
+}
+.ailly-submit:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+.ailly-later {
+    justify-self: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: 500 0.8rem/1 var(--font-body);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 .ailly-error {
     color: #b42318;
     margin: 0;
+    font-size: 0.8rem;
 }
+.ailly-error:empty {
+    display: none;
+}
+/* The composer: one rounded box with the send button inside it. */
 .ailly-form {
-    display: flex;
-    gap: 0.4rem;
-    padding: 0.6rem;
+    padding: 0.75rem 0.85rem 0.4rem;
+    background: var(--surface, var(--bg));
     border-top: 1px solid var(--line);
 }
-.ailly-form input[name='message'] {
+.ailly-compose {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.4rem;
+    padding: 0.35rem 0.35rem 0.35rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--bg);
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.ailly-compose:focus-within {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.ailly-compose textarea {
     flex: 1;
     min-width: 0;
+    max-height: 120px;
+    padding: 0.55rem 0;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: transparent;
+    color: var(--text);
+    font: 400 16px/1.4 var(--font-body);
 }
-.ailly-note {
-    margin: 0;
-    padding: 0 0.75rem 0.6rem;
-    font-size: 0.7rem;
+.ailly-compose textarea::placeholder {
     color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-.ailly-powered {
+.ailly-send {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--brand);
+    color: var(--ally-ink);
+    cursor: pointer;
+    transition:
+        opacity 0.15s ease,
+        transform 0.15s ease;
+}
+.ailly-send:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.ailly-send:not(:disabled):hover {
+    transform: scale(1.06);
+}
+.ailly-send svg {
+    width: 18px;
+    height: 18px;
+}
+.ailly-foot {
     margin: 0;
-    padding: 0 0.75rem 0.65rem;
-    font-size: 0.7rem;
+    padding: 0.35rem 1rem 0.7rem;
+    background: var(--surface, var(--bg));
+    font-size: 0.68rem;
+    line-height: 1.4;
     color: var(--muted);
     text-align: center;
 }
-.ailly-powered a {
+.ailly-foot a {
     color: inherit;
     font-weight: 600;
 }
@@ -2714,96 +2958,142 @@ a.contact-value:hover {
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.35rem;
+    gap: 0.5rem;
+    min-width: 0;
 }
 .ailly-slots legend {
-    font-weight: 600;
-    margin-bottom: 0.3rem;
+    padding: 0;
+    margin-bottom: 0.15rem;
 }
 .ailly-slot-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem;
+    gap: 0.45rem;
 }
 .ailly-slot-list > p,
-.ailly-slot-list > label {
+.ailly-slot-list > .ailly-other {
     grid-column: 1 / -1;
     margin: 0;
 }
+.ailly-slot-list > p {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
 .ailly-contact .ailly-slot {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.5rem;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.45rem 0.55rem;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    font-size: 0.78rem;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
     cursor: pointer;
+}
+.ailly-slot input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
 }
 .ailly-slot:has(input:checked) {
     border-color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 10%, var(--surface, var(--bg)));
+    color: var(--brand);
     box-shadow: inset 0 0 0 1px var(--brand);
+}
+.ailly-slot:has(input:focus-visible) {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+.ailly-other {
+    display: grid;
+    gap: 0.3rem;
 }
 .ailly-value {
     display: grid;
     gap: 0.2rem;
-    margin-top: 0.5rem;
-    padding: 0.7rem 0.8rem;
+    padding: 0.8rem 0.9rem;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--bg);
+    border-radius: 14px;
+    background: var(--surface, var(--bg));
 }
 .ailly-value small {
     color: var(--muted);
     font-size: 0.72rem;
 }
 .ailly-value strong {
-    font-size: 1.15rem;
+    font-size: 1.2rem;
     color: var(--brand);
 }
 .ailly-value p {
     margin: 0;
+    padding: 0;
+    background: none;
+    max-width: none;
     font-size: 0.72rem;
     color: var(--muted);
 }
 .ailly-nudge {
-    max-width: 240px;
-    padding: 0.6rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 12px 12px 4px 12px;
-    background: var(--bg);
-    color: inherit;
-    font: 0.85rem/1.35 var(--font-body);
+    max-width: 250px;
+    padding: 0.75rem 0.9rem;
+    border: 0;
+    border-radius: 16px 16px 4px 16px;
+    background: var(--surface, var(--bg));
+    color: var(--text);
+    font: 0.88rem/1.4 var(--font-body);
     text-align: left;
-    box-shadow: var(--shadow);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
     cursor: pointer;
 }
 @media (prefers-reduced-motion: no-preference) {
-    .ailly-nudge {
-        animation: ailly-in 0.3s ease-out;
+    .ailly-nudge,
+    .ailly-panel:not([hidden]) {
+        animation: ailly-in 0.22s ease-out;
     }
     @keyframes ailly-in {
         from {
             opacity: 0;
-            transform: translateY(6px);
+            transform: translateY(8px);
         }
+    }
+}
+@media (max-width: 640px) {
+    .ailly-panel {
+        position: fixed;
+        inset: auto 0 0 0;
+        width: 100%;
+        height: min(100dvh, 100vh);
+        border-radius: 0;
+    }
+    .ailly:has(.ailly-panel:not([hidden])) .ailly-open,
+    .ailly:has(.ailly-panel:not([hidden])) .ailly-nudge {
+        display: none;
     }
 }
 
 /* An agent in the chat (specs/websites/14). */
-.ailly-agent {
+.ailly-agent p {
     border-left: 3px solid var(--brand);
-    padding-left: 0.6rem;
 }
 .ailly-by {
     display: block;
     font-size: 0.72rem;
     color: var(--brand);
+    margin-left: 0 !important;
 }
 .ailly-msg.ailly-note {
-    text-align: center;
+    justify-items: center;
+}
+.ailly-msg.ailly-note p {
+    background: none;
     padding: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
     font-style: italic;
+    text-align: center;
 }
 
 /* IX1: plain note when the MLS feed is running late (specs/websites/16). */

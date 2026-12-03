@@ -54,7 +54,7 @@ beforeEach(function (): void {
     AiFeatureRoute::query()->create(['feature_key' => Assistant::FEATURE, 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.ailly']);
     $this->ai = new FakeAiProvider;
     app(ProviderRegistry::class)->fake($model->provider->key, $this->ai);
-    AillySettings::save($this->site, ['enabled' => true, 'name' => 'Ally', 'gate' => 'after', 'gate_after' => 2], $this->owner);
+    AillySettings::save($this->site, ['enabled' => true, 'name' => 'Ally', 'gate' => 'after', 'gate_after' => 3], $this->owner);
 });
 
 function aillyReplies(array $json): void
@@ -94,15 +94,26 @@ it('answers, shows matching homes from the MLS, and drops invented figures and F
         ->and(json_encode($this->ai->requests[0]))->toContain('Visitor: Looking for a 3 bed in Austin under 500k');
 });
 
-it('asks for contact details after the chosen number of answers, before spending more credits', function (): void {
+it('gives value first: always answers, and offers to take details only with the chosen answer and every few after', function (): void {
     $c = aillyChat();
-    aillyReplies(['reply' => 'Happy to help.']);
-    aillySay($c, 'Hi');
-    aillyReplies(['reply' => 'Austin has many neighborhoods.']);
-    aillySay($c, 'Tell me about Austin');
+    foreach (['Hi', 'Tell me about Austin'] as $q) {
+        aillyReplies(['reply' => 'Happy to help.']);
+        aillySay($c, $q)->assertJson(['needs_contact' => false]);
+    }
+    aillyReplies(['reply' => 'Austin has great schools in several districts.']);
+    aillySay($c, 'And schools?')->assertJson(['reply' => 'Austin has great schools in several districts.', 'needs_contact' => true]); // an answer, with the offer
+    foreach (['Parks?', 'Commute?'] as $q) {
+        aillyReplies(['reply' => 'Good question.']);
+        aillySay($c, $q)->assertJson(['needs_contact' => false]); // they chose to keep chatting
+    }
+    aillyReplies(['reply' => 'Taxes vary by county.']);
+    aillySay($c, 'Taxes?')->assertJson(['reply' => 'Taxes vary by county.', 'needs_contact' => true]); // asked again, gently
+    expect($this->ai->requests)->toHaveCount(6);
 
-    aillySay($c, 'And schools?')->assertJson(['needs_contact' => true]);
-    expect($this->ai->requests)->toHaveCount(2);
+    // An older "before the first answer" setting, or fewer than 3 answers, reads as value first.
+    expect(AillySettings::for(tap($this->site->fresh(), fn ($s) => $s->forceFill(['settings' => [...$s->settings, 'ailly' => ['gate' => 'before', 'gate_after' => 1]]])->save())))
+        ->toMatchArray(['gate' => 'after', 'gate_after' => 3]);
+    $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_abcdefghijklmnop', 'page' => '/'])->assertJson(['needs_contact' => false]);
 });
 
 it('turns shared details into a CRM lead with the chat, and books a call', function (): void {
@@ -156,12 +167,12 @@ it('limits messages per visitor a day and new chats a day', function (): void {
     $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_abcdefghijklmnop'])->assertJson(['ok' => false]);
 });
 
-it('asks for details instead of answering when credits run out or the AI is unavailable', function (): void {
+it('never says it is unavailable: when the AI cannot answer it offers an agent and keeps the chat open', function (): void {
     $c = aillyChat();
     $this->ai->fail(new InsufficientCredits('Out of credits.'));
 
-    aillySay($c, 'Is now a good time to sell?')->assertJson(['needs_contact' => true, 'next_step' => 'book_call'])
-        ->assertJsonPath('reply', 'I can\'t answer that right now. Leave your name, email and phone and an agent will get back to you shortly.');
+    $r = aillySay($c, 'Is now a good time to sell?')->assertJson(['needs_contact' => false, 'next_step' => 'book_call', 'ended' => false]);
+    expect($r->json('reply'))->toContain('agent who knows the area')->not->toContain('right now')->not->toContain('available');
 });
 
 it('lets owners and staff set Ally up and read the latest chats', function (): void {
@@ -171,8 +182,10 @@ it('lets owners and staff set Ally up and read the latest chats', function (): v
 
     $this->actingAs($this->owner)->get('/settings/ailly')->assertInertia(fn (Assert $p) => $p->component('settings/ailly')
         ->where('settings.gate', 'after')->where('results.chats', 1)->where('conversations.0.messages.1', ['role' => 'visitor', 'body' => 'Hi', 'flagged' => false]));
-    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Rae', 'greeting' => 'Hello!', 'gate' => 'booking', 'gate_after' => 2,
+    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Rae', 'greeting' => 'Hello!', 'gate' => 'booking', 'gate_after' => 5,
         'visitor_daily' => 20, 'daily_cap' => 300])->assertRedirect();
+    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Rae', 'gate' => 'before', 'gate_after' => 1,
+        'visitor_daily' => 20, 'daily_cap' => 300])->assertSessionHasErrors(['gate', 'gate_after']); // value first, for every brokerage
     expect(AillySettings::for($this->site->fresh()))->toMatchArray(['name' => 'Rae', 'gate' => 'booking', 'greeting' => 'Hello!']);
 
     $this->actingAs(User::factory()->create())->get('/settings/ailly')->assertForbidden();
@@ -185,9 +198,9 @@ it('is "Ask Ally" with a built-in illustration by default, and brokers can renam
     expect($html)->toContain('data-ailly="Ask Ally"')->toContain('<svg class="ailly-avatar"');
 
     $photo = app(MediaLibrary::class)->store($this->site, UploadedFile::fake()->image('ally.jpg', 600, 600), 'Our assistant', $this->owner);
-    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Ask Acme', 'photo' => $photo->ulid, 'gate' => 'after', 'gate_after' => 2,
+    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Ask Acme', 'photo' => $photo->ulid, 'gate' => 'after', 'gate_after' => 5,
         'visitor_daily' => 20, 'daily_cap' => 300])->assertSessionHasNoErrors();
-    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Ask Acme', 'photo' => str_repeat('A', 26), 'gate' => 'after', 'gate_after' => 2,
+    $this->actingAs($this->owner)->post('/settings/ailly', ['enabled' => true, 'name' => 'Ask Acme', 'photo' => str_repeat('A', 26), 'gate' => 'after', 'gate_after' => 5,
         'visitor_daily' => 20, 'daily_cap' => 300])->assertSessionHasErrors('photo');
 
     $html = (string) $this->get($this->web.'/')->getContent();

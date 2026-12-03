@@ -36,7 +36,7 @@ final class Experiments
         $t = (array) (($brokerage !== null ? ($brokerage->settings ?? []) : [])['ailly_test'] ?? []);
 
         return ['on' => (bool) ($t['on'] ?? false), 'greeting_b' => (string) ($t['greeting_b'] ?? ''),
-            'gate_b' => in_array($t['gate_b'] ?? null, ['before', 'after', 'booking'], true) ? (string) $t['gate_b'] : null,
+            'gate_b' => in_array($t['gate_b'] ?? null, ['before', 'after', 'booking'], true) ? AillySettings::gate($t['gate_b']) : null,
             'started_at' => is_string($t['started_at'] ?? null) ? $t['started_at'] : null];
     }
 
@@ -44,7 +44,7 @@ final class Experiments
     public function start(Site $brokerage, string $greeting, ?string $gate, User $by): void
     {
         $greeting = mb_substr(trim(strip_tags($greeting)), 0, 240);
-        $gate = in_array($gate, ['before', 'after', 'booking'], true) ? $gate : null;
+        $gate = in_array($gate, AillySettings::GATES, true) ? $gate : null;
         $current = AillySettings::for($brokerage);
         if ($greeting === '' && $gate === null) {
             throw ValidationException::withMessages(['greeting_b' => 'Change the greeting, when Ally asks for details, or both.']);
