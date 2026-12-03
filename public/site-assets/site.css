@@ -2924,6 +2924,50 @@ a.contact-value:hover {
         opacity 0.15s ease,
         transform 0.15s ease;
 }
+.ailly-mic {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+.ailly-mic[hidden] {
+    display: none;
+}
+.ailly-mic:hover {
+    color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+.ailly-mic svg {
+    width: 20px;
+    height: 20px;
+}
+.ailly-mic[aria-pressed='true'] {
+    background: #dc2626;
+    color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ailly-mic[aria-pressed='true'] {
+        animation: ailly-listen 1.4s ease-out infinite;
+    }
+    @keyframes ailly-listen {
+        0% {
+            box-shadow: 0 0 0 0 rgb(220 38 38 / 0.45);
+        }
+        100% {
+            box-shadow: 0 0 0 10px rgb(220 38 38 / 0);
+        }
+    }
+}
+.ailly-mic:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
 .ailly-send:disabled {
     opacity: 0.35;
     cursor: default;

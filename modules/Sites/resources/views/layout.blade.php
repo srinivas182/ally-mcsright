@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=22">
+    <link rel="stylesheet" href="/site-assets/site.css?v=23">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
@@ -200,6 +200,7 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
             <div class="ailly-compose">
                 <label class="sr-only" for="ailly-input">Message</label>
                 <textarea id="ailly-input" name="message" rows="1" maxlength="800" autocomplete="off" enterkeyhint="send" placeholder="Ask about homes or the area…"></textarea>
+                <button type="button" class="ailly-mic" data-ailly-mic aria-label="Speak your question" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
                 <button type="submit" class="ailly-send" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
         </form>
@@ -208,7 +209,7 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
     </section>
     <button type="button" class="ailly-open" data-ailly-open aria-expanded="false"><span class="ailly-face" data-ailly-face></span><span class="ailly-name">{{ $ally['name'] }}</span></button>
 </div>
-<script src="/site-assets/ailly.js?v=5" defer></script>
+<script src="/site-assets/ailly.js?v=6" defer></script>
 @endif
 @stack('scripts')
 </body>
