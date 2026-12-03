@@ -36,6 +36,7 @@ use Tests\Fixtures\FakeAiProvider;
 const VO_CONSENT = 'I agree to receive calls and text messages, including automated and AI-assisted messages, from the brokerage at this number.';
 
 beforeEach(function (): void {
+    config(['crm.ai_calls_paused' => false]); // these tests are about the calls themselves
     $this->travelTo(CarbonImmutable::parse('2026-06-01 15:00', 'UTC')); // 10:00 in Austin
     Notification::fake();
     $this->tenant = $this->onTenantHost('acme');

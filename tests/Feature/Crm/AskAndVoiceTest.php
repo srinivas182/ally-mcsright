@@ -69,7 +69,7 @@ it('shows a friendly message when the assistant is unavailable', function (): vo
     AiFeatureRoute::query()->where('feature_key', AskDatabase::FEATURE)->delete();
 
     $this->actingAs($this->agent)->get('/contacts/ask?q=anything')->assertInertia(fn (Assert $page) => $page
-        ->where('error', 'The AI assistant is unavailable right now. Please try again or type it in.'));
+        ->where('error', \Modules\AI\AiProblem::RETRY));
 });
 
 it('proposes an update from what was said, and changes nothing until Confirm', function (): void {

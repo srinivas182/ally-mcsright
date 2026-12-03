@@ -65,6 +65,7 @@ final class AiCaller
         $made = $db->table('crm_ai_calls')->where('tenant_id', $this->tenants->id())->where('status', '!=', 'skipped')
             ->where('created_at', '>=', CarbonImmutable::now()->startOfMonth())->count();
         $why = match (true) {
+            (bool) config('crm.ai_calls_paused', true) => 'Assistant calls are paused for every brokerage while they are improved; the lead gets a text instead where they agreed to texts.',
             ! $this->messaging->voiceFor($this->tenants->id()) => 'Calls are not switched on for this brokerage yet (RightAlly HQ turns them on).',
             $made >= $s['voice_monthly_cap'] => 'The monthly limit of '.$s['voice_monthly_cap'].' assistant calls was reached.',
             $contact->primary_phone === null => 'No phone number.',
@@ -342,8 +343,8 @@ final class AiCaller
             }
             $this->update($call, ['status' => $sent ? 'booking_sent' : 'no_answer', 'reason' => 'No agent could take the transfer.']);
 
-            return self::respond($say($sent ? 'Our agents are with clients right now. We just sent you a link to pick a time. Goodbye.' : 'Our agents are with clients right now. One will call you back soon. Goodbye.',
-                $sent ? 'Nuestros agentes están ocupados. Le enviamos un enlace para escoger una hora. Adiós.' : 'Nuestros agentes están ocupados. Uno le llamará pronto. Adiós.'));
+            return self::respond($say($sent ? 'I\'ve just texted you a link to pick a time that suits you, and an agent will call you then. Thank you, goodbye.' : 'An agent will call you back very soon on this number. Thank you, goodbye.',
+                $sent ? 'Le envié un enlace para escoger la hora que le convenga, y un agente le llamará entonces. Gracias, adiós.' : 'Un agente le llamará muy pronto a este número. Gracias, adiós.'));
         }
         $this->update($call, ['status' => 'transferring', 'tried' => $n + 1]);
         $from = htmlspecialchars($this->messaging->voiceFrom(), ENT_XML1 | ENT_QUOTES);

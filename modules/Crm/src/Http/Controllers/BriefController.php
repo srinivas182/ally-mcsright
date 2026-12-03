@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Modules\AI\AiProblem;
 use Modules\AI\Exceptions\AiOutputBlocked;
 use Modules\AI\Exceptions\AllModelsFailed;
 use Modules\AI\Exceptions\InsufficientCredits;
@@ -29,9 +30,9 @@ final class BriefController
         try {
             $this->briefs->generate($contact, $user);
         } catch (InsufficientCredits) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'Out of AI credits. Ask your broker to top up.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::CREDITS]);
         } catch (UnknownFeature|AllModelsFailed) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'The AI brief is unavailable right now. Please try again shortly.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::RETRY]);
         } catch (AiOutputBlocked) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'The brief was withheld by the safety check. Please try again.']);
         }

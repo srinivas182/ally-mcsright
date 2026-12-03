@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\AI\Http;
 
 use Closure;
+use Modules\AI\AiProblem;
 use Modules\AI\Data\AiResult;
 use Modules\AI\Exceptions\AiOutputBlocked;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -37,7 +38,7 @@ final class AiEventStream
             } catch (AiOutputBlocked) {
                 $send('withheld', ['message' => 'This answer was withheld because it referred to information you do not have access to.']);
             } catch (Throwable) {
-                $send('error', ['message' => 'The AI assistant is unavailable right now. Please try again.']);
+                $send('error', ['message' => AiProblem::RETRY]);
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',

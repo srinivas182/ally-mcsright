@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\AI\Http\Controllers\Hq;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -18,7 +20,9 @@ use Modules\AI\Models\AiModel;
 use Modules\AI\Models\AiProvider;
 use Modules\AI\Models\AiRedTeamRun;
 use Modules\AI\Models\AiRequest;
+use Modules\AI\Routing\FeatureCheck;
 use Modules\AI\Routing\FeatureRoutes;
+use Modules\AI\Routing\RecommendedMix;
 use Modules\AI\Support\CircuitBreaker;
 use Modules\AI\Support\ProviderKeyCheck;
 use Modules\Core\Audit\AuditLogger;
@@ -64,6 +68,7 @@ final class AiConsoleController
         return Inertia::render('hq/ai/index', [
             'days' => $days,
             'errors' => $errors,
+            'featureCheck' => Cache::get(FeatureCheck::CACHE_KEY),
             'presets' => collect(self::PROVIDER_PRESETS)->map(fn (array $p, string $k): array => ['key' => $k, 'name' => $p['name']])->values(),
             'capabilities' => self::CAPABILITIES,
             'unrouted' => count(array_diff(array_keys(app(FeatureCatalog::class)->all()), AiFeatureRoute::query()->pluck('feature_key')->all())), // HQ3
@@ -131,6 +136,28 @@ final class AiConsoleController
         app(AuditLogger::class)->record('ai.routes.created', metadata: ['created' => count($result['created']), 'main_model_id' => (int) $data['main_model_id']], severity: 'notice');
         $message = count($result['created']).' route(s) created.'.($result['missing'] === [] ? '' : ' '.count($result['missing']).' feature(s) still need a model that can do '.implode(' or ', array_unique(array_column($result['missing'], 'capability'))).'.');
         Inertia::flash('toast', ['type' => $result['missing'] === [] ? 'success' : 'warning', 'message' => $message]);
+
+        return back();
+    }
+
+    /** HQ: one tiny request per feature, green or red with the provider's reason (no brokerage data, no credits). */
+    public function checkFeatures(FeatureCheck $check): RedirectResponse
+    {
+        $out = $check->run();
+        $bad = count(array_filter($out['results'], fn (array $r): bool => ! $r['ok']));
+        app(AuditLogger::class)->record('ai.features.checked', metadata: ['failing' => $bad, 'features' => count($out['results'])], severity: 'info');
+        Inertia::flash('toast', ['type' => $bad === 0 ? 'success' : 'warning', 'message' => $bad === 0 ? 'Every AI feature answered.' : $bad.' AI feature(s) did not answer. See the list under Routes.']);
+
+        return back();
+    }
+
+    /** HQ: short, high-volume jobs on the fast model, the rest on the main model (locked routes untouched). */
+    public function recommendedMix(Request $request, RecommendedMix $mix): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $result = $mix->apply($user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => count($result['changed']).' feature(s) now use the fast model; documents, deals and forms stay on the main model.']);
 
         return back();
     }

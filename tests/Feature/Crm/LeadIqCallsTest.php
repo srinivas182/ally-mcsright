@@ -28,6 +28,7 @@ use Modules\Crm\Models\Task;
 const IQ_CONSENT = 'I agree to receive calls and text messages, including automated and AI-assisted messages, from the brokerage at this number.';
 
 beforeEach(function (): void {
+    config(['crm.ai_calls_paused' => false]); // these tests are about the calls themselves
     $this->travelTo(CarbonImmutable::parse('2026-06-01 15:00', 'UTC')); // 10:00 in Austin
     $this->tenant = $this->onTenantHost('acme');
     $control = DB::connection(Connections::control());
@@ -97,6 +98,13 @@ it('does not call without written consent to calls, on Do Not Call, or past the 
     $this->actingAs($this->owner)->get('/leads/settings')->assertInertia(fn (Assert $page) => $page->where('aiCalls.skipped', 2)->where('ai.brand_name', 'Acme Homes'));
 });
 
+it('makes no assistant calls while they are paused for every brokerage (the default), and says why', function (): void {
+    config(['crm.ai_calls_paused' => true]);
+    iqLead($this);
+    expect(collect($this->calls->connects)->where('to', '+15125550199')->all())->toBe([])->and(iqCall()->status)->toBe('skipped')
+        ->and(iqCall()->reason)->toContain('paused for every brokerage');
+});
+
 it('waits for the morning where the lead is', function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-06-02 04:00', 'UTC')); // 11pm in Austin
     iqLead($this);
@@ -123,7 +131,7 @@ it('puts them through to the agent, who hears who it is first; if the agent does
     $dial = $this->post($this->calls->connects[0]['on_press'], ['Digits' => '1'])->getContent();
     $toBob = $this->post(iqNext($dial), ['DialCallStatus' => 'no-answer'])->getContent();
     expect($toBob)->toContain('>+15125550122</Number>');
-    $this->post(iqNext($toBob), ['DialCallStatus' => 'no-answer'])->assertSee('We just sent you a link to pick a time.');
+    $this->post(iqNext($toBob), ['DialCallStatus' => 'no-answer'])->assertSee('texted you a link to pick a time that suits you');
     expect(iqCall()->status)->toBe('booking_sent')->and(collect($this->sms->sent)->pluck('message')->last())->toContain('/book/');
 });
 

@@ -190,8 +190,92 @@ type Props = {
     routes: Route[];
     usage: Usage[];
     errors: AiError[];
+    featureCheck: FeatureCheckResult | null;
     redTeam: RedTeamRun[];
 };
+
+type FeatureCheckResult = {
+    at: string;
+    results: {
+        feature: string;
+        description: string;
+        model: string | null;
+        ok: boolean;
+        reason: string | null;
+    }[];
+};
+
+/** HQ: test every AI feature in one click, and put short jobs on the fast model. */
+function FeatureHealth({ check }: { check: FeatureCheckResult | null }) {
+    const [busy, setBusy] = useState(false);
+    const failing = check?.results.filter((r) => !r.ok) ?? [];
+    return (
+        <div className="grid gap-3 rounded-lg border p-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+                <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                        setBusy(true);
+                        router.post(
+                            '/hq/ai/features/check',
+                            {},
+                            {
+                                preserveScroll: true,
+                                onFinish: () => setBusy(false),
+                            },
+                        );
+                    }}
+                >
+                    {busy ? 'Testing…' : 'Test all AI features'}
+                </Button>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                        router.post(
+                            '/hq/ai/routes/recommended-mix',
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Use the recommended mix
+                </Button>
+                <span className="text-muted-foreground">
+                    The mix puts website chat, summaries and drafts on Claude
+                    Haiku 5.5; documents, deals and forms stay on the main
+                    model.
+                </span>
+            </div>
+            {check && (
+                <div className="grid gap-1">
+                    <p className="font-medium">
+                        {failing.length === 0
+                            ? `All ${check.results.length} AI features answered`
+                            : `${failing.length} of ${check.results.length} AI features did not answer`}{' '}
+                        <span className="font-normal text-muted-foreground">
+                            (tested {new Date(check.at).toLocaleString()})
+                        </span>
+                    </p>
+                    {failing.length > 0 && (
+                        <ul className="grid gap-1">
+                            {failing.map((r) => (
+                                <li
+                                    key={r.feature}
+                                    className="text-red-700 dark:text-red-400"
+                                >
+                                    ✗ {r.description}
+                                    {r.model ? ` (${r.model})` : ''}: {r.reason}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
 
 type AiError = {
     provider: string;
@@ -822,6 +906,7 @@ export default function AiConsole({
     routes,
     usage,
     errors,
+    featureCheck,
     redTeam,
 }: Props) {
     const [editing, setEditing] = useState<Provider | null>(null);
@@ -1068,6 +1153,7 @@ export default function AiConsole({
                     </TabsContent>
 
                     <TabsContent value="routes" className="grid gap-3">
+                        <FeatureHealth check={featureCheck} />
                         {unrouted > 0 && (
                             <div className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/40">
                                 <p>
