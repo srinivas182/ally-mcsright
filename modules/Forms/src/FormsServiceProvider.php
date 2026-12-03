@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 use Modules\AI\FeatureCatalog;
 use Modules\AI\Support\PromptRegistry;
 use Modules\Core\Access\PermissionRegistry;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Transactions\DealIq\FormDrafter;
@@ -43,6 +44,9 @@ final class FormsServiceProvider extends ServiceProvider
         $this->app->make(FeatureCatalog::class)->declare(Summaries::FEATURE, 'ai.forms_summary', 'Plain-English summary of a forms packet for signers');
         $this->app->make(FeatureCatalog::class)->declare(SmartForm::FEATURE, 'ai.smart_fields', 'Form builder: names and links for the blanks found on a PDF');
         Gate::define('forms.templates', fn (User $user): bool => Templates::manages($user));
+        // Assistant skills: find the brokerage's forms and prepare a deal's packet (never sends for signing).
+        $this->app->make(McpToolbox::class)->add(Mcp\ListForms::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\PrepareForms::class);
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Forms', '/forms/templates', 'file-text', 77, ability: 'forms.templates'));
     }
 }

@@ -22,9 +22,25 @@ final class AssistantController
     public function ask(Request $request, YourAiAssistant $assistant): JsonResponse
     {
         $data = $request->validate(['text' => ['required', 'string', 'max:2000'], 'conversation' => ['nullable', 'string', 'size:26'], 'path' => ['nullable', 'string', 'max:300'],
-            'title' => ['nullable', 'string', 'max:200']]);
+            'title' => ['nullable', 'string', 'max:200'], 'attachments' => ['nullable', 'array', 'max:3'], 'attachments.*' => ['string', 'size:26']]);
+        $user = self::user($request);
+        $files = [];
+        foreach ($data['attachments'] ?? [] as $id) {
+            $f = app(AssistantFiles::class)->find($user, $id);
+            if ($f !== null) {
+                $files[] = ['id' => $id, 'name' => $f['name']];
+            }
+        }
 
-        return response()->json($assistant->ask(self::user($request), $data['conversation'] ?? null, $data['text'], ['path' => $data['path'] ?? '', 'title' => $data['title'] ?? '']));
+        return response()->json($assistant->ask($user, $data['conversation'] ?? null, $data['text'], ['path' => $data['path'] ?? '', 'title' => $data['title'] ?? ''], $files));
+    }
+
+    /** A file for the assistant to work with (a contract, a phone photo): held privately for this person for a day. */
+    public function attach(Request $request, AssistantFiles $files): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:25600']]);
+
+        return response()->json($files->store(self::user($request), $request->file('file')));
     }
 
     public function doIt(Request $request, string $turn, YourAiAssistant $assistant): JsonResponse
