@@ -101,7 +101,8 @@ final class Pricing
 
     public function payingAgents(): int
     {
-        return AgentSubscription::query()->whereIn('status', ['active', 'grace'])->count();
+        // B4: seats covered by the package are not paying agents.
+        return AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where('covered', false)->count();
     }
 
     public function configure(string $model, string $noPlanPolicy, User $by): void

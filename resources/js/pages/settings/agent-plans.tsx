@@ -36,6 +36,13 @@ type Props = {
     payingAgents: number;
     plans: Plan[];
     featureNames: Record<string, string>;
+    covered?: {
+        total: number;
+        used: number;
+        left: number;
+        plans: { ulid: string; name: string; price_cents: number }[];
+        agents: { ulid: string; name: string; plan: string }[];
+    };
 };
 
 function PlanRow({ plan }: { plan: Plan }) {
@@ -131,6 +138,7 @@ export default function AgentPlans({
     policy,
     payingAgents,
     plans,
+    covered,
 }: Props) {
     const form = useForm({ model, policy });
     const sponsor = useForm({ agent: '', plan: '' });
@@ -222,6 +230,9 @@ export default function AgentPlans({
                         <PlanRow key={p.ulid} plan={p} />
                     ))}
                 </ul>
+                {covered && covered.total > 0 && (
+                    <CoveredSeats covered={covered} agents={agents} />
+                )}
                 {model === 'agent_pays' && (
                     <form
                         className="flex flex-wrap items-center gap-2 rounded-lg border p-4 text-sm"
@@ -342,3 +353,117 @@ export default function AgentPlans({
 AgentPlans.layout = {
     breadcrumbs: [{ title: 'Agent plans', href: '/settings/agent-plans' }],
 };
+
+/**
+ * B4: the agent seats the brokerage's package covers. The broker gives them to the agents they choose, at any seat
+ * level; those agents add no card. Every other agent pays for their own seat.
+ */
+function CoveredSeats({
+    covered,
+    agents,
+}: {
+    covered: NonNullable<Props['covered']>;
+    agents: Props['agents'];
+}) {
+    const form = useForm({ agent: '', plan: covered.plans[0]?.ulid ?? '' });
+    const coveredUlids = covered.agents.map((a) => a.ulid);
+
+    return (
+        <section className="grid gap-3 rounded-lg border p-4 text-sm">
+            <div>
+                <h2 className="text-base font-semibold">
+                    Seats your package covers: {covered.used} of {covered.total}{' '}
+                    in use
+                </h2>
+                <p className="text-muted-foreground">
+                    Agents in these seats add no card and pay nothing. Every
+                    other agent pays for their own seat. You can also give a
+                    covered seat when you invite an agent (People › Invite).
+                </p>
+            </div>
+            {covered.agents.length > 0 && (
+                <ul className="grid gap-2">
+                    {covered.agents.map((a) => (
+                        <li
+                            key={a.ulid}
+                            className="flex flex-wrap items-center gap-2 rounded-md border p-2"
+                        >
+                            <span className="font-medium">{a.name}</span>
+                            <Badge variant="outline">{a.plan}</Badge>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className="ml-auto text-destructive"
+                                onClick={() =>
+                                    router.delete(
+                                        `/settings/covered-seats/${a.ulid}`,
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Take the seat back
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {covered.left > 0 ? (
+                <form
+                    className="flex flex-wrap items-center gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.post('/settings/covered-seats', {
+                            preserveScroll: true,
+                            onSuccess: () => form.reset('agent'),
+                        });
+                    }}
+                >
+                    <select
+                        aria-label="Agent to cover"
+                        className="h-9 rounded-md border bg-background px-2"
+                        value={form.data.agent}
+                        onChange={(e) => form.setData('agent', e.target.value)}
+                    >
+                        <option value="">Choose an agent…</option>
+                        {agents
+                            .filter((a) => !coveredUlids.includes(a.ulid))
+                            .map((a) => (
+                                <option key={a.ulid} value={a.ulid}>
+                                    {a.name}
+                                </option>
+                            ))}
+                    </select>
+                    <select
+                        aria-label="Seat level"
+                        className="h-9 rounded-md border bg-background px-2"
+                        value={form.data.plan}
+                        onChange={(e) => form.setData('plan', e.target.value)}
+                    >
+                        {covered.plans.map((p) => (
+                            <option key={p.ulid} value={p.ulid}>
+                                {p.name}
+                            </option>
+                        ))}
+                    </select>
+                    <Button
+                        type="submit"
+                        size="sm"
+                        disabled={form.processing || form.data.agent === ''}
+                    >
+                        Cover their seat ({covered.left} left)
+                    </Button>
+                    {form.errors.agent && (
+                        <p role="alert" className="w-full text-destructive">
+                            {form.errors.agent}
+                        </p>
+                    )}
+                </form>
+            ) : (
+                <p className="text-muted-foreground">
+                    All {covered.total} covered seats are in use. Take one back
+                    to give it to another agent.
+                </p>
+            )}
+        </section>
+    );
+}

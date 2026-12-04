@@ -146,7 +146,7 @@ final class BrokeragePayments
             throw ValidationException::withMessages(['subsidy' => 'Add the brokerage\'s card first (Settings › Billing), so subsidies can be charged to the brokerage.']);
         }
         $sub = AgentSubscription::query()->where('user_id', $agent->id)->whereIn('status', ['active', 'grace'])->orderByDesc('id')->first();
-        if ($sub === null || $sub->sponsored) {
+        if ($sub === null || $sub->sponsored || $sub->covered) {
             throw ValidationException::withMessages(['subsidy' => 'This agent needs an active plan they pay for. To pay the whole plan, sponsor it instead.']);
         }
         if ($cents < 0 || $cents >= $sub->price_cents) {

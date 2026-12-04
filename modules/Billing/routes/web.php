@@ -29,6 +29,8 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('settings/agent-plans', [BillingController::class, 'saveSettings'])->name('billing.settings.save');
     Route::post('settings/agent-plans/{plan}', [BillingController::class, 'savePrice'])->name('billing.price');
     Route::post('settings/agent-plans-sponsor', [PaymentsController::class, 'sponsor'])->name('billing.sponsor');
+    Route::post('settings/covered-seats', [BillingController::class, 'cover'])->name('billing.seats.cover'); // B4
+    Route::delete('settings/covered-seats/{agent}', [BillingController::class, 'uncover'])->where('agent', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('billing.seats.uncover');
     Route::post('plans/{plan}/checkout', [PaymentsController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
     Route::get('plans/portal', [PaymentsController::class, 'portal'])->middleware('throttle:10,1')->name('billing.portal');
     Route::get('settings/billing', [PaymentsController::class, 'billing'])->name('billing.brokerage');

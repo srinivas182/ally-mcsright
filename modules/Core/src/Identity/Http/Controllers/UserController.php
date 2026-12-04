@@ -87,6 +87,7 @@ final class UserController
             'sponsors' => $isHq ? [] : User::query()->whereIn('kind', [UserKind::Agent, UserKind::Owner])->where('status', UserStatus::Active)
                 ->orderBy('first_name')->get()->map(fn (User $a): array => ['ulid' => $a->ulid, 'name' => $a->name]),
             'plans' => $isHq ? [] : self::invitePlans(),
+            'seats' => $isHq || ! app()->bound('core.invite_seats') ? null : (app('core.invite_seats'))(),
             'can' => ['invite' => Gate::allows('core.users.invite'), 'manage' => Gate::allows('core.users.manage'), 'roles' => Gate::allows('core.roles.manage')],
             'roles' => Gate::allows('core.roles.manage') && ! $isHq ? app(Roles::class)->all()->map(fn ($r): array => ['ulid' => $r->ulid, 'name' => $r->name, 'locked' => $r->is_locked])->values() : [],
             'grants' => Gate::allows('core.roles.manage') && ! $isHq ? UserRole::query()->get()->groupBy(fn ($ur) => (string) User::query()->whereKey($ur->user_id)->value('ulid'))->map(fn ($g) => $g->map(fn ($ur): array => [
@@ -109,6 +110,7 @@ final class UserController
             'assisted_user_id' => ['nullable', 'integer'],
             'sponsor' => ['nullable', 'string', 'size:26'],
             'plan' => ['nullable', 'string', 'size:26'],
+            'seat' => ['nullable', 'string', 'size:26'], // B4: a seat covered by the brokerage's package, at this level
         ]);
         $kind = UserKind::from($data['kind']);
         // AG6: the sponsor (an active agent or owner) and the commission plan an agent starts on; none: under the
@@ -123,10 +125,15 @@ final class UserController
             throw ValidationException::withMessages(['plan' => 'Choose one of your published commission plans.']);
         }
 
+        $extras = isset($data['plan']) ? ['comp_plan' => $data['plan']] : [];
+        if (isset($data['seat']) && $kind === UserKind::Agent && app()->bound('core.invite_seat_check')) {
+            (app('core.invite_seat_check'))((string) $data['seat']);
+            $extras['seat'] = (string) $data['seat'];
+        }
         $invitations->invite(
             $data['email'], $data['first_name'], $data['last_name'], $kind,
             self::actor($request), isset($data['assisted_user_id']) ? (int) $data['assisted_user_id'] : null,
-            $sponsorId, isset($data['plan']) ? ['comp_plan' => $data['plan']] : [],
+            $sponsorId, $extras,
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Invitation sent to {$data['email']}."]);
