@@ -122,8 +122,10 @@ it('gives value first: always answers, and offers to take details only with the 
 
 it('turns shared details into a CRM lead with the chat, and books a call', function (): void {
     $c = aillyChat();
-    aillyReplies(['reply' => 'Sure, an agent can call you.', 'next_step' => 'book_call', 'lead_score' => 85]);
-    aillySay($c, 'We want to buy in the next month, pre-approved');
+    aillyReplies(['reply' => 'Here are a few.', 'search' => ['q' => 'Houston', 'max_price' => 2000000]]);
+    aillySay($c, 'Homes in Houston under 2 million');
+    aillyReplies(['reply' => 'Sure, an agent can call you.', 'next_step' => 'book_call', 'lead_score' => 85, 'search' => ['beds' => 1, 'baths' => 1]]);
+    aillySay($c, 'We want to buy in the next month, pre-approved, at least 1 bed and 1 bath');
 
     $this->postJson($this->web.'/_ailly/contact', ['conversation' => $c, 'name' => 'Maria Lopez', 'email' => 'maria@example.test', 'phone' => '+15125550100',
         'want' => 'call', 'when' => 'Tuesday morning', 'sms_consent' => true, 'vid' => 'vid_abcdefghijklmnop'])->assertJson(['ok' => true]);
@@ -131,7 +133,13 @@ it('turns shared details into a CRM lead with the chat, and books a call', funct
     $lead = Lead::query()->latest('id')->firstOrFail();
     $conversation = DB::connection(Connections::cell())->table('ailly_conversations')->where('ulid', $c)->first();
     expect($conversation->outcome)->toBe('call')->and($conversation->lead_id)->toBe($lead->id)->and($conversation->lead_score)->toBe(85)
-        ->and((string) $lead->getAttribute('message'))->toContain('Asked for a call: Tuesday morning')->toContain('Visitor: We want to buy in the next month');
+        ->and((string) $lead->getAttribute('message'))->toContain("Asked for a call: Tuesday morning.\nLooking for: homes in Houston, under $2,000,000, 1+ bed, 1+ bath (from the chat).\nChat with")
+        ->toContain('Visitor: We want to buy in the next month');
+
+    // No time chosen: said plainly, so nobody waits for a time that never came.
+    $other = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_zyxwvutsrqponmlk', 'page' => '/'])->json('conversation');
+    $this->postJson($this->web.'/_ailly/contact', ['conversation' => $other, 'name' => 'Sam', 'email' => 'sam@example.test', 'want' => 'call', 'vid' => 'vid_zyxwvutsrqponmlk'])->assertJson(['ok' => true]);
+    expect((string) Lead::query()->latest('id')->firstOrFail()->getAttribute('message'))->toStartWith('Asked for a call (no time chosen).');
 
     $this->postJson($this->web.'/_ailly/contact', ['conversation' => $c, 'name' => 'X'])->assertUnprocessable(); // email or phone required
 });

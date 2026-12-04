@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { LeadMessage } from '@/components/crm/lead-message';
 import { useState } from 'react';
 
 import {
@@ -278,7 +279,7 @@ export default function Leads({
                                         </p>
                                     )}
                                     {l.message && (
-                                        <p className="italic">“{l.message}”</p>
+                                        <LeadMessage message={l.message} />
                                     )}
                                     {l.journey && (
                                         <VisitorJourney
