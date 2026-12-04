@@ -119,7 +119,7 @@ final class Appointments
         $agent = User::query()->find($task->assigned_to);
         if ($contact !== null && $agent instanceof User) {
             $this->timeline->system($contact, ($confirming ? 'Appointment confirmed: ' : 'Appointment moved: ').self::labelOf($task).', '.$this->label($start).'.', $by->id);
-            $this->calendar($task, $agent, $contact, self::KINDS[$task->appointment]['minutes'] ?? 30);
+            $this->calendar($task, $agent, $contact, self::KINDS[(string) $task->appointment]['minutes'] ?? 30);
             if ($tellClient) {
                 $this->tell($task, $contact, $agent, $confirming ? 'booked' : 'moved');
             }
