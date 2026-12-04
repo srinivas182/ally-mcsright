@@ -79,7 +79,7 @@ final class SignupWizardController
             // LP1: full website designs with an MLS board; landing page designs without one.
             'landingOnly' => $draft !== null && Signups::landingOnly($draft),
             // B3: agents licensed under the brokerage in the state's records, and what their seats could bring in.
-            'firmValue' => $draft !== null && $type !== 'solo' && $step === 2
+            'firmValue' => $draft !== null && $type !== 'solo' && in_array($step, [2, 4], true)
                 ? app(FirmValue::class)->estimate(array_values(array_filter((array) json_decode((string) ($draft->licences ?? '[]'), true), 'is_array'))) : null,
             'designs' => collect((array) config('sites.templates'))->filter(fn (array $t, string $k): bool => Designs::isLanding($k) === ($draft !== null && Signups::landingOnly($draft)))
                 ->map(fn (array $t, string $k): array => ['key' => $k, 'name' => (string) $t['name'], 'landing' => Designs::isLanding($k),

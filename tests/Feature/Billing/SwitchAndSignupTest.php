@@ -545,8 +545,11 @@ it('shows how many agents the state lists under the brokerage, and what their se
     AgentPlan::query()->create(['key' => 'all_in', 'name' => 'All-in', 'list_cents' => 19_800, 'floor_cents' => 15_800, 'features' => [], 'sort' => 2, 'active' => true]);
 
     signupStep1(['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9001234']]);
-    // 2 agents (not the broker themselves): 2 × $38 × 20% = $15 to 2 × $158 × 20% = $63 a month.
-    $this->get(RA.'/start?step=2')->assertSee('2 active agents are licensed under your brokerage', false)->assertSee('$15 to $63 a month', false);
+    // 2 agents (not the broker themselves) at the typical seat ($98, the middle price) × 20% = $39 a month.
+    AgentPlan::query()->create(['key' => 'pro', 'name' => 'Pro', 'list_cents' => 13_800, 'floor_cents' => 9_800, 'features' => [], 'sort' => 2, 'active' => true]);
+    $this->get(RA.'/start?step=2')->assertSee('2 active agents are licensed under your brokerage', false)->assertSee('typically $98 a month', false)
+        ->assertSee('about <strong>$39 a month to you</strong>', false)->assertSee('That covers about $39 of your $299 a month Brokerage package', false)
+        ->assertSee('You owe nothing for agents who don', false);
 });
 
 it('lets HQ upload a state\'s license list, which then checks sign-ups there automatically (B3)', function (): void {

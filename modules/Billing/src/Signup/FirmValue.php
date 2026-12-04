@@ -20,7 +20,7 @@ final class FirmValue
 
     /**
      * @param  list<array<string, mixed>>  $licences  the sign-up's (or brokerage's) licenses: state, number, kind
-     * @return array{agents: int, state: string, low_cents: int, high_cents: int, percent: string}|null
+     * @return array{agents: int, state: string, low_cents: int, high_cents: int, percent: string, median_cents: int, share_cents: int}|null
      */
     public function estimate(array $licences): ?array
     {
@@ -45,8 +45,13 @@ final class FirmValue
                 return null;
             }
             $percent = $this->catalogue->commissionPercent($agents);
+            // The typical seat: the middle of the seat prices on RightAlly's pricing page (what agents pay through a brokerage).
+            $sorted = $floors->sort()->values();
+            $n = $sorted->count();
+            $median = $n % 2 === 1 ? (int) $sorted[intdiv($n, 2)] : (int) round(((int) $sorted[$n / 2 - 1] + (int) $sorted[$n / 2]) / 2);
 
-            return ['agents' => $agents, 'state' => (string) $l['state'], 'percent' => $percent,
+            return ['agents' => $agents, 'state' => (string) $l['state'], 'percent' => $percent, 'median_cents' => $median,
+                'share_cents' => (int) round($agents * $median * (float) $percent / 100),
                 'low_cents' => (int) round($agents * (int) $floors->min() * (float) $percent / 100), 'high_cents' => (int) round($agents * (int) $floors->max() * (float) $percent / 100)];
         }
 
