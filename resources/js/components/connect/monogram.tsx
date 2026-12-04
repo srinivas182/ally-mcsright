@@ -31,7 +31,7 @@ export function Monogram({ name }: { name: string }) {
     return (
         <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary-ink"
         >
             {letters}
         </span>

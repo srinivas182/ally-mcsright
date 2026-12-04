@@ -1,4 +1,7 @@
 import { createHmac } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
 
@@ -29,7 +32,19 @@ export function totp(secret = TOTP_SECRET, at = Date.now()): string {
     return String(n % 1_000_000).padStart(6, '0');
 }
 
-let lastCode = '';
+/*
+ * A two-step code can be used only once (the server refuses a replay), and each spec file may load this helper
+ * afresh, so the last 30-second step used is kept in a file that every file and retry shares.
+ */
+const LAST_STEP = join(tmpdir(), 'rightally-e2e-last-totp-step');
+
+function lastStep(): number {
+    try {
+        return Number(readFileSync(LAST_STEP, 'utf8')) || 0;
+    } catch {
+        return 0;
+    }
+}
 
 export async function signIn(
     page: Page,
@@ -51,13 +66,11 @@ export async function signIn(
             while (Date.now() % 30_000 > 25_000) {
                 await page.waitForTimeout(500);
             }
-            let code = totp();
-            while (code === lastCode) {
+            while (Math.floor(Date.now() / 30_000) <= lastStep()) {
                 await page.waitForTimeout(1000);
-                code = totp();
             }
-            lastCode = code;
-            await page.locator('input[name="code"]').fill(code);
+            writeFileSync(LAST_STEP, String(Math.floor(Date.now() / 30_000)));
+            await page.locator('input[name="code"]').fill(totp());
             await page.getByRole('button', { name: 'Continue' }).click();
             await page
                 .waitForURL((u) => !/two-factor-challenge/.test(u.toString()), {

@@ -95,7 +95,7 @@ export default function AuthBrandLayout({
                     )}
                     <div className="rounded-2xl border border-[#E3E8F2] bg-white p-7 shadow-[0_1px_2px_rgb(6_22_63/0.04),0_12px_32px_-12px_rgb(6_22_63/0.18)] sm:p-9 dark:border-border dark:bg-card">
                         {brokerage && (
-                            <p className="mb-4 inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary dark:bg-primary/15">
+                            <p className="mb-4 inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary-ink dark:bg-primary/15">
                                 {brokerage}
                             </p>
                         )}

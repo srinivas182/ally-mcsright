@@ -7,19 +7,28 @@ import { APP, SITE, signIn } from './support';
  * person does, in their words; if one breaks, something important broke.
  */
 
-test('an agent signs in and opens a new deal, which shows on the deals board', async ({
+test('an agent signs in and types in a new deal, which waits in the pipeline', async ({
     page,
 }) => {
     await signIn(page, 'agent');
     await page.goto(`${APP}/deals`);
-    await page.getByRole('button', { name: 'New deal' }).click();
+    // The "Start a transaction" panel is open when the agent has no deals yet; otherwise "New transaction" opens it.
+    const byHand = page.getByRole('button', {
+        name: 'No contract yet? Type the deal in yourself',
+    });
+    if (!(await byHand.isVisible())) {
+        await page.getByRole('button', { name: 'New transaction' }).click();
+    }
+    await byHand.click();
     const street = `${Date.now() % 100000} Playwright Ln`;
     await page.getByLabel('Street address').fill(street);
     await page.getByLabel('City').fill('Austin');
     await page.getByLabel('State').fill('TX');
     await page.getByLabel('Price ($)').fill('425000');
-    await page.getByRole('button', { name: 'Create deal' }).click();
-    await page.goto(`${APP}/deals`);
+    await page.getByRole('button', { name: 'Add the deal' }).click();
+    // A deal typed in without a signed contract waits in CRM › Pipeline until the contract is signed.
+    await page.waitForLoadState('networkidle');
+    await page.goto(`${APP}/pipeline`);
     await expect(page.getByText(street)).toBeVisible();
 });
 
@@ -99,7 +108,7 @@ test('an agent sets up a referral network profile once the brokerage switches it
     await signIn(page, 'agent');
     await page.goto(`${APP}/network?tab=profile`);
     await page.getByLabel(/Where you work/).fill('Austin, TX\n78704');
-    await page.getByLabel('Licence state').fill('TX');
+    await page.getByLabel('License state').fill('TX');
     await page.getByRole('button', { name: 'Save my profile' }).click();
     await expect(page.getByText('Your Referral Trust Score')).toBeVisible();
 });

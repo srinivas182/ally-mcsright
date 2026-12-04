@@ -45,7 +45,7 @@ export function AiMarker({
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger
                 aria-label={`What ${ai.name} does on this page`}
-                className="my-2 inline-flex shrink-0 items-center rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-xs font-bold tracking-wide text-primary hover:bg-primary/10"
+                className="my-2 inline-flex shrink-0 items-center rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-xs font-bold tracking-wide text-primary-ink hover:bg-primary/10"
             >
                 AI
             </PopoverTrigger>
