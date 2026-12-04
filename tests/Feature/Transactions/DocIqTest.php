@@ -219,3 +219,18 @@ it('sends the deal page what DocIQ found', function (): void {
         ->has('facts', 4));
     assertPageContract($this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}"), 'deals/show');
 });
+
+it('files what the buyer\'s agent uploads on a dual deal into the shared checklist, so it reaches review (QA: Lakshmi B046)', function (): void {
+    $joe = User::factory()->create(['first_name' => 'Joe']);
+    $this->actingAs($this->owner)->post('/deals', ['type' => 'dual', 'street' => '123 Test Lane', 'city' => 'Houston', 'state_code' => 'TX', 'price' => '400000',
+        'agent' => $this->agent->ulid, 'buyer_agent' => $joe->ulid])->assertSessionHasNoErrors();
+    $dual = Deal::query()->where('type', 'dual')->latest('id')->firstOrFail();
+    $buyerSide = Deal::query()->where('paired_deal_id', $dual->id)->sole();
+
+    $this->actingAs($joe)->post("/deals/{$buyerSide->ulid}/documents", ['file' => UploadedFile::fake()->createWithContent('Contract.pdf',
+        docPdf([['RESIDENTIAL PURCHASE AGREEMENT', 'Buyer agrees to purchase the property at 123 Test Lane.', 'Purchase price: $400,000']]))])->assertSessionHasNoErrors();
+
+    $item = Item::query()->where('deal_id', $dual->id)->where('label', 'Purchase contract')->sole();
+    expect($item->status)->toBe('submitted')
+        ->and(Document::query()->where('deal_id', $buyerSide->id)->where('item_id', $item->id)->exists())->toBeTrue();
+});

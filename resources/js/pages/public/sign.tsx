@@ -295,15 +295,15 @@ export default function Sign({
     return (
         <>
             <Head title={`Sign: ${packet.title}`} />
-            <div className="flex min-h-screen flex-col bg-slate-50">
+            <div className="flex min-h-screen flex-col bg-muted/40 text-foreground">
                 <header
-                    className="border-b bg-white"
+                    className="border-b bg-card"
                     style={{ borderTop: `4px solid ${brand.color}` }}
                 >
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
                         <a
                             href={brand.site}
-                            className="flex items-center gap-3 font-semibold text-slate-900"
+                            className="flex items-center gap-3 font-semibold text-foreground"
                         >
                             {brand.logo ? (
                                 <img
@@ -315,7 +315,7 @@ export default function Sign({
                                 <span className="text-lg">{brokerage}</span>
                             )}
                         </a>
-                        <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <svg
                                 aria-hidden="true"
                                 viewBox="0 0 24 24"
@@ -333,10 +333,10 @@ export default function Sign({
                 </header>
                 <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-5 px-4 py-6 text-base sm:px-6">
                     <div className="grid gap-1">
-                        <h1 className="text-2xl font-semibold text-slate-900">
+                        <h1 className="text-2xl font-semibold text-foreground">
                             {packet.title}
                         </h1>
-                        <p className="text-slate-600">
+                        <p className="text-muted-foreground">
                             From {brokerage}, for {signer.name}.
                         </p>
                     </div>
@@ -354,7 +354,7 @@ export default function Sign({
                     {changes.length > 0 && packet.status === 'sent' ? (
                         <InitialChanges base={base} changes={changes} />
                     ) : done ? (
-                        <section className="grid justify-items-start gap-3 rounded-xl border bg-white p-6 shadow-sm">
+                        <section className="grid justify-items-start gap-3 rounded-xl border bg-card p-6 shadow-sm">
                             <span
                                 className="grid size-12 place-items-center rounded-full text-white"
                                 style={{ background: brand.color }}
@@ -367,7 +367,7 @@ export default function Sign({
                                     />
                                 </svg>
                             </span>
-                            <h2 className="text-xl font-semibold text-slate-900">
+                            <h2 className="text-xl font-semibold text-foreground">
                                 {packet.status === 'completed'
                                     ? 'All signed'
                                     : signer.signed
@@ -376,7 +376,7 @@ export default function Sign({
                                         ? 'This was declined'
                                         : 'This is no longer open for signing'}
                             </h2>
-                            <p className="text-slate-600">
+                            <p className="text-muted-foreground">
                                 {packet.status === 'completed'
                                     ? 'Everyone has signed. Your copy has been emailed to you, and you can download it here.'
                                     : signer.signed
@@ -403,7 +403,7 @@ export default function Sign({
                                         <a href={back}>Back to RightAlly</a>
                                     </Button>
                                 ) : (
-                                    <p className="text-sm text-slate-500">
+                                    <p className="text-sm text-muted-foreground">
                                         You can close this page now.
                                     </p>
                                 )}
@@ -537,13 +537,17 @@ export default function Sign({
                                     src={`${base}/document.pdf`}
                                     title="Documents to sign"
                                 />
-                                <p className="text-muted-foreground">
-                                    You will sign:{' '}
-                                    {fields
-                                        .map((f) => `${f.label} (${f.form})`)
-                                        .join('; ')}
-                                    .
-                                </p>
+                                {fields.length > 0 && (
+                                    <p className="text-muted-foreground">
+                                        You will sign:{' '}
+                                        {fields
+                                            .map(
+                                                (f) => `${f.label} (${f.form})`,
+                                            )
+                                            .join('; ')}
+                                        .
+                                    </p>
+                                )}
                             </section>
                             <form
                                 className="grid gap-2 rounded-lg border p-4"
@@ -665,8 +669,8 @@ export default function Sign({
                         </>
                     )}
                 </main>
-                <footer className="border-t bg-white">
-                    <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:px-6">
+                <footer className="border-t bg-card">
+                    <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">
                         <span>
                             Sent by {brokerage}. Questions? Reply to the email
                             you received.

@@ -18,6 +18,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\Pdf;
 use Modules\Forms\Summaries;
 use Modules\Transactions\Compliance\ComplianceScan;
+use Modules\Transactions\DualAgency;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
 use Modules\Transactions\Models\DocumentReading;
@@ -144,7 +145,10 @@ final class DocIq
     private function file(Deal $deal, Document $doc, DocumentReading $reading): void
     {
         $segments = (array) $reading->segments;
-        $items = Item::query()->where('deal_id', $deal->id)->orderBy('sort')->get();
+        // QA (Lakshmi B046): the buyer side of a dual deal shares the dual deal's checklist (DA1), so what its agent
+        // uploads is filed there and reaches review.
+        $checklist = DualAgency::isBuyerSide($deal) && ($dual = DualAgency::other($deal)) !== null ? [$deal->id, $dual->id] : [$deal->id];
+        $items = Item::query()->whereIn('deal_id', $checklist)->orderByRaw('deal_id = ? desc', [$deal->id])->orderBy('sort')->get();
         if (count($segments) <= 1) {
             if ($doc->item_id === null && ($item = DocTypes::matchItem($reading->doc_type, $items)) instanceof Item) {
                 $this->attach($doc, $item);
