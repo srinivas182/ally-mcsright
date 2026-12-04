@@ -15,6 +15,9 @@
     function suggest(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
     function show(ok, text, suggestion) {
         out.className = 'small slug-status ' + (ok ? 'ok' : 'bad');
+        // A taken or not-allowed address can't be sent: the form stops on it and the button is greyed out.
+        input.setCustomValidity(ok ? '' : text);
+        if (input.form) input.form.querySelectorAll('[type="submit"]').forEach(function (b) { b.disabled = !ok; b.title = ok ? '' : 'Choose a free address first'; });
         out.textContent = (ok ? '✓ ' : '✗ ') + text;
         if (suggestion) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'linkish'; b.textContent = 'Use ' + suggestion;
