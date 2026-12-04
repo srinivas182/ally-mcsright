@@ -24,6 +24,7 @@ use Modules\Crm\Http\Controllers\Leads\LeadController;
 use Modules\Crm\Http\Controllers\Leads\LeadFormController;
 use Modules\Crm\Http\Controllers\MorningListController;
 use Modules\Crm\Http\Controllers\PipelineController;
+use Modules\Crm\Http\Controllers\PipelineSetupController;
 use Modules\Crm\Http\Controllers\PlanController;
 use Modules\Crm\Http\Controllers\PortabilityController;
 use Modules\Crm\Http\Controllers\PostcardsController;
@@ -128,6 +129,13 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('contact-imports/{import}/run', [DataController::class, 'run'])->name('crm.imports.run');
     Route::post('smart-lists', [PipelineController::class, 'saveList'])->name('crm.lists.store');
     Route::delete('smart-lists/{list}', [PipelineController::class, 'deleteList'])->name('crm.lists.destroy');
+    // OP1: CRM › Pipelines (setup).
+    Route::get('pipelines', [PipelineSetupController::class, 'index'])->name('crm.pipelines.index');
+    Route::post('pipelines', [PipelineSetupController::class, 'store'])->middleware('throttle:30,1')->name('crm.pipelines.store');
+    Route::post('pipelines/agents', [PipelineSetupController::class, 'agents'])->name('crm.pipelines.agents');
+    Route::patch('pipelines/{pipeline}', [PipelineSetupController::class, 'update'])->name('crm.pipelines.update');
+    Route::delete('pipelines/{pipeline}', [PipelineSetupController::class, 'destroy'])->name('crm.pipelines.destroy');
+    Route::patch('stages/{stage}/settings', [PipelineSetupController::class, 'updateStage'])->name('crm.stages.settings');
     Route::post('pipelines/{pipeline}/stages', [PipelineController::class, 'addStage'])->name('crm.stages.store');
     Route::post('pipelines/{pipeline}/reorder', [PipelineController::class, 'reorder'])->name('crm.stages.reorder');
     Route::patch('stages/{stage}', [PipelineController::class, 'renameStage'])->name('crm.stages.update');

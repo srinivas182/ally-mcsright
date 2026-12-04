@@ -16,6 +16,8 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property string $name
  * @property string|null $outcome
  * @property int $sort
+ * @property int|null $probability
+ * @property bool $under_contract
  */
 final class Stage extends Model
 {
@@ -24,7 +26,9 @@ final class Stage extends Model
 
     protected $table = 'crm_stages';
 
-    protected $fillable = ['pipeline_id', 'name', 'outcome', 'sort'];
+    protected $fillable = ['pipeline_id', 'name', 'outcome', 'sort', 'probability', 'under_contract'];
+
+    protected $casts = ['under_contract' => 'boolean', 'probability' => 'integer'];
 
     public function getConnectionName(): ?string
     {

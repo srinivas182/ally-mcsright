@@ -240,7 +240,7 @@ final class ContactController
             'tasks' => Task::query()->where('contact_id', $contact->id)->whereNull('completed_at')->orderBy('due_at')->get()
                 ->map(fn (Task $t): array => TaskController::row($t, $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York')),
             'tags' => $contact->tags()->orderBy('name')->get()->map(fn (Tag $t): array => ['id' => $t->id, 'name' => $t->name]),
-            'pipelines' => app(Pipelines::class)->all()->map(fn ($p): array => ['ulid' => $p->ulid, 'name' => $p->name,
+            'pipelines' => app(Pipelines::class)->all($user)->map(fn ($p): array => ['ulid' => $p->ulid, 'name' => $p->name,
                 'stages' => $p->stages->map(fn ($s): array => ['ulid' => $s->ulid, 'name' => $s->name])->values()])->values(),
             'stage' => $contact->stage_id !== null ? Stage::query()->whereKey($contact->stage_id)->value('ulid') : null,
             'brief' => ($brief = ContactBrief::query()->where('contact_id', $contact->id)->first()) !== null ? [

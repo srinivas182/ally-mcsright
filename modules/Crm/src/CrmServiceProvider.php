@@ -158,6 +158,13 @@ final class CrmServiceProvider extends ServiceProvider
         // Contacts in the workflow engine (specs/core/06, W1).
         Workflows\CrmWorkflows::register($this->app->make(WorkflowRegistry::class));
         Event::listen(ContactCreated::class, fn (ContactCreated $e) => Workflows\CrmWorkflows::created($e->contactId, $e->byUserId));
+        // OP1: every new lead gets a card in the first stage of Buyers (or Sellers), and its agent takes the card over.
+        Models\Lead::created(fn (Models\Lead $lead) => app(Actions\Opportunities::class)->forLead($lead));
+        Models\Lead::updated(function (Models\Lead $lead): void {
+            if ($lead->wasChanged('assigned_user_id')) {
+                app(Actions\Opportunities::class)->leadAssigned($lead);
+            }
+        });
         Event::listen(ContactStageChanged::class, fn (ContactStageChanged $e) => Workflows\CrmWorkflows::stageChanged($e->contactId, $e->stageId, $e->byUserId));
         Event::listen(ContactStageChanged::class, fn (ContactStageChanged $e) => CrmEvents::stageChanged($e->contactId, $e->stageId));
         Event::listen(TaskCompleted::class, fn (TaskCompleted $e) => CrmEvents::taskCompleted($e->taskId));
@@ -259,6 +266,9 @@ final class CrmServiceProvider extends ServiceProvider
         $this->app->make(NavigationRegistry::class)->badge('/leads', fn (User $u): int => Leads\WaitingLeads::count($u));
         // Who gets new leads (round robin, one agent, first to claim, the pond), also from Settings, where brokers look for it.
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Lead routing', '/leads/settings', 'workflow', 74,
+            ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));
+        // OP1: the brokerage's pipelines and stages, under Settings for owners and staff (agents open it from the board).
+        $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Pipelines', '/pipelines', 'workflow', 73,
             ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Grow', 'Inbox', '/inbox', 'inbox', 7,
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant], mobile: true));
