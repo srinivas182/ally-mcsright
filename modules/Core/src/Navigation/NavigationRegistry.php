@@ -49,7 +49,7 @@ final class NavigationRegistry
         'Reports' => ['' => ['/insights', '/insights/me', '/insights/reports', '/compensation/profitability', '/insights/plan']],
         'Training' => ['' => ['/learn', '/roster/me', '/policies', '/directory']],
         'Settings' => [
-            'Brokerage' => ['/settings/licences', '/settings/organisation', '/settings/roles', '/settings/features', '/settings/custom-fields', '/settings/network'],
+            'Brokerage' => ['/settings/licences', '/settings/organisation', '/settings/roles', '/settings/features', '/settings/custom-fields', '/leads/settings', '/settings/network'],
             'Billing' => ['/settings/billing', '/settings/credits', '/settings/agent-plans', '/settings/partner', '/settings/refer'],
             'Compliance' => ['/settings/fair-housing', '/settings/privacy', '/settings/approvals', '/settings/access-review', '/audit', '/settings/support-access'],
             'Apps' => ['/apps', '/settings/services'],
