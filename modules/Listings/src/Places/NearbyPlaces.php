@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Services\OutsideServices;
+use Modules\Core\Services\Overpass;
 use Modules\Core\Support\Connections;
 use Modules\Listings\Models\Listing;
 use Modules\Listings\Search\ListingSearch;
@@ -216,7 +217,7 @@ final class NearbyPlaces
         $q = "[out:json][timeout:25];(nwr[\"amenity\"=\"school\"](around:{$school},{$at});node[\"highway\"=\"bus_stop\"](around:{$bus},{$at});"
             ."nwr[\"railway\"~\"^(station|halt|tram_stop)$\"](around:{$rail},{$at});nwr[\"public_transport\"=\"station\"][\"train\"=\"yes\"](around:{$rail},{$at});"
             ."nwr[\"shop\"=\"supermarket\"](around:{$grocery},{$at});nwr[\"amenity\"=\"cafe\"](around:{$coffee},{$at}););out center tags;";
-        $r = Http::timeout(40)->acceptJson()->asForm()->post($host, ['data' => $q]);
+        $r = Overpass::http(40)->post($host, ['data' => $q]);
         $elements = $r->json('elements');
         if ($r->failed() || ! is_array($elements)) {
             return null;
