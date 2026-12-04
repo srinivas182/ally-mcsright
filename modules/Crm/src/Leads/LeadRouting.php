@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\RecruiterArea;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\Timeline;
@@ -337,8 +338,9 @@ final class LeadRouting
         $away = $skipAway ? DB::connection(Connections::cell())->table('crm_lead_alert_prefs')->where('tenant_id', $this->tenants->id())
             ->where('away_until', '>', now())->pluck('user_id')->map(fn ($v): int => (int) $v)->all() : [];
 
+        // RC1: recruiters have no license, so they never receive leads.
         return User::query()->whereIn('id', $ids)->where('status', 'active')->whereIn('kind', [UserKind::Agent, UserKind::Owner, UserKind::Staff])
-            ->whereNotIn('id', $away)->get();
+            ->whereNotIn('id', $away)->get()->reject(fn (User $u): bool => RecruiterArea::is($u))->values();
     }
 
     private static function guard(User $by): void

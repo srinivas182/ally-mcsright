@@ -7,6 +7,7 @@ namespace Modules\Compensation\Recruiters;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Compensation\Rules\RevenueShareRules;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Actions\ManageInvitations;
 use Modules\Core\Identity\Enums\UserKind;
@@ -17,7 +18,7 @@ use Modules\Core\Tenancy\TenantContext;
 /**
  * CM4b: recruiters. Only the brokerage adds them; they need no licence and never hold deals. They bring agents in
  * (their own join link works like any agent's) and are paid a flat bonus when a recruit closes their first deal.
- * Revenue share on levels 1–2 is off unless the owner switches it on and confirms their state allows it: in most
+ * Revenue share (RC1: on as many levels as the owner chooses) is off unless the owner switches it on and confirms their state allows it: in most
  * US states a brokerage may share compensation only with licensed people.
  */
 final class Recruiters
@@ -70,16 +71,16 @@ final class Recruiters
     }
 
     /**
-     * The owner's choices: the default bonus, and revenue share for recruiters (levels 1 or 2) only with the
-     * confirmation that their state allows it.
+     * The owner's choices: the default bonus, and revenue share for recruiters (RC1: as many levels as the
+     * brokerage chooses, up to the plan's) only with the confirmation that their state allows it.
      */
     public function saveSettings(int $bonusCents, int $shareLevels, bool $confirmed, User $by): void
     {
         if ($bonusCents < 0 || $bonusCents > 10_000_000) {
             throw ValidationException::withMessages(['bonus' => 'Enter a bonus from $0 to $100,000.']);
         }
-        if ($shareLevels < 0 || $shareLevels > 2) {
-            throw ValidationException::withMessages(['share_levels' => 'Recruiters can receive levels 1 or 2 at most.']);
+        if ($shareLevels < 0 || $shareLevels > RevenueShareRules::MAX_LEVELS) {
+            throw ValidationException::withMessages(['share_levels' => 'Choose up to '.RevenueShareRules::MAX_LEVELS.' levels.']);
         }
         if ($shareLevels > 0 && ! $confirmed) {
             throw ValidationException::withMessages(['confirmed' => 'Confirm that your state allows paying revenue share to people without a license (check with your lawyer).']);

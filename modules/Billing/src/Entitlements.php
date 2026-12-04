@@ -10,6 +10,7 @@ use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\Models\Package;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\RecruiterArea;
 use Modules\Core\Tenancy\TenantContext;
 
 /**
@@ -101,7 +102,8 @@ final class Entitlements
 
     private function isAgentSide(User $user): bool
     {
-        return $user->isKind(UserKind::Agent, UserKind::Assistant);
+        // RC1: recruiters pay no fee or seat.
+        return $user->isKind(UserKind::Agent, UserKind::Assistant) && ! RecruiterArea::is($user);
     }
 
     /**

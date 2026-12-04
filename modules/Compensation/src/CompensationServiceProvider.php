@@ -71,6 +71,8 @@ final class CompensationServiceProvider extends ServiceProvider
         // AG5: a new brokerage starts with Revenue share (default) and Flat fee, both offered when agents join.
         Event::listen(TenantProvisioned::class, [StarterPlans::class, 'onProvisioned']);
         Event::listen(UserActivated::class, [Recruiters\Recruiters::class, 'activated']);
+        // RC1: who is a recruiter (Core's recruiter-only area; Billing never charges them a seat; leads skip them).
+        $this->app->bind('core.is_recruiter', fn ($app) => fn (int $userId): bool => $app->make(Recruiters\Recruiters::class)->isRecruiter($userId));
         Event::listen(UserDeactivated::class, [RevenueShare\Attribution::class, 'onDeactivated']);
 
         Event::listen(PlansChanged::class, fn (PlansChanged $e) => $this->app->make(CommissionService::class)->recalculatePending($e->agentUserIds, $e->reason));
