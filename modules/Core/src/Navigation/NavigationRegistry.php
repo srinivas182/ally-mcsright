@@ -76,7 +76,7 @@ final class NavigationRegistry
      */
     private const HQ_MENUS = [
         'Today' => ['/hq/today', '/hq/dashboard'],
-        'Customers' => ['/hq/tenants', '/hq/signups', '/hq/go-live', '/hq/health-checks', '/hq/texting'],
+        'Customers' => ['/hq/tenants', '/hq/signups', '/hq/licence-data', '/hq/go-live', '/hq/health-checks', '/hq/texting'],
         'Support' => ['/hq/support', '/hq/support/videos', '/hq/cards'],
         'Billing' => ['/hq/packages', '/hq/billing', '/hq/credits', '/hq/affiliates', '/hq/payments', '/hq/payout-rails'],
         'Websites and MLS' => ['/hq/website', '/hq/content', '/hq/sites', '/hq/mls', '/hq/mls/search', '/hq/mls/photos-places', '/hq/idx'],

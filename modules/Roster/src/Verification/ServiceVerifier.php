@@ -55,6 +55,31 @@ final class ServiceVerifier implements LicenceVerifier
             'last_name' => $row->last_name !== null ? (string) $row->last_name : null];
     }
 
+    /** A license number as the lists keep it: letters and digits only, upper case, no leading zeros. */
+    public static function norm(string $number): string
+    {
+        return ltrim(strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $number)), '0');
+    }
+
+    /**
+     * B3: the active licensees a license sponsors in the state's list (the agents working under a firm or broker), or
+     * null when the state's list does not say who sponsors whom.
+     *
+     * @return list<array{number: string, name: string, type: string|null}>|null
+     */
+    public static function sponsored(string $state, string $number, int $limit = 2000): ?array
+    {
+        $db = DB::connection(Connections::control());
+        $state = strtoupper($state);
+        if (! $db->table('licence_records')->where('state', $state)->whereNotNull('sponsor')->exists()) {
+            return null;
+        }
+
+        return array_values($db->table('licence_records')->where('state', $state)->where('sponsor', self::norm($number))->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('expires_on')->orWhere('expires_on', '>=', now()->toDateString()))->orderBy('full_name')->limit($limit)
+            ->get(['number', 'full_name', 'type'])->map(fn (object $r): array => ['number' => (string) $r->number, 'name' => (string) ($r->full_name ?? ''), 'type' => $r->type !== null ? (string) $r->type : null])->all());
+    }
+
     /**
      * Loads a state's published licence list (CSV text). See loadFile().
      */
@@ -83,13 +108,22 @@ final class ServiceVerifier implements LicenceVerifier
         if ($fh === false) {
             return 0;
         }
-        $first = fgetcsv($fh, 0, ',', '"', '');
+        // Comma, tab, semicolon or pipe separated (states publish all of these).
+        $line = (string) fgets($fh);
+        $d = ',';
+        foreach (["\t", ';', '|'] as $c) {
+            if (substr_count($line, $c) > substr_count($line, $d)) {
+                $d = $c;
+            }
+        }
+        rewind($fh);
+        $first = fgetcsv($fh, 0, $d, '"', '');
         if (! is_array($first)) {
             fclose($fh);
 
             return 0;
         }
-        $num = $last = $name = $status = $exp = null;
+        $num = $last = $name = $status = $exp = $type = $sponsor = null;
         $header = true;
         if ($columns !== null) {
             ['number' => $num, 'name' => $name, 'status' => $status, 'expires' => $exp] = $columns;
@@ -114,6 +148,9 @@ final class ServiceVerifier implements LicenceVerifier
             $name = $col(['full name', 'full_name', 'licensee name', 'licensee', 'name']);
             $status = $col(['primary status', 'license status', 'status']);
             $exp = $col(['expiration', 'expiry', 'expire']);
+            // B3: the license type and who sponsors it (Texas: "Related License Number" is an agent's sponsor).
+            $type = $col(['license type', 'licence type', 'license_type', 'lic type']);
+            $sponsor = $col(['related license number', 'related_license_number', 'sponsor license', 'sponsoring broker license', 'sponsor', 'employer license', 'employing broker']);
         }
         if ($num === null || $status === null) {
             fclose($fh);
@@ -124,17 +161,17 @@ final class ServiceVerifier implements LicenceVerifier
         $now = now();
         $db = DB::connection(Connections::control());
         try {
-            $db->transaction(function () use ($db, $fh, $first, $header, $num, $last, $name, $status, $exp, $state, $now): void {
+            $db->transaction(function () use ($db, $fh, $d, $first, $header, $num, $last, $name, $status, $exp, $type, $sponsor, $state, $now): void {
                 $db->table('licence_records')->where('state', $state)->delete();
                 $batch = [];
                 $total = 0;
-                $row = $header ? fgetcsv($fh, 0, ',', '"', '') : $first;
+                $row = $header ? fgetcsv($fh, 0, $d, '"', '') : $first;
                 while (is_array($row)) {
-                    $record = self::record($row, $num, $last, $name, $status, $exp, $state, $now);
+                    $record = self::record($row, $num, $last, $name, $status, $exp, $state, $now, $type, $sponsor);
                     if ($record !== null) {
                         $batch[$record['number']] = $record;
                     }
-                    $row = fgetcsv($fh, 0, ',', '"', '');
+                    $row = fgetcsv($fh, 0, $d, '"', '');
                     if (count($batch) >= 1000 || ($row === false && $batch !== [])) {
                         $db->table('licence_records')->insertOrIgnore(array_values($batch));
                         $total += count($batch);
@@ -159,11 +196,11 @@ final class ServiceVerifier implements LicenceVerifier
      * One licence from a row of a state's list, or null when the row has no licence number.
      *
      * @param  array<int, string|null>  $row
-     * @return array{state: string, number: string, last_name: string|null, full_name: string|null, status: string, expires_on: string|null, loaded_at: \DateTimeInterface}|null
+     * @return array{state: string, number: string, last_name: string|null, full_name: string|null, status: string, expires_on: string|null, loaded_at: \DateTimeInterface, type: string|null, sponsor: string|null}|null
      */
-    private static function record(array $row, int $num, ?int $last, ?int $name, int $status, ?int $exp, string $state, \DateTimeInterface $now): ?array
+    private static function record(array $row, int $num, ?int $last, ?int $name, int $status, ?int $exp, string $state, \DateTimeInterface $now, ?int $type = null, ?int $sponsor = null): ?array
     {
-        $n = ltrim(strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($row[$num] ?? ''))), '0');
+        $n = self::norm((string) ($row[$num] ?? ''));
         if ($n === '') {
             return null;
         }
@@ -181,6 +218,8 @@ final class ServiceVerifier implements LicenceVerifier
                 str_contains($s, 'suspend') || str_contains($s, 'revok') => 'suspended', str_contains($s, 'expir') => 'expired',
                 str_contains($s, 'inactive') || str_contains($s, 'cancel') || str_contains($s, 'null') || str_contains($s, 'void') || str_contains($s, 'deceas') || str_contains($s, 'relinq') => 'inactive',
                 default => 'active',
-            }, 'expires_on' => $expires, 'loaded_at' => $now];
+            }, 'expires_on' => $expires, 'loaded_at' => $now,
+            'type' => $type !== null && trim((string) ($row[$type] ?? '')) !== '' ? mb_substr(strtoupper(trim((string) $row[$type])), 0, 12) : null,
+            'sponsor' => $sponsor !== null && ($sp = self::norm((string) ($row[$sponsor] ?? ''))) !== '' ? mb_substr($sp, 0, 40) : null];
     }
 }

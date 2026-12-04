@@ -55,5 +55,6 @@ final class RosterServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Overview', 'My licenses and onboarding', '/roster/me', 'id-card', 33, kinds: [UserKind::Agent]));
         $nav->add(new NavItem('People', 'Directory', '/directory', 'users', 11, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent]));
         $nav->add(new NavItem('Settings', 'Licenses', '/settings/licences', 'badge-check', 64, kinds: [UserKind::Owner])); // LV2
+        $nav->add(new NavItem('Customers', 'License data', '/hq/licence-data', 'badge-check', 13, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff])); // B3
     }
 }

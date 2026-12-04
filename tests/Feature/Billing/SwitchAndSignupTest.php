@@ -5,12 +5,14 @@ declare(strict_types=1);
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Billing\Catalogue;
 use Modules\Billing\Credits\CreditLedger;
 use Modules\Billing\Gateway\FakeGateway;
 use Modules\Billing\Gateway\PaymentGateway;
@@ -18,6 +20,7 @@ use Modules\Billing\GoLive\GoLive;
 use Modules\Billing\GoLive\GoLiveWeekMail;
 use Modules\Billing\HealthCheck\HealthCopy;
 use Modules\Billing\HealthCheck\HealthReportMail;
+use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
 use Modules\Billing\Signup\AddressDns;
 use Modules\Billing\Signup\LicenceCheckedMail;
@@ -529,4 +532,34 @@ it('does not offer an address that has its own DNS record somewhere else (Homero
     });
     $this->getJson(RA.'/start/address?slug=homerock')->assertJson(['ok' => false, 'message' => 'This address is already used by another website. Please choose another.', 'suggestion' => 'homerock-2']);
     $this->getJson(RA.'/start/address?slug=oakwood')->assertJson(['ok' => true]);
+});
+
+it('shows how many agents the state lists under the brokerage, and what their seats could bring in (B3)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Type,Related License Number\n"
+        ."BRK,0654321,Dana Smith,Active,2028-01-31,BLLC,9001234\nBLLC,9001234,Oak Realty LLC,Active,2028-01-31,BRK,0654321\n"
+        ."SALE,0700001,Ann Agent,Active,2028-01-31,BLLC,9001234\nSALE,0700002,Bob Agent,Active,2028-01-31,BLLC,9001234\nSALE,0700003,Cy Agent,Expired,2024-01-31,BLLC,9001234\n"
+        ."SALE,0700004,Di Elsewhere,Active,2028-01-31,BRK,0111111\n");
+    expect(ServiceVerifier::sponsored('TX', '9001234'))->toHaveCount(3); // Dana (the designated broker), Ann and Bob
+    app(Catalogue::class)->saveTiers([['min_paying_agents' => 1, 'percent' => 20]]);
+    AgentPlan::query()->create(['key' => 'basic', 'name' => 'Basic', 'list_cents' => 5_800, 'floor_cents' => 3_800, 'features' => [], 'sort' => 1, 'active' => true]);
+    AgentPlan::query()->create(['key' => 'all_in', 'name' => 'All-in', 'list_cents' => 19_800, 'floor_cents' => 15_800, 'features' => [], 'sort' => 2, 'active' => true]);
+
+    signupStep1(['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9001234']]);
+    // 2 agents (not the broker themselves): 2 × $38 × 20% = $15 to 2 × $158 × 20% = $63 a month.
+    $this->get(RA.'/start?step=2')->assertSee('2 active agents are licensed under your brokerage', false)->assertSee('$15 to $63 a month', false);
+});
+
+it('lets HQ upload a state\'s license list, which then checks sign-ups there automatically (B3)', function (): void {
+    control()->table('idx_states')->where('code', 'LA')->update(['enabled' => true]);
+    $this->actingAs($this->staff)->get(RA.'/hq/licence-data')->assertInertia(fn (Assert $p) => $p->component('hq/licence-data')
+        ->where('states', fn ($s): bool => collect($s)->firstWhere('code', 'LA')['records'] === 0));
+    $file = UploadedFile::fake()->createWithContent('la.txt', "LICENSE NUMBER\tNAME\tSTATUS\tEXPIRATION\n0995000017\tLane, Lee\tActive\t2028-03-31\n0995000018\tMoss, Max\tExpired\t2024-03-31\n");
+    $this->actingAs($this->staff)->post(RA.'/hq/licence-data', ['state' => 'LA', 'file' => $file])->assertRedirect();
+    expect(control()->table('licence_records')->where('state', 'LA')->count())->toBe(2);
+
+    $this->flushSession();
+    signupStep1(['state' => 'LA', 'owner_name' => 'Lee Lane', 'licence_states' => ['LA'], 'licence_numbers' => ['LA' => '995000017']]);
+    expect(json_decode((string) control()->table('signups')->value('licences'), true)[0]['status'])->toBe('active');
+    $this->post(RA.'/start/step/about', ['brokerage' => 'Moss Realty', 'slug' => 'moss', 'owner_name' => 'Max Moss', 'owner_email' => 'max@moss.test', 'phone' => '(504) 555-0100',
+        'state' => 'LA', 'licence_states' => ['LA'], 'licence_numbers' => ['LA' => '0995000018']])->assertSessionHasErrors();
 });

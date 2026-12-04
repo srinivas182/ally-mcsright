@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
+use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Roster\Http\BrokerageLicencesController;
+use Modules\Roster\Http\HqLicenceDataController;
 use Modules\Roster\Http\MlsIdsController;
 use Modules\Roster\Http\RosterController;
 
@@ -45,4 +47,10 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('settin
     Route::get('/', [BrokerageLicencesController::class, 'index']);
     Route::post('/', [BrokerageLicencesController::class, 'add'])->middleware('throttle:20,1')->name('.add');
     Route::post('{licence}/remove', [BrokerageLicencesController::class, 'remove'])->whereNumber('licence')->middleware('password.confirm')->name('.remove');
+});
+
+// B3: HQ › License data: each state's list of licensees (downloaded daily, or uploaded by HQ).
+Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage'])->prefix('hq/licence-data')->name('hq.licence-data.')->group(function (): void {
+    Route::get('/', [HqLicenceDataController::class, 'index'])->name('index');
+    Route::post('/', [HqLicenceDataController::class, 'upload'])->middleware('throttle:10,1')->name('upload');
 });

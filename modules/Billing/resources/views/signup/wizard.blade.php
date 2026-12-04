@@ -78,6 +78,15 @@
     @foreach ((array) session('licence_notes', []) as $note)
         <p class="card small" role="status">{{ $note }}</p>
     @endforeach
+    @if (! empty($firmValue))
+        {{-- B3: the agents licensed under them in the state's records, and what their seats could bring in (an estimate). --}}
+        @php($usd = fn (int $c) => '$'.number_format(intdiv($c, 100)))
+        <div class="card firm-value" role="status">
+            <p><strong>{{ number_format($firmValue['agents']) }} active {{ $firmValue['agents'] === 1 ? 'agent is' : 'agents are' }} licensed under your brokerage</strong> in the {{ $firmValue['state'] }} state records.</p>
+            <p>When they join RightAlly, your brokerage earns {{ $firmValue['percent'] }}% of what they pay for their seats: about <strong>{{ $usd($firmValue['low_cents']) }} to {{ $usd($firmValue['high_cents']) }} a month</strong> if all of them join.</p>
+            <p class="muted small">An estimate from the state's public records and today's seat prices. Your share is paid once the agents' payments come in.</p>
+        </div>
+    @endif
     <form method="post" action="{{ $base }}/step/package" novalidate>
         @csrf
         @include('billing::signup.plans', ['number' => 2, 'label' => $solo ? 'Plan' : 'Package'])
