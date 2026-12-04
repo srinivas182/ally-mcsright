@@ -143,7 +143,7 @@ it('alerts the lead\'s agent right away when a hot visitor shares details, once'
 it('keeps an audit of what the safety check removed, and shows results with cost per lead', function (): void {
     $c = insChat();
     insSay($c, 'Is the area nice?', ['reply' => 'It is a family-friendly area with many homes for sale. Want to see some?']);
-    insContact($c, ['want' => 'call']);
+    insContact($c, ['want' => 'call', 'when' => 'Tomorrow morning']);
     insChat();
 
     $csv = $this->actingAs($this->owner)->get('/settings/ailly/audit?month=2026-06')->assertOk()->streamedContent();

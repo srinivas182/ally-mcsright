@@ -94,6 +94,10 @@
         book: ['Book this time', 'Reservar esta hora'],
         request: ['Request this time', 'Solicitar esta hora'],
         sendAria: ['Send', 'Enviar'],
+        pickTime: [
+            'Please choose a time that suits you.',
+            'Elija una hora que le convenga.',
+        ],
         need: [
             'Add an email or a phone number.',
             'Agregue un correo o un teléfono.',
@@ -570,13 +574,12 @@
                 list.appendChild(el('p', null, t('pickWhen')));
                 var sb = f.querySelector('.ailly-submit');
                 if (sb) sb.textContent = t('request');
-                timesOfDay().forEach(function (o, n) {
+                timesOfDay().forEach(function (o) {
                     var lab = el('label', 'ailly-slot');
                     var r = el('input');
                     r.type = 'radio';
                     r.name = 'when';
                     r.value = o.value;
-                    if (n === 0) r.checked = true;
                     lab.appendChild(r);
                     lab.appendChild(el('span', null, o.label));
                     list.appendChild(lab);
@@ -603,7 +606,7 @@
                 list.appendChild(other);
                 return;
             }
-            slots.forEach(function (s, n) {
+            slots.forEach(function (s) {
                 var lab = el('label', 'ailly-slot');
                 var r = el('input');
                 r.type = 'radio';
@@ -611,7 +614,6 @@
                 r.value = s.start;
                 r.required = true;
                 r.setAttribute('data-agent', s.agent);
-                if (n === 0) r.checked = true;
                 lab.appendChild(r);
                 lab.appendChild(
                     el(
@@ -730,6 +732,17 @@
                     (whenOther && whenOther.value.trim()) ||
                     (whenPick ? whenPick.value : ''),
             };
+            // A call, showing or listing appointment needs a time: no time, no booking.
+            if (
+                (want === 'call' || want === 'showing' || want === 'listing') &&
+                !slot &&
+                !when.value
+            ) {
+                err.textContent = t('pickTime');
+                var first = f.querySelector('.ailly-slots input');
+                if (first) first.focus();
+                return;
+            }
             send.disabled = true;
             post('/_ailly/contact', {
                 conversation: state.id,

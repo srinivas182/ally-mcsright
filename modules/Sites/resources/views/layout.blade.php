@@ -209,7 +209,7 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
     </section>
     <button type="button" class="ailly-open" data-ailly-open aria-expanded="false"><span class="ailly-face" data-ailly-face></span><span class="ailly-name">{{ $ally['name'] }}</span></button>
 </div>
-<script src="/site-assets/ailly.js?v=9" defer></script>
+<script src="/site-assets/ailly.js?v=10" defer></script>
 @endif
 @stack('scripts')
 </body>
