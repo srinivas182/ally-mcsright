@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
-use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Core\Http\Middleware\EnsureHqConsole;
+use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Roster\Http\BrokerageLicencesController;
 use Modules\Roster\Http\HqLicenceDataController;
 use Modules\Roster\Http\MlsIdsController;
