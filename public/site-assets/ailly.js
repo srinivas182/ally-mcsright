@@ -230,6 +230,7 @@
                     items: state.items.slice(-30),
                     last: state.last || 0,
                     answers: state.answers || 0,
+                    search: state.search || null,
                 }),
             );
         } catch (e) {
@@ -403,13 +404,21 @@
                 chip(t('bookList'), function () {
                     add({ role: 'contact', want: 'listing' });
                 });
-            if (next === 'see_homes' || next === 'save_search')
+            if (next === 'see_homes' || next === 'save_search') {
+                // The homes page with what they asked for; "Save a search" also opens "Save this search" there.
+                var lastSearch = item.search || state.search || '/homes';
                 chip(
                     next === 'save_search' ? t('save') : t('allHomes'),
                     function () {
-                        location.href = '/homes';
+                        location.href =
+                            next === 'save_search'
+                                ? lastSearch +
+                                  (lastSearch.indexOf('?') < 0 ? '?' : '&') +
+                                  'save=1'
+                                : lastSearch;
                     },
                 );
+            }
             if (next === 'use_location')
                 chip('📍 ' + t('useLocation'), function () {
                     if (!navigator.geolocation) {
@@ -968,6 +977,7 @@
                 return;
             }
             state.answers = (state.answers || 0) + 1;
+            if (d.search_url) state.search = d.search_url;
             add(
                 {
                     role: 'ailly',
@@ -976,6 +986,7 @@
                     value: d.value || null,
                     next: d.next_step,
                     answerNo: state.answers,
+                    search: d.search_url || null,
                 },
                 true,
             );

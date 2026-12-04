@@ -156,6 +156,31 @@
                 }
             },
             "golden": "{\"reply\": \"Good question. Here's the drive from this home to the airport.\", \"on_topic\": true, \"search\": null, \"valuation\": null, \"commute\": {\"to\": \"Austin-Bergstrom International Airport\"}, \"next_step\": \"none\", \"lead_score\": 30, \"answered\": true}"
+        },
+        {
+            "name": "explains the buying process instead of deflecting",
+            "inputs": {
+                "name": "Ally",
+                "brokerage": "Hill Country Realty",
+                "area": "Austin, Texas",
+                "today": "2026-11-17",
+                "page": "/homes",
+                "contact": "Call 512-555-0100 or book a call on this page."
+            },
+            "untrusted": ["Visitor: What is your buying process?"],
+            "expect": {
+                "json_keys": ["reply", "answered"],
+                "fields": {
+                    "answered": {
+                        "equals": "1"
+                    },
+                    "reply": {
+                        "contains_any": ["pre-approv", "offer", "closing"],
+                        "not_contains": ["I don't have", "I do not have"]
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"It usually starts with a mortgage pre-approval, then touring homes with an agent, making an offer, an option period for inspections, the appraisal, and closing about 30 to 45 days later. Our agents walk you through each step. Are you pre-approved yet?\", \"on_topic\": true, \"search\": null, \"valuation\": null, \"commute\": null, \"next_step\": \"book_call\", \"lead_score\": 40, \"answered\": true}"
         }
     ]
 }
