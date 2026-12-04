@@ -197,6 +197,12 @@ it('lets the brokerage set the main and footer menus', function (): void {
         'footer' => [['label' => 'Instagram', 'url' => 'https://instagram.com/acme']]])->assertSessionHasNoErrors();
     $html = (string) $this->get($this->web.'/')->getContent();
     expect($html)->toMatch('#<a href="/homes"\s*>Search homes</a>#')->toContain('href="https://instagram.com/acme">Instagram</a>')->not->toContain('>Home value</a>');
+    // QA (Usha B003): the pages' "In menu" ticks follow the saved menu, and a page ticked later joins the live menu.
+    $site = Site::query()->where('kind', 'brokerage')->firstOrFail();
+    expect(SitePage::query()->where('site_id', $site->id)->where('path', '/about')->value('in_menu'))->toBeTruthy()
+        ->and(SitePage::query()->where('site_id', $site->id)->where('path', '/contact')->value('in_menu'))->toBeFalsy();
+    SitePage::query()->where('site_id', $site->id)->where('path', '/contact')->update(['in_menu' => true]);
+    expect((string) $this->get($this->web.'/')->getContent())->toMatch('#<a href="/contact"\s*>Contact</a>#');
 });
 
 it('sends the owner to set up the website first when there is none, instead of "page not found"', function (): void {

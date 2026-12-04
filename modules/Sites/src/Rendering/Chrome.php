@@ -11,6 +11,7 @@ use Modules\Sites\AgentSites;
 use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\DemoView;
 use Modules\Sites\Content\LicenceView;
+use Modules\Sites\Content\Menus;
 use Modules\Sites\Maps;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -42,6 +43,15 @@ final class Chrome
         } elseif (is_array($custom) && $custom !== []) {
             foreach ($custom as $m) {
                 $menu[] = ['path' => (string) $m['url'], 'title' => (string) $m['label']];
+            }
+            // QA (Usha B003): pages ticked "In menu" (or added later, like the standard pages) that the saved menu
+            // doesn't list yet follow it, so the live menu matches the builder's page list and preview.
+            if (! Designs::isLanding($site->template)) {
+                foreach (SitePage::query()->where('site_id', $site->id)->where('status', 'published')->where('in_menu', true)->orderBy('position')->get(['path', 'title']) as $p) {
+                    if (! in_array($p->path, array_column($menu, 'path'), true) && count($menu) < Menus::MAX + 4) {
+                        $menu[] = ['path' => (string) $p->path, 'title' => (string) $p->title];
+                    }
+                }
             }
         } elseif (Designs::isLanding($site->template)) {
             // LP1: a landing page website has no home search: its own pages, then the blog when it has posts.

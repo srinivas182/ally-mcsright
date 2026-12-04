@@ -52,6 +52,11 @@ function joinForm(array $over = []): array
         'pack' => test()->pro->ulid, 'agree' => true];
 }
 
+it('keeps the join page light for a visitor who uses dark mode, so nothing is white on white (QA: Dinakar B002)', function (): void {
+    $html = (string) $this->withUnencryptedCookie('appearance', 'dark')->get("/join/{$this->code}")->assertOk()->getContent();
+    expect($html)->toMatch('/<html[^>]*data-light-only/')->not->toMatch('/<html[^>]*class="[^"]*\\bdark\\b/');
+});
+
 it('shows the join page with the sponsor and the packs', function (): void {
     $this->get("/join/{$this->code}")->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertInertia(fn (Assert $page) => $page
         ->component('public/join')->where('sponsor.name', 'James Smith')->where('packs.0.name', 'Pro')->where('packs.0.price_cents', 15_000));
