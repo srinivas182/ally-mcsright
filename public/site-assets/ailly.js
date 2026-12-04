@@ -272,7 +272,35 @@
         return v ? '$' + Number(v).toLocaleString('en-US') : '';
     }
 
-    function render(item) {
+    // Answers appear word by word, like the leading chat assistants (skipped when the visitor prefers less motion).
+    function reveal(p, text, bubble) {
+        var words = String(text).split(/(\s+)/);
+        var reduce =
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce || words.length < 4) {
+            p.textContent = text;
+            return;
+        }
+        bubble.classList.add('ailly-revealing');
+        p.setAttribute('aria-label', text);
+        var i = 0;
+        var step = Math.max(1, Math.round(words.length / 60));
+        (function tick() {
+            i = Math.min(words.length, i + step * 2);
+            p.textContent = words.slice(0, i).join('');
+            log.scrollTop = log.scrollHeight;
+            if (i < words.length) {
+                setTimeout(tick, 28);
+            } else {
+                p.removeAttribute('aria-label');
+                bubble.classList.remove('ailly-revealing');
+                log.scrollTop = log.scrollHeight;
+            }
+        })();
+    }
+
+    function render(item, fresh) {
         if (item.role === 'contact')
             return log.appendChild(contactForm(item.want, item.listing));
         if (item.role === 'ask') return log.appendChild(askCard(item.want));
@@ -293,8 +321,10 @@
             var f = el('span', 'ailly-face');
             f.appendChild(face());
             row0.appendChild(f);
-            row0.appendChild(el('p', null, item.text));
+            var said = el('p', null, fresh ? '' : item.text);
+            row0.appendChild(said);
             b.appendChild(row0);
+            if (fresh) reveal(said, item.text, b);
         } else {
             b.appendChild(el('p', null, item.text));
         }
@@ -485,10 +515,10 @@
         b.appendChild(card);
         return b;
     }
-    function add(item) {
+    function add(item, fresh) {
         state.items.push(item);
         save();
-        render(item);
+        render(item, fresh);
         log.scrollTop = log.scrollHeight;
     }
 
@@ -938,14 +968,17 @@
                 return;
             }
             state.answers = (state.answers || 0) + 1;
-            add({
-                role: 'ailly',
-                text: d.reply,
-                homes: d.homes,
-                value: d.value || null,
-                next: d.next_step,
-                answerNo: state.answers,
-            });
+            add(
+                {
+                    role: 'ailly',
+                    text: d.reply,
+                    homes: d.homes,
+                    value: d.value || null,
+                    next: d.next_step,
+                    answerNo: state.answers,
+                },
+                true,
+            );
             if (d.needs_contact && !hasForm())
                 add({
                     role: 'ask',
