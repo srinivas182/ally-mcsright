@@ -11,6 +11,7 @@ use Modules\AI\Support\PromptRegistry;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Deals\ListingActivity;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Sites\Http\SiteExtensions;
@@ -34,6 +35,8 @@ final class ListIqServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        // AI-11: the same, from Your AI Assistant and connected AI apps.
+        $this->app->make(McpToolbox::class)->add(Mcp\WriteDescription::class);
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'listiq');
         // The listing's own page and its QR codes on the brokerage website (LI2).
         $this->app->make(SiteExtensions::class)->routes(function (Router $r): void {

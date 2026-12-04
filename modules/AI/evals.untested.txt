@@ -4,7 +4,6 @@ ads.studio_narration
 ads.studio_reply
 ai.transcribe
 ai.workflow_draft
-assistant.turn
 compensation.plan_reader
 crm.contact_brief
 crm.field_fill

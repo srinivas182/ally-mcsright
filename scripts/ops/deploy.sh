@@ -75,6 +75,11 @@ if [ "${ok}" = 1 ]; then
     docker tag "rightally-web:${APP_RELEASE}" rightally-web:current
     docker image prune -f --filter "until=168h" >/dev/null || true
     say "Done: ${APP_RELEASE} is live."
+    # AI-11: every bot is tested against its test set (including the red-team cases) after each release, in the
+    # background, capped at $3 of AI use. Results: HQ › AI › Quality. CRM_AI_RELEASE_EVALS=false turns it off.
+    if [ "${CRM_AI_RELEASE_EVALS:-true}" != "false" ]; then
+        "${COMPOSE[@]}" exec -d -T app php artisan ai:eval --budget-cents=300 >/dev/null 2>&1 || echo "  Could not start the AI test run; it runs every Monday anyway."
+    fi
     echo "Run '${COMPOSE[*]} exec app php artisan launch:check' to see the launch checklist."
 else
     say "The new release did not answer. Putting ${PREVIOUS:-the previous release} back."
