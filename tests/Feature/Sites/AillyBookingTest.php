@@ -172,3 +172,17 @@ it('nudges on home pages only when allowed, and tells the assistant to reply in 
     $this->postJson($this->web.'/_ailly/message', ['conversation' => $c, 'message' => 'Hola, busco una casa de 3 recámaras'])->assertJsonPath('reply', '¡Claro! ¿En qué zona busca?');
     expect((string) json_encode($this->ai->requests))->toContain('reply in the language the visitor writes in');
 });
+
+it('turns a call-back time typed in the chat into an appointment for the agent to confirm (AP2)', function (): void {
+    $c = bookChat();
+    bookContact($c, ['want' => 'call', 'when' => 'Friday at 3'])->assertOk();
+    $task = Task::query()->whereNotNull('appointment')->sole();
+    // Friday Jun 5, 3:00 PM in Chicago.
+    expect($task->requested)->toBeTrue()->and($task->appointment)->toBe('call')
+        ->and($task->due_at->setTimezone('America/Chicago')->format('D M j g:i A'))->toBe('Fri Jun 5 3:00 PM')
+        ->and($task->notes)->toContain('"Friday at 3"');
+
+    // No time given: still an appointment to arrange, due within the hour.
+    bookContact(bookChat(), ['want' => 'call'])->assertOk();
+    expect(Task::query()->whereNotNull('appointment')->where('requested', true)->count())->toBe(2);
+});

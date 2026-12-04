@@ -36,6 +36,10 @@ use Modules\Crm\Actions\Tasks;
  * @property int|null $created_by
  * @property int|null $plan_enrollment_id
  * @property string|null $message
+ * @property string|null $appointment AP2: call, showing, listing, buyer or meeting (null for ordinary tasks)
+ * @property string|null $location
+ * @property bool $requested AP2: the client asked for this time; the agent still has to confirm it
+ * @property CarbonImmutable|null $cancelled_at
  * @property Contact|null $contact
  */
 final class Task extends Model
@@ -57,7 +61,8 @@ final class Task extends Model
     /** @var list<string> */
     protected static array $auditMasked = [];
 
-    protected $fillable = ['contact_id', 'assigned_to', 'type', 'title', 'notes', 'priority', 'due_at', 'remind_at', 'reminded_at', 'completed_at', 'completed_by', 'created_by', 'plan_enrollment_id', 'message'];
+    protected $fillable = ['contact_id', 'assigned_to', 'type', 'title', 'notes', 'priority', 'due_at', 'remind_at', 'reminded_at', 'completed_at', 'completed_by', 'created_by', 'plan_enrollment_id', 'message',
+        'appointment', 'location', 'requested', 'cancelled_at'];
 
     public function getConnectionName(): ?string
     {
@@ -69,7 +74,8 @@ final class Task extends Model
      */
     protected function casts(): array
     {
-        return ['due_at' => 'immutable_datetime', 'remind_at' => 'immutable_datetime', 'reminded_at' => 'immutable_datetime', 'completed_at' => 'immutable_datetime'];
+        return ['due_at' => 'immutable_datetime', 'remind_at' => 'immutable_datetime', 'reminded_at' => 'immutable_datetime', 'completed_at' => 'immutable_datetime',
+            'requested' => 'boolean', 'cancelled_at' => 'immutable_datetime'];
     }
 
     /**
