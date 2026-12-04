@@ -125,7 +125,7 @@ it('lets the lead\'s agent join a live chat: Ally goes quiet, the agent replies 
 it('links hot-lead alerts to the live chat', function (): void {
     $c = liveStart();
     liveSay($c, 'We are pre-approved and want to see homes this week', 'Great, an agent can help.');
-    liveContact($c, ['want' => 'call'])->assertOk();
+    liveContact($c, ['want' => 'call', 'when' => 'Tomorrow morning'])->assertOk();
     Notification::assertSentTo($this->jane, LeadAlert::class, fn (LeadAlert $n): bool => $n->subject === 'Hot lead from your website chat' && str_ends_with($n->url, '/ailly/chats/'.$c)
         && $n->action === 'Join the chat');
 });

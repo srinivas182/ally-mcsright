@@ -138,8 +138,11 @@ it('turns shared details into a CRM lead with the chat, and books a call', funct
 
     // No time chosen: said plainly, so nobody waits for a time that never came.
     $other = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_zyxwvutsrqponmlk', 'page' => '/'])->json('conversation');
-    $this->postJson($this->web.'/_ailly/contact', ['conversation' => $other, 'name' => 'Sam', 'email' => 'sam@example.test', 'want' => 'call', 'vid' => 'vid_zyxwvutsrqponmlk'])->assertJson(['ok' => true]);
-    expect((string) Lead::query()->latest('id')->firstOrFail()->getAttribute('message'))->toStartWith('Asked for a call (no time chosen).');
+    $this->postJson($this->web.'/_ailly/contact', ['conversation' => $other, 'name' => 'Sam', 'email' => 'sam@example.test', 'want' => 'call', 'vid' => 'vid_zyxwvutsrqponmlk'])
+        ->assertStatus(422)->assertJson(['ok' => false, 'error' => 'Please choose a time that suits you.']); // AP2: a call needs a time
+    $leads = Lead::query()->count();
+    $this->postJson($this->web.'/_ailly/contact', ['conversation' => $other, 'name' => 'Sam', 'email' => 'sam@example.test', 'want' => 'call', 'when' => 'This evening', 'vid' => 'vid_zyxwvutsrqponmlk'])->assertJson(['ok' => true]);
+    expect(Lead::query()->count())->toBe($leads + 1)->and((string) Lead::query()->latest('id')->firstOrFail()->getAttribute('message'))->toStartWith('Asked for a call: This evening.');
 
     $this->postJson($this->web.'/_ailly/contact', ['conversation' => $c, 'name' => 'X'])->assertUnprocessable(); // email or phone required
 });
@@ -242,7 +245,7 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
-    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=9');
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=10');
 });
 
 it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {

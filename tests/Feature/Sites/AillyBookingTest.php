@@ -173,7 +173,7 @@ it('nudges on home pages only when allowed, and tells the assistant to reply in 
     expect((string) json_encode($this->ai->requests))->toContain('reply in the language the visitor writes in');
 });
 
-it('turns a call-back time typed in the chat into an appointment for the agent to confirm (AP2)', function (): void {
+it('turns a call-back time typed in the chat into an appointment for the agent to confirm, and books nothing without a time (AP2)', function (): void {
     $c = bookChat();
     bookContact($c, ['want' => 'call', 'when' => 'Friday at 3'])->assertOk();
     $task = Task::query()->whereNotNull('appointment')->sole();
@@ -182,7 +182,7 @@ it('turns a call-back time typed in the chat into an appointment for the agent t
         ->and($task->due_at->setTimezone('America/Chicago')->format('D M j g:i A'))->toBe('Fri Jun 5 3:00 PM')
         ->and($task->notes)->toContain('"Friday at 3"');
 
-    // No time given: still an appointment to arrange, due within the hour.
-    bookContact(bookChat(), ['want' => 'call'])->assertOk();
-    expect(Task::query()->whereNotNull('appointment')->where('requested', true)->count())->toBe(2);
+    // No time chosen: no booking (the visitor is asked to choose one).
+    bookContact(bookChat(), ['want' => 'call'])->assertStatus(422)->assertJson(['ok' => false, 'error' => 'Please choose a time that suits you.']);
+    expect(Task::query()->whereNotNull('appointment')->count())->toBe(1);
 });

@@ -312,6 +312,10 @@ final class Assistant
         if ($want !== null && is_string($in['slot'] ?? null) && $in['slot'] !== '') {
             [$agent, $slot] = $this->chosenSlot($site, (string) $in['slot'], (string) ($in['slot_agent'] ?? ''), $want);
         }
+        // A call, showing or listing appointment needs a time the visitor chose: one of the open times, or when suits them.
+        if ($want !== null && $slot === null && trim((string) ($in['when'] ?? '')) === '') {
+            throw ValidationException::withMessages(['when' => 'Please choose a time that suits you.']);
+        }
         $tz = app(Availability::class)->timezone();
         $when = $slot !== null ? $slot->setTimezone($tz)->format('D M j, g:i A T') : mb_substr((string) ($in['when'] ?? ''), 0, 120);
         $lines = [];
