@@ -17,6 +17,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Consent;
 use Modules\Listings\Search\ListingSearch;
 use Modules\Listings\Search\MarketStats;
+use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\AreaPages;
 use Modules\Sites\Content\DemoView;
@@ -250,7 +251,11 @@ final class SiteController
         // CT1: a blog post's leads are named after the post, so reports show which posts bring business.
         $post = $landing === null && preg_match('#^/blog/([a-z0-9-]{1,100})$#', (string) parse_url($back, PHP_URL_PATH), $pm) === 1
             ? SitePost::query()->where('site_id', $site->id)->where('slug', $pm[1])->live()->first() : null;
+        // B3: an enquiry on the page of an agent who isn't on RightAlly yet goes to the broker, saying who it was about.
+        $firmAgent = $landing === null && preg_match('#^/agents/([a-z0-9-]{1,80})$#', (string) parse_url($back, PHP_URL_PATH), $am) === 1
+            && ! Site::query()->where('kind', 'agent')->where('slug', $am[1])->where('status', 'live')->exists() ? app(FirmAgents::class)->find($am[1]) : null;
         $source = match (true) {
+            $firmAgent !== null => SiteLeads::source('Agent pages', 'Agent page'),
             $landing !== null => SiteLeads::source(mb_substr('Landing page: '.$landing->title, 0, 120), $landing->title),
             $post !== null => SiteLeads::source(mb_substr('Blog: '.$post->title, 0, 120), 'Blog post'),
             default => SiteLeads::source('Website', 'Contact us'),
@@ -259,6 +264,10 @@ final class SiteController
             'message' => mb_substr((string) $request->input('message', ''), 0, 4000), 'intent' => (string) $request->input('intent', ''),
             'referrer' => mb_substr((string) $request->input('first_referrer', ''), 0, 500), 'landing_url' => mb_substr((string) $request->input('landing_url', ''), 0, 500),
             'sms_consent' => $request->boolean('sms_consent'), 'consent_text' => (string) $source->consent_wording];
+        if ($firmAgent !== null) {
+            $in['message'] = mb_substr('Asked about '.$firmAgent['name'].' (agent page; '.$firmAgent['first_name'].' is not on RightAlly yet, so this comes to you).'."\n".$in['message'], 0, 4000);
+            $in['landing_url'] = '/agents/'.$firmAgent['slug'];
+        }
         // An enquiry from a listing page names the home (looked up here, never trusted from the form).
         $listing = $request->input('listing');
         $home = null;

@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Sites\Agents\AgentLeads;
+use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -32,7 +34,12 @@ final class AgentSiteController
         }
         $q = mb_strtolower(trim((string) $request->query('q', '')));
         $language = trim((string) $request->query('language', ''));
-        $all = array_map(fn (Site $s): array => AgentSites::profile($s) + ['slug' => (string) $s->slug], $this->live());
+        $all = array_map(fn (Site $s): array => AgentSites::profile($s) + ['slug' => (string) $s->slug, 'joined' => true], $this->live());
+        // B3: the agents the state lists under the brokerage who haven't joined yet (unless the broker switched them off).
+        foreach (app(FirmAgents::class)->all() as $f) {
+            $all[] = ['name' => $f['name'], 'first_name' => $f['first_name'], 'tagline' => 'Real estate agent', 'bio' => '', 'phone' => '', 'email' => '', 'areas' => [],
+                'languages' => [], 'photo' => null, 'licence' => ['state' => $f['state'], 'number' => $f['number']], 'mls_ids' => [], 'slug' => $f['slug'], 'joined' => false];
+        }
         $languages = array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['languages'], $all))));
         sort($languages);
         $agents = array_values(array_filter($all, fn (array $a): bool => ($q === '' || str_contains(mb_strtolower($a['name'].' '.implode(' ', $a['areas'])), $q))
@@ -58,6 +65,9 @@ final class AgentSiteController
             return $brokerage;
         }
         $agent = Site::query()->where('kind', 'agent')->where('slug', $slug)->where('status', 'live')->first();
+        if ($agent === null && ($path === null || trim($path, '/') === '') && ($firm = app(FirmAgents::class)->find($slug)) !== null) {
+            return $this->unjoined($request, $brokerage, $firm);
+        }
         if ($agent === null || ! $this->active($agent)) {
             return response()->view('sites::missing', ['site' => $brokerage], 404)->header('Cache-Control', 'public, max-age=60');
         }
@@ -69,6 +79,32 @@ final class AgentSiteController
 
         return app(PageRenderer::class)->render($request, $brokerage, $agent, $page, $page->sections, true)
             ->header('Cache-Control', 'public, max-age=60, s-maxage='.config('sites.cache_seconds').', stale-while-revalidate='.config('sites.stale_seconds'));
+    }
+
+    /**
+     * B3: a professional page for an agent the state lists under the brokerage who hasn't joined RightAlly yet, built
+     * from the public record and the brokerage's details. Enquiries go to the broker. "Are you {name}?" leads the agent
+     * to join, showing how many people asked about them.
+     *
+     * @param  array{slug: string, name: string, first_name: string, number: string, state: string}  $firm
+     */
+    private function unjoined(Request $request, Site $brokerage, array $firm): Response
+    {
+        $base = rtrim($request->getSchemeAndHttpHost(), '/');
+        $path = '/agents/'.$firm['slug'];
+        $claim = $request->query('claim') === '1';
+        $person = ['@type' => 'RealEstateAgent', 'name' => $firm['name'], 'url' => $base.$path, 'parentOrganization' => ['@id' => $base.'/#organization']];
+
+        return response()->view('sites::agents.unjoined', [
+            'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim,
+            'asked' => $claim ? AgentLeads::since($path, now()->subDays(30)) : 0,
+            'area' => (string) ($brokerage->info['area'] ?? ''), 'brokerageName' => $brokerage->displayName(),
+            'phone' => (string) ($brokerage->info['phone'] ?? ''),
+            'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), $path, $firm['name'].', Real Estate Agent | '.$brokerage->displayName(),
+                $firm['name'].' is a licensed real estate agent with '.$brokerage->displayName().(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'. Buying or selling? Get in touch.',
+                null, ! $claim, [['Agents', '/agents'], [$firm['name'], $path]], [], [$person]),
+            'chrome' => Chrome::for($brokerage, $this->tenants->id()),
+        ] + SiteController::form($request))->header('Cache-Control', $claim ? 'no-store' : 'public, max-age=60, s-maxage=300');
     }
 
     /**

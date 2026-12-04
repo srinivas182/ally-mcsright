@@ -7,6 +7,7 @@ namespace Modules\Sites\Visitors;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\Consent;
 use Modules\Crm\Enums\Source;
 use Modules\Crm\Leads\LeadIntake;
@@ -51,6 +52,12 @@ final class SiteLeads
         $agentSite ??= ReferralController::agentFor($request);
         $agent = $assignTo ?? ($agentSite !== null ? User::query()->find($agentSite->user_id) : null);
         $agent = $agent instanceof User && $agent->isActive() ? $agent : null;
+        // B3: an agent without a RightAlly seat doesn't get their website's enquiries yet: the broker does, told whose page it was.
+        if ($agent !== null && $assignTo === null && $agent->isKind(UserKind::Agent) && app()->bound('core.agent_has_seat') && ! (app('core.agent_has_seat'))($agent)) {
+            $in['message'] = mb_substr('Asked on '.$agent->name.'\'s page ('.$agent->first_name.' has no RightAlly seat yet, so this comes to you).'."\n".(string) ($in['message'] ?? ''), 0, 4000);
+            $in['landing_url'] = $agentSite !== null ? '/agents/'.$agentSite->slug : ($in['landing_url'] ?? null);
+            $agent = null;
+        }
         if ($agent !== null && $source->name === 'Website') {
             $source = self::source('Agent website', 'Contact the agent');
         }
