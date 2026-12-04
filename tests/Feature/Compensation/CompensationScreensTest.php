@@ -78,6 +78,29 @@ it('simulates a deal with the agent\'s real cap progress without saving anything
     expect(Calculation::query()->count())->toBe($before);
 });
 
+it('counts the post-cap fee in the brokerage\'s part and names people in the calculator (QA: Lakshmi B045, B018)', function (): void {
+    $plans = app(ManagePlans::class);
+    $plan = $plans->create(PlanType::Commission, '90/10 capped with fee', [
+        'split' => ['mode' => 'percentage', 'agent_percent' => '90'], 'cap' => ['amount_cents' => 100_000], 'post_cap' => ['fee' => ['calc' => 'flat', 'amount' => 50_000]],
+    ]);
+    $plans->publish($plan->versions()->sole(), CarbonImmutable::parse('2026-01-01'));
+    $plans->setDefault($plan->fresh());
+    closed(2_000_000, '2026-04-01', $this->agent->id); // capped already
+
+    $r = $this->actingAs($this->owner)->postJson('/compensation/simulate', [
+        'gci' => '10000', 'sale_price' => '400000', 'closing_date' => '2026-06-10', 'side' => 'buying', 'deal_class' => 'sale',
+        'agents' => [['ulid' => $this->agent->ulid, 'share' => '100']],
+    ])->assertOk()->assertJsonPath('agents.0.post_cap_fee_cents', 50_000)->assertJsonPath('agents.0.capped', true);
+    // Everything adds up to the commission: the agent's take-home and the brokerage's part (with the fee).
+    expect($r->json('agents.0.agent_net_cents') + $r->json('agents.0.company_cents'))->toBe(1_000_000)
+        ->and($r->json('company_cents'))->toBe($r->json('agents.0.company_cents'))
+        ->and($r->json('brokerage_keeps_cents'))->toBe($r->json('company_cents') - $r->json('revenue_share_cents'))
+        ->and(collect($r->json('steps'))->contains(fn (string $s): bool => str_starts_with($s, $this->agent->name.' (')))->toBeTrue();
+
+    $this->actingAs($this->owner)->get('/compensation/simulator')->assertInertia(fn (Assert $page) => $page
+        ->where('dealClasses', fn ($c) => collect($c)->firstWhere('value', 'bpo')['label'] === 'BPO (broker price opinion)'));
+});
+
 it('shows each agent their plan: cap progress, forecast and pending take-home', function (): void {
     closed(2_500_000, '2026-04-15', $this->agent->id); // $5,000 company dollar since 15 March
     $this->service->calculate(new DealSideInput(Money::of(1_000_000), 40_000_000, CarbonImmutable::parse('2026-06-20'), [new AgentShare($this->agent->id)]), 'P1');

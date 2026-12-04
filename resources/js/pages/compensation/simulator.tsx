@@ -9,7 +9,7 @@ import { postJson } from '@/lib/http';
 
 type Props = {
     agents: { ulid: string; name: string }[];
-    dealClasses: string[];
+    dealClasses: { value: string; label: string }[];
 };
 type Result = {
     steps: string[];
@@ -18,15 +18,19 @@ type Result = {
         name: string;
         plan: string;
         company_cents: number;
+        post_cap_fee_cents: number;
         agent_net_cents: number;
         team_split_cents: number;
         capped: boolean;
     }[];
+    company_cents: number;
+    revenue_share_cents: number;
+    brokerage_keeps_cents: number;
 };
 
 /** "What would this deal pay?" — the real calculation with each agent's real cap state; nothing is saved. */
 export default function Simulator({ agents, dealClasses }: Props) {
-    const [form, setForm] = useState({
+    const [form, setFormState] = useState({
         gci: '',
         sale_price: '',
         closing_date: new Date().toISOString().slice(0, 10),
@@ -34,10 +38,19 @@ export default function Simulator({ agents, dealClasses }: Props) {
         deal_class: 'sale',
         referral_percent: '',
     });
-    const [people, setPeople] = useState([
+    const [people, setPeopleState] = useState([
         { ulid: agents[0]?.ulid ?? '', share: '100' },
     ]);
     const [result, setResult] = useState<Result | null>(null);
+    // A result is for the deal as it was when Calculate was pressed: any change clears it (QA, Lakshmi B018).
+    const setForm = (next: typeof form) => {
+        setFormState(next);
+        setResult(null);
+    };
+    const setPeople = (next: typeof people) => {
+        setPeopleState(next);
+        setResult(null);
+    };
     const [error, setError] = useState<string | null>(null);
 
     const run = async () => {
@@ -135,15 +148,15 @@ export default function Simulator({ agents, dealClasses }: Props) {
                         </span>
                         <select
                             aria-label="Deal class"
-                            className="rounded border bg-background px-2 py-1.5 capitalize"
+                            className="rounded border bg-background px-2 py-1.5"
                             value={form.deal_class}
                             onChange={(e) =>
                                 setForm({ ...form, deal_class: e.target.value })
                             }
                         >
                             {dealClasses.map((c) => (
-                                <option key={c} value={c}>
-                                    {c.replace('_', ' ')}
+                                <option key={c.value} value={c.value}>
+                                    {c.label}
                                 </option>
                             ))}
                         </select>
@@ -257,13 +270,33 @@ export default function Simulator({ agents, dealClasses }: Props) {
                                         </strong>
                                     </span>
                                     <span className="text-muted-foreground">
-                                        Brokerage keeps {usd(a.company_cents)}
+                                        Brokerage's part {usd(a.company_cents)}
+                                        {a.post_cap_fee_cents
+                                            ? ` (includes the ${usd(a.post_cap_fee_cents)} post-cap fee)`
+                                            : ''}
                                         {a.team_split_cents
                                             ? ` · team split ${usd(a.team_split_cents)}`
                                             : ''}
                                     </span>
                                 </li>
                             ))}
+                            <li className="grid gap-1 rounded-lg border bg-muted/40 p-3 text-sm">
+                                <span>
+                                    Brokerage's part {usd(result.company_cents)}
+                                </span>
+                                {result.revenue_share_cents > 0 && (
+                                    <span>
+                                        Revenue share paid out −
+                                        {usd(result.revenue_share_cents)}
+                                    </span>
+                                )}
+                                <span>
+                                    Brokerage keeps{' '}
+                                    <strong>
+                                        {usd(result.brokerage_keeps_cents)}
+                                    </strong>
+                                </span>
+                            </li>
                         </ul>
                         <ol
                             aria-label="How it was worked out"

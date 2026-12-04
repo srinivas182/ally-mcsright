@@ -318,7 +318,7 @@ final class CommissionService
     /**
      * @return array<string, mixed>
      */
-    private function serialise(SideCalculation $result, CarbonImmutable $date): array
+    public function serialise(SideCalculation $result, CarbonImmutable $date): array
     {
         return [
             'gci_cents' => $result->gci->cents,

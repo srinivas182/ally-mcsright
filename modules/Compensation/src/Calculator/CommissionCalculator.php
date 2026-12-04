@@ -135,7 +135,8 @@ final class CommissionCalculator
             $agentGross = $agentGross->subtract($teamSplit);
             $steps[] = "Team split {$agent->teamSplitPercent}% to the team lead = {$teamSplit->format()}.";
         }
-        $steps[] = "Agent side before fees: {$agentGross->format()}.";
+        $steps[] = ($postCapFee !== null || $teamSplit !== null ? 'Agent side after the split' : 'Agent side').($postCapFee !== null ? ' and post-cap fee' : '').($teamSplit !== null ? ' and team split' : '')
+            .", before other fees: {$agentGross->format()}.";
 
         // Post-split deductions (transaction, E&O, technology) come off the agent's side, unless the
         // brokerage pays them (from company dollar). Credits pay the agent's fees first.

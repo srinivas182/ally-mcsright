@@ -25,10 +25,12 @@ use Modules\Compensation\Enums\Side;
 use Modules\Compensation\Exceptions\InvalidRules;
 use Modules\Compensation\FeeCatalogue;
 use Modules\Compensation\Insights;
+use Modules\Compensation\Models\Calculation;
 use Modules\Compensation\Models\Plan;
 use Modules\Compensation\Models\PlanAssignment;
 use Modules\Compensation\Models\PlanVersion;
 use Modules\Compensation\PlanReader;
+use Modules\Compensation\RevenueShare\RevenueShareEngine;
 use Modules\Compensation\StarterPlans;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Models\Invitation;
@@ -227,8 +229,14 @@ final class CompensationController
         $this->can($request, 'compensation.plans.view');
 
         return Inertia::render('compensation/simulator', [
-            'agents' => User::query()->whereIn('kind', [UserKind::Agent, UserKind::Owner])->where('status', 'active')->orderBy('first_name')->get()->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name]),
-            'dealClasses' => array_map(fn (DealClass $c): string => $c->value, DealClass::cases()),
+            // QA (Lakshmi B011): invited agents too, so a broker can try their plan before they accept.
+            'agents' => User::query()->whereIn('kind', [UserKind::Agent, UserKind::Owner])->whereIn('status', ['active', 'invited'])->orderBy('first_name')->get()
+                ->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name.($u->status->value === 'invited' ? ' (invited)' : '')]),
+            // QA (Lakshmi B018): deal types in plain words.
+            'dealClasses' => array_map(fn (DealClass $c): array => ['value' => $c->value, 'label' => match ($c) {
+                DealClass::Bpo => 'BPO (broker price opinion)', DealClass::ReferralOnly => 'Referral only', DealClass::NewConstruction => 'New construction',
+                default => ucfirst($c->value),
+            }], DealClass::cases()),
         ]);
     }
 
@@ -248,19 +256,34 @@ final class CompensationController
         }
 
         try {
-            $result = $service->preview(new DealSideInput(Money::of((int) round((float) $data['gci'] * 100)), (int) round((float) $data['sale_price'] * 100),
+            $input = new DealSideInput(Money::of((int) round((float) $data['gci'] * 100)), (int) round((float) $data['sale_price'] * 100),
                 CarbonImmutable::parse($data['closing_date']), $shares, Side::from($data['side']), DealClass::from($data['deal_class']),
-                outsideReferralPercent: isset($data['referral_percent']) ? (string) $data['referral_percent'] : null));
+                outsideReferralPercent: isset($data['referral_percent']) ? (string) $data['referral_percent'] : null);
+            $result = $service->preview($input);
+            // QA (Lakshmi B055): the revenue share this deal would pay out, worked out as on a deal's Money tab.
+            $levels = app(RevenueShareEngine::class)->preview((new Calculation)->forceFill(['inputs' => $input->toArray(), 'result' => $service->serialise($result, $input->closingDate)]));
         } catch (InvalidRules $e) {
             return response()->json(['message' => implode(' ', $e->errors)], 422);
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        // QA (Lakshmi B018): people by name in "How it was worked out", not "Agent 13".
+        $names = User::query()->whereKey(array_map(fn (AgentShare $s): int => $s->userId, $shares))->get()->mapWithKeys(fn (User $u): array => [$u->id => $u->name])->all();
+        $steps = array_map(fn (string $step): string => (string) preg_replace_callback('/^Agent (\d+) \(/', fn (array $m): string => ($names[(int) $m[1]] ?? 'Agent').' (', $step), $result->explanation());
+        // QA (Lakshmi B045): the brokerage's part includes the post-cap fee it charges the agent.
+        $agents = array_map(fn ($a): array => ['user_id' => $a->userId, 'name' => $names[$a->userId] ?? null, 'plan' => $a->planName,
+            'company_cents' => $a->companyDollar->cents + ($a->postCapFee !== null ? $a->postCapFee->cents : 0), 'post_cap_fee_cents' => $a->postCapFee !== null ? $a->postCapFee->cents : 0,
+            'agent_net_cents' => $a->agentNet->cents, 'team_split_cents' => $a->teamSplit !== null ? $a->teamSplit->cents : 0, 'capped' => $a->capped], $result->agents);
+        $company = array_sum(array_column($agents, 'company_cents'));
+        $paid = array_sum(array_map(fn (array $l): int => in_array($l['kind'], ['share', 'root', 'bonus', 'held'], true) ? (int) $l['amount_cents'] : 0, $levels));
+
         return response()->json([
-            'steps' => $result->explanation(),
-            'agents' => array_map(fn ($a): array => ['user_id' => $a->userId, 'name' => User::query()->find($a->userId)?->name, 'plan' => $a->planName,
-                'company_cents' => $a->companyDollar->cents, 'agent_net_cents' => $a->agentNet->cents, 'team_split_cents' => $a->teamSplit !== null ? $a->teamSplit->cents : 0, 'capped' => $a->capped], $result->agents),
+            'steps' => $steps,
+            'agents' => $agents,
+            'company_cents' => $company,
+            'revenue_share_cents' => $paid,
+            'brokerage_keeps_cents' => $company - $paid,
         ]);
     }
 
