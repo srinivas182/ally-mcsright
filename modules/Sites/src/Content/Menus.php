@@ -7,6 +7,7 @@ namespace Modules\Sites\Content;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SitePage;
 use Modules\Sites\Rendering\Chrome;
 
 /** The website's main and footer menus (specs/websites/08): up to 10 links each, to site pages or https links. */
@@ -33,6 +34,13 @@ final class Menus
             $menus[$which] = $items;
         }
         $site->forceFill(['menus' => $menus])->save();
+        // QA (Usha B003): the pages' "In menu" ticks follow the saved menu, so the builder's page list, the preview
+        // and the live site agree (pages added later and ticked "In menu" then follow the saved menu: Chrome).
+        if ($menus['main'] !== []) {
+            $paths = array_column($menus['main'], 'url');
+            SitePage::query()->where('site_id', $site->id)->whereIn('path', $paths)->update(['in_menu' => true]);
+            SitePage::query()->where('site_id', $site->id)->whereNotIn('path', $paths)->update(['in_menu' => false]);
+        }
         app(AuditLogger::class)->record('sites.menus_saved', $site);
     }
 

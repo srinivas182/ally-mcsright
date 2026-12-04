@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 @php($readingAttributes = \Modules\Core\Simple\EasierReading::htmlAttributes(auth()->user()))
-<html lang="{{ \Modules\Core\Simple\SimpleMode::locale(auth()->user()) === 'es' ? 'es' : str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @foreach ($readingAttributes as $k => $v) {{ $k }}="{{ $v }}" @endforeach>
+{{-- QA (Dinakar B002, Lakshmi B044): public pages (invite, signing, deal portal) are designed light, so a visitor's dark mode never turns their text white on white. --}}
+@php($lightOnly = str_starts_with((string) ($page['component'] ?? ''), 'public/'))
+<html lang="{{ \Modules\Core\Simple\SimpleMode::locale(auth()->user()) === 'es' ? 'es' : str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ! $lightOnly && ($appearance ?? 'system') == 'dark']) @if ($lightOnly) data-light-only @endif @foreach ($readingAttributes as $k => $v) {{ $k }}="{{ $v }}" @endforeach>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +12,7 @@
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
-                if (appearance === 'system') {
+                if (appearance === 'system' && !document.documentElement.hasAttribute('data-light-only')) {
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
                     if (prefersDark) {

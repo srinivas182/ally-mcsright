@@ -3405,6 +3405,13 @@ a.contact-value:hover {
     letter-spacing: 0.22em;
     text-transform: uppercase;
 }
+/* QA (Usha B004, B006): a logo (drawn as a block) and an agent's name centre too, clear of the phone on the left. */
+.hdr-centered .brand img {
+    margin-inline: auto;
+}
+.hdr-centered .brand-agent {
+    justify-content: center;
+}
 .hdr-centered .nav {
     margin: 0;
 }
@@ -3663,6 +3670,12 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         text-align: left;
         font-size: 1.05rem;
         letter-spacing: 0.14em;
+    }
+    .hdr-centered .brand img {
+        margin-inline: 0;
+    }
+    .hdr-centered .brand-agent {
+        justify-content: flex-start;
     }
     .hdr-centered .header-account,
     .hdr-centered .header-call {

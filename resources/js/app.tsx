@@ -1,8 +1,8 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { registerServiceWorker } from '@/components/install-app';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
+import { initializeTheme, themeForPage } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import EditorLayout from '@/layouts/editor-layout';
@@ -16,6 +16,9 @@ registerServiceWorker();
 
 // OB1: crashes in the browser reach Watchtower with the other problems.
 watchBrowserErrors();
+
+// Public pages stay light when reached from inside the app, and the app's theme returns after them.
+router.on('navigate', (event) => themeForPage(event.detail.page.component));
 
 const ACCOUNT_PAGES = [
     'settings/profile',

@@ -46,7 +46,10 @@ const applyTheme = (appearance: Appearance): void => {
         return;
     }
 
-    const isDark = isDarkMode(appearance);
+    // Public pages (invite, signing, deal portal) are designed light: see app.blade.php.
+    const isDark =
+        !document.documentElement.hasAttribute('data-light-only') &&
+        isDarkMode(appearance);
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -69,6 +72,19 @@ const mediaQuery = (): MediaQueryList | null => {
 };
 
 const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
+
+/** Re-applies the theme after moving between a public page and the app (light-only follows the page). */
+export function themeForPage(component: string): void {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    document.documentElement.toggleAttribute(
+        'data-light-only',
+        component.startsWith('public/'),
+    );
+    applyTheme(currentAppearance);
+}
 
 export function initializeTheme(): void {
     if (typeof window === 'undefined') {

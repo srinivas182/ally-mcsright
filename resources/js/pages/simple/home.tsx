@@ -66,13 +66,14 @@ export default function SimpleHome({
                 <Button
                     size="lg"
                     data-tour="talk"
-                    className="h-20 justify-start gap-4 rounded-2xl px-6 text-xl"
+                    className="h-auto min-h-20 justify-start gap-4 rounded-2xl px-6 py-3 text-xl whitespace-normal"
                     onClick={() =>
                         window.dispatchEvent(new Event('assistant:open'))
                     }
                 >
-                    <MicIcon className="size-8" aria-hidden />
-                    <span className="grid text-left">
+                    <MicIcon className="size-8 shrink-0" aria-hidden />
+                    {/* QA (Dinakar B006): the example wraps on a phone instead of running off the screen. */}
+                    <span className="grid min-w-0 text-left">
                         {w.talk}
                         <span className="text-sm font-normal opacity-80">
                             {w.talk_hint}

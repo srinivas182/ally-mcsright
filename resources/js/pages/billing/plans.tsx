@@ -1,4 +1,5 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,9 @@ export default function Plans({
     paymentsOpen,
     subscription,
 }: Props) {
+    const [choosing, setChoosing] = useState<string | null>(null);
+    const planError = (usePage().props.errors as Record<string, string>)?.plan;
+
     return (
         <>
             <Head title="Plans" />
@@ -94,6 +98,11 @@ export default function Plans({
                         plan that includes it.
                     </p>
                 )}
+                {planError && (
+                    <p role="alert" className="text-sm text-destructive">
+                        {planError}
+                    </p>
+                )}
                 <ul className="grid gap-3 md:grid-cols-3">
                     {plans.map((p) => (
                         <li
@@ -122,10 +131,32 @@ export default function Plans({
                                     <li key={f}>{featureNames[f] ?? f}</li>
                                 ))}
                             </ul>
-                            <Button disabled={!paymentsOpen}>
-                                {paymentsOpen
-                                    ? 'Choose'
-                                    : 'Card payments open soon'}
+                            {/* QA (Usha B09): Choose opens the card payment page for this plan. */}
+                            <Button
+                                disabled={
+                                    !paymentsOpen ||
+                                    choosing !== null ||
+                                    current === p.name
+                                }
+                                onClick={() => {
+                                    setChoosing(p.ulid);
+                                    router.post(
+                                        `/plans/${p.ulid}/checkout`,
+                                        {},
+                                        {
+                                            preserveScroll: true,
+                                            onFinish: () => setChoosing(null),
+                                        },
+                                    );
+                                }}
+                            >
+                                {!paymentsOpen
+                                    ? 'Card payments open soon'
+                                    : current === p.name
+                                      ? 'Your plan'
+                                      : choosing === p.ulid
+                                        ? 'Opening payment…'
+                                        : 'Choose'}
                             </Button>
                         </li>
                     ))}
