@@ -13,7 +13,7 @@ use Throwable;
  * LV1/LV2: the licences given at sign-up, checked against the states' public records (BrokerageLicences::assess):
  * - active: confirmed; boards in that state can be chosen. A different last name is let through and marked for HQ.
  * - not found, suspended, expired or inactive: sign-up stops (B1: no active license, no sign-up).
- * - a state without records here: the form can be finished, but nothing is charged or set up until HQ confirms the
+ * - a state without a license list here is checked with ARELLO when HQ turned it on (B5); failing that, the form can be finished, but nothing is charged or set up until HQ confirms the
  *   license with the state (Signups::checkout holds it; HQ › Sign-ups confirms it).
  * - "test" passes while payments are in test mode.
  */
@@ -52,7 +52,7 @@ final class LicenceCheck
         }
 
         return ['state' => $state, 'number' => $number, 'status' => $found['status'], 'method' => match ($found['status']) {
-            'test' => 'test', 'unchecked' => 'none', default => 'state_data'
+            'test' => 'test', 'unchecked' => 'none', default => ServiceVerifier::coverage($state) === 'arello' ? 'arello' : 'state_data'
         },
             'review' => $review, 'error' => $found['blocking'] ? $found['message'] : null, 'notice' => $found['blocking'] ? null : $found['message'], 'confirm' => $confirm,
             'expires_on' => $found['expires_on'], 'checked_at' => now()->toIso8601String()];

@@ -50,6 +50,9 @@ final class ConnectionCheck
         $test = $mode !== 'live';
 
         return match ($provider) {
+            // B5: ARELLO's own test record, in test mode, so the check never costs a search.
+            'arello' => $this->status($this->http()->withToken($k['api_key'])->acceptJson()->asForm()->post('https://api.sourceredb.com/Search',
+                ['jurisdiction' => 'AL', 'licenseNumber' => '000012345', 'lastName' => 'DOE', 'searchMode' => 'test'])),
             'retell' => $this->status($this->http()->withToken($k['api_key'])->get('https://api.retellai.com/list-agents')),
             'vapi' => $this->status($this->http()->withToken($k['api_key'])->get('https://api.vapi.ai/assistant', ['limit' => 1])),
             'bland' => $this->status($this->http()->withHeaders(['authorization' => $k['api_key']])->get('https://api.bland.ai/v1/calls', ['limit' => 1])),

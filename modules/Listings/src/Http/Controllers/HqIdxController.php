@@ -31,7 +31,7 @@ final class HqIdxController
         $state = strtoupper((string) $request->query('state', ''));
 
         return Inertia::render('hq/idx', [
-            'states' => $coverage->states(),
+            'states' => self::withLicences($coverage->states()),
             'boards' => $coverage->boards(),
             'connectors' => $coverage->connectors(),
             'profiles' => RulesProfile::query()->orderBy('name')->get(['id', 'name'])->map(fn (RulesProfile $p): array => ['id' => $p->id, 'name' => $p->name]),
@@ -176,7 +176,12 @@ final class HqIdxController
     {
         $on = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
         $coverage->setState($code, $on, self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => $on ? 'State opened: its public boards show at sign-up.' : 'State closed: it no longer shows at sign-up.']);
+        $licences = $on ? self::licences($code) : null;
+        Inertia::flash('toast', match ($licences) {
+            'hq' => ['type' => 'warning', 'message' => 'State opened. Heads-up: RightAlly can\'t check licenses in this state automatically yet, so HQ must confirm each sign-up\'s license by hand before it is charged. Upload the state\'s license list in Customers › License data, or turn on ARELLO in Outside services › Agent license look-up.'],
+            'arello' => ['type' => 'success', 'message' => 'State opened: its public boards show at sign-up. There is no state license list here, so sign-up licenses are checked with ARELLO (a paid search each).'],
+            default => ['type' => 'success', 'message' => $on ? 'State opened: its public boards show at sign-up.' : 'State closed: it no longer shows at sign-up.'],
+        });
 
         return back();
     }
@@ -203,5 +208,23 @@ final class HqIdxController
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /**
+     * B5: how sign-up licenses are checked in a state: "state_data", "arello", "hq" (by hand), or null without the
+     * Roster module.
+     */
+    private static function licences(string $code): ?string
+    {
+        return app()->bound('core.licence_coverage') ? (string) (app('core.licence_coverage'))(strtoupper($code)) : null;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $states
+     * @return list<array<string, mixed>>
+     */
+    private static function withLicences(array $states): array
+    {
+        return array_map(fn (array $s): array => $s + ['licences' => self::licences((string) $s['code'])], $states);
     }
 }

@@ -18,12 +18,20 @@ type State = {
  * B3: HQ › License data. Each state's list of licensees: it checks licenses at sign-up and shows a brokerage the
  * agents licensed under it. Texas and Florida download by themselves; other states are uploaded here.
  */
-export default function LicenceData({ states }: { states: State[] }) {
+export default function LicenceData({
+    states,
+    arello,
+}: {
+    states: State[];
+    arello: boolean;
+}) {
     const form = useForm<{ state: string; file: File | null }>({
         state: states.find((s) => s.enabled && !s.daily)?.code ?? 'LA',
         file: null,
     });
     const open = states.filter((s) => s.enabled);
+    // B5: open states with no list here: ARELLO checks them when it's on; otherwise HQ does, by hand.
+    const byHand = arello ? [] : open.filter((s) => s.records === 0);
 
     return (
         <>
@@ -33,6 +41,27 @@ export default function LicenceData({ states }: { states: State[] }) {
                     title="License data"
                     description="Each state's list of licensees. With a list here, sign-ups in that state are checked automatically and brokerages see the agents licensed under them. Without one, HQ confirms each sign-up's license by hand."
                 />
+
+                {byHand.length > 0 && (
+                    <div
+                        role="status"
+                        className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                    >
+                        <p className="font-medium">
+                            Licenses can't be checked automatically in{' '}
+                            {byHand.map((s) => s.name).join(', ')}.
+                        </p>
+                        <p>
+                            Sign-ups there wait for HQ to confirm the license by
+                            hand (HQ › Sign-ups). Upload the state's list below,
+                            or turn on ARELLO in{' '}
+                            <a className="underline" href="/hq/services">
+                                Outside services › Agent license look-up
+                            </a>
+                            .
+                        </p>
+                    </div>
+                )}
 
                 <form
                     className="grid gap-3 rounded-lg border p-4 text-sm md:grid-cols-[auto_1fr_auto] md:items-end"
@@ -139,6 +168,10 @@ export default function LicenceData({ states }: { states: State[] }) {
                                     <td className="p-2">
                                         {s.records > 0 ? (
                                             <Badge>Automatically</Badge>
+                                        ) : arello ? (
+                                            <Badge variant="outline">
+                                                With ARELLO
+                                            </Badge>
                                         ) : (
                                             <Badge variant="secondary">
                                                 By HQ, by hand

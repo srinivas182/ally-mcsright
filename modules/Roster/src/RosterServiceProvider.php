@@ -28,6 +28,8 @@ final class RosterServiceProvider extends ServiceProvider
         // Automatic verification is off until the ARELLO adapter is bound (with the data agreement).
         // LN4: the provider chosen in Outside services → Agent licence look-up.
         $this->app->bindIf(Verification\LicenceVerifier::class, Verification\ServiceVerifier::class);
+        // B5: how a state's licenses are checked at sign-up (state_data, arello or hq), for HQ › IDX coverage's heads-up.
+        $this->app->bind('core.licence_coverage', fn () => fn (string $state): string => Verification\ServiceVerifier::coverage($state));
     }
 
     public function boot(): void

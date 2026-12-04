@@ -50,10 +50,11 @@ final class Coverage
 
     public function setState(string $code, bool $enabled, User $by): void
     {
-        $changed = $this->db()->table('idx_states')->where('code', strtoupper($code))->update(['enabled' => $enabled, 'updated_at' => now()]);
-        if ($changed === 0) {
+        // MySQL counts changed rows, not matched ones: check the state exists rather than what the update returns.
+        if (! $this->db()->table('idx_states')->where('code', strtoupper($code))->exists()) {
             throw ValidationException::withMessages(['state' => 'Unknown state.']);
         }
+        $this->db()->table('idx_states')->where('code', strtoupper($code))->update(['enabled' => $enabled, 'updated_at' => now()]);
         $this->audit->record('idx.state.'.($enabled ? 'opened' : 'closed'), metadata: ['state' => strtoupper($code), 'by' => $by->id], severity: 'notice');
     }
 
