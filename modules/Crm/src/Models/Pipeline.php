@@ -16,6 +16,7 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property string $name
  * @property string $kind
  * @property int $sort
+ * @property int|null $owner_user_id an agent's private pipeline (null: the brokerage's)
  */
 final class Pipeline extends Model
 {
@@ -24,7 +25,7 @@ final class Pipeline extends Model
 
     protected $table = 'crm_pipelines';
 
-    protected $fillable = ['name', 'kind', 'sort'];
+    protected $fillable = ['name', 'kind', 'sort', 'owner_user_id'];
 
     public function getConnectionName(): ?string
     {

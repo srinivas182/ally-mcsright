@@ -47,9 +47,14 @@ export default function Board({ pipelines, pipeline, stages }: Props) {
                     title="Pipeline"
                     description="Drag contacts between stages. Every move is noted on their timeline."
                     actions={
-                        <Button variant="outline" asChild>
-                            <Link href="/contacts">List view</Link>
-                        </Button>
+                        <span className="flex flex-wrap gap-2">
+                            <Button variant="outline" asChild>
+                                <Link href="/contacts">List view</Link>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Link href="/pipelines">Manage pipelines</Link>
+                            </Button>
+                        </span>
                     }
                 />
                 <Tabs

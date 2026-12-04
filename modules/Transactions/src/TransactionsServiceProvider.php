@@ -69,6 +69,7 @@ final class TransactionsServiceProvider extends ServiceProvider
         $this->app->make(InboundMailboxes::class)->register(DealIq\EmailIntake::PREFIX, fn (string $token, array $email): string => app(DealIq\EmailIntake::class)->receive($token, $email));
         self::undos($this->app->make(Undo::class)); // SM1: actions that can be put back
         Event::listen(Events\DealStatusChanged::class, [Workflows\DealWorkflows::class, 'statusChanged']);
+        Event::listen(Events\DealStatusChanged::class, [Pipeline\DealCards::class, 'statusChanged']); // OP1: deals before contract are pipeline cards
         Event::listen(Events\DealStatusChanged::class, [Mls\MlsGuard::class, 'statusChanged']); // the MLS update clock (specs/ai/02, §20)
         $this->app->tag([Mls\MlsStatusRisks::class], 'risk.sources');
         $this->app->tag([DualConsentGuard::class], 'transactions.deal_guards'); // DA1

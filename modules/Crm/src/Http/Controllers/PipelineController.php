@@ -13,8 +13,8 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\Actions\Pipelines;
 use Modules\Crm\Actions\Tags;
 use Modules\Crm\ContactVisibility;
-use Modules\Crm\CrmAccess;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Opportunity;
 use Modules\Crm\Models\Pipeline;
 use Modules\Crm\Models\SmartList;
 use Modules\Crm\Models\Stage;
@@ -34,20 +34,22 @@ final class PipelineController
     public function board(Request $request): Response
     {
         $user = self::user($request);
-        $all = $this->pipelines->all();
+        $all = $this->pipelines->all($user);
         $current = $all->firstWhere('ulid', (string) $request->query('pipeline')) ?? $all->first();
         abort_if($current === null, 404);
 
+        // OP1: the cards in each stage, for the people this person may see.
         $stages = $current->stages->map(function (Stage $stage) use ($user): array {
-            $query = $this->visibility->query($user)->where('stage_id', $stage->id);
+            $query = Opportunity::query()->with('contact')->where('stage_id', $stage->id)->whereIn('contact_id', $this->visibility->query($user)->select('id'));
 
             return [
                 'ulid' => $stage->ulid, 'name' => $stage->name, 'outcome' => $stage->outcome,
                 'count' => (clone $query)->count(),
-                'contacts' => $query->orderByDesc('stage_changed_at')->limit(50)->get()->map(fn (Contact $c): array => [
-                    'ulid' => $c->ulid, 'name' => $c->name, 'phone' => $c->primary_phone, 'origin' => $c->origin->value,
-                    'days_in_stage' => $c->stage_changed_at !== null ? (int) $c->stage_changed_at->diffInDays(now()) : null,
-                ]),
+                'contacts' => $query->orderByDesc('stage_changed_at')->limit(50)->get()
+                    ->map(fn (Opportunity $o): ?array => ($c = $o->contact) === null ? null : [
+                        'ulid' => $c->ulid, 'name' => $c->name, 'phone' => $c->primary_phone, 'origin' => $c->origin->value,
+                        'days_in_stage' => $o->stage_changed_at !== null ? (int) $o->stage_changed_at->diffInDays(now()) : null,
+                    ])->filter()->values(),
             ];
         });
 
@@ -55,7 +57,7 @@ final class PipelineController
             'pipelines' => $all->map(fn (Pipeline $p): array => ['ulid' => $p->ulid, 'name' => $p->name])->values(),
             'pipeline' => ['ulid' => $current->ulid, 'name' => $current->name],
             'stages' => $stages,
-            'canManage' => CrmAccess::manager($user),
+            'canManage' => $this->pipelines->canChange($user, $current),
         ]);
     }
 
@@ -65,6 +67,7 @@ final class PipelineController
         abort_unless($this->visibility->canSee($user, $contact), 404);
         $data = $request->validate(['stage' => ['required', 'string', 'size:26']]);
         $stage = Stage::query()->where('ulid', $data['stage'])->firstOrFail();
+        abort_unless($this->pipelines->canSee($user, Pipeline::query()->findOrFail($stage->pipeline_id)), 404);
 
         $this->pipelines->move($contact, $stage, $user);
 

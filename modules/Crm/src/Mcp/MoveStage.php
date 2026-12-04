@@ -45,7 +45,7 @@ final class MoveStage extends RightAllyTool
     protected function preview(Request $request, User $user): array
     {
         $c = McpContacts::visible($user, (string) $request->get('contact_id'));
-        [$pipeline, $stage] = self::stage((string) $request->get('stage'), $request->get('pipeline'));
+        [$pipeline, $stage] = self::stage($user, (string) $request->get('stage'), $request->get('pipeline'));
 
         return ['action' => 'Move to another stage', 'contact' => trim($c->first_name.' '.$c->last_name), 'to' => $pipeline->name.': '.$stage->name];
     }
@@ -55,16 +55,16 @@ final class MoveStage extends RightAllyTool
     {
         $in = $request->validate(['contact_id' => ['required', 'string'], 'stage' => ['required', 'string', 'max:80'], 'pipeline' => ['nullable', 'string', 'max:80']]);
         $c = McpContacts::visible($user, $in['contact_id']);
-        [$pipeline, $stage] = self::stage($in['stage'], $in['pipeline'] ?? null);
+        [$pipeline, $stage] = self::stage($user, $in['stage'], $in['pipeline'] ?? null);
         app(Pipelines::class)->move($c, $stage, $user);
 
         return ['moved' => ['contact' => trim($c->first_name.' '.$c->last_name), 'to' => $pipeline->name.': '.$stage->name]];
     }
 
     /** @return array{0: Pipeline, 1: Stage} */
-    private static function stage(string $name, mixed $pipelineName): array
+    private static function stage(User $user, string $name, mixed $pipelineName): array
     {
-        $pipelines = app(Pipelines::class)->all();
+        $pipelines = app(Pipelines::class)->all($user);
         $want = mb_strtolower(trim($name));
         $in = is_string($pipelineName) && trim($pipelineName) !== '' ? mb_strtolower(trim($pipelineName)) : null;
         $found = [];
