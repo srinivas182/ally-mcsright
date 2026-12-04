@@ -64,7 +64,7 @@ final class CreditLedger
                 $pool = $this->lock(null);
                 if ($usePoolFirst) {
                     if ($enforce && $pool->balance < $credits) {
-                        throw new InsufficientCredits($automation ? 'Your brokerage is out of RightAlly Credits for automations. Top up or allot more.' : 'Your brokerage is out of RightAlly Credits. Buy more to keep going.');
+                        throw new InsufficientCredits(self::outMessage($user, $automation, null));
                     }
                     $this->consume($pool, $credits, $actionKey, $userId, $automation, $idempotencyKey);
 
@@ -86,7 +86,7 @@ final class CreditLedger
                     return;
                 }
                 if ($blocked) {
-                    throw new InsufficientCredits(($user->first_name !== '' ? $user->first_name.', you' : 'You').' are out of RightAlly Credits. Ask your broker to allot more, or buy your own.');
+                    throw new InsufficientCredits(self::outMessage($user, false, $policy));
                 }
                 $this->consume($pool, $credits, $actionKey, $userId, false, $idempotencyKey);
             }, 3);
@@ -518,5 +518,29 @@ final class CreditLedger
 
         return -(int) DB::connection(Connections::cell())->table('credit_ledger')->where('account_id', $pool->id)->where('user_id', $userId)->where('period', self::period())
             ->whereIn('entry_type', ['consume', 'refund'])->sum('amount');
+    }
+
+    /** Where the add-credits page is, for messages people read. */
+    public const BUY_PAGE = '/settings/credits#buy';
+
+    /**
+     * What the person who ran out reads, with what they can do about it themselves: owners and staff add credits (or
+     * turn on auto top-up); agents buy their own when the brokerage allows it, or ask their broker.
+     *
+     * @param  array<string, mixed>|null  $policy
+     */
+    public static function outMessage(?User $user, bool $automation, ?array $policy): string
+    {
+        $where = 'Settings › Billing › RightAlly credits ('.url(self::BUY_PAGE).')';
+        if ($user === null || in_array($user->kind, [UserKind::Owner, UserKind::Staff], true)) {
+            return ($automation ? 'Your brokerage is out of RightAlly credits, so automations are paused.' : 'Your brokerage is out of RightAlly credits.')
+                .' Add credits or turn on auto top-up in '.$where.'.';
+        }
+        $who = $user->first_name !== '' ? $user->first_name.', you\'re' : 'You\'re';
+        if ((bool) ($policy['agents_can_buy'] ?? false)) {
+            return $who.' out of RightAlly credits. Buy more for yourself in '.$where.', or ask your broker to allot more.';
+        }
+
+        return $who.' out of RightAlly credits. Ask your broker to allot more.';
     }
 }
