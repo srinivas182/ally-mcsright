@@ -12,6 +12,11 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('appoin
     $id = '[0-9A-HJKMNP-TV-Z]{26}';
     Route::get('/', [AppointmentsController::class, 'index'])->name('index');
     Route::post('/', [AppointmentsController::class, 'start'])->name('start');
+    // AP2: booked appointments.
+    Route::post('book', [AppointmentsController::class, 'book'])->middleware('throttle:60,1')->name('book');
+    Route::post('booked/{task}/time', [AppointmentsController::class, 'time'])->where('task', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('time');
+    Route::post('booked/{task}/cancel', [AppointmentsController::class, 'cancel'])->where('task', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('cancel');
+    Route::post('booked/{task}/done', [AppointmentsController::class, 'done'])->where('task', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('done');
     Route::get('{consultation}', [AppointmentsController::class, 'show'])->where('consultation', $id)->name('show');
     Route::post('{consultation}/save', [AppointmentsController::class, 'save'])->where('consultation', $id)->middleware('throttle:120,1')->name('save');
     Route::post('{consultation}/signed', [AppointmentsController::class, 'signed'])->where('consultation', $id)->name('signed');

@@ -19,6 +19,7 @@ use Modules\Billing\Usage\AssistantAllowance;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Booking\Appointments;
 use Modules\Crm\Booking\Availability;
 use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\SpeedToLead;
@@ -352,6 +353,17 @@ final class Assistant
             if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
                 Mail::to($email)->send(new BookingConfirmedMail($want, $slot, $tz, $agent->name, $site->displayName(), $home !== null ? ListingSearch::label($home) : null,
                     (string) ($agent->phone ?? '')));
+            }
+        }
+        // AP2: a time asked for in their own words (or none) is a requested appointment for the lead's agent to confirm.
+        if ($want !== null && $slot === null) {
+            try {
+                $owner = $lead->assigned_user_id ?? User::query()->where('kind', UserKind::Owner)->where('status', 'active')->orderBy('id')->value('id');
+                if ($owner !== null) {
+                    app(Appointments::class)->request($contact instanceof Contact ? $contact : null, (int) $owner, $want, $when, 'the website chat');
+                }
+            } catch (Throwable $x) {
+                report($x);
             }
         }
         $outcome = match ($want) {

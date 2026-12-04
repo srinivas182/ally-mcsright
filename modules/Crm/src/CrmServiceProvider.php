@@ -165,6 +165,9 @@ final class CrmServiceProvider extends ServiceProvider
         Models\Lead::updated(function (Models\Lead $lead): void {
             if ($lead->wasChanged('assigned_user_id')) {
                 app(Actions\Opportunities::class)->leadAssigned($lead);
+                if ($lead->assigned_user_id !== null && $lead->contact_id !== null) {
+                    app(Booking\Appointments::class)->reassignRequests($lead->contact_id, $lead->assigned_user_id); // AP2
+                }
             }
         });
         Event::listen(ContactStageChanged::class, fn (ContactStageChanged $e) => Workflows\CrmWorkflows::stageChanged($e->contactId, $e->stageId, $e->byUserId));
@@ -266,6 +269,8 @@ final class CrmServiceProvider extends ServiceProvider
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent], mobile: true));
         // A number on CRM › Leads (and so on CRM in the menu) when new leads are waiting for a reply.
         $this->app->make(NavigationRegistry::class)->badge('/leads', fn (User $u): int => Leads\WaitingLeads::count($u));
+        // AP2: times clients asked for that wait for the agent to confirm.
+        $this->app->make(NavigationRegistry::class)->badge('/appointments', fn (User $u): int => app(Booking\Appointments::class)->waiting($u));
         // Who gets new leads (round robin, one agent, first to claim, the pond), also from Settings, where brokers look for it.
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Lead routing', '/leads/settings', 'workflow', 74,
             ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));

@@ -132,7 +132,7 @@ final class Availability
         }
 
         $task = Task::query()->create(['contact_id' => $contact?->id, 'assigned_to' => $agent->id, 'type' => self::KINDS[$kind]['type'], 'title' => $title ?? self::KINDS[$kind]['title'],
-            'notes' => mb_substr($notes, 0, 2000), 'priority' => 'high', 'due_at' => $start->utc(), 'remind_at' => $start->utc()->subMinutes(30)]);
+            'notes' => mb_substr($notes, 0, 2000), 'priority' => 'high', 'due_at' => $start->utc(), 'remind_at' => $start->utc()->subMinutes(30), 'appointment' => $kind]);
         CrmEvents::booking($task, $kind);
         $minutes = self::KINDS[$kind]['minutes'] ?? $this->for($agent->id)['slot_minutes'];
         $who = $contact !== null ? trim($contact->first_name.' '.$contact->last_name) : 'a website visitor';
