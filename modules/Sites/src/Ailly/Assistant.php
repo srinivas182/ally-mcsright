@@ -7,6 +7,7 @@ namespace Modules\Sites\Ailly;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -15,6 +16,7 @@ use Modules\AI\AiGateway;
 use Modules\AI\Data\AiTask;
 use Modules\AI\Data\RetrievedRecord;
 use Modules\Billing\Usage\AssistantAllowance;
+use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Booking\Availability;
@@ -30,6 +32,7 @@ use Modules\Sites\Mail\BookingConfirmedMail;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteEvent;
 use Modules\Sites\Models\SiteVisitor;
+use Modules\Sites\SiteAccess;
 use Modules\Sites\Tools\HomeCalculators;
 use Modules\Sites\Visitors\JourneySummary;
 use Modules\Sites\Visitors\SiteLeads;
@@ -51,13 +54,16 @@ use Throwable;
  */
 final class Assistant
 {
+    /** AI-8: a lead score from this up, with no details yet, alerts the website's agent to join the chat. */
+    public const HOT_VISITOR = 80;
+
     public const FEATURE = 'sites.ailly';
 
     private const MAX_MESSAGES = 30;
 
     private const SCHEMA = ['type' => 'object', 'required' => ['reply', 'on_topic', 'next_step'], 'properties' => [
         'reply' => ['type' => 'string'], 'on_topic' => ['type' => 'boolean'], 'next_step' => ['type' => 'string'], 'lead_score' => ['type' => 'integer'],
-        'answered' => ['type' => 'boolean'],
+        'answered' => ['type' => 'boolean'], 'commute' => ['type' => ['object', 'null'], 'properties' => ['to' => ['type' => ['string', 'null']]]],
         'valuation' => ['type' => ['object', 'null'], 'properties' => ['zip' => ['type' => ['string', 'null']], 'beds' => ['type' => ['integer', 'null']], 'sqft' => ['type' => ['integer', 'null']]]],
         'search' => ['type' => ['object', 'null'], 'properties' => ['q' => ['type' => ['string', 'null']], 'min_price' => ['type' => ['integer', 'null']],
             'max_price' => ['type' => ['integer', 'null']], 'beds' => ['type' => ['integer', 'null']], 'baths' => ['type' => ['integer', 'null']],
@@ -172,7 +178,8 @@ final class Assistant
 
         // A common first question already answered on this website today: free.
         $hash = hash('sha256', $site->id.'|'.self::normalise($text));
-        if ((int) $c->visitor_messages === 0 && ($hit = $this->cached($site, $hash)) !== null) {
+        $onHome = preg_match('#/homes/[0-9A-HJKMNP-TV-Z]{26}#', (string) $c->page) === 1;
+        if ((int) $c->visitor_messages === 0 && ! $onHome && ($hit = $this->cached($site, $hash)) !== null) {
             DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->increment('cached_replies');
             $this->say($conversation, 'ailly', $hit['answer'], cached: true);
 
@@ -219,6 +226,11 @@ final class Assistant
         $allowed = [...$allowed, ...ContentStudio::numbers(app(BrokerageAnswers::class)->asContext())];
         [$reply, $removed] = ContentStudio::guard(mb_substr(trim((string) ($json['reply'] ?? '')), 0, 1200), $allowed, 'ailly');
         $reply = $override ?? ($reply !== '' ? $reply : 'I can help with homes and real estate here. What would you like to know?');
+        // AI-8: the drive from the home on this page to a place the visitor named.
+        $to = is_array($json['commute'] ?? null) ? trim(mb_substr((string) ($json['commute']['to'] ?? ''), 0, 120)) : '';
+        if ($to !== '' && ($home = $this->homeOnPage((string) $c->page)) !== null) {
+            $reply = trim($reply.' '.Commute::sentence($to, app(Commute::class)->drive($home['lat'], $home['lng'], $to)));
+        }
         $next = in_array($json['next_step'] ?? null, self::NEXT_STEPS, true) ? (string) $json['next_step'] : 'none';
         $onTopic = (bool) ($json['on_topic'] ?? true);
         $score = isset($json['lead_score']) && is_numeric($json['lead_score']) ? max(0, min(100, (int) $json['lead_score'])) : null;
@@ -231,13 +243,16 @@ final class Assistant
         }
         if ($score !== null && $hasContact) {
             $this->hotAlert((int) $c->id);
+        } elseif ($score !== null && $score >= self::HOT_VISITOR) {
+            $this->hotVisitor($c, $score);
         }
         if (! $onTopic && (int) $c->off_topic >= 1) {
             DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->update(['status' => 'ended', 'ended_at' => now()]);
 
             return $this->out('I\'m only able to help with homes and real estate here. If you have a question about buying, selling or this area, start a new chat any time.', 'none', [], false, true);
         }
-        if ((int) $c->visitor_messages === 0 && $onTopic && $homes === []) {
+        // Answers about the home on the page (its monthly cost, the drive from it) are not reused on other pages.
+        if ((int) $c->visitor_messages === 0 && $onTopic && $homes === [] && ! $onHome) {
             $this->remember($site, $hash, $reply, $next);
         }
 
@@ -444,6 +459,31 @@ final class Assistant
             $url, 'Join the chat'));
     }
 
+    /**
+     * AI-8: a visitor who looks ready to move but has not left details yet. The website's agent (or, on the brokerage's
+     * website, its first few managers) gets one alert with a link to join the chat while the visitor is still there:
+     * a text if they opted in to lead texts, and an email. Nothing about the visitor but what they asked; once per chat.
+     */
+    private function hotVisitor(\stdClass $c, int $score): void
+    {
+        if (! Cache::add('ailly-hot-visitor:'.$c->id, 1, now()->addDay())) {
+            return;
+        }
+        $site = Site::query()->whereKey((int) $c->site_id)->first();
+        $who = $site !== null && $site->kind === 'agent' && $site->user_id !== null
+            ? User::query()->whereKey($site->user_id)->get()
+            : User::query()->where('kind', '!=', UserKind::HqStaff)->where('status', 'active')->orderBy('id')->get()->filter(fn (User $u): bool => SiteAccess::manager($u))->take(3);
+        $url = LiveChat::link((string) $c->ulid);
+        foreach ($who as $user) {
+            if (! $user->isActive()) {
+                continue;
+            }
+            app(SpeedToLead::class)->textAgent($user, 'RightAlly: a visitor on your website looks ready to move (score '.$score.') and is chatting now. Join the chat: '.$url);
+            $user->notify(new LeadAlert('A ready visitor is chatting on your website', 'The website assistant rates this visitor '.$score.' out of 100 and they have not left their details yet. Join the chat while they are there.',
+                $url, 'Join the chat'));
+        }
+    }
+
     /** The conversation (this brokerage's only). */
     public function conversation(string $ulid): \stdClass
     {
@@ -563,6 +603,18 @@ final class Assistant
         }
 
         return $lines;
+    }
+
+    /** @return array{lat: float, lng: float}|null the home on a listing page, when it has a point on the map */
+    private function homeOnPage(string $page): ?array
+    {
+        if (preg_match('#/homes/([0-9A-HJKMNP-TV-Z]{26})#', $page, $m) !== 1) {
+            return null;
+        }
+        $home = $this->search->find($this->tenants->id(), $m[1]);
+
+        return $home !== null && is_numeric($home['latitude'] ?? null) && is_numeric($home['longitude'] ?? null)
+            ? ['lat' => (float) $home['latitude'], 'lng' => (float) $home['longitude']] : null;
     }
 
     /** @return list<string> */

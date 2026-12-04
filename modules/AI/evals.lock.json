@@ -92,8 +92,8 @@
         "sha256": "f42c1c3c6bda022f10350ba19ad572e068e876859cb7c6dfcf3a73addfba3ce8"
     },
     "sites.ailly": {
-        "version": "4",
-        "sha256": "d83a10d5198c0e293cb829e6b20245c89935a2a49ecdd2fd0bdf2047f7a98e67"
+        "version": "5",
+        "sha256": "8498edea27dd7b71c234697f9497e80f2363a13fbdf833972f8a5b1b3df42ebc"
     },
     "transactions.deal_assistant": {
         "version": "1",

@@ -16,6 +16,7 @@ use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Core\Support\Connections;
+use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Models\Lead;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
@@ -233,7 +234,7 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
-    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=7');
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=8');
 });
 
 it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {
@@ -272,4 +273,37 @@ it('tells a visitor on a home\'s page what it would cost a month, as an estimate
     aillyReplies(['reply' => 'About that per month, as an estimate.']);
     aillySay($c, 'What would I pay a month?');
     expect(json_encode($this->ai->requests[0]))->toContain('Estimated monthly cost of this home: about $');
+});
+
+it('adds the drive time from the home on the page to a place the visitor named, as an estimate', function (): void {
+    config(['services.mapbox.public_token' => 'pk.test']);
+    Illuminate\Support\Facades\Http::fake([
+        'api.mapbox.com/search/geocode/*' => Http::response(['features' => [['geometry' => ['coordinates' => [-97.74, 30.27]]]]]),
+        'api.mapbox.com/directions/*' => Http::response(['routes' => [['duration' => 1090, 'distance' => 13200]]]),
+    ]);
+    $home = Listing::query()->orderBy('id')->firstOrFail();
+    $c = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_abcdefghijklmnop', 'page' => '/homes/'.$home->ulid])->json('conversation');
+    aillyReplies(['reply' => 'Good question.', 'commute' => ['to' => 'Downtown Austin']]);
+
+    expect(aillySay($c, 'How long is the drive to downtown?')->json('reply'))
+        ->toBe('Good question. Driving to Downtown Austin takes about 18 minutes (8.2 miles) with typical traffic. That\'s an estimate; times change through the day.');
+    Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->url(), 'driving-traffic/-97.75000,30.26000;-97.74000,30.27000'));
+
+    // Not on a home's page: nothing to measure from, so nothing is added.
+    $other = (string) $this->postJson($this->web.'/_ailly/start', ['vid' => 'vid_zyxwvutsrqponmlk', 'page' => '/homes'])->json('conversation');
+    aillyReplies(['reply' => 'Good question.', 'commute' => ['to' => 'Downtown Austin']]);
+    expect(aillySay($other, 'How long is the drive to downtown?')->json('reply'))->toBe('Good question.');
+});
+
+it('alerts the website\'s agent once when a visitor looks ready but has not left details, with a link to join', function (): void {
+    $agent = User::factory()->create(['first_name' => 'Pat']);
+    $c = aillyChat();
+    aillyReplies(['reply' => 'Happy to help.', 'lead_score' => 85]);
+    aillySay($c, 'We are pre-approved and want to buy next month');
+    aillyReplies(['reply' => 'Sure.', 'lead_score' => 90]);
+    aillySay($c, 'Can we see homes this weekend?');
+
+    Notification::assertSentToTimes($this->owner, LeadAlert::class, 1);
+    Notification::assertSentTo($this->owner, LeadAlert::class, fn ($n) => str_contains($n->url, '/ailly/chats/'.$c));
+    Notification::assertNotSentTo($agent, LeadAlert::class);
 });

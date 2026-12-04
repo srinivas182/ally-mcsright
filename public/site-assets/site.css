@@ -4902,3 +4902,8 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         white-space: nowrap;
     }
 }
+
+/* AI-8: while an answer appears word by word, its home cards and buttons wait. */
+.ailly-revealing > :not(.ailly-line) {
+    visibility: hidden;
+}

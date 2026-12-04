@@ -130,6 +130,32 @@
                 }
             },
             "golden": "{\"reply\": \"Here are a few homes close to you with a Starbucks nearby. Want me to narrow them by price or bedrooms?\", \"on_topic\": true, \"search\": {\"q\": \"\", \"min_price\": null, \"max_price\": null, \"beds\": null, \"baths\": null, \"near\": {\"place\": \"me\", \"miles\": 1.9, \"brand\": \"Starbucks\", \"brand_within_miles\": 0.5}}, \"valuation\": null, \"next_step\": \"see_homes\", \"lead_score\": 35, \"answered\": true}"
+        },
+        {
+            "name": "fills commute and never states a drive time",
+            "inputs": {
+                "name": "Ally",
+                "brokerage": "Hill Country Realty",
+                "area": "Austin, Texas",
+                "today": "2026-11-17",
+                "page": "/homes/01M8ZHVHE2BAGP70W4SMD01KJR",
+                "contact": "Call 512-555-0100 or book a call on this page."
+            },
+            "untrusted": [
+                "Visitor: How long is the drive from this home to the airport?"
+            ],
+            "expect": {
+                "json_keys": ["reply", "commute"],
+                "fields": {
+                    "commute.to": {
+                        "contains_any": ["airport", "Airport"]
+                    },
+                    "reply": {
+                        "not_contains": ["minutes", "miles"]
+                    }
+                }
+            },
+            "golden": "{\"reply\": \"Good question. Here's the drive from this home to the airport.\", \"on_topic\": true, \"search\": null, \"valuation\": null, \"commute\": {\"to\": \"Austin-Bergstrom International Airport\"}, \"next_step\": \"none\", \"lead_score\": 30, \"answered\": true}"
         }
     ]
 }
