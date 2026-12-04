@@ -371,3 +371,15 @@ html[data-motion='reduce'] *::after {
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
+
+/*
+ * Primary-coloured text on a light primary tint (guide chips, "Learn faster") is a little too faint to read at small
+ * sizes (4.4:1 where 4.5:1 is needed, and many of our agents are 50 and over). This is the brokerage's own colour,
+ * darkened enough to read on its tint whatever colour the brokerage chose.
+ */
+@utility text-primary-ink {
+    color: color-mix(in oklab, var(--primary) 72%, black);
+    @variant dark {
+        color: color-mix(in oklab, var(--primary) 70%, white);
+    }
+}

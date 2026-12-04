@@ -23,7 +23,10 @@ async function accessible(page: Page): Promise<void> {
                         violations: {
                             id: string;
                             impact: string | null;
-                            nodes: unknown[];
+                            nodes: {
+                                target: unknown[];
+                                failureSummary?: string;
+                            }[];
                         }[];
                     }>;
                 };
@@ -36,7 +39,15 @@ async function accessible(page: Page): Promise<void> {
 
         return r.violations
             .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-            .map((v) => `${v.id} (${v.nodes.length})`);
+            .map(
+                (v) =>
+                    `${v.id} (${v.nodes.length}): ${v.nodes
+                        .map(
+                            (n) =>
+                                `${n.target.join(' ')} ${(n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 160)}`,
+                        )
+                        .join(' | ')}`,
+            );
     });
     expect(result, `accessibility problems on ${page.url()}`).toEqual([]);
 }

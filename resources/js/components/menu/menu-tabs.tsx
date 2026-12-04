@@ -237,7 +237,7 @@ export function MenuTabs() {
                             setOpen(true);
                         }}
                         aria-label={guide.guide.title}
-                        className="my-2 inline-flex shrink-0 items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
+                        className="my-2 inline-flex shrink-0 items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary-ink hover:bg-primary/10"
                     >
                         <span
                             aria-hidden="true"

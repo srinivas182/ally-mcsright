@@ -124,7 +124,7 @@ function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
     return (
         <span
             aria-hidden="true"
-            className={`grid shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary ${size === 'sm' ? 'size-9 text-sm' : 'size-11 text-base'}`}
+            className={`grid shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary-ink ${size === 'sm' ? 'size-9 text-sm' : 'size-11 text-base'}`}
         >
             {initials(name) || '?'}
         </span>

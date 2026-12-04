@@ -209,7 +209,7 @@ export function GuidePanel({
                         <ol className="grid gap-2">
                             {guide.start.map((s, i) => (
                                 <li key={s} className="flex gap-3">
-                                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary-ink">
                                         {i + 1}
                                     </span>
                                     <span>{s}</span>
@@ -291,7 +291,7 @@ export function GuidePanel({
                                                         <p className="font-semibold">
                                                             Let the AI do the
                                                             work{' '}
-                                                            <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-bold tracking-wide text-primary uppercase">
+                                                            <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-bold tracking-wide text-primary-ink uppercase">
                                                                 {l.ai.name}
                                                             </span>
                                                         </p>
