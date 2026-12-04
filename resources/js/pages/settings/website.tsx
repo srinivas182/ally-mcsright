@@ -80,6 +80,7 @@ type AgentRules = {
     domain: boolean;
     referrals: boolean;
     approval: boolean;
+    unjoined: boolean;
 };
 type MenuItem = { label: string; url: string };
 
@@ -1245,6 +1246,10 @@ function AgentsPanel({
                 {box(
                     'approval',
                     'I approve agent websites before they go live',
+                )}
+                {box(
+                    'unjoined',
+                    "Show agents who haven't joined yet (from the state's license records): a page for each, and their enquiries come to you",
                 )}
                 <div>
                     <Button variant="outline" disabled={form.processing}>

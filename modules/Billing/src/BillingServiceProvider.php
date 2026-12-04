@@ -66,6 +66,11 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->bind('core.invite_seats', fn ($app) => fn (): array => $app->make(CoveredSeats::class)->summary());
         $this->app->bind('core.invite_seat_check', fn ($app) => fn (string $plan) => $app->make(CoveredSeats::class)->checkInvite($plan));
 
+        // B3: whether an agent has a RightAlly seat (the brokerage pays, or they have a paid or covered plan). Agents
+        // without one don't get their website's enquiries yet: the broker does (Sites\Visitors\SiteLeads).
+        $this->app->bind('core.agent_has_seat', fn ($app) => fn (User $agent): bool => $app->make(Entitlements::class)->model() !== 'agent_pays'
+            || $app->make(Entitlements::class)->activePlan($agent) !== null);
+
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('Settings', 'Agent plans', '/settings/agent-plans', 'badge-dollar-sign', 70, kinds: [UserKind::Owner]));
         $nav->add(new NavItem('Settings', 'Billing', '/settings/billing', 'credit-card', 72, kinds: [UserKind::Owner]));

@@ -23,14 +23,15 @@ use Modules\Sites\Models\SitePage;
  */
 final class AgentSites
 {
-    public const DEFAULT_RULES = ['enabled' => true, 'template' => false, 'colours' => false, 'sections' => true, 'domain' => false, 'referrals' => true, 'approval' => false];
+    public const DEFAULT_RULES = ['enabled' => true, 'template' => false, 'colours' => false, 'sections' => true, 'domain' => false, 'referrals' => true, 'approval' => false,
+        'unjoined' => true]; // B3: pages for agents the state lists under the brokerage who haven't joined yet
 
     public function __construct(private readonly SiteSetup $sites) {}
 
     /**
      * The brand kit rules for agents (from the brokerage website's settings).
      *
-     * @return array{enabled: bool, template: bool, colours: bool, sections: bool, domain: bool, referrals: bool, approval: bool}
+     * @return array{enabled: bool, template: bool, colours: bool, sections: bool, domain: bool, referrals: bool, approval: bool, unjoined: bool}
      */
     public static function rules(): array
     {

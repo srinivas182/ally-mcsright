@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Models\TenantDomain;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Leads\LeadRouting;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
@@ -21,6 +22,9 @@ use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Sync\ListingSync;
 use Modules\Recruiting\SelfJoin;
+use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Roster\Verification\ServiceVerifier;
+use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -315,4 +319,45 @@ it('suggests the agent whose page the visitor browsed when they click Join us, w
     expect($join->headers->get('Location'))->toEndWith('/join/'.$code.'?via=page');
     $this->unencryptedCookies = [];
     expect($this->get($this->web.'/join')->headers->get('Location'))->toEndWith('/join'); // no agent page: the company
+});
+
+it('gives every agent the state lists under the brokerage a page, with enquiries to the broker, until they join (B3)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
+        ."BLLC,9001234,Acme Realty LLC,Active,2028-01-31,0654321\nSALE,0700001,\"AGENT, ANN MARIE\",Active,2028-01-31,9001234\n"
+        ."SALE,0712345,\"DOE, JANE\",Active,2028-01-31,9001234\nSALE,0700009,\"ELSE, ED\",Active,2028-01-31,0111111\n");
+    app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2028-01-31');
+
+    // Jane has joined (her license is on her roster): only Ann is listed as not joined; Ed works elsewhere.
+    expect(collect(app(FirmAgents::class)->all())->pluck('slug')->all())->toBe(['ann-marie-agent']);
+    $this->get($this->web.'/agents')->assertOk()->assertSee('Ann Marie Agent')->assertSee('TX license 0700001')->assertDontSee('Ed Else');
+    $this->get($this->web.'/agents/ann-marie-agent')->assertOk()->assertSee('Ann Marie Agent')->assertSee('Real estate agent with')
+        ->assertSee('TX real estate license 0700001')->assertSee('Work with Ann')->assertSee('Make this page yours')->assertDontSee('this is your page');
+
+    $this->post($this->web.'/_lead', ['name' => 'Pat Buyer', 'email' => 'pat-b3@x.test', 'message' => 'Hi Ann', 'return' => '/agents/ann-marie-agent', 't' => Crypt::encryptString((string) (time() - 30))])
+        ->assertRedirect();
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    expect((string) $lead->getAttribute('message'))->toStartWith('Asked about Ann Marie Agent (agent page; Ann is not on RightAlly yet')
+        ->and($lead->landing_url)->toBe('/agents/ann-marie-agent');
+
+    // The claim link shows Ann what she is missing.
+    $this->get($this->web.'/agents/ann-marie-agent?claim=1')->assertSee('Ann, this is your page')->assertSee('1 person asked about working with you');
+
+    // The broker can switch these pages off.
+    app(AgentSites::class)->saveRules(['unjoined' => false] + AgentSites::DEFAULT_RULES, $this->owner);
+    app(FirmAgents::class)->forget();
+    $this->get($this->web.'/agents/ann-marie-agent')->assertNotFound();
+});
+
+it('sends enquiries from the page of an agent without a RightAlly seat to the broker, saying whose page it was (B3)', function (): void {
+    $site = janeSite($this);
+    $tenant = app(TenantContext::class)->current();
+    $tenant->forceFill(['billing_model' => 'agent_pays'])->save();
+    app(TenantContext::class)->set($tenant->fresh());
+    $form = ['name' => 'Pat Buyer', 'email' => 'pat-seat@x.test', 'message' => 'Hi Jane', 'agent' => $site->ulid, 'return' => '/agents/jane-doe', 't' => Crypt::encryptString((string) (time() - 30))];
+
+    $this->post($this->web.'/_lead', $form)->assertRedirect();
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    expect($lead->assigned_user_id)->not->toBe($this->jane->id)
+        ->and((string) $lead->getAttribute('message'))->toStartWith("Asked on Jane Doe's page (Jane has no RightAlly seat yet, so this comes to you).")
+        ->and($lead->landing_url)->toBe('/agents/jane-doe');
 });

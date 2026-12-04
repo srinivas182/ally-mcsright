@@ -28,6 +28,7 @@
                         @if ($a['tagline'] !== '')<p class="team-role">{{ $a['tagline'] }}</p>@endif
                         @if ($a['areas'] !== [])<p class="fine">{{ implode(' · ', $a['areas']) }}</p>@endif
                         @if ($a['languages'] !== [] && $a['languages'] !== ['English'])<p class="fine">Speaks {{ implode(', ', $a['languages']) }}</p>@endif
+                        @if (! ($a['joined'] ?? true) && ! empty($a['licence']))<p class="fine">{{ $a['licence']['state'] }} license {{ $a['licence']['number'] }}</p>@endif
                     </a>
                 </li>
             @endforeach
