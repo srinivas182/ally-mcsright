@@ -20,6 +20,8 @@ use Modules\Billing\HealthCheck\HealthCopy;
 use Modules\Billing\HealthCheck\HealthReportMail;
 use Modules\Billing\Models\Package;
 use Modules\Billing\Signup\AddressDns;
+use Modules\Billing\Signup\LicenceCheckedMail;
+use Modules\Billing\Signup\LicenceToCheckMail;
 use Modules\Billing\Signup\SignupProblemMail;
 use Modules\Billing\Signup\SignupReminderMail;
 use Modules\Core\Identity\Models\Invitation;
@@ -333,23 +335,16 @@ it('needs an active license checked in the state\'s records, and offers boards u
     $base = ['brokerage' => 'Oak Realty', 'slug' => 'oak-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@oak.test', 'state' => 'TX', 'phone' => '(713) 555-0142'];
     $this->post(RA.'/start/step/about', $base)->assertSessionHasErrors('licence_states');
     $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX']])->assertSessionHasErrors(['licence_numbers.TX' => 'Type your Texas license number.']);
-    // LV3: a licence that is not active asks "Continue without a licence?"; yes means no boards and a landing page.
+    // B1: no active license, no sign-up: not found, suspended and expired all stop here, with what to do.
     $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])
-        ->assertSessionHasErrors(['licence_confirm.TX' => 'We could not find Texas license 0123999 in the state\'s records.']);
-    $this->from(RA.'/start?step=1')->followingRedirects()->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])
-        ->assertSee('Continue without a license?</h3>', false)->assertSee('name="licence_continue[TX]" value="1"', false)->assertSee('without listings', false);
+        ->assertSessionHasErrors(['licence_numbers.TX' => 'We could not find Texas license 0123999 in the state\'s records. An active real estate license is required to sign up. Check the number on your license (a license issued in the last few days can take a day to appear), or contact us if the state\'s records are wrong.']);
     $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '888888']])
-        ->assertSessionHasErrors(['licence_confirm.TX' => 'The state\'s records show Texas license 888888 as suspended.']);
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999'], 'licence_continue' => ['TX' => '1'], 'boards' => [$har]])
-        ->assertSessionHasNoErrors()->assertRedirect('/start?step=2#signup');
-    expect(json_decode((string) control()->table('signups')->value('idx_boards') ?: '[]', true))->toBe([]) // no board until the licence shows as active
-        ->and(json_decode((string) control()->table('signups')->value('licences'), true)[0]['status'])->toBe('new'); // checked again every day
-    $this->get(RA.'/start?step=2')->assertSee('Until it is confirmed, your website is a landing page');
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'boards' => [$har]])
-        ->assertSessionHasErrors(['licence_confirm.TX' => 'The state\'s records show Texas license 777777 as expired.']);
-    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'licence_continue' => ['TX' => '1'], 'boards' => [$har]])->assertSessionHasNoErrors();
-    $this->get(RA.'/start?step=2')->assertSee('as expired. Your website stays as a')->assertSee('We left out an MLS board')->assertSee('coming soon');
-    expect(json_decode((string) control()->table('signups')->value('idx_boards') ?: '[]', true))->toBe([]);
+        ->assertSessionHasErrors(['licence_numbers.TX' => 'The state\'s records show Texas license 888888 as suspended. An active real estate license is required to sign up. Check the number on your license, or contact us if the state\'s records are wrong.']);
+    $this->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '777777'], 'licence_continue' => ['TX' => '1'], 'licence_new' => ['TX' => '1']])
+        ->assertSessionHasErrors('licence_numbers.TX'); // the old "continue without a license" answers change nothing
+    expect(control()->table('signups')->count())->toBe(0);
+    $this->from(RA.'/start?step=1')->followingRedirects()->post(RA.'/start/step/about', $base + ['licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0123999']])
+        ->assertDontSee('Continue without a license?', false)->assertSee('An active real estate license is required to sign up');
     // Florida's records are not loaded here: let through, marked for HQ to check.
     signupStep1(['licence_states' => ['TX', 'FL'], 'licence_numbers' => ['TX' => '0654321', 'FL' => 'SL3456789'], 'boards' => [$har, $har]]);
     $row = control()->table('signups')->sole();
@@ -418,21 +413,36 @@ it('lets HQ correct the owner\'s email and sends the sign-in email to the new ad
     expect(control()->table('signups')->where('ulid', $signup)->value('owner_email'))->toBe('owner@oakrealty.test');
 });
 
-it('keeps the website "coming soon" after payment when no license is active, and saves the licenses to the brokerage (LV2)', function (): void {
-    ServiceVerifier::load('TX', "License Number,Last Name,License Status,Expiration Date\n0777777,Jones,Expired,2025-01-31\n");
-    signupStep1(['licence_numbers' => ['TX' => '0777777'], 'licence_continue' => ['TX' => '1']]); // LV3: "Continue without a licence"
+it('holds a sign-up whose license can\'t be checked automatically until HQ confirms it, and charges nothing before (B1)', function (): void {
+    control()->table('idx_states')->whereIn('code', ['TX', 'FL'])->update(['enabled' => true]);
+    signupStep1(['state' => 'FL', 'licence_states' => ['FL'], 'licence_numbers' => ['FL' => 'BK3456789']]); // Florida's records are not loaded here
+    $this->get(RA.'/start?step=2')->assertSee('nothing is charged until we have confirmed your license');
+    $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'month']);
+    $this->post(RA.'/start/step/design', ['template' => 'signature']);
+    $signup = (string) control()->table('signups')->value('ulid');
+    $this->post(RA.'/start', ['terms' => '1'])->assertRedirectContains('/start/welcome/'.$signup);
+    expect($this->gateway->checkouts)->toBe([])->and(control()->table('signups')->value('status'))->toBe('check');
+    $this->get(RA.'/start/welcome/'.$signup)->assertSee('We are confirming your license')->assertSee('Nothing charged yet');
+    Notification::assertSentTo($this->staff, LicenceToCheckMail::class);
+
+    $this->actingAs($this->staff)->get(RA.'/hq/signups?status=check')->assertInertia(fn (Assert $p) => $p->has('signups', 1)->where('signups.0.can_confirm_licence', true));
+    $this->actingAs($this->staff)->post(RA.'/hq/signups/'.$signup.'/licence', ['active' => true])->assertRedirect();
+    $row = control()->table('signups')->sole();
+    expect($row->status)->toBe('draft')->and(json_decode((string) $row->licences, true)[0])->toMatchArray(['state' => 'FL', 'status' => 'active', 'method' => 'hq']);
+    Notification::assertSentOnDemand(LicenceCheckedMail::class, fn ($n): bool => $n->finishUrl !== null && str_contains($n->finishUrl, 'resume='.$signup));
+    // The finish link brings them back; paying now goes to the payment page.
+    $this->post(RA.'/start', ['terms' => '1'])->assertRedirect('https://checkout.example/session/1');
+
+    // Not active: the sign-up is closed and the owner told; nothing charged.
+    $this->flushSession();
+    signupStep1(['slug' => 'pine-realty', 'owner_email' => 'pat@pine.test', 'state' => 'FL', 'licence_states' => ['FL'], 'licence_numbers' => ['FL' => 'BK0000001']]);
     $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'month']);
     $this->post(RA.'/start/step/design', ['template' => 'signature']);
     $this->post(RA.'/start', ['terms' => '1']);
-    signupEvent('evt_lv2', 'checkout.session.completed', (string) control()->table('signups')->value('ulid'));
-    $tenant = Tenant::query()->where('slug', 'oak-realty')->sole();
-    app(TenantContext::class)->runAs($tenant, function (): void {
-        expect(Site::query()->where('kind', 'brokerage')->value('status'))->toBe('draft')
-            ->and(app(BrokerageLicences::class)->all()[0])->toMatchArray(['state' => 'TX', 'status' => 'expired', 'good' => false]);
-    });
-    // WS1: the welcome email says where the website will be, and that it waits for the licence.
-    Notification::assertSentOnDemand(InvitationNotification::class, fn (InvitationNotification $n): bool => $n->websiteHost === 'oak-realty.rightally.site' && ! $n->websiteLive
-        && str_contains(implode(' ', $n->toMail(new AnonymousNotifiable)->outroLines), 'goes live as soon as your license is checked'));
+    $pine = (string) control()->table('signups')->where('slug', 'pine-realty')->value('ulid');
+    $this->actingAs($this->staff)->post(RA.'/hq/signups/'.$pine.'/licence', ['active' => false])->assertRedirect();
+    expect(control()->table('signups')->where('ulid', $pine)->value('status'))->toBe('refused')->and($this->gateway->checkouts)->toHaveCount(1);
+    $this->get(RA.'/start/welcome/'.$pine)->assertSee('We could not confirm your license');
 });
 
 it('keeps earlier attempts of someone who later paid out of "Started again", labeled under All (SU5)', function (): void {
@@ -482,19 +492,28 @@ it('shows each missing answer beside its field, and the address check is a valid
         ->and($html)->toContain('pattern="[a-z0-9\-]+"')->not->toContain('pattern="[a-z0-9-]+"');
 });
 
-it('puts the website live as a landing page after payment while the license is being checked (QA3, LV3)', function (): void {
-    ServiceVerifier::load('TX', "License Number,Last Name,License Status,Expiration Date\n0777777,Jones,Expired,2025-01-31\n");
+it('takes the company\'s brokerage license too when the brokerage is a company, and gives the package\'s credits at once (B2, QA3)', function (): void {
+    ServiceVerifier::load('TX', "License Number,Last Name,License Status,Expiration Date\n0654321,Smith,Active,2028-01-31\n9001234,,Active,2028-01-31\n");
     $this->package->forceFill(['included_credits' => 1_000])->save();
-    signupStep1(['licence_numbers' => ['TX' => '123'], 'licence_continue' => ['TX' => '1']]); // not in the state's records: "new", checked every day
+    $this->post(RA.'/start/step/about', ['brokerage' => 'Oak Realty', 'slug' => 'oak-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@oak.test', 'state' => 'TX',
+        'phone' => '(713) 555-0142', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0654321'], 'company' => 'yes'])
+        ->assertSessionHasErrors(['company_numbers.TX' => 'Type your company\'s Texas brokerage license number.']);
+    $this->post(RA.'/start/step/about', ['brokerage' => 'Oak Realty', 'slug' => 'oak-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@oak.test', 'state' => 'TX',
+        'phone' => '(713) 555-0142', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9000000']])
+        ->assertSessionHasErrors('company_numbers.TX');
+    signupStep1(['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9001234']]);
+    expect(collect(json_decode((string) control()->table('signups')->value('licences'), true))->map(fn ($l) => [$l['number'], $l['kind'], $l['status']])->all())
+        ->toBe([['0654321', 'broker', 'active'], ['9001234', 'company', 'active']]);
+    $this->get(RA.'/start?step=1')->assertSee('name="company_numbers[TX]" value="9001234"', false);
     $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'month']);
     $this->post(RA.'/start/step/design', ['template' => 'signature']);
     $this->post(RA.'/start', ['terms' => '1']);
-    signupEvent('evt_qa3', 'checkout.session.completed', (string) control()->table('signups')->value('ulid'));
+    signupEvent('evt_b2', 'checkout.session.completed', (string) control()->table('signups')->value('ulid'));
     $tenant = Tenant::query()->where('slug', 'oak-realty')->sole();
     app(TenantContext::class)->runAs($tenant, function (): void {
-        expect(Site::query()->where('kind', 'brokerage')->value('status'))->toBe('live')
-            ->and(app(BrokerageLicences::class)->siteMode())->toBe('landing')
-            // The package's credits arrive with the sign-up, not at the next nightly grant.
+        expect(collect(app(BrokerageLicences::class)->all())->map(fn ($l) => [$l['number'], $l['holder'], $l['status']])->sortBy(0)->values()->all())
+            ->toBe([['0654321', 'Dana Smith', 'active'], ['9001234', 'Oak Realty', 'active']])
+            ->and(Site::query()->where('kind', 'brokerage')->value('status'))->toBe('live')
             ->and(app(CreditLedger::class)->poolSummary()['available'])->toBe(1_000);
     });
 });

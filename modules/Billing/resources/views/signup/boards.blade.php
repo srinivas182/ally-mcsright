@@ -1,7 +1,8 @@
 {{--
     LP1 / LV1 (after IDX7, SU3): the license and the MLS boards, in two blocks.
     1. Where they hold a real estate license: every state RightAlly works in, and the license number for each ticked
-       state (required; checked against the state's records when they continue).
+       state (required; checked against the state's records when they continue; B1: only an active license signs up).
+       B2: a brokerage run as a company also gives the company's brokerage license for each state.
     2. Their MLS boards, under each ticked state that has boards. Boards are optional: without one, the website is a
        professional landing page (no listings) until a board is added. One board is included in the price; each extra
        board adds its own monthly fee.
@@ -18,14 +19,28 @@
             $byState[$st][] = $b;
         }
     }
-    $savedLicences = collect((array) json_decode((string) ($draft->licenses ?? '[]'), true))->keyBy('state');
+    $allSaved = collect((array) json_decode((string) ($draft->licences ?? $draft->licenses ?? '[]'), true))->filter(fn ($l) => is_array($l));
+    $savedLicences = $allSaved->filter(fn ($l) => ($l['kind'] ?? '') !== 'company')->keyBy('state');
+    $savedCompany = $allSaved->filter(fn ($l) => ($l['kind'] ?? '') === 'company')->keyBy('state');
+    $companyNumbers = (array) old('company_numbers', $savedCompany->map(fn ($l) => (string) ($l['number'] ?? ''))->all());
+    $isCompany = (string) old('company', $savedCompany->isNotEmpty() ? 'yes' : ($allSaved->isNotEmpty() ? 'no' : ''));
+    $solo = $solo ?? false;
     $numbers = (array) old('licence_numbers', $savedLicences->map(fn ($l) => (string) ($l['number'] ?? ''))->all());
     $licensed = array_map('strval', (array) old('licence_states', $savedLicences->keys()->all() ?: array_keys(array_filter($byState, fn ($list) => collect($list)->contains(fn ($b) => in_array($b['ulid'], $picked, true))))));
 @endphp
 @if (! empty($allStates))
 <div id="idx-boards">
 <fieldset id="idx-licence"><legend>Your real estate license</legend>
-    <p class="muted small">Tick every state you hold a license in, and type the license number. We check it in the state's public records before you pay. MLS boards can be added in states where your license is active.</p>
+    <p class="muted small">Tick every state you hold a license in, and type the license number. We check it in the state's public records before you pay: <strong>an active license is required to sign up</strong>. MLS boards can be added in states where your license is active.</p>
+    @unless ($solo)
+        {{-- B2: a brokerage run as a company has its own brokerage license, besides the designated broker's. --}}
+        <div class="company-q" role="radiogroup" aria-labelledby="company-q-label">
+            <p id="company-q-label"><strong>Do you run your brokerage as a company (LLC, Inc or partnership)?</strong></p>
+            <label><input type="radio" name="company" value="yes" data-company required @checked($isCompany === 'yes')> Yes, it is a company with its own brokerage license</label>
+            <label><input type="radio" name="company" value="no" data-company @checked($isCompany === 'no')> No, I work under my own broker license</label>
+            @error('company')<p class="error" role="alert">{{ $message }}</p>@enderror
+        </div>
+    @endunless
     <div class="choices" role="group" aria-label="States where you hold a license" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         @foreach ($allStates as $code => $stateName)
             <label><input type="checkbox" name="licence_states[]" data-idx-state value="{{ $code }}" @checked(in_array($code, $licensed, true))> {{ $stateName }}</label>
@@ -34,24 +49,16 @@
     @error('licence_states')<p class="error" role="alert">{{ $message }}</p>@enderror
     @foreach ($allStates as $code => $stateName)
         <div class="board-group" data-idx-group="{{ $code }}">
-            <label>{{ $stateName }} license number
+            <label>{{ $solo ? $stateName.' license number' : 'Your '.$stateName.' broker license number' }}
                 <input type="text" name="licence_numbers[{{ $code }}]" value="{{ $numbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('licence_numbers.'.$code) aria-invalid="true" @enderror>
             </label>
             @error('licence_numbers.'.$code)<p class="error" role="alert">{{ $message }}</p>@enderror
-            @if (old('licence_continue.'.$code))<input type="hidden" name="licence_continue[{{ $code }}]" value="1">@endif
-            @php($confirm = session('errors')?->getBag('default')->first('licence_confirm.'.$code) ?: null)
-            @if ($confirm !== null)
-                {{-- LV3: the license is not active: ask before going on without it. --}}
-                <dialog open class="licence-confirm" data-licence-confirm aria-labelledby="lc-{{ $code }}">
-                    <h3 id="lc-{{ $code }}">Continue without a license?</h3>
-                    <p>{{ $confirm }}</p>
-                    <p>You can still sign up. Your website starts as a landing page about your brokerage, <strong>without listings</strong>. Listings switch on once an active license is confirmed in Settings › Licenses.</p>
-                    <div class="licence-confirm-actions">
-                        <button class="btn" type="submit" name="licence_continue[{{ $code }}]" value="1">Yes, continue without a license</button>
-                        <button class="btn btn-ghost" type="button" data-licence-fix="licence_numbers[{{ $code }}]">No, I'll correct the number</button>
-                    </div>
-                </dialog>
-            @endif
+            @unless ($solo)
+                <label data-company-field>Your company's {{ $stateName }} brokerage license number
+                    <input type="text" name="company_numbers[{{ $code }}]" value="{{ $companyNumbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('company_numbers.'.$code) aria-invalid="true" @enderror>
+                </label>
+                @error('company_numbers.'.$code)<p class="error" role="alert">{{ $message }}</p>@enderror
+            @endunless
         </div>
     @endforeach
 </fieldset>
@@ -81,22 +88,19 @@
 </fieldset>
 </div>
 <style nonce="{{ Vite::cspNonce() }}">
-    .licence-confirm{margin:12px 0;max-width:560px;padding:20px 22px;border:2px solid #d97706;border-radius:14px;background:#fffbeb;color:#1f2937;font-size:17px;line-height:1.5}
-    .licence-confirm:modal{margin:auto;width:min(560px,calc(100vw - 32px));box-shadow:0 24px 60px rgb(15 23 42 / .35)}
-    .licence-confirm::backdrop{background:rgb(15 23 42 / .55)}
-    .licence-confirm h3{margin:0 0 8px;font-size:21px}
-    .licence-confirm p{margin:0 0 10px}
-    .licence-confirm-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-    .licence-confirm .btn-ghost{background:#fff;color:#1f2937;border:1px solid #cbd5e1}
+    .company-q{display:grid;gap:6px;margin:6px 0 14px}
+    .company-q p{margin:0}
+    .company-q label{display:flex;gap:8px;align-items:center;font-weight:400}
 </style>
 <script nonce="{{ Vite::cspNonce() }}">
 (function () {
-    // LV3: "Continue without a license?" opens as a pop-up; "No" closes it and goes to the license number.
-    document.querySelectorAll('[data-licence-confirm]').forEach(function (d, n) {
-        if (n === 0 && typeof d.showModal === 'function') { d.close(); d.showModal(); }
-        var fix = d.querySelector('[data-licence-fix]');
-        if (fix) { fix.addEventListener('click', function () { d.close(); var i = document.querySelector('input[name="' + fix.getAttribute('data-licence-fix') + '"]'); if (i) { i.focus(); i.select(); } }); }
-    });
+    // B2: the company's license number shows only when they run the brokerage as a company.
+    var radios = document.querySelectorAll('[data-company]');
+    function sync() {
+        var yes = Array.prototype.some.call(radios, function (r) { return r.checked && r.value === 'yes'; });
+        document.querySelectorAll('[data-company-field]').forEach(function (f) { f.hidden = !yes; });
+    }
+    radios.forEach(function (r) { r.addEventListener('change', sync); }); sync();
 })();
 (function () {
     var box = document.getElementById('idx-boards'); if (!box) return;

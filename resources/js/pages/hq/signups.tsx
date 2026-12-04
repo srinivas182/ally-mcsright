@@ -32,6 +32,7 @@ type Signup = {
     no_reminders: boolean;
     resume_url: string | null;
     can_resend: boolean;
+    can_confirm_licence: boolean;
     licences: { label: string; status: string; review: boolean }[];
 };
 
@@ -290,6 +291,48 @@ export default function HqSignups({
                                                             Change email
                                                         </Button>
                                                     )}
+                                                </div>
+                                            )}
+                                            {s.can_confirm_licence && (
+                                                <div className="grid justify-items-end gap-2">
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Look the license up on
+                                                        the state's website
+                                                    </span>
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            router.post(
+                                                                `/hq/signups/${s.ulid}/licence`,
+                                                                {
+                                                                    active: true,
+                                                                },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        License active
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="text-destructive"
+                                                        onClick={() =>
+                                                            router.post(
+                                                                `/hq/signups/${s.ulid}/licence`,
+                                                                {
+                                                                    active: false,
+                                                                },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        Not active
+                                                    </Button>
                                                 </div>
                                             )}
                                             {s.can_resend && (

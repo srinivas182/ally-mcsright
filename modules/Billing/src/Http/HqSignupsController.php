@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Billing\Http;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ use stdClass;
  */
 final class HqSignupsController
 {
-    public const STATUSES = ['unfinished' => 'Not finished', 'live' => 'Paid', 'failed' => 'Paid, set-up failed', 'replaced' => 'Started again'];
+    public const STATUSES = ['check' => 'License to confirm', 'unfinished' => 'Not finished', 'live' => 'Paid', 'refused' => 'License not active', 'failed' => 'Paid, set-up failed', 'replaced' => 'Started again'];
 
     public function index(Request $request): Response
     {
@@ -58,6 +59,7 @@ final class HqSignupsController
                 },
                 'price_cents' => (int) ($s->interval === 'year' ? ($s->yearly_cents ?? 0) : ($s->monthly_cents ?? 0)),
                 'boards' => count((array) json_decode((string) ($s->idx_boards ?? '[]'), true)),
+                'can_confirm_licence' => $s->status === 'check',
                 'status' => in_array($s->status, ['draft', 'pending'], true) ? 'unfinished' : ($s->status === 'replaced' && in_array(mb_strtolower((string) $s->owner_email), $paid, true) ? 'replaced_paid' : (string) $s->status),
                 'error' => $s->status === 'failed' ? $s->error : null,
                 'started_at' => (string) $s->created_at, 'last_at' => (string) $s->updated_at, 'reminders' => (int) ($s->reminders_sent ?? 0), 'reminded_at' => $s->reminded_at ?? null,
@@ -66,14 +68,28 @@ final class HqSignupsController
                 'can_resend' => $s->status === 'live',
                 // LV1: each licence and what the state's records said ("check by hand" when the state's records are not loaded).
                 'licences' => collect((array) json_decode((string) ($s->licences ?? '[]'), true))->filter(fn ($l): bool => is_array($l))->map(fn (array $l): array => [
-                    'label' => ($l['state'] ?? '').' '.($l['number'] ?? ''),
+                    'label' => ($l['state'] ?? '').' '.($l['number'] ?? '').(($l['kind'] ?? '') === 'company' ? ' (company)' : ''),
                     'status' => match ($l['status'] ?? '') {
-                        'active' => ($l['review'] ?? false) ? 'Active, name differs: check' : 'Confirmed active', 'test' => 'Test license', default => 'Check by hand'
+                        'active' => ($l['review'] ?? false) ? 'Active, name differs: check' : (($l['method'] ?? '') === 'hq' ? 'Confirmed by HQ' : 'Confirmed active'), 'test' => 'Test license', default => 'Check by hand'
                     },
                     'review' => (bool) ($l['review'] ?? false),
                 ])->values()->all(),
             ])->values(),
         ]);
+    }
+
+    /** B1: HQ looked the license up on the state's website: active (the owner gets a link to finish) or not active. */
+    public function licence(Request $request, string $signup, Signups $signups): RedirectResponse
+    {
+        $data = $request->validate(['active' => ['required', 'boolean']]);
+        $row = DB::connection(Connections::control())->table('signups')->where('ulid', $signup)->where('status', 'check')->first() ?? abort(404);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $signups->hqLicence($row, (bool) $data['active'], $user);
+        app(AuditLogger::class)->record('billing.signup.licence', metadata: ['signup' => $signup, 'active' => (bool) $data['active']], severity: 'notice', label: (string) $row->brokerage);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['active'] ? 'License confirmed. We emailed '.$row->owner_email.' a link to finish.' : 'Sign-up closed: the owner was told the license is not active.']);
+
+        return back();
     }
 
     public function remind(string $signup, SignupReminders $reminders): RedirectResponse
