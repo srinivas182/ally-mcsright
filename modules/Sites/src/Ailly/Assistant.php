@@ -146,7 +146,7 @@ final class Assistant
      * One visitor message and AIlly's answer.
      *
      * @param  array{lat: float, lng: float}|null  $location  the visitor's location, only when they shared it for this question
-     * @return array{reply: string, next_step: string, homes: list<array<string, mixed>>, needs_contact: bool, ended: bool, value: array<string, mixed>|null, agent: bool}
+     * @return array{reply: string, next_step: string, homes: list<array<string, mixed>>, needs_contact: bool, ended: bool, value: array<string, mixed>|null, agent: bool, search_url: string|null}
      */
     public function reply(Site $site, string $conversation, string $text, Request $request, ?array $location = null): array
     {
@@ -256,7 +256,8 @@ final class Assistant
             $this->remember($site, $hash, $reply, $next);
         }
 
-        return $this->out($reply, $value !== null && $next === 'none' ? 'book_listing' : $next, $homes, $ask, value: $value);
+        return $this->out($reply, $value !== null && $next === 'none' ? 'book_listing' : $next, $homes, $ask, value: $value,
+            searchUrl: is_array($json['search'] ?? null) ? self::searchUrl($json['search']) : null);
     }
 
     /**
@@ -688,11 +689,27 @@ final class Assistant
     /**
      * @param  list<array<string, mixed>>  $homes
      * @param  array<string, mixed>|null  $value
-     * @return array{reply: string, next_step: string, homes: list<array<string, mixed>>, needs_contact: bool, ended: bool, value: array<string, mixed>|null, agent: bool}
+     * @return array{reply: string, next_step: string, homes: list<array<string, mixed>>, needs_contact: bool, ended: bool, value: array<string, mixed>|null, agent: bool, search_url: string|null}
      */
-    private function out(string $reply, string $next, array $homes, bool $needsContact, bool $ended = false, ?array $value = null, bool $agent = false): array
+    private function out(string $reply, string $next, array $homes, bool $needsContact, bool $ended = false, ?array $value = null, bool $agent = false, ?string $searchUrl = null): array
     {
-        return ['reply' => $reply, 'next_step' => $next, 'homes' => $homes, 'needs_contact' => $needsContact, 'ended' => $ended, 'value' => $value, 'agent' => $agent];
+        return ['reply' => $reply, 'next_step' => $next, 'homes' => $homes, 'needs_contact' => $needsContact, 'ended' => $ended, 'value' => $value, 'agent' => $agent, 'search_url' => $searchUrl];
+    }
+
+    /**
+     * The website's home search with what the visitor asked for in the chat (place, price, beds, baths), so "See all
+     * homes" and "Save a search" carry their needs over. A distance search keeps its place name only.
+     *
+     * @param  array<string, mixed>  $s
+     */
+    public static function searchUrl(array $s): ?string
+    {
+        $q = array_filter(['q' => is_string($s['q'] ?? null) ? trim($s['q']) : (is_array($s['near'] ?? null) && is_string($s['near']['place'] ?? null) && $s['near']['place'] !== 'me' ? trim($s['near']['place']) : null),
+            'min_price' => is_numeric($s['min_price'] ?? null) ? (int) $s['min_price'] : null, 'max_price' => is_numeric($s['max_price'] ?? null) ? (int) $s['max_price'] : null,
+            'beds' => is_numeric($s['beds'] ?? null) ? (int) $s['beds'] : null, 'baths' => is_numeric($s['baths'] ?? null) ? (int) $s['baths'] : null],
+            fn ($v): bool => $v !== null && $v !== '' && $v !== 0);
+
+        return $q === [] ? null : '/homes?'.http_build_query($q);
     }
 
     /**

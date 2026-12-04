@@ -234,7 +234,7 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
-    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=8');
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=9');
 });
 
 it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {
@@ -308,4 +308,14 @@ it('alerts the website\'s agent once when a visitor looks ready but has not left
     Notification::assertSentToTimes($this->owner, LeadAlert::class, 1);
     Notification::assertSentTo($this->owner, LeadAlert::class, fn ($n) => str_contains($n->url, '/ailly/chats/'.$c));
     Notification::assertNotSentTo($agent, LeadAlert::class);
+});
+
+it('carries what the visitor asked for to the homes page, so "Save a search" saves their needs', function (): void {
+    $c = aillyChat();
+    aillyReplies(['reply' => 'Here are a few that match.', 'next_step' => 'save_search', 'search' => ['q' => 'Katy', 'max_price' => 450000, 'beds' => 3]]);
+    expect(aillySay($c, '3 bed homes in Katy under 450k, send me alerts')->json('search_url'))->toBe('/homes?q=Katy&max_price=450000&beds=3');
+    aillyReplies(['reply' => 'Happy to help.']);
+    expect(aillySay($c, 'Thanks')->json('search_url'))->toBeNull();
+    expect(Assistant::searchUrl(['near' => ['place' => 'me', 'miles' => 3]]))->toBeNull()
+        ->and(Assistant::searchUrl(['near' => ['place' => '77081'], 'min_price' => 300000]))->toBe('/homes?q=77081&min_price=300000');
 });

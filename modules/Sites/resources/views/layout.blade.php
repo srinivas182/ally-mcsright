@@ -186,7 +186,7 @@ if(tel){c.href='tel:'+tel;t.href='sms:'+tel;c.setAttribute('aria-label','Call '+
 bar.hidden=own; // AG3: a page that already shows the agent needs no bar
 var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var s=hc.querySelector('span');if(s)s.textContent=a.phone;}}).catch(function(){});})();
 </script>
-<script src="/site-assets/visitor.js?v=3" defer></script>
+<script src="/site-assets/visitor.js?v=4" defer></script>
 @if (! empty($chrome['ailly']))
 @php($ally = $chrome['ailly'])
 <div class="ailly" data-ailly="{{ $ally['name'] }}" data-consent="{{ $chrome['consent'] }}"@if ($ally['nudge']) data-nudge @endif>
@@ -209,7 +209,7 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
     </section>
     <button type="button" class="ailly-open" data-ailly-open aria-expanded="false"><span class="ailly-face" data-ailly-face></span><span class="ailly-name">{{ $ally['name'] }}</span></button>
 </div>
-<script src="/site-assets/ailly.js?v=8" defer></script>
+<script src="/site-assets/ailly.js?v=9" defer></script>
 @endif
 @stack('scripts')
 </body>

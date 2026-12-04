@@ -438,6 +438,19 @@
                 if (b) b.textContent = x.message;
             });
     }
+    // From the chat's "Save a search and get alerts": the search is already on the page, so offer to save it.
+    (function () {
+        var p = new URLSearchParams(location.search);
+        if (p.get('save') !== '1' || !$('[data-save-search]')) return;
+        p.delete('save');
+        var rest = p.toString();
+        history.replaceState(
+            null,
+            '',
+            location.pathname + (rest ? '?' + rest : ''),
+        );
+        saveSearch();
+    })();
     // IDX10: an optional text when a new home matches the saved search (the box must be ticked; nothing is pre-ticked).
     function offerTexts(name) {
         var f = $('[data-text-alerts]');
