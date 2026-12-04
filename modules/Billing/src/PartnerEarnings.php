@@ -169,7 +169,7 @@ final class PartnerEarnings
         $tenant = $this->tenants->current();
         $month = CarbonImmutable::now()->format('Y-m');
         $db = DB::connection(Connections::control());
-        $byPlan = AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where('sponsored', false)->get()->groupBy('agent_plan_id')
+        $byPlan = AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where('sponsored', false)->where('covered', false)->get()->groupBy('agent_plan_id')
             ->map(fn ($subs, $planId): array => ['plan' => AgentPlan::query()->whereKey((int) $planId)->value('name'), 'agents' => $subs->count(), 'monthly_cents' => (int) $subs->sum('price_cents')])->values();
         $sofar = $db->table('billing_collections')->where('tenant_id', $tenant->id)->where('month', $month)->get();
         $percent = $this->catalogue->commissionPercent($sofar->pluck('user_id')->unique()->count());

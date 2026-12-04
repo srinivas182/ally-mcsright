@@ -76,6 +76,13 @@ type Props = {
     agents: { id: number; name: string }[];
     sponsors: { ulid: string; name: string }[];
     plans: { ulid: string; name: string; default: boolean }[];
+    /** B4: the agent seats the brokerage's package covers (null when not offered here). */
+    seats?: {
+        total: number;
+        used: number;
+        left: number;
+        plans: { ulid: string; name: string; price_cents: number }[];
+    } | null;
     can: { invite: boolean; manage: boolean; roles?: boolean };
     roles?: RoleOption[];
     grants?: Record<string, Grant[]>;
@@ -131,6 +138,7 @@ export default function UsersIndex(props: Props) {
         agents,
         sponsors,
         plans,
+        seats = null,
         can,
         roles,
         grants,
@@ -148,6 +156,7 @@ export default function UsersIndex(props: Props) {
         assisted_user_id: '',
         sponsor: '',
         plan: '',
+        seat: '',
     });
 
     function apply(next: Partial<Props['filters']>) {
@@ -601,6 +610,53 @@ export default function UsersIndex(props: Props) {
                                         </Select>
                                     )}
                                 </FormField>
+                                {seats && seats.total > 0 && (
+                                    <FormField
+                                        label="Who pays for their seat"
+                                        help={
+                                            seats.left > 0
+                                                ? `Your package covers ${seats.total} agent seats: ${seats.left} left. Covered agents add no card.`
+                                                : `All ${seats.total} covered seats are in use. This agent pays for their own seat, or take a covered seat back from another agent first.`
+                                        }
+                                        error={form.errors.seat}
+                                    >
+                                        {(control) => (
+                                            <Select
+                                                value={
+                                                    form.data.seat || '__pays'
+                                                }
+                                                onValueChange={(v) =>
+                                                    form.setData(
+                                                        'seat',
+                                                        v === '__pays' ? '' : v,
+                                                    )
+                                                }
+                                            >
+                                                <SelectTrigger {...control}>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="__pays">
+                                                        The agent pays for their
+                                                        own seat
+                                                    </SelectItem>
+                                                    {seats.plans.map((p) => (
+                                                        <SelectItem
+                                                            key={p.ulid}
+                                                            value={p.ulid}
+                                                            disabled={
+                                                                seats.left === 0
+                                                            }
+                                                        >
+                                                            Covered by the
+                                                            brokerage: {p.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    </FormField>
+                                )}
                                 {plans.length > 0 && (
                                     <FormField
                                         label="Commission plan"

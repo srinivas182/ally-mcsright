@@ -6,6 +6,7 @@ namespace Modules\Billing;
 
 use App\Models\User;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Modules\AI\Contracts\CreditMeter;
@@ -14,6 +15,7 @@ use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Credits\CreditSpend;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Events\UserActivated;
 use Modules\Core\Messaging\SmsSender;
 use Modules\Core\Messaging\VoiceCaller;
 use Modules\Core\Navigation\NavigationRegistry;
@@ -59,6 +61,10 @@ final class BillingServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'billing');
         $this->app->make(Router::class)->aliasMiddleware('feature', RequireFeature::class);
+        // B4: the package's covered agent seats: offered in Core's invite form, given when the invitation is accepted.
+        Event::listen(UserActivated::class, [CoveredSeats::class, 'onActivated']);
+        $this->app->bind('core.invite_seats', fn ($app) => fn (): array => $app->make(CoveredSeats::class)->summary());
+        $this->app->bind('core.invite_seat_check', fn ($app) => fn (string $plan) => $app->make(CoveredSeats::class)->checkInvite($plan));
 
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('Settings', 'Agent plans', '/settings/agent-plans', 'badge-dollar-sign', 70, kinds: [UserKind::Owner]));

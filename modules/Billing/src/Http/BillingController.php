@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Billing\Catalogue;
+use Modules\Billing\CoveredSeats;
 use Modules\Billing\Entitlements;
 use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentPlan;
@@ -82,7 +83,34 @@ final class BillingController
                     'pending' => $row?->pending_from?->toDateString(), 'earnings' => $this->pricing->earningsPreview($p, $price)];
             }),
             'featureNames' => ProductFeatures::all(),
+            // B4: the package's covered seats and who has them.
+            'covered' => app(CoveredSeats::class)->summary() + ['agents' => AgentSubscription::query()->where('covered', true)->whereIn('status', ['active', 'grace'])->get()
+                ->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'), 'name' => (string) User::query()->find($s->user_id)?->name,
+                    'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name')])->values()],
         ]);
+    }
+
+    /** B4: gives an agent one of the package's covered seats, at a level (or changes the level). */
+    public function cover(Request $request, CoveredSeats $seats): RedirectResponse
+    {
+        $user = $this->owner($request);
+        $data = $request->validate(['agent' => ['required', 'string', 'size:26'], 'plan' => ['required', 'string', 'size:26']]);
+        $agent = User::query()->where('ulid', $data['agent'])->firstOrFail();
+        $seats->cover($agent, AgentPlan::query()->where('ulid', $data['plan'])->where('active', true)->firstOrFail(), $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $agent->first_name.'\'s seat is covered by the brokerage.']);
+
+        return back();
+    }
+
+    /** B4: takes a covered seat back; the agent then chooses and pays for a seat. */
+    public function uncover(Request $request, CoveredSeats $seats, string $agent): RedirectResponse
+    {
+        $user = $this->owner($request);
+        $a = User::query()->where('ulid', $agent)->firstOrFail();
+        $seats->release($a, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Seat taken back. '.$a->first_name.' now chooses and pays for a seat.']);
+
+        return back();
     }
 
     public function saveSettings(Request $request): RedirectResponse
