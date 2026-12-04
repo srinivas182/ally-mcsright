@@ -120,7 +120,7 @@ final class AskController
     {
         foreach (self::AI_ERRORS as $class) {
             if ($e instanceof $class) {
-                return $e instanceof InsufficientCredits ? AiProblem::CREDITS : AiProblem::RETRY;
+                return $e instanceof InsufficientCredits ? AiProblem::credits($e) : AiProblem::RETRY;
             }
         }
 

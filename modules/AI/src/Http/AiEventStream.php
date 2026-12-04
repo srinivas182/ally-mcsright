@@ -8,6 +8,7 @@ use Closure;
 use Modules\AI\AiProblem;
 use Modules\AI\Data\AiResult;
 use Modules\AI\Exceptions\AiOutputBlocked;
+use Modules\AI\Exceptions\InsufficientCredits;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -35,6 +36,8 @@ final class AiEventStream
             try {
                 $result = $produce(fn (string $text) => $send('text', ['text' => $text]));
                 $send('done', ['request' => $result->requestUlid]);
+            } catch (InsufficientCredits $e) {
+                $send('error', ['message' => AiProblem::credits($e)]);
             } catch (AiOutputBlocked) {
                 $send('withheld', ['message' => 'This answer was withheld because it referred to information you do not have access to.']);
             } catch (Throwable) {

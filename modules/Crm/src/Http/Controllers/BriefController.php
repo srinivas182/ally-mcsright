@@ -29,8 +29,8 @@ final class BriefController
 
         try {
             $this->briefs->generate($contact, $user);
-        } catch (InsufficientCredits) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::CREDITS]);
+        } catch (InsufficientCredits $e) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::credits($e)]);
         } catch (UnknownFeature|AllModelsFailed) {
             Inertia::flash('toast', ['type' => 'error', 'message' => AiProblem::RETRY]);
         } catch (AiOutputBlocked) {

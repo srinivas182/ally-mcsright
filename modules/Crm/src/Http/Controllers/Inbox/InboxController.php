@@ -108,8 +108,8 @@ final class InboxController
         $channel = $request->input('channel') === 'email' ? 'email' : 'sms';
         try {
             return response()->json($inbox->draft($conversation, $channel, $user));
-        } catch (InsufficientCredits) {
-            return response()->json(['message' => AiProblem::CREDITS], 422);
+        } catch (InsufficientCredits $e) {
+            return response()->json(['message' => AiProblem::credits($e)], 422);
         } catch (\Throwable $e) {
             report($e);
 

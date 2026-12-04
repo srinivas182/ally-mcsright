@@ -75,10 +75,11 @@ it('charges agents from their own credits first, then the pool when allowed and 
         ->and($ledger->poolSummary()['available'])->toBe(95);
 
     $ledger->savePolicy(true, 3, $this->owner);
-    expect(fn () => $ledger->charge('ai.site_assist', $this->agent->id, 'a3'))->toThrow(InsufficientCredits::class, 'Jane, you are out of RightAlly Credits');
+    expect(fn () => $ledger->charge('ai.site_assist', $this->agent->id, 'a3'))->toThrow(InsufficientCredits::class, 'Jane, you\'re out of RightAlly credits. Buy more for yourself in Settings › Billing › RightAlly credits');
 
-    $ledger->savePolicy(false, null, $this->owner);
-    expect(fn () => $ledger->charge('ai.site_assist', $this->agent->id, 'a4'))->toThrow(InsufficientCredits::class);
+    $ledger->savePolicy(false, null, $this->owner, false);
+    expect(fn () => $ledger->charge('ai.site_assist', $this->agent->id, 'a4'))->toThrow(InsufficientCredits::class, 'Jane, you\'re out of RightAlly credits. Ask your broker to allot more.');
+    expect(CreditLedger::outMessage(null, true, null))->toStartWith('Your brokerage is out of RightAlly credits, so automations are paused.');
 });
 
 it('records but never blocks while credits are not enforced', function (): void {
@@ -89,7 +90,7 @@ it('records but never blocks while credits are not enforced', function (): void 
         ->and($ledger->quote('ai.site_post', $this->agent)['enough'])->toBeTrue();
 
     enforceCredits();
-    expect(fn () => $ledger->charge('ai.site_post', $this->owner->id, 'n2'))->toThrow(InsufficientCredits::class, 'out of RightAlly Credits')
+    expect(fn () => $ledger->charge('ai.site_post', $this->owner->id, 'n2'))->toThrow(InsufficientCredits::class, 'Your brokerage is out of RightAlly credits. Add credits or turn on auto top-up in Settings › Billing › RightAlly credits')
         ->and($ledger->quote('ai.site_post', $this->owner))->toMatchArray(['credits' => 20, 'payer' => 'brokerage', 'enough' => false]);
 });
 
