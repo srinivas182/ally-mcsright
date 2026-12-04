@@ -11,6 +11,7 @@ use Modules\Core\Hq\HqDashboard;
 use Modules\Core\Hq\HqDashboardController;
 use Modules\Core\Identity\AgentAssistants;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\RecruiterArea;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Core\Switches\FeatureSwitches;
 
@@ -153,6 +154,7 @@ final class NavigationRegistry
             && ($item->ability === null || Gate::forUser($user)->allows($item->ability))
             && $switches->allowsPath($user, $item->href) // FL1: switched-off areas and seats
             && $assistants->allowsPath($user, $item->href) // AG1: an assistant's preset
+            && RecruiterArea::allows($user, $item->href) // RC1: a recruiter's own area only
             // HQ2: HQ staff see HQ's pages only (never a brokerage's), as far as their HQ role allows.
             && ($user->kind !== UserKind::HqStaff || ((str_starts_with($item->href, '/hq/') || in_array($item->href, self::hqAddresses(), true))
                 && HqAccess::canSee($user, $item->href))));

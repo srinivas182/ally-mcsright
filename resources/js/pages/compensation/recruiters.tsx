@@ -54,7 +54,7 @@ export default function Recruiters({ recruiters, settings, canManage }: Props) {
             <div className="flex max-w-5xl flex-col gap-5 p-4 md:p-6">
                 <PageHeader
                     title="Recruiters"
-                    description="People you add to bring agents to your brokerage. They need no license and cannot be the agent on a deal."
+                    description="People you add to bring agents to your brokerage. They need no license, pay no fee, never get leads and cannot be the agent on a deal. They sign in to see their join link, the agents under them and what they've earned."
                     actions={
                         canManage && (
                             <Button onClick={() => setAdding(!adding)}>
@@ -258,6 +258,8 @@ export default function Recruiters({ recruiters, settings, canManage }: Props) {
                             ],
                             [1, 'Also level 1 revenue share'],
                             [2, 'Also levels 1 and 2 revenue share'],
+                            [3, 'Also levels 1 to 3 revenue share'],
+                            [4, 'Also levels 1 to 4 revenue share'],
                         ].map(([v, label]) => (
                             <label key={v} className="flex items-center gap-2">
                                 <input
