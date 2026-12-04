@@ -10,7 +10,10 @@ declare(strict_types=1);
 
 return [
     'renderer' => env('STUDIO_RENDERER', 'chrome'), // chrome | fake (tests)
-    'chrome' => env('STUDIO_CHROME', '/usr/bin/google-chrome'),
+    // The first Chrome or Chromium found on the worker unless STUDIO_CHROME says which (Ubuntu, AlmaLinux and Debian put
+    // it in different places).
+    'chrome' => env('STUDIO_CHROME') ?: (array_values(array_filter(['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+        '/usr/bin/chromium-browser', '/snap/bin/chromium', '/opt/google/chrome/chrome'], 'is_executable'))[0] ?? '/usr/bin/google-chrome'),
     'no_sandbox' => (bool) env('STUDIO_CHROME_NO_SANDBOX', false),
     'timeout' => (int) env('STUDIO_RENDER_TIMEOUT', 45),
     'daily_sets' => (int) env('STUDIO_DAILY_SETS', 40), // design sets one person may make a day

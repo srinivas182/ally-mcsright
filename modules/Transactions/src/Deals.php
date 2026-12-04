@@ -15,6 +15,8 @@ use Modules\Compensation\Calculator\DealSideInput;
 use Modules\Compensation\CommissionService;
 use Modules\Compensation\Enums\DealClass;
 use Modules\Compensation\Enums\Side;
+use Modules\Compensation\Exceptions\NoPlanForAgent;
+use Modules\Compensation\Models\Calculation;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
@@ -188,7 +190,7 @@ final class Deals
             }
         }
         $closing = CarbonImmutable::parse((string) $data['closing_date']);
-        $calc = $this->commissions->calculate($this->input($deal, $gci, $price, $closing), $deal->ulid);
+        $calc = $this->calculate($deal, fn () => $this->commissions->calculate($this->input($deal, $gci, $price, $closing), $deal->ulid));
         $deal->update(['status' => 'under_contract', 'price_cents' => $price, 'gci_cents' => $gci, 'contract_date' => $data['contract_date'],
             'closing_date' => $closing->toDateString(), 'calculation_id' => $calc->id]);
         app(Timeline\Timeline::class)->refresh($deal); // the timeline from the contract date (specs/ai/02, §8)
@@ -206,7 +208,7 @@ final class Deals
             throw ValidationException::withMessages(['status' => 'Before closing, these still need approval: '.implode(', ', array_column($missing, 'label')).'.']);
         }
         // Recalculate on the actual closing date, then finalise (commission, caps and revenue share).
-        $pending = $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, $on), $deal->ulid);
+        $pending = $this->calculate($deal, fn () => $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, $on), $deal->ulid));
         $final = $this->commissions->finalise($pending, $by->id);
         $deal->update(['status' => 'closed', 'closed_on' => $on->toDateString(), 'calculation_id' => $final->id, 'locked_at' => now()]);
     }
@@ -279,9 +281,28 @@ final class Deals
         $this->audit->record('transactions.deal.agents', $deal, metadata: ['agents' => array_map(fn ($id, $s) => ['user_id' => $id, 'share' => $s], array_keys($rows), $rows)],
             severity: 'notice', label: $deal->street);
         if ($deal->status === 'under_contract' && $deal->gci_cents > 0 && $deal->closing_date !== null) {
-            $calc = $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, CarbonImmutable::parse($deal->closing_date->toDateString())),
-                $deal->ulid, $by->id, 'Agents on the deal changed');
+            $calc = $this->calculate($deal, fn () => $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents,
+                CarbonImmutable::parse($deal->closing_date->toDateString())), $deal->ulid, $by->id, 'Agents on the deal changed'));
             $deal->update(['calculation_id' => $calc->id]);
+        }
+    }
+
+    /**
+     * The commission calculation, with a plain message when an agent on the deal has no commission plan and the
+     * brokerage has no default plan (or the plan has no version in force yet), instead of an error page.
+     *
+     * @param  callable(): Calculation  $run
+     */
+    private function calculate(Deal $deal, callable $run): Calculation
+    {
+        try {
+            return $run();
+        } catch (NoPlanForAgent $e) {
+            $names = User::query()->whereIn('id', array_column($this->agents($deal), 'user_id'))->get()->map(fn (User $u): string => $u->name)->implode(', ');
+            throw ValidationException::withMessages(['status' => str_contains($e->getMessage(), 'no published version')
+                ? 'The commission plan for '.$names.' has no version in force on this date yet. Publish it in Commissions › Commission plans, then try again.'
+                : 'There is no commission plan for '.$names.' and the brokerage has no default plan, so the commission cannot be worked out. '
+                    .'Choose a default plan, or give the agent a plan, in Commissions › Commission plans, then try again.']);
         }
     }
 
