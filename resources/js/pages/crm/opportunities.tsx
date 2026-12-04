@@ -3,6 +3,14 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Input } from '@/components/ui/input';
@@ -36,6 +44,7 @@ type Column = {
     under_contract: boolean;
     count: number;
     value_cents: number;
+    forecast_cents: number | null;
     cards: Card[];
 };
 type Filters = {
@@ -64,7 +73,7 @@ type Props = {
     pipeline: { ulid: string; name: string } | null;
     board: Column[] | null;
     rows: { data: Card[]; total: number; page: number; pages: number } | null;
-    totals: { count: number; value_cents: number };
+    totals: { count: number; value_cents: number; forecast_cents: number };
     agents: Person[];
     sources: string[];
     views: {
@@ -303,7 +312,12 @@ export default function Opportunities(props: Props) {
 
                 <p className="text-sm text-muted-foreground">
                     {totals.count} {totals.count === 1 ? 'card' : 'cards'} ·{' '}
-                    {dollars(totals.value_cents)} in total
+                    {dollars(totals.value_cents)} in total · Forecast{' '}
+                    <strong className="text-foreground">
+                        {dollars(totals.forecast_cents)}
+                    </strong>{' '}
+                    (an estimate: each open card's value times how likely its
+                    stage is to close)
                 </p>
 
                 {view === 'board' && props.board !== null ? (
@@ -459,8 +473,28 @@ function SavedViews({
 function BoardView({ columns }: { columns: Column[] }) {
     const [dragging, setDragging] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
+    const [starting, setStarting] = useState<Card | null>(null);
+    const find = (ulid: string) =>
+        columns.flatMap((c) => c.cards).find((c) => c.ulid === ulid) ?? null;
+    // OP3: moving a card into "Under contract" asks how to start the transaction (unless it already has one).
     const move = (card: string, stage: string) =>
-        router.post(`/opportunities/${card}/stage`, { stage }, keep);
+        router.post(
+            `/opportunities/${card}/stage`,
+            { stage },
+            {
+                ...keep,
+                onSuccess: () => {
+                    const c = find(card);
+                    if (
+                        c !== null &&
+                        !c.deal &&
+                        columns.find((s) => s.ulid === stage)?.under_contract
+                    ) {
+                        setStarting(c);
+                    }
+                },
+            },
+        );
 
     return (
         <div className="flex gap-3 overflow-x-auto pb-4">
@@ -502,6 +536,10 @@ function BoardView({ columns }: { columns: Column[] }) {
                         </h2>
                         <span className="text-xs text-muted-foreground">
                             {dollars(stage.value_cents)}
+                            {stage.forecast_cents !== null &&
+                            stage.probability !== null
+                                ? ` · ${stage.probability}% likely`
+                                : ''}
                             {stage.under_contract ? ' · Under contract' : ''}
                         </span>
                     </header>
@@ -535,10 +573,23 @@ function BoardView({ columns }: { columns: Column[] }) {
                                     : 'New'}
                                 {card.agent ? ` · ${card.agent}` : ''}
                             </span>
-                            {card.deal && (
-                                <Badge variant="outline" className="w-fit">
-                                    Transaction started
-                                </Badge>
+                            {card.deal ? (
+                                <a
+                                    href={`/opportunities/${card.ulid}/transaction`}
+                                    className="w-fit text-xs font-medium underline"
+                                >
+                                    Open the transaction
+                                </a>
+                            ) : (
+                                stage.under_contract && (
+                                    <Button
+                                        size="sm"
+                                        className="h-7 w-fit text-xs"
+                                        onClick={() => setStarting(card)}
+                                    >
+                                        Start the transaction
+                                    </Button>
+                                )
                             )}
                             <label
                                 className="sr-only"
@@ -570,7 +621,60 @@ function BoardView({ columns }: { columns: Column[] }) {
                     )}
                 </section>
             ))}
+            <StartTransaction
+                card={starting}
+                onClose={() => setStarting(null)}
+            />
         </div>
+    );
+}
+
+/**
+ * OP3: the card is under contract; start its transaction from the signed contract (Deal-IQ reads it) or by typing it
+ * in. A contract everyone signed in RightAlly e-sign starts the transaction by itself.
+ */
+function StartTransaction({
+    card,
+    onClose,
+}: {
+    card: Card | null;
+    onClose: () => void;
+}) {
+    const query = card
+        ? `?${new URLSearchParams({ opportunity: card.ulid, ...(card.contact ? { contact: card.contact } : {}) }).toString()}#start`
+        : '';
+
+    return (
+        <Dialog open={card !== null} onOpenChange={(o) => !o && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        Start the transaction for {card?.name}
+                    </DialogTitle>
+                    <DialogDescription>
+                        Signed in RightAlly e-sign? Then it starts by itself
+                        when the last person signs. Otherwise, choose one:
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-2 text-sm">
+                    <Button asChild>
+                        <Link href={`/deals${query}`}>
+                            Upload the signed contract
+                        </Link>
+                    </Button>
+                    <p className="text-muted-foreground">
+                        Deal-IQ reads it and fills in the people, price and
+                        dates for you to check. On the same page you can also
+                        describe it, or type it in yourself.
+                    </p>
+                </div>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={onClose}>
+                        Not now
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 

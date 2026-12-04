@@ -51,8 +51,11 @@ final class Opportunities
         return $opp;
     }
 
-    /** Moves a card to another stage of its pipeline (Closed marks it won, Lost marks it lost). */
-    public function move(Opportunity $opp, Stage $stage, User $by): Opportunity
+    /**
+     * Moves a card to another stage of its pipeline (Closed marks it won, Lost marks it lost). $by is null when the
+     * move follows the transaction (under contract, closed, fell through) rather than a person.
+     */
+    public function move(Opportunity $opp, Stage $stage, ?User $by): Opportunity
     {
         if ($stage->pipeline_id !== $opp->pipeline_id) {
             throw ValidationException::withMessages(['stage' => 'That stage is in another pipeline.']);
@@ -66,7 +69,7 @@ final class Opportunities
             'closed_at' => $status === 'open' ? null : ($opp->closed_at ?? CarbonImmutable::now())]);
         $contact = Contact::query()->findOrFail($opp->contact_id);
         $this->mirror($contact, $opp, $stage, $by, false);
-        OpportunityStageChanged::dispatch($opp->tenant_id, $opp->id, $from, $stage->id, $by->id);
+        OpportunityStageChanged::dispatch($opp->tenant_id, $opp->id, $from, $stage->id, $by?->id);
 
         return $opp;
     }

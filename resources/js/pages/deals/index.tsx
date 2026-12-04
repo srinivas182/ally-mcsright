@@ -70,15 +70,20 @@ function StartDeal({
     canCreateFor,
     dealIqEmail,
     contact,
+    opportunity,
 }: {
     canCreateFor: Props['canCreateFor'];
     dealIqEmail: string | null;
     contact: string;
+    opportunity: string;
 }) {
     const contractFile = useRef<HTMLInputElement>(null);
-    const intake = useForm<{ file: File | null }>({ file: null });
-    const describe = useForm({ text: '' });
-    const [byHand, setByHand] = useState(contact !== '');
+    const intake = useForm<{ file: File | null; opportunity: string }>({
+        file: null,
+        opportunity,
+    });
+    const describe = useForm({ text: '', opportunity });
+    const [byHand, setByHand] = useState(contact !== '' && opportunity === '');
 
     return (
         <section
@@ -107,7 +112,7 @@ function StartDeal({
                     onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) {
-                            intake.transform(() => ({ file: f }));
+                            intake.transform(() => ({ file: f, opportunity }));
                             intake.post('/deals/intake', {
                                 forceFormData: true,
                             });
@@ -189,15 +194,16 @@ function StartDeal({
                 {byHand && (
                     <div className="mt-2 grid gap-2">
                         <p className="text-muted-foreground">
-                            Deals without a signed contract go to{' '}
-                            <Link href="/pipeline" className="underline">
-                                CRM › Pipeline
+                            Deals without a signed contract stay in{' '}
+                            <Link href="/opportunities" className="underline">
+                                CRM › Opportunities
                             </Link>{' '}
                             until the contract is signed.
                         </p>
                         <NewDealForm
                             canCreateFor={canCreateFor}
                             contact={contact}
+                            opportunity={opportunity}
                         />
                     </div>
                 )}
@@ -209,7 +215,7 @@ function StartDeal({
 /**
  * PG1: All transactions. Deals from the signed contract onwards: the numbers that matter at the top, what is at
  * risk today, then every transaction in one list you can filter and search. Deals not under contract yet live in
- * CRM › Pipeline.
+ * CRM › Opportunities.
  */
 export default function Deals({
     deals,
@@ -224,8 +230,9 @@ export default function Deals({
         typeof window !== 'undefined' ? window.location.search : '',
     );
     const contact = params.get('contact') ?? '';
+    const opportunity = params.get('opportunity') ?? '';
     const [starting, setStarting] = useState(
-        contact !== '' || deals.length === 0,
+        contact !== '' || opportunity !== '' || deals.length === 0,
     );
     const [view, setView] = useState('under_contract');
     const [q, setQ] = useState('');
@@ -283,6 +290,7 @@ export default function Deals({
                         canCreateFor={canCreateFor}
                         dealIqEmail={dealIqEmail}
                         contact={contact}
+                        opportunity={opportunity}
                     />
                 )}
                 <section
@@ -322,12 +330,16 @@ export default function Deals({
                         {pipeline} {pipeline === 1 ? 'deal is' : 'deals are'}{' '}
                         not under contract yet. They are in{' '}
                         <Link
-                            href="/pipeline"
+                            href="/opportunities"
                             className="font-medium underline"
                         >
-                            CRM › Pipeline
+                            CRM › Opportunities
+                        </Link>{' '}
+                        (deals with no client named yet are{' '}
+                        <Link href="/pipeline" className="underline">
+                            listed here
                         </Link>
-                        .
+                        ).
                     </p>
                 )}
                 <section

@@ -29,6 +29,8 @@ use Modules\Transactions\Http\WinCardController;
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoffice.minimal'])->group(function (): void {
     Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline');
     Route::post('pipeline/{deal}/stage', [PipelineController::class, 'stage'])->middleware('throttle:120,1')->name('pipeline.stage');
+    // OP3: "Open the transaction" on an opportunity card.
+    Route::get('opportunities/{opportunity}/transaction', [PipelineController::class, 'transaction'])->name('pipeline.transaction');
 });
 
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoffice.minimal'])->prefix('deals')->name('deals.')->group(function (): void {

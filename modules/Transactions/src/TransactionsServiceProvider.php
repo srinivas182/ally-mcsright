@@ -29,6 +29,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Undo\Undo;
 use Modules\Core\Workflows\WorkflowRegistry;
 use Modules\Crm\Inbox\InboundMailboxes;
+use Modules\Forms\Events\PacketSealed;
 use Modules\Sites\Http\SiteExtensions;
 
 final class TransactionsServiceProvider extends ServiceProvider
@@ -70,6 +71,8 @@ final class TransactionsServiceProvider extends ServiceProvider
         self::undos($this->app->make(Undo::class)); // SM1: actions that can be put back
         Event::listen(Events\DealStatusChanged::class, [Workflows\DealWorkflows::class, 'statusChanged']);
         Event::listen(Events\DealStatusChanged::class, [Pipeline\DealCards::class, 'statusChanged']); // OP1: deals before contract are pipeline cards
+        Event::listen(Events\DealStatusChanged::class, [Pipeline\UnderContract::class, 'dealStatus']); // OP3: the card follows its transaction
+        Event::listen(PacketSealed::class, [Pipeline\UnderContract::class, 'sealed']); // OP3: a contract signed by everyone
         Event::listen(Events\DealStatusChanged::class, [Mls\MlsGuard::class, 'statusChanged']); // the MLS update clock (specs/ai/02, §20)
         $this->app->tag([Mls\MlsStatusRisks::class], 'risk.sources');
         $this->app->tag([DualConsentGuard::class], 'transactions.deal_guards'); // DA1

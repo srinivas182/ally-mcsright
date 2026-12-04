@@ -16,10 +16,13 @@ export const typeLabel: Record<string, string> = {
 export function NewDealForm({
     canCreateFor,
     contact = '',
+    opportunity = '',
     type = 'buyer',
 }: {
     canCreateFor: { ulid: string; name: string }[];
     contact?: string;
+    /** OP3: the CRM card this deal is started from (they are linked). */
+    opportunity?: string;
     /** The kind of deal picked to start with (PG3: "Add a listing" starts on Listing). */
     type?: string;
 }) {
@@ -34,6 +37,7 @@ export function NewDealForm({
         agent: '',
         buyer_agent: '',
         contact,
+        opportunity,
     });
 
     return (

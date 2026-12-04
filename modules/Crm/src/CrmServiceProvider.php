@@ -43,6 +43,7 @@ use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\FollowUpPlan;
 use Modules\Crm\Models\PlanEnrollment;
 use Modules\Crm\Models\Stage;
+use Modules\Crm\Pipelines\StageEntry;
 use Modules\Crm\Webhooks\CrmEvents;
 
 final class CrmServiceProvider extends ServiceProvider
@@ -155,6 +156,7 @@ final class CrmServiceProvider extends ServiceProvider
             }
         });
         Event::listen(ContactCreated::class, fn (ContactCreated $e) => CrmEvents::contactCreated($e->contactId));
+        Event::listen(Events\OpportunityStageChanged::class, [StageEntry::class, 'handle']); // OP3: a stage's task and plan
         // Contacts in the workflow engine (specs/core/06, W1).
         Workflows\CrmWorkflows::register($this->app->make(WorkflowRegistry::class));
         Event::listen(ContactCreated::class, fn (ContactCreated $e) => Workflows\CrmWorkflows::created($e->contactId, $e->byUserId));
