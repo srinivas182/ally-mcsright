@@ -11,12 +11,11 @@ use Modules\Core\Support\Connections;
 use RuntimeException;
 
 /**
- * Licence look-up through the provider HQ chose in Outside services → Agent licence look-up (LN4):
+ * Licence look-up through the provider HQ chose in Outside services → Agent licence look-up (LN4, B5):
  *
- * - State public licence data (recommended, free): the licence lists states publish, loaded by HQ with
- *   `php artisan roster:licence-data {state} {file}`. A state without a loaded list answers "unknown", so it is
- *   verified by hand rather than flagged.
- * - ARELLO: needs ARELLO's data agreement and API specification; until then it behaves like "Typed in by hand".
+ * - State public licence data (recommended, free): the licence lists states publish (Texas and Florida download
+ *   daily; HQ uploads others in HQ › License data). A state without a list answers "unknown", so HQ checks by hand.
+ * - ARELLO: the state's own list first, then ARELLO (paid) for states without one.
  * - Typed in by hand: no automatic checks; staff verify.
  */
 final class ServiceVerifier implements LicenceVerifier
@@ -25,7 +24,7 @@ final class ServiceVerifier implements LicenceVerifier
     {
         $active = app(OutsideServices::class)->active('licence_lookup');
         if ($active !== null) {
-            return $active['provider'] === 'state_data';
+            return in_array($active['provider'], ['state_data', 'arello'], true);
         }
 
         // LV2: the free state records are used until HQ sets up licence look-up itself (and switching it off stops it).
@@ -42,10 +41,13 @@ final class ServiceVerifier implements LicenceVerifier
         $db = DB::connection(Connections::control());
         $state = strtoupper($state);
         if (! $db->table('licence_records')->where('state', $state)->exists()) {
-            return ['status' => 'unknown', 'expires_on' => null, 'last_name' => null];
+            // B5: no list for this state: ARELLO when HQ turned it on, else HQ checks by hand ("unknown").
+            $arello = self::arello();
+
+            return $arello !== null ? app(ArelloLookup::class)->lookup($state, $number, $lastName, $arello['keys'], $arello['mode'])
+                : ['status' => 'unknown', 'expires_on' => null, 'last_name' => null];
         }
-        $norm = fn (string $n): string => ltrim(strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $n)), '0');
-        $row = $db->table('licence_records')->where('state', $state)->where('number', $norm($number))->first();
+        $row = $db->table('licence_records')->where('state', $state)->where('number', self::norm($number))->first();
         if ($row === null) {
             return ['status' => 'not_found', 'expires_on' => null, 'last_name' => null];
         }
@@ -53,6 +55,32 @@ final class ServiceVerifier implements LicenceVerifier
 
         return ['status' => $expired ? 'expired' : (string) $row->status, 'expires_on' => $row->expires_on !== null ? substr((string) $row->expires_on, 0, 10) : null,
             'last_name' => $row->last_name !== null ? (string) $row->last_name : null];
+    }
+
+    /**
+     * B5: how a state's licenses are checked: "state_data" (its list is loaded), "arello" (no list; ARELLO is on) or
+     * "hq" (no list and no ARELLO: HQ confirms each sign-up's license by hand).
+     */
+    public static function coverage(string $state): string
+    {
+        if (DB::connection(Connections::control())->table('licence_records')->where('state', strtoupper($state))->exists()) {
+            return 'state_data';
+        }
+
+        return self::arello() !== null ? 'arello' : 'hq';
+    }
+
+    /**
+     * ARELLO's account when HQ chose it in Outside services and it isn't switched off.
+     *
+     * @return array{keys: array<string, string>, mode: string}|null
+     */
+    public static function arello(): ?array
+    {
+        $active = app(OutsideServices::class)->active('licence_lookup');
+
+        return $active !== null && $active['provider'] === 'arello' && in_array($active['mode'], ['test', 'live'], true)
+            ? ['keys' => $active['keys'], 'mode' => $active['mode']] : null;
     }
 
     /** A license number as the lists keep it: letters and digits only, upper case, no leading zeros. */

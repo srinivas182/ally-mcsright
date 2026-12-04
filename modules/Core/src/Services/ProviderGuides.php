@@ -81,7 +81,7 @@ final class ProviderGuides
         'custom_domains.approximated' => ['site' => 'https://approximated.app', 'steps' => ['In Approximated, create a cluster pointed at the web server, then copy the API key from your account settings.']],
         'custom_domains.dns_only' => ['site' => '', 'steps' => ['Nothing to connect: RightAlly checks that each domain points to the CNAME target. Your web server must issue the certificates itself (for example Caddy on-demand TLS).']],
         'licence_lookup.state_data' => ['site' => '', 'steps' => ['Free: RightAlly reads each state\'s public license data. Nothing to connect.']],
-        'licence_lookup.arello' => ['site' => 'https://www.arello.org', 'steps' => ['Ask ARELLO for license verification access; copy the key they give you.']],
+        'licence_lookup.arello' => ['site' => 'https://www.arello.org', 'steps' => ['Sign up for ARELLO license verification with SourceRE, ARELLO\'s data partner.', 'Copy the API token SourceRE gives you and paste it here.', 'Leave it in Test mode and press Test connection; switch to Live when you are ready to pay for searches.']],
         'licence_lookup.manual' => ['site' => '', 'steps' => ['Nothing to connect: licenses are typed in by hand.']],
     ];
 

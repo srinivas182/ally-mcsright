@@ -25,6 +25,8 @@ type State = {
     enabled: boolean;
     boards: number;
     public: number;
+    /** B5: how sign-up licenses are checked: the state's list, ARELLO, or HQ by hand. */
+    licences: 'state_data' | 'arello' | 'hq' | null;
 };
 type Connector = {
     key: string;
@@ -639,6 +641,25 @@ export default function HqIdx({
                                                 {s.boards} boards, {s.public}{' '}
                                                 public
                                             </span>
+                                            {s.licences === 'hq' && (
+                                                <span
+                                                    className={`block text-xs ${s.enabled ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
+                                                >
+                                                    Licenses checked by HQ, by
+                                                    hand.{' '}
+                                                    <a
+                                                        className="underline"
+                                                        href="/hq/licence-data"
+                                                    >
+                                                        Add the state's list
+                                                    </a>
+                                                </span>
+                                            )}
+                                            {s.licences === 'arello' && (
+                                                <span className="block text-xs text-muted-foreground">
+                                                    Licenses checked with ARELLO
+                                                </span>
+                                            )}
                                         </span>
                                         <Switch
                                             aria-label={`${s.name} open`}

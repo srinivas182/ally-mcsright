@@ -35,6 +35,7 @@ final class HqLicenceDataController
             'states' => $states->map(fn (object $s): array => ['code' => (string) $s->code, 'name' => (string) $s->name, 'enabled' => (bool) $s->enabled,
                 'records' => (int) ($loaded[$s->code]->n ?? 0), 'loaded_at' => isset($loaded[$s->code]) ? (string) $loaded[$s->code]->at : null,
                 'sponsors' => (int) ($loaded[$s->code]->sponsored ?? 0) > 0, 'daily' => isset(SyncLicenceData::SOURCES[(string) $s->code])])->values(),
+            'arello' => ServiceVerifier::arello() !== null,
         ]);
     }
 

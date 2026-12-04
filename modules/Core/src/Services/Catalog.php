@@ -196,8 +196,9 @@ final class Catalog
                 ]],
             'licence_lookup' => ['label' => 'Agent license look-up', 'about' => 'Fills in and checks agents\' license details.',
                 'level' => 'hq', 'sprint' => 'LN4', 'contacts' => false, 'providers' => [
-                    'state_data' => ['label' => 'State public license data (recommended, free)', 'fields' => [], 'note' => 'Covers the states that publish their license lists.'],
-                    'arello' => ['label' => 'ARELLO license verification', 'fields' => $key, 'note' => 'Paid; covers every state.'],
+                    'state_data' => ['label' => 'State public license data (recommended, free)', 'fields' => [], 'note' => 'Covers the states whose license lists are in HQ › License data. In other states, HQ confirms each sign-up\'s license by hand.'],
+                    'arello' => ['label' => 'State license data, then ARELLO for other states', 'fields' => ['api_key' => ['label' => 'ARELLO (SourceRE) API token', 'kind' => 'secret']],
+                        'note' => 'Uses the free state lists first. For states without one, asks ARELLO (paid, through SourceRE; plans from about $300 a month). Test mode searches ARELLO\'s test records only and costs nothing.'],
                     'manual' => ['label' => 'Typed in by hand', 'fields' => []],
                 ]],
         ];
