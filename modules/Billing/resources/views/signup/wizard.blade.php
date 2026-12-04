@@ -70,7 +70,7 @@
                 @endif
             </div>
         </fieldset>
-        @include('billing::signup.boards', ['number' => ''])
+        @include('billing::signup.boards', ['number' => '', 'solo' => $solo])
         <div class="step-actions"><button class="btn" type="submit">Continue to {{ mb_strtolower($steps[2]) }}</button></div>
     </form>
 

@@ -12,10 +12,9 @@ use Throwable;
 /**
  * LV1/LV2: the licences given at sign-up, checked against the states' public records (BrokerageLicences::assess):
  * - active: confirmed; boards in that state can be chosen. A different last name is let through and marked for HQ.
- * - not found, suspended, expired or inactive (LV3): they are asked "Continue without a licence?". Yes: no boards, landing page
- *   designs; a licence not found is kept as "new" and checked again every day (HQ can confirm it by hand), so the
- *   website can be a landing page meanwhile; a suspended one keeps the website "coming soon".
- * - a state without records here: let through, boards allowed, marked for HQ to check by hand.
+ * - not found, suspended, expired or inactive: sign-up stops (B1: no active license, no sign-up).
+ * - a state without records here: the form can be finished, but nothing is charged or set up until HQ confirms the
+ *   license with the state (Signups::checkout holds it; HQ › Sign-ups confirms it).
  * - "test" passes while payments are in test mode.
  */
 final class LicenceCheck
@@ -29,23 +28,19 @@ final class LicenceCheck
     {
         $state = strtoupper($state);
         $number = mb_substr(trim($number), 0, 40);
-        $found = BrokerageLicences::assess($state, $stateName, $number, $ownerName, $isNew || $withoutLicence, $this->payments->summary()['mode'] === 'test');
-        // LV3: a licence that is not active asks "Continue without a licence?" instead of going on (or stopping).
+        // B1 (broker feedback, Dec 2026): no active license, no sign-up. The law requires an active license to act as a
+        // brokerage, so a license the state's records show as not found, expired, inactive or suspended stops here.
+        $found = BrokerageLicences::assess($state, $stateName, $number, $ownerName, false, $this->payments->summary()['mode'] === 'test');
         $confirm = null;
-        $status = $found['status'];
-        if (in_array($status, ['not_found', 'suspended', 'expired', 'inactive'], true)) {
-            $what = $status === 'not_found' ? "We could not find {$stateName} license {$number} in the state's records."
-                : "The state's records show {$stateName} license {$number} as {$status}.";
-            $found['blocking'] = false;
-            $found['message'] = $withoutLicence && $status !== 'not_found'
-                ? "{$what} Your website stays as a \"coming soon\" page until you have an active license. You can set everything else up."
-                : null;
-            $confirm = $withoutLicence ? null : $what;
+        if (in_array($found['status'], ['not_found', 'new', 'suspended', 'expired', 'inactive'], true)) {
+            $what = $found['status'] === 'not_found' ? "We could not find {$stateName} license {$number} in the state's records."
+                : "The state's records show {$stateName} license {$number} as {$found['status']}.";
+            $found['blocking'] = true;
+            $found['message'] = $what.' An active real estate license is required to sign up. Check the number on your license'
+                .($found['status'] === 'not_found' ? ' (a license issued in the last few days can take a day to appear)' : '').', or contact us if the state\'s records are wrong.';
         }
-        if ($found['status'] === 'new') {
-            $found['message'] = "We will keep checking {$stateName} license {$number} with the state. Until it is confirmed, your website is a landing page about your brokerage, without listings.";
-        }
-        $review = in_array($found['status'], ['unchecked', 'new'], true);
+        // A state whose records RightAlly can't read yet: HQ confirms the license with the state before anything is charged.
+        $review = $found['status'] === 'unchecked';
         if ($found['status'] === 'active') {
             try {
                 $last = (string) collect(preg_split('/\s+/', trim($ownerName)) ?: [])->last();
@@ -57,7 +52,7 @@ final class LicenceCheck
         }
 
         return ['state' => $state, 'number' => $number, 'status' => $found['status'], 'method' => match ($found['status']) {
-            'test' => 'test', 'unchecked', 'new' => 'none', default => 'state_data'
+            'test' => 'test', 'unchecked' => 'none', default => 'state_data'
         },
             'review' => $review, 'error' => $found['blocking'] ? $found['message'] : null, 'notice' => $found['blocking'] ? null : $found['message'], 'confirm' => $confirm,
             'expires_on' => $found['expires_on'], 'checked_at' => now()->toIso8601String()];

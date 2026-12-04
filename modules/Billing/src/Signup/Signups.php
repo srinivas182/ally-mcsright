@@ -142,6 +142,21 @@ final class Signups
         if (! $this->open($row->type === 'solo' ? 'agent' : 'brokerage')) {
             throw ValidationException::withMessages(['package' => 'Online signup is not open yet. Ask for a call and we will set you up.']);
         }
+        // B1: a license RightAlly could not check in the state's records waits for HQ to confirm it; nothing is charged.
+        if (self::needsLicenceCheck($row)) {
+            DB::connection(Connections::control())->table('signups')->where('id', $row->id)->update(['status' => 'check', 'updated_at' => now()]);
+            try {
+                $hq = Tenant::query()->where('type', TenantType::Hq)->first();
+                if ($hq !== null) {
+                    $staff = $this->tenants->runAs($hq, fn () => User::query()->where('kind', UserKind::HqStaff)->where('status', UserStatus::Active)->get());
+                    Notification::send($staff, new LicenceToCheckMail((string) $row->brokerage, (string) $row->owner_name, self::licenceSummary($row)));
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
+
+            return $returnBase.'/start/welcome/'.$row->ulid;
+        }
         $price = $row->interval === 'year' ? $package->yearly_cents : $package->monthly_cents;
         DB::connection(Connections::control())->table('signups')->where('id', $row->id)->update(['status' => 'pending', 'updated_at' => now()]);
 
@@ -151,10 +166,46 @@ final class Signups
             $this->settings->automaticTax());
     }
 
+    /** B1: whether a license on the sign-up could not be checked in the state's records (HQ confirms it first). */
+    public static function needsLicenceCheck(stdClass $signup): bool
+    {
+        return collect((array) json_decode((string) ($signup->licences ?? '[]'), true))->contains(fn ($l): bool => is_array($l) && ($l['status'] ?? '') === 'unchecked');
+    }
+
+    /** "TX 0123456 (broker), TX 9001234 (company)" for HQ. */
+    public static function licenceSummary(stdClass $signup): string
+    {
+        return collect((array) json_decode((string) ($signup->licences ?? '[]'), true))->filter(fn ($l): bool => is_array($l))
+            ->map(fn (array $l): string => ($l['state'] ?? '').' '.($l['number'] ?? '').(isset($l['kind']) ? ' ('.$l['kind'].')' : '').' — '.($l['status'] ?? ''))->implode(', ');
+    }
+
+    /**
+     * B1: HQ confirmed the sign-up's unchecked licenses with the state (or found them not active). Confirmed: the owner
+     * gets a link back to the last step to pay. Not active: the sign-up is closed and the owner is told why.
+     */
+    public function hqLicence(stdClass $signup, bool $active, User $by): void
+    {
+        $db = DB::connection(Connections::control());
+        if (! $active) {
+            $db->table('signups')->where('id', $signup->id)->update(['status' => 'refused', 'updated_at' => now()]);
+            Notification::route('mail', (string) $signup->owner_email)->notify(new LicenceCheckedMail((string) $signup->brokerage, (string) $signup->owner_name, null));
+
+            return;
+        }
+        $licences = array_map(fn ($l): mixed => is_array($l) && ($l['status'] ?? '') === 'unchecked'
+            ? ['status' => 'active', 'method' => 'hq', 'review' => false, 'hq_by' => $by->id, 'checked_at' => now()->toIso8601String()] + $l : $l,
+            (array) json_decode((string) ($signup->licences ?? '[]'), true));
+        $db->table('signups')->where('id', $signup->id)->update(['licences' => json_encode($licences), 'status' => 'draft', 'step' => max(4, (int) $signup->step), 'updated_at' => now()]);
+        $fresh = $db->table('signups')->where('id', $signup->id)->first();
+        if ($fresh !== null) {
+            Notification::route('mail', (string) $signup->owner_email)->notify(new LicenceCheckedMail((string) $signup->brokerage, (string) $signup->owner_name, SignupReminders::resumeUrl($fresh)));
+        }
+    }
+
     /** A signup still being filled in (or waiting at the payment page). */
     private function draft(string $ulid): stdClass
     {
-        return DB::connection(Connections::control())->table('signups')->where('ulid', $ulid)->whereIn('status', ['draft', 'pending'])->first()
+        return DB::connection(Connections::control())->table('signups')->where('ulid', $ulid)->whereIn('status', ['draft', 'pending', 'check'])->first()
             ?? throw ValidationException::withMessages(['signup' => 'This signup has expired. Please start again.']);
     }
 
@@ -287,7 +338,8 @@ final class Signups
         if ($licences !== [] && class_exists(BrokerageLicences::class)) {
             $this->tenants->runAs($tenant, function () use ($licences, $signup): void {
                 foreach ($licences as $l) {
-                    app(BrokerageLicences::class)->save((string) $l['state'], (string) $l['number'], (string) $signup->owner_name, (string) $l['status'], isset($l['expires_on']) ? (string) $l['expires_on'] : null);
+                    app(BrokerageLicences::class)->save((string) $l['state'], (string) $l['number'], ($l['kind'] ?? '') === 'company' ? (string) $signup->brokerage : (string) $signup->owner_name,
+                        (string) $l['status'], isset($l['expires_on']) ? (string) $l['expires_on'] : null);
                 }
             });
             // QA3 (LV3): a licence still being checked gives a live landing page; only "coming soon" waits.

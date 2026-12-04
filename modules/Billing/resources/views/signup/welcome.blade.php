@@ -13,7 +13,16 @@
 
 @section('main')
 <section class="hero welcome"><div class="wrap">
-    @if ($s->status === 'live')
+    @if ($s->status === 'check')
+        {{-- B1: a license RightAlly can't check automatically: HQ confirms it with the state before anything is charged. --}}
+        <p class="welcome-kicker">Almost there · Nothing charged yet</p>
+        <h1>Thank you, {{ $first }}. We are confirming your license.</h1>
+        <p class="lead">We check licenses in your state with the state's records by hand. It usually takes less than one business day. We will email {{ $s->owner_email }} a link to finish signing up {{ $s->brokerage }} as soon as it is confirmed.</p>
+    @elseif ($s->status === 'refused')
+        <p class="welcome-kicker">Nothing charged</p>
+        <h1>We could not confirm your license</h1>
+        <p class="lead">An active real estate license is required to sign up. If your license has just been issued or renewed, reply to our email and we will look again.</p>
+    @elseif ($s->status === 'live')
         {{-- EM5: a personal welcome, from the founder, with the one thing to do next. --}}
         @if (($s->type ?? 'brokerage') === 'solo')
             {{-- QA4 (Deeksha): an agent signing up on their own has an account, not a brokerage. --}}

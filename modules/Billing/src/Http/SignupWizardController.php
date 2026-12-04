@@ -111,7 +111,9 @@ final class SignupWizardController
         // without one the website is a landing page until a board is added.
         $states = SignupController::boardsAndStates()['signupStates'];
         $request->validate(['licence_states' => ['required', 'array', 'min:1', 'max:60'], 'licence_states.*' => ['string', 'size:2', Rule::in(array_keys($states))],
-            'licence_numbers' => ['nullable', 'array'], 'licence_numbers.*' => ['nullable', 'string', 'max:40'], 'licence_new' => ['nullable', 'array'], 'licence_continue' => ['nullable', 'array']],
+            'licence_numbers' => ['nullable', 'array'], 'licence_numbers.*' => ['nullable', 'string', 'max:40'],
+            // B2: a brokerage run as a company gives the company's brokerage license too (checked the same way).
+            'company' => ['nullable', 'in:yes,no'], 'company_numbers' => ['nullable', 'array'], 'company_numbers.*' => ['nullable', 'string', 'max:40']],
             ['licence_states.required' => 'Tick at least one state where you hold a real estate license.', 'licence_states.min' => 'Tick at least one state where you hold a real estate license.']);
         $owner = $solo ? (string) $data['name'] : (string) $data['owner_name'];
         $licences = [];
@@ -124,15 +126,9 @@ final class SignupWizardController
 
                 continue;
             }
-            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner, (bool) $request->boolean('licence_new.'.$st), (bool) $request->boolean('licence_continue.'.$st));
+            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner);
             if ($result['error'] !== null) {
                 $errors['licence_numbers.'.$st] = $result['error'];
-
-                continue;
-            }
-            // LV3: not found or suspended: "Continue without a licence?" (answered with the same form).
-            if ($result['confirm'] !== null) {
-                $errors['licence_confirm.'.$st] = $result['confirm'];
 
                 continue;
             }
@@ -140,8 +136,25 @@ final class SignupWizardController
                 $notes[] = $result['notice'];
             }
             unset($result['error'], $result['notice'], $result['confirm']);
-            $licences[] = $result;
+            $licences[] = $result + ['kind' => $solo ? 'agent' : 'broker'];
+            if (! $solo && $request->input('company') === 'yes') {
+                $companyNumber = trim((string) ($request->input('company_numbers.'.$st) ?? ''));
+                if ($companyNumber === '') {
+                    $errors['company_numbers.'.$st] = 'Type your company\'s '.$states[$st].' brokerage license number.';
+
+                    continue;
+                }
+                $company = app(LicenceCheck::class)->check($st, $states[$st], $companyNumber, '');
+                if ($company['error'] !== null) {
+                    $errors['company_numbers.'.$st] = str_replace('license '.$companyNumber, 'company license '.$companyNumber, $company['error']);
+
+                    continue;
+                }
+                unset($company['error'], $company['notice'], $company['confirm']);
+                $licences[] = $company + ['kind' => 'company'];
+            }
         }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -157,8 +170,8 @@ final class SignupWizardController
             }
         }
         $data['boards'] = $chosen;
-        if ($goodStates === [] && ! in_array('new', array_column($licences, 'status'), true)) {
-            $notes[] = 'None of your licenses is active, so your website stays as a "coming soon" page until one is. You can set everything else up in the meantime.';
+        if (in_array('unchecked', array_column($licences, 'status'), true)) {
+            $notes[] = 'We check licenses in your state by hand. You can finish the form now; nothing is charged until we have confirmed your license with the state (usually within one business day), and we will email you a link to finish.';
         }
         $request->session()->flash('licence_notes', array_values(array_unique($notes)));
         $name = $solo ? trim((string) $data['name']) : trim((string) $data['owner_name']);
