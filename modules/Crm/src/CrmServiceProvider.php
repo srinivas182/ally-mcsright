@@ -255,6 +255,8 @@ final class CrmServiceProvider extends ServiceProvider
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant], mobile: true));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Grow', 'Leads', '/leads', 'zap', 5,
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent], mobile: true));
+        // A number on CRM › Leads (and so on CRM in the menu) when new leads are waiting for a reply.
+        $this->app->make(NavigationRegistry::class)->badge('/leads', fn (User $u): int => Leads\WaitingLeads::count($u));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Grow', 'Inbox', '/inbox', 'inbox', 7,
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant], mobile: true));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Overview', "Today's 10", '/today', 'target', 15,
