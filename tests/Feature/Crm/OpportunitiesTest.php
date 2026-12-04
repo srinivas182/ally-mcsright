@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Pipelines;
@@ -98,4 +99,15 @@ it('sets how likely each stage is to close, one Under contract stage, and moves 
     // A pipeline with open cards stays until they are moved or closed.
     $buyers = Pipeline::query()->where('name', 'Buyers')->sole();
     $this->actingAs($this->owner)->delete("/pipelines/{$buyers->ulid}")->assertSessionHasErrors('pipeline');
+});
+
+it('keeps pipeline and stage names unique, so two "Buyers" or two "Showing" cannot be mixed up', function (): void {
+    $pipelines = app(Pipelines::class);
+    $pipelines->all();
+    expect(fn () => $pipelines->create('buyers', 'buyer', false, $this->owner))->toThrow(ValidationException::class);
+    $buyers = Pipeline::query()->where('name', 'Buyers')->sole();
+    expect(fn () => $pipelines->addStage($buyers, 'showing', $this->owner))->toThrow(ValidationException::class)
+        ->and(fn () => $pipelines->updateStage(opStage('Buyers', 'New'), ['name' => 'Showing'], $this->owner))->toThrow(ValidationException::class);
+    // An agent's own pipeline may share a name with the brokerage's.
+    expect($pipelines->create('Buyers', 'buyer', true, $this->agent)->name)->toBe('Buyers');
 });

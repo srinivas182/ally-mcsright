@@ -1,10 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { cn } from '@/lib/utils';
 
 type Stage = {
     ulid: string;
@@ -48,6 +50,10 @@ export default function Pipelines({
     agentsMayOwn,
     canMakePrivate,
 }: Props) {
+    // One pipeline open at a time (the only one, when there is just one); the rest stay folded.
+    const [open, setOpen] = useState<string | null>(
+        pipelines.length === 1 ? pipelines[0].ulid : null,
+    );
     const add = useForm({
         name: '',
         kind: 'buyer',
@@ -155,9 +161,22 @@ export default function Pipelines({
                     </label>
                 )}
 
-                {pipelines.map((p) => (
-                    <PipelineCard key={p.ulid} pipeline={p} plans={plans} />
-                ))}
+                <p className="text-sm text-muted-foreground">
+                    Press a pipeline to see and change its stages.
+                </p>
+                <div className="grid gap-2">
+                    {pipelines.map((p) => (
+                        <PipelineCard
+                            key={p.ulid}
+                            pipeline={p}
+                            plans={plans}
+                            open={open === p.ulid}
+                            onToggle={() =>
+                                setOpen(open === p.ulid ? null : p.ulid)
+                            }
+                        />
+                    ))}
+                </div>
             </div>
         </>
     );
@@ -166,9 +185,13 @@ export default function Pipelines({
 function PipelineCard({
     pipeline,
     plans,
+    open,
+    onToggle,
 }: {
     pipeline: Pipeline;
     plans: Plan[];
+    open: boolean;
+    onToggle: () => void;
 }) {
     const [name, setName] = useState(pipeline.name);
     const [newStage, setNewStage] = useState('');
@@ -183,9 +206,48 @@ function PipelineCard({
         );
     };
 
+    const cards = pipeline.stages.reduce((n, st) => n + st.open, 0);
+    const summary = (
+        <button
+            type="button"
+            aria-expanded={open}
+            onClick={onToggle}
+            className="flex w-full flex-wrap items-center gap-2 text-left"
+        >
+            <ChevronRight
+                aria-hidden="true"
+                className={cn(
+                    'size-4 shrink-0 transition-transform',
+                    open && 'rotate-90',
+                )}
+            />
+            <span className="text-base font-semibold">{pipeline.name}</span>
+            <Badge variant="outline">{kinds[pipeline.kind]}</Badge>
+            <Badge variant={pipeline.private ? 'secondary' : 'outline'}>
+                {pipeline.private ? 'Only you' : 'Whole brokerage'}
+            </Badge>
+            <span className="ml-auto text-muted-foreground">
+                {pipeline.stages.length} stages · {cards} open{' '}
+                {cards === 1 ? 'card' : 'cards'}
+            </span>
+        </button>
+    );
+
+    if (!open) {
+        return (
+            <section className="grid gap-2 rounded-lg border p-3 text-sm hover:bg-muted/30">
+                {summary}
+                <p className="truncate pl-6 text-muted-foreground">
+                    {pipeline.stages.map((st) => st.name).join(' → ')}
+                </p>
+            </section>
+        );
+    }
+
     return (
-        <section className="grid gap-3 rounded-lg border p-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <section className="grid gap-3 rounded-lg border border-primary/40 p-4 text-sm">
+            {summary}
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 {pipeline.canChange ? (
                     <Input
                         aria-label="Pipeline name"
@@ -202,13 +264,12 @@ function PipelineCard({
                             )
                         }
                     />
-                ) : (
-                    <h2 className="text-base font-semibold">{pipeline.name}</h2>
-                )}
-                <Badge variant="outline">{kinds[pipeline.kind]}</Badge>
-                <Badge variant={pipeline.private ? 'secondary' : 'outline'}>
-                    {pipeline.private ? 'Only you' : 'Whole brokerage'}
-                </Badge>
+                ) : null}
+                <Button variant="outline" size="sm" asChild>
+                    <Link href={`/opportunities?pipeline=${pipeline.ulid}`}>
+                        Open its board
+                    </Link>
+                </Button>
                 {pipeline.canChange && (
                     <Button
                         variant="ghost"
@@ -410,65 +471,89 @@ function StageRow({
             )}
             {stage.outcome === null &&
                 (can || stage.entry_task || stage.entry_plan) && (
-                    <div className="flex w-full flex-wrap items-center gap-2 border-t pt-2 text-muted-foreground">
-                        <span>When a card arrives:</span>
-                        <Input
-                            aria-label={`${stage.name}: task for the agent`}
-                            className="h-8 w-56"
-                            placeholder="Task for the agent, e.g. Send the CMA"
-                            maxLength={160}
-                            disabled={!can}
-                            value={task}
-                            onChange={(e) => setTask(e.target.value)}
-                            onBlur={() =>
-                                task !== (stage.entry_task ?? '') &&
-                                save({ entry_task: task === '' ? null : task })
-                            }
-                        />
-                        <label className="flex items-center gap-1">
-                            due in
+                    <details className="w-full border-t pt-2 text-muted-foreground">
+                        <summary className="cursor-pointer">
+                            When a card arrives:{' '}
+                            {stage.entry_task || stage.entry_plan
+                                ? [
+                                      stage.entry_task &&
+                                          `task "${stage.entry_task}"`,
+                                      stage.entry_plan &&
+                                          `plan "${plans.find((p) => p.ulid === stage.entry_plan)?.name ?? 'follow-up'}"`,
+                                  ]
+                                      .filter(Boolean)
+                                      .join(' and ')
+                                : can
+                                  ? 'nothing yet (press to add a task or a plan)'
+                                  : 'nothing'}
+                        </summary>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
                             <Input
-                                aria-label={`${stage.name}: task due in days`}
-                                className="h-8 w-14"
-                                inputMode="numeric"
+                                aria-label={`${stage.name}: task for the agent`}
+                                className="h-8 w-56"
+                                placeholder="Task for the agent, e.g. Send the CMA"
+                                maxLength={160}
                                 disabled={!can}
-                                value={days}
-                                onChange={(e) =>
-                                    setDays(
-                                        e.target.value.replace(/[^0-9]/g, ''),
-                                    )
-                                }
+                                value={task}
+                                onChange={(e) => setTask(e.target.value)}
                                 onBlur={() =>
-                                    days !== String(stage.entry_task_days) &&
-                                    save({ entry_task_days: Number(days || 0) })
-                                }
-                            />
-                            days
-                        </label>
-                        {plans.length > 0 && (
-                            <select
-                                aria-label={`${stage.name}: follow-up plan`}
-                                className="h-8 rounded-md border bg-background px-1"
-                                disabled={!can}
-                                value={stage.entry_plan ?? ''}
-                                onChange={(e) =>
+                                    task !== (stage.entry_task ?? '') &&
                                     save({
-                                        entry_plan:
-                                            e.target.value === ''
-                                                ? null
-                                                : e.target.value,
+                                        entry_task: task === '' ? null : task,
                                     })
                                 }
-                            >
-                                <option value="">No follow-up plan</option>
-                                {plans.map((p) => (
-                                    <option key={p.ulid} value={p.ulid}>
-                                        Start plan: {p.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </div>
+                            />
+                            <label className="flex items-center gap-1">
+                                due in
+                                <Input
+                                    aria-label={`${stage.name}: task due in days`}
+                                    className="h-8 w-14"
+                                    inputMode="numeric"
+                                    disabled={!can}
+                                    value={days}
+                                    onChange={(e) =>
+                                        setDays(
+                                            e.target.value.replace(
+                                                /[^0-9]/g,
+                                                '',
+                                            ),
+                                        )
+                                    }
+                                    onBlur={() =>
+                                        days !==
+                                            String(stage.entry_task_days) &&
+                                        save({
+                                            entry_task_days: Number(days || 0),
+                                        })
+                                    }
+                                />
+                                days
+                            </label>
+                            {plans.length > 0 && (
+                                <select
+                                    aria-label={`${stage.name}: follow-up plan`}
+                                    className="h-8 rounded-md border bg-background px-1"
+                                    disabled={!can}
+                                    value={stage.entry_plan ?? ''}
+                                    onChange={(e) =>
+                                        save({
+                                            entry_plan:
+                                                e.target.value === ''
+                                                    ? null
+                                                    : e.target.value,
+                                        })
+                                    }
+                                >
+                                    <option value="">No follow-up plan</option>
+                                    {plans.map((p) => (
+                                        <option key={p.ulid} value={p.ulid}>
+                                            Start plan: {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                        </div>
+                    </details>
                 )}
         </li>
     );
