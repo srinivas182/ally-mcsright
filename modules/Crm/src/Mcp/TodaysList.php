@@ -14,7 +14,7 @@ use Modules\Core\Mcp\RightAllyTool;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\TodaysTen;
 
-#[Description("Today's 10: the people you should contact today, and why (from your RightAlly database).")]
+#[Description("Today's 10: who you should call or contact today, and why (from your RightAlly database). Use it for \"who should I call today?\".")]
 #[IsReadOnly]
 final class TodaysList extends RightAllyTool
 {

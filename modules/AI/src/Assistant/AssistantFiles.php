@@ -18,7 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class AssistantFiles
 {
-    public const MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    public const MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ...self::AUDIO];
+
+    /** AI-9: a voice note or a call recording, to be summarised onto a contact. */
+    public const AUDIO = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/ogg', 'video/webm'];
 
     public const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -29,7 +32,7 @@ final class AssistantFiles
     {
         $mime = (string) $file->getMimeType();
         if (! in_array($mime, self::MIMES, true) || $file->getSize() > self::MAX_BYTES) {
-            throw ValidationException::withMessages(['file' => 'Attach a PDF, photo or Word document up to 25 MB.']);
+            throw ValidationException::withMessages(['file' => 'Attach a PDF, photo, Word document or voice recording up to 25 MB.']);
         }
         $id = (string) Str::ulid();
         $path = $file->storeAs("assistant/{$user->tenant_id}/{$user->id}", $id.'.'.($file->guessExtension() ?? 'bin'), 'local');
