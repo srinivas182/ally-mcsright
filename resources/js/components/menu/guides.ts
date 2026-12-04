@@ -170,18 +170,18 @@ const OWNER: Record<string, Guide> = {
             },
             {
                 id: 'pipeline',
-                title: 'Your pipeline: deals before the contract',
-                why: 'See every deal you are working on, from first showing to signed contract, so none go quiet.',
+                title: 'Your opportunities: every buyer and seller before the contract',
+                why: 'See everyone you are working with, from first enquiry to signed contract, so none go quiet.',
                 steps: [
-                    'Open the Pipeline tab.',
-                    'Press "Add a deal" for a buyer you are showing homes to, or a seller you are meeting.',
-                    'Drag the card to the next stage as things move, or press the arrow on the card.',
-                    'When the contract is signed, open the deal and put it under contract. It moves to Transactions by itself.',
+                    'Open CRM, then the Opportunities tab. New leads appear in the first stage by themselves.',
+                    'Drag a card to the next stage as things move, or use the "Move to" list on the card.',
+                    'Press List to see everyone in a table, search by name or email, and filter by stage or agent.',
+                    'When the contract is signed, move the card to Under contract. The transaction starts from there.',
                 ],
                 tips: [
                     'A card shows how many days it has been in its stage. Old cards need a call.',
                 ],
-                try: { label: 'Open the Pipeline', href: '/pipeline' },
+                try: { label: 'Open Opportunities', href: '/opportunities' },
             },
             {
                 id: 'inbox',

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Crm\Http\Controllers\ActivityController;
@@ -23,6 +24,7 @@ use Modules\Crm\Http\Controllers\Leads\LeadConnectController;
 use Modules\Crm\Http\Controllers\Leads\LeadController;
 use Modules\Crm\Http\Controllers\Leads\LeadFormController;
 use Modules\Crm\Http\Controllers\MorningListController;
+use Modules\Crm\Http\Controllers\OpportunityController;
 use Modules\Crm\Http\Controllers\PipelineController;
 use Modules\Crm\Http\Controllers\PipelineSetupController;
 use Modules\Crm\Http\Controllers\PlanController;
@@ -52,7 +54,8 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoff
         Route::post('{contact}/recorded-call', [RecordedCallController::class, 'start'])->middleware('throttle:10,1')->name('recorded-call');
         Route::post('{contact}/recorded-call/{call}/retry', [RecordedCallController::class, 'retry'])->middleware('throttle:10,1')->where('call', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('recorded-call.retry');
         Route::post('{contact}/recorded-call/{call}/delete', [RecordedCallController::class, 'discard'])->middleware('throttle:10,1')->where('call', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('recorded-call.delete');
-        Route::get('board', [PipelineController::class, 'board'])->name('board');
+        // OP2: the board now lives at CRM › Opportunities.
+        Route::get('board', fn (Request $r) => redirect()->route('crm.opportunities.index', array_filter(['pipeline' => $r->query('pipeline')])))->name('board');
         Route::get('duplicates', [DataController::class, 'duplicates'])->name('duplicates');
         Route::get('pond', [RelationshipController::class, 'pond'])->name('pond');
         Route::get('lookup', [ContactController::class, 'lookup'])->middleware('throttle:120,1')->name('lookup');
@@ -129,6 +132,13 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('contact-imports/{import}/run', [DataController::class, 'run'])->name('crm.imports.run');
     Route::post('smart-lists', [PipelineController::class, 'saveList'])->name('crm.lists.store');
     Route::delete('smart-lists/{list}', [PipelineController::class, 'deleteList'])->name('crm.lists.destroy');
+    // OP2: CRM › Opportunities (board and list, saved views, bulk changes).
+    Route::get('opportunities', [OpportunityController::class, 'index'])->name('crm.opportunities.index');
+    Route::post('opportunities/bulk', [OpportunityController::class, 'bulk'])->middleware('throttle:30,1')->name('crm.opportunities.bulk');
+    Route::post('opportunities/views', [OpportunityController::class, 'saveView'])->middleware('throttle:30,1')->name('crm.opportunities.views.store');
+    Route::delete('opportunities/views/{view}', [OpportunityController::class, 'deleteView'])->name('crm.opportunities.views.destroy');
+    Route::post('opportunities/{opportunity}/stage', [OpportunityController::class, 'move'])->middleware('throttle:120,1')->name('crm.opportunities.move');
+    Route::patch('opportunities/{opportunity}', [OpportunityController::class, 'update'])->name('crm.opportunities.update');
     // OP1: CRM › Pipelines (setup).
     Route::get('pipelines', [PipelineSetupController::class, 'index'])->name('crm.pipelines.index');
     Route::post('pipelines', [PipelineSetupController::class, 'store'])->middleware('throttle:30,1')->name('crm.pipelines.store');
