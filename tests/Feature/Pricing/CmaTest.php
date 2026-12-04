@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Brief\DailyBriefs;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Crm\Models\Contact;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Models\Listing;
@@ -140,4 +141,20 @@ it('works out a buyer\'s monthly payment and cash to close, with loan rules, and
     $this->actingAs($this->owner)->post('/pricing/defaults', ['interest_rate' => 7.25])->assertRedirect();
     $this->actingAs($this->ann)->postJson('/pricing/buyer/calculate', ['price' => 400000])->assertJsonPath('inputs.rate', 7.25);
     $this->actingAs($this->ann)->post('/pricing/defaults', ['interest_rate' => 5])->assertForbidden();
+});
+
+it('makes a CMA from an address for the assistant, after "Do it", with the range and a plain summary', function (): void {
+    cmaLicence($this, ['idx', 'back_office']);
+    foreach ([[2000, 50_000_000], [2100, 52_000_000], [1900, 48_500_000], [2050, 51_000_000]] as [$sqft, $price]) {
+        cmaHome($this, ['living_area_sqft' => $sqft, 'close_price_cents' => $price]);
+    }
+    $tool = collect(app(McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === 'start_cma');
+    $args = ['street' => '1 Oak St', 'city' => 'Austin', 'state' => 'tx', 'zip' => '78704', 'beds' => 3, 'baths' => 2, 'sqft' => 2000];
+
+    expect($tool->forAssistant($this->ann, $args, false)['preview']['home'])->toBe('1 Oak St, Austin TX 78704')->and(Cma::query()->count())->toBe(0);
+    $r = $tool->forAssistant($this->ann, $args, true)['data'];
+    $cma = Cma::query()->sole();
+    expect($cma->owner_user_id)->toBe($this->ann->id)->and($r['comps'])->toBe(4)->and($r['likely'])->toStartWith('$')
+        ->and($r['summary'])->toContain('comparable homes')->and($r['link'])->toEndWith('/pricing/cma/'.$cma->ulid);
+    expect($tool->forAssistant($this->owner, ['contact_id' => '01J0000000000000000000NONE'] + $args, true))->toHaveKey('error');
 });

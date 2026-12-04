@@ -11,6 +11,7 @@ use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Billing\Credits\CreditLedger;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\ListIq\Descriptions;
 use Modules\ListIq\Models\Photo;
 use Modules\ListIq\Models\Prep;
@@ -128,4 +129,22 @@ it('stages a photo for credits, labels it in the image, keeps the original, refu
     $names = array_map(fn (int $i): string => (string) $z->getNameIndex($i), range(0, $z->numFiles - 1));
     expect($names)->toContain('photos/01-living.jpg', 'photos/02-living-virtually-staged.jpg', 'description.txt', 'captions.csv')
         ->and((string) $z->getFromName('staging-disclosure.txt'))->toContain('Photo 02 (02-living-virtually-staged.jpg) is virtually staged');
+});
+
+it('writes listing descriptions for the assistant, after "Do it", with a Spanish version on request', function (): void {
+    $model = AiModel::factory()->create(['capabilities' => ['chat']]);
+    AiFeatureRoute::query()->create(['feature_key' => Descriptions::FEATURE, 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.listing_description']);
+    $ai = new FakeAiProvider;
+    app(ProviderRegistry::class)->fake($model->provider->key, $ai);
+    $tool = collect(app(McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === 'write_listing_description');
+    $args = ['street' => '12 Oak St', 'city' => 'Austin', 'state' => 'TX', 'beds' => 3, 'notes' => 'New quartz kitchen, big shady backyard.', 'spanish' => true];
+
+    expect($tool->forAssistant($this->ann, $args, false)['preview']['home'])->toBe('12 Oak St, Austin')->and(Prep::query()->count())->toBe(0);
+    $ai->respond(json_encode(['warm' => 'A warm welcome to a home with a new quartz kitchen.', 'crisp' => 'Quartz kitchen. Shady backyard.', 'luxury' => 'Refined living.']));
+    $ai->respond(json_encode(['text' => 'Bienvenido a una casa con cocina de cuarzo nueva.']));
+    $r = $tool->forAssistant($this->ann, $args, true)['data'];
+    $prep = Prep::query()->sole();
+    expect($r['drafts'])->toHaveCount(3)->and($r['spanish'])->toBe('Bienvenido a una casa con cocina de cuarzo nueva.')
+        ->and($prep->owner_user_id)->toBe($this->ann->id)->and($prep->notes)->toBe('New quartz kitchen, big shady backyard.')->and($r['page'])->toEndWith('/list-iq/'.$prep->ulid);
+    expect($tool->forAssistant($this->ann, ['street' => null] + $args, true)['error'])->toContain('deal id or its street address');
 });
