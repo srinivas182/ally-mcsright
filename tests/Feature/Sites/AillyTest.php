@@ -260,7 +260,9 @@ it('finds homes near the visitor once they share their location, and near a name
     $r = $this->postJson($this->web.'/_ailly/message', ['conversation' => $c, 'message' => 'Near a Starbucks', 'lat' => 30.26, 'lng' => -97.75])->assertOk();
     expect(collect($r->json('homes'))->pluck('nearby')->all())->each->toContain('to Starbucks')
         ->and(count($r->json('homes')))->toBeLessThan(4);
-    Illuminate\Support\Facades\Http::assertSent(fn ($req) => str_contains((string) ($req->data()['data'] ?? ''), 'Starbucks'));
+    // Overpass turns away requests that don't say who is asking (HTTP 406), so RightAlly names itself.
+    Illuminate\Support\Facades\Http::assertSent(fn ($req) => str_contains((string) ($req->data()['data'] ?? ''), 'Starbucks')
+        && str_starts_with($req->header('User-Agent')[0] ?? '', 'RightAlly/1.0 (+') && $req->header('Referer') !== []);
 
     // A place that is not on the map: ask again, plainly.
     aillyReplies(['reply' => 'Here are a few.', 'next_step' => 'see_homes', 'search' => ['near' => ['place' => 'Nowhereville', 'miles' => 3]]]);

@@ -7,6 +7,7 @@ namespace Modules\Sites\Ailly;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Services\OutsideServices;
+use Modules\Core\Services\Overpass;
 use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\Maps;
 use Throwable;
@@ -140,7 +141,7 @@ final class NearbyHomes
         $safe = preg_quote(str_replace(['"', '\\'], '', mb_substr($brand, 0, 60)), '/');
         $q = '[out:json][timeout:25];('.($kind !== null ? 'nwr'.$kind.$at.';'
             : 'nwr["brand"~"'.$safe.'",i]'.$at.';nwr["name"~"'.$safe.'",i]'.$at.';').');out center tags 200;';
-        $r = Http::timeout(30)->acceptJson()->asForm()->post($host, ['data' => $q]);
+        $r = Overpass::http(30)->post($host, ['data' => $q]);
         $elements = $r->json('elements');
         if ($r->failed() || ! is_array($elements)) {
             return null;
