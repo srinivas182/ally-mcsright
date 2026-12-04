@@ -19,6 +19,7 @@ use Modules\Billing\GoLive\GoLiveWeekMail;
 use Modules\Billing\HealthCheck\HealthCopy;
 use Modules\Billing\HealthCheck\HealthReportMail;
 use Modules\Billing\Models\Package;
+use Modules\Billing\Signup\AddressDns;
 use Modules\Billing\Signup\SignupProblemMail;
 use Modules\Billing\Signup\SignupReminderMail;
 use Modules\Core\Identity\Models\Invitation;
@@ -496,4 +497,17 @@ it('puts the website live as a landing page after payment while the license is b
             // The package's credits arrive with the sign-up, not at the next nightly grant.
             ->and(app(CreditLedger::class)->poolSummary()['available'])->toBe(1_000);
     });
+});
+
+it('does not offer an address that has its own DNS record somewhere else (Homerock, Dec 2026)', function (): void {
+    config(['billing.signup_dns_check' => true]);
+    app()->instance(AddressDns::class, new class extends AddressDns
+    {
+        protected function addresses(string $host): array
+        {
+            return str_starts_with($host, 'homerock.') ? ['165.232.141.103'] : ['104.21.40.226', '172.67.188.131'];
+        }
+    });
+    $this->getJson(RA.'/start/address?slug=homerock')->assertJson(['ok' => false, 'message' => 'This address is already used by another website. Please choose another.', 'suggestion' => 'homerock-2']);
+    $this->getJson(RA.'/start/address?slug=oakwood')->assertJson(['ok' => true]);
 });

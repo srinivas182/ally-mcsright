@@ -376,7 +376,16 @@ final class Signups
         }
         $taken = Tenant::withTrashed()->where('slug', $slug)->exists() || TenantDomain::query()->whereIn('host', [Host::platformHostFor($slug), self::websiteHost($slug)])->exists() || $held->exists();
 
-        return $taken ? 'This address is already in use. Please choose another.' : null;
+        if ($taken) {
+            return 'This address is already in use. Please choose another.';
+        }
+        // A name with its own DNS record elsewhere (an old site, another project) would not reach the new website.
+        $dns = app(AddressDns::class);
+        if ($dns->hasOwnRecord(self::websiteHost($slug)) || $dns->hasOwnRecord(Host::platformHostFor($slug))) {
+            return 'This address is already used by another website. Please choose another.';
+        }
+
+        return null;
     }
 
     /** DM1: the brokerage's public website address (name.rightally.app), the one it tells clients. */
