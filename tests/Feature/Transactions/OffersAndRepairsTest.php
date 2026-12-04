@@ -10,11 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\AI\Assistant\AssistantFiles;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Compensation\Actions\ManagePlans;
 use Modules\Compensation\Enums\PlanType;
+use Modules\Core\Mcp\McpToolbox;
+use Modules\Core\Mcp\RightAllyTool;
 use Modules\Transactions\DealIq\FormDrafter;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
@@ -287,4 +290,58 @@ it('keeps offers and repairs to people who can see the deal', function (): void 
     $this->deal->update(['type' => 'buyer']);
     $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}/offers")->assertNotFound();
     $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}")->assertInertia(fn (Assert $page) => $page->where('dealIq.offers', null));
+});
+
+/* AI-10: the same offers, repairs and contract intake through the assistant. */
+
+function dealSkill(string $name): RightAllyTool
+{
+    foreach (app(McpToolbox::class)->all() as $class) {
+        $tool = app($class);
+        if ($tool->name() === $name) {
+            return $tool;
+        }
+    }
+    throw new RuntimeException("No skill {$name}");
+}
+
+it('compares the offers for the assistant, best net first, without buyers\' names', function (): void {
+    $link = offerLink($this);
+    sendOffer($this, $link, ['agent_name' => 'Ann Agent', 'agent_email' => 'ann@buyers.test', 'brokerage' => 'Buyers Realty', 'buyer_names' => 'John and Mary Smith',
+        'price' => '455000', 'financing' => 'fha', 'proof' => 'prequal', 'contingencies' => ['inspection', 'financing', 'sale_of_home'], 'option_days' => 10, 'closing_date' => '2026-09-01']);
+    sendOffer($this, $link, ['agent_name' => 'Bo Agent', 'agent_email' => 'bo@buyers.test', 'brokerage' => 'Other Realty', 'buyer_names' => 'Lee Family',
+        'price' => '460000', 'financing' => 'cash', 'proof' => 'proof_of_funds', 'contingencies' => ['inspection'], 'option_days' => 5, 'closing_date' => '2026-06-20']);
+
+    $r = dealSkill('compare_offers')->forAssistant($this->agent, ['deal_id' => $this->deal->ulid], true)['data'];
+    expect($r['offers'])->toHaveCount(2)->and($r['offers'][0])->toMatchArray(['price' => '$460,000', 'financing' => 'Cash', 'likely_to_close' => 'Strong'])
+        ->and(json_encode($r))->not->toContain('Smith')->not->toContain('Lee Family');
+    expect(dealSkill('compare_offers')->forAssistant(User::factory()->create(), ['deal_id' => $this->deal->ulid], true)['error'])->toContain('No deal with that id');
+});
+
+it('reads an inspection report into a draft repair list for the assistant, after "Do it"', function (): void {
+    $this->deal->update(['type' => 'buyer']);
+    $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/documents", ['file' => UploadedFile::fake()->createWithContent('inspection.pdf',
+        offersPdf([['HOME INSPECTION REPORT', 'Electrical: double-tapped breaker in main panel (safety hazard).']]))]);
+    $doc = Document::query()->where('deal_id', $this->deal->id)->latest('id')->firstOrFail();
+    $args = ['deal_id' => $this->deal->ulid, 'document_id' => $doc->ulid];
+    expect(dealSkill('inspection_repairs')->forAssistant($this->agent, $args, false)['preview']['report'])->toBe('inspection.pdf')
+        ->and(RepairRequests::forDeal($this->deal))->toBe([]);
+
+    $this->ai->respond(json_encode(['items' => [['title' => 'Double-tapped breaker', 'location' => 'Main panel', 'category' => 'safety', 'page' => 1,
+        'quote' => 'double-tapped breaker in main panel', 'suggest' => 'repair']]]));
+    $r = dealSkill('inspection_repairs')->forAssistant($this->agent, $args, true)['data'];
+    expect($r['count'])->toBe(1)->and($r['findings'][0])->toMatchArray(['title' => 'Double-tapped breaker', 'category' => 'safety', 'page' => 1])
+        ->and(RepairRequests::forDeal($this->deal))->toHaveCount(1);
+});
+
+it('starts a new deal from a contract attached in the assistant, after "Do it"', function (): void {
+    $file = app(AssistantFiles::class)->store($this->agent, UploadedFile::fake()->createWithContent('contract.pdf', offersPdf([['RESIDENTIAL CONTRACT']])));
+    $before = Deal::query()->count();
+    expect(dealSkill('deal_from_contract')->forAssistant($this->agent, ['attachment_id' => $file['id']], false)['preview']['file'])->toBe('contract.pdf')
+        ->and(Deal::query()->count())->toBe($before);
+
+    $started = dealSkill('deal_from_contract')->forAssistant($this->agent, ['attachment_id' => $file['id']], true)['data']['started'];
+    $deal = Deal::query()->where('ulid', $started['deal_id'])->sole();
+    expect($deal->setup_status)->toBe('reading')->and($deal->agent_user_id)->toBe($this->agent->id)->and($started['setup'])->toEndWith('/deals/'.$deal->ulid.'/setup');
+    expect(dealSkill('deal_from_contract')->forAssistant(User::factory()->create(), ['attachment_id' => $file['id']], true)['error'])->toContain('no longer here');
 });
