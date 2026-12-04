@@ -17,6 +17,10 @@ final class ChromeRenderer implements StudioRenderer
 {
     public function render(string $html, int $width, int $height): string
     {
+        if (! is_executable((string) config('studio.chrome'))) {
+            throw new RuntimeException('Ally Studio cannot make pictures on this server yet: Chrome or Chromium is not installed (looked for '
+                .config('studio.chrome').'). Install it on the server, or set STUDIO_CHROME to where it is.');
+        }
         $dir = sys_get_temp_dir().'/studio-'.Str::random(16);
         if (! mkdir($dir, 0700) && ! is_dir($dir)) {
             throw new RuntimeException('Could not make a render folder.');
