@@ -41,7 +41,7 @@ it('shows HQ staff the HQ console and people', function (): void {
     $groups = collect(app(NavigationRegistry::class)->for($staff))->mapWithKeys(fn (array $g): array => [$g['label'] => array_column($g['items'], 'title')])->all();
     expect($groups)->toBe([
         'Today' => ['To do', 'Numbers'],
-        'Customers' => ['All brokerages', 'Sign-ups', 'Go-live', 'Health checks', 'Texting approvals'],
+        'Customers' => ['All brokerages', 'Sign-ups', 'License data', 'Go-live', 'Health checks', 'Texting approvals'],
         'Support' => ['Inbox', 'Help videos', 'Card orders'],
         'Billing' => ['Packages', 'Pricing', 'Credits', 'Referral program', 'Payments', 'Payout rails'],
         'Websites and MLS' => ['RightAlly website', 'Content desk', 'Brokerage websites', 'MLS connections', 'MLS search', 'Photos and places', 'IDX coverage'],

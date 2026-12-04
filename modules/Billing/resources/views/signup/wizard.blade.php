@@ -78,6 +78,7 @@
     @foreach ((array) session('licence_notes', []) as $note)
         <p class="card small" role="status">{{ $note }}</p>
     @endforeach
+    @include('billing::signup.firm-value')
     <form method="post" action="{{ $base }}/step/package" novalidate>
         @csrf
         @include('billing::signup.plans', ['number' => 2, 'label' => $solo ? 'Plan' : 'Package'])
@@ -136,6 +137,7 @@
     </form>
 
 @else
+    @include('billing::signup.firm-value')
     <form method="post" action="{{ $base }}" novalidate data-pay>
         @csrf
         <div class="hp" aria-hidden="true"><label>Fax<input type="text" name="fax" tabindex="-1" autocomplete="off"></label></div>
