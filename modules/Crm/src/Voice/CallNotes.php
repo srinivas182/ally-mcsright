@@ -25,13 +25,17 @@ final class CallNotes
     public function __construct(private readonly AiGateway $gateway) {}
 
     /**
-     * @param  'ai_call'|'recorded'  $kind
+     * @param  'ai_call'|'recorded'|'voice_note'  $kind
      * @return array{summary: string, next_step: string, follow_up: string, wants_agent: bool, stop_calls: bool}
      */
     public function write(Contact $contact, string $transcript, string $kind, ?int $userId = null): array
     {
         $result = $this->gateway->run(new AiTask(self::FEATURE, 'crm.call_summary', 'crm-call-summary:'.$contact->ulid.':'.hash('xxh128', $transcript).':'.CarbonImmutable::now()->format('YmdHi'),
-            inputs: ['contact_name' => trim($contact->first_name.' '.$contact->last_name), 'kind' => $kind === 'ai_call' ? 'an AI assistant call to a new lead' : 'a recorded call with their agent'],
+            inputs: ['contact_name' => trim($contact->first_name.' '.$contact->last_name), 'kind' => match ($kind) {
+                'ai_call' => 'an AI assistant call to a new lead',
+                'voice_note' => 'the agent\'s own voice note about this contact (not a call with them)',
+                default => 'a recorded call with their agent',
+            }],
             untrustedContent: [mb_substr($transcript, 0, 40_000)],
             outputSchema: ['type' => 'object', 'required' => ['summary'], 'properties' => ['summary' => ['type' => 'string']]], userId: $userId));
 

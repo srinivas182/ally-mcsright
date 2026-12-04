@@ -121,7 +121,7 @@ final class Availability
     /**
      * Books a slot as a CRM task for the agent (refused if it was just taken).
      */
-    public function book(User $agent, ?Contact $contact, CarbonImmutable $start, string $kind, string $notes): Task
+    public function book(User $agent, ?Contact $contact, CarbonImmutable $start, string $kind, string $notes, ?string $title = null): Task
     {
         if (! isset(self::KINDS[$kind])) {
             throw ValidationException::withMessages(['slot' => 'Choose a time.']);
@@ -131,14 +131,14 @@ final class Availability
             throw ValidationException::withMessages(['slot' => 'That time was just taken. Please choose another.']);
         }
 
-        $task = Task::query()->create(['contact_id' => $contact?->id, 'assigned_to' => $agent->id, 'type' => self::KINDS[$kind]['type'], 'title' => self::KINDS[$kind]['title'],
+        $task = Task::query()->create(['contact_id' => $contact?->id, 'assigned_to' => $agent->id, 'type' => self::KINDS[$kind]['type'], 'title' => $title ?? self::KINDS[$kind]['title'],
             'notes' => mb_substr($notes, 0, 2000), 'priority' => 'high', 'due_at' => $start->utc(), 'remind_at' => $start->utc()->subMinutes(30)]);
         CrmEvents::booking($task, $kind);
         $minutes = self::KINDS[$kind]['minutes'] ?? $this->for($agent->id)['slot_minutes'];
         $who = $contact !== null ? trim($contact->first_name.' '.$contact->last_name) : 'a website visitor';
-        app(Calendars::class)->addEvent($agent->id, self::KINDS[$kind]['title'].': '.$who, $start, $start->addMinutes($minutes),
+        app(Calendars::class)->addEvent($agent->id, ($title ?? self::KINDS[$kind]['title']).': '.$who, $start, $start->addMinutes($minutes),
             trim(($contact?->primary_phone !== null ? 'Phone: '.$contact->primary_phone."\n" : '').($contact?->primary_email !== null ? 'Email: '.$contact->primary_email."\n" : '')
-                .'Booked through your website assistant. Details are on the task in RightAlly.'));
+                .($title === null ? 'Booked through your website assistant.' : 'Booked through RightAlly.').' Details are on the task in RightAlly.'));
 
         return $task;
     }

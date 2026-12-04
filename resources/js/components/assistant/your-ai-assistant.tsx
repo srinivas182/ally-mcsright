@@ -455,7 +455,7 @@ export function YourAiAssistant() {
                     ref={fileInput}
                     type="file"
                     className="hidden"
-                    accept="application/pdf,image/jpeg,image/png,image/heic,.docx"
+                    accept="application/pdf,image/jpeg,image/png,image/heic,.docx,audio/*,.m4a,.mp3,.wav,.webm,.ogg"
                     onChange={(e) => attach(e.target.files)}
                 />
                 <Button
