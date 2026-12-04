@@ -12,6 +12,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Crm\Models\Opportunity;
 use Modules\Transactions\DealAccess;
 use Modules\Transactions\DealClients;
 use Modules\Transactions\Models\Deal;
@@ -44,6 +45,16 @@ final class PipelineController
             'canCreateFor' => DealAccess::reviewer($user) ? User::query()->where('kind', UserKind::Agent)->where('status', 'active')->orderBy('first_name')->get()
                 ->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name]) : [],
         ]);
+    }
+
+    /** OP3: "Open the transaction" on a CRM opportunity card. */
+    public function transaction(Request $request, Opportunity $opportunity): RedirectResponse
+    {
+        $user = self::user($request);
+        $deal = $opportunity->deal_id !== null ? Deal::query()->find($opportunity->deal_id) : null;
+        abort_unless($deal instanceof Deal && DealAccess::canSee($user, $deal), 404);
+
+        return redirect('/deals/'.$deal->ulid);
     }
 
     public function stage(Request $request, Deal $deal): RedirectResponse

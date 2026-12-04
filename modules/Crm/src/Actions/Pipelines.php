@@ -15,6 +15,7 @@ use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\CrmAccess;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\FollowUpPlan;
 use Modules\Crm\Models\Opportunity;
 use Modules\Crm\Models\Pipeline;
 use Modules\Crm\Models\Stage;
@@ -180,7 +181,7 @@ final class Pipelines
     /**
      * A stage's name, likelihood to close (0 to 100, or empty) and whether entering it starts the transaction.
      *
-     * @param  array{name?: string, probability?: int|null, under_contract?: bool}  $in
+     * @param  array{name?: string, probability?: int|null, under_contract?: bool, entry_task?: string|null, entry_task_days?: int, entry_plan?: string|null}  $in
      */
     public function updateStage(Stage $stage, array $in, User $by): Stage
     {
@@ -205,6 +206,21 @@ final class Pipelines
                 throw ValidationException::withMessages(['under_contract' => 'Closed and Lost stages cannot be the "Under contract" stage.']);
             }
             $changes['under_contract'] = (bool) $in['under_contract'];
+        }
+        // OP3: a task for the card's agent when a card enters this stage, and/or a follow-up plan for the person.
+        if (array_key_exists('entry_task', $in)) {
+            $task = trim((string) $in['entry_task']);
+            $changes['entry_task'] = $task === '' ? null : mb_substr($task, 0, 160);
+        }
+        if (array_key_exists('entry_task_days', $in)) {
+            $changes['entry_task_days'] = max(0, min(60, (int) $in['entry_task_days']));
+        }
+        if (array_key_exists('entry_plan', $in)) {
+            $plan = $in['entry_plan'] !== null && $in['entry_plan'] !== '' ? FollowUpPlan::query()->where('ulid', (string) $in['entry_plan'])->where('shared', true)->first() : null;
+            if ($in['entry_plan'] !== null && $in['entry_plan'] !== '' && $plan === null) {
+                throw ValidationException::withMessages(['entry_plan' => 'Choose a follow-up plan shared with the team.']);
+            }
+            $changes['entry_plan_id'] = $plan?->id;
         }
         DB::transaction(function () use ($stage, $changes): void {
             // One "Under contract" stage per pipeline.

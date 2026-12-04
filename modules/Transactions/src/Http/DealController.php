@@ -46,6 +46,7 @@ use Modules\Transactions\Models\Document;
 use Modules\Transactions\Models\DocumentReading;
 use Modules\Transactions\Models\Item;
 use Modules\Transactions\Offers\Offers;
+use Modules\Transactions\Pipeline\UnderContract;
 use Modules\Transactions\Playbooks\Playbooks;
 use Modules\Transactions\Portal;
 use Modules\Transactions\Reading\DocIq;
@@ -224,6 +225,7 @@ final class DealController
             'state_code' => ['required', 'string', 'size:2'], 'postal_code' => ['nullable', 'string', 'max:10'], 'mls_number' => ['nullable', 'string', 'max:30'],
             'price' => ['nullable', 'numeric', 'min:0'], 'agent' => ['nullable', 'string', 'size:26'], 'contact' => ['nullable', 'string', 'size:26'],
             'buyer_agent' => ['nullable', 'string', 'size:26'], // DA1: who has the buyer side of a dual deal (brokerage staff choose)
+            'opportunity' => ['nullable', 'string', 'size:26'], // OP3: started from a CRM card
         ]);
         $agent = isset($data['agent']) && self::reviewer($user) ? User::query()->where('ulid', $data['agent'])->firstOrFail()
             : User::query()->findOrFail(self::actingFor($user));
@@ -237,6 +239,9 @@ final class DealController
         }
         $buyerAgent = isset($data['buyer_agent']) && self::reviewer($user) ? User::query()->where('ulid', $data['buyer_agent'])->firstOrFail() : null;
         $deal = $deals->create($data + ['price_cents' => (int) round((float) ($data['price'] ?? 0) * 100), 'buyer_agent_user_id' => $buyerAgent?->id], $agent, $user, $contact);
+        if (isset($data['opportunity'])) {
+            app(UnderContract::class)->link($deal, $data['opportunity'], $user);
+        }
 
         return redirect('/deals/'.$deal->ulid);
     }

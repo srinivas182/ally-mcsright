@@ -13,7 +13,11 @@ type Stage = {
     probability: number | null;
     under_contract: boolean;
     open: number;
+    entry_task: string | null;
+    entry_task_days: number;
+    entry_plan: string | null;
 };
+type Plan = { ulid: string; name: string };
 type Pipeline = {
     ulid: string;
     name: string;
@@ -24,6 +28,7 @@ type Pipeline = {
 };
 type Props = {
     pipelines: Pipeline[];
+    plans: Plan[];
     canManage: boolean;
     agentsMayOwn: boolean;
     canMakePrivate: boolean;
@@ -38,6 +43,7 @@ const keep = { preserveScroll: true, preserveState: true };
  */
 export default function Pipelines({
     pipelines,
+    plans,
     canManage,
     agentsMayOwn,
     canMakePrivate,
@@ -54,7 +60,7 @@ export default function Pipelines({
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Pipelines"
-                    description="The stages your opportunities move through. Moving a card into the Under contract stage starts the transaction."
+                    description="The stages your opportunities move through. Moving a card into the Under contract stage starts the transaction. A stage can also give the agent a task or start a follow-up plan when a card arrives."
                     actions={
                         <Button variant="outline" asChild>
                             <Link href="/opportunities">Open the board</Link>
@@ -150,14 +156,20 @@ export default function Pipelines({
                 )}
 
                 {pipelines.map((p) => (
-                    <PipelineCard key={p.ulid} pipeline={p} />
+                    <PipelineCard key={p.ulid} pipeline={p} plans={plans} />
                 ))}
             </div>
         </>
     );
 }
 
-function PipelineCard({ pipeline }: { pipeline: Pipeline }) {
+function PipelineCard({
+    pipeline,
+    plans,
+}: {
+    pipeline: Pipeline;
+    plans: Plan[];
+}) {
     const [name, setName] = useState(pipeline.name);
     const [newStage, setNewStage] = useState('');
     const order = pipeline.stages.map((s) => s.ulid);
@@ -221,6 +233,7 @@ function PipelineCard({ pipeline }: { pipeline: Pipeline }) {
                         key={s.ulid}
                         stage={s}
                         pipeline={pipeline}
+                        plans={plans}
                         first={i === 0}
                         last={i === pipeline.stages.length - 1}
                         up={() => swap(i, i - 1)}
@@ -264,6 +277,7 @@ function PipelineCard({ pipeline }: { pipeline: Pipeline }) {
 function StageRow({
     stage,
     pipeline,
+    plans,
     first,
     last,
     up,
@@ -271,6 +285,7 @@ function StageRow({
 }: {
     stage: Stage;
     pipeline: Pipeline;
+    plans: Plan[];
     first: boolean;
     last: boolean;
     up: () => void;
@@ -281,6 +296,8 @@ function StageRow({
         stage.probability === null ? '' : String(stage.probability),
     );
     const [moveTo, setMoveTo] = useState('');
+    const [task, setTask] = useState(stage.entry_task ?? '');
+    const [days, setDays] = useState(String(stage.entry_task_days));
     const can = pipeline.canChange;
     const save = (data: Record<string, string | number | boolean | null>) =>
         router.patch(`/stages/${stage.ulid}/settings`, data, keep);
@@ -391,6 +408,68 @@ function StageRow({
                     )}
                 </span>
             )}
+            {stage.outcome === null &&
+                (can || stage.entry_task || stage.entry_plan) && (
+                    <div className="flex w-full flex-wrap items-center gap-2 border-t pt-2 text-muted-foreground">
+                        <span>When a card arrives:</span>
+                        <Input
+                            aria-label={`${stage.name}: task for the agent`}
+                            className="h-8 w-56"
+                            placeholder="Task for the agent, e.g. Send the CMA"
+                            maxLength={160}
+                            disabled={!can}
+                            value={task}
+                            onChange={(e) => setTask(e.target.value)}
+                            onBlur={() =>
+                                task !== (stage.entry_task ?? '') &&
+                                save({ entry_task: task === '' ? null : task })
+                            }
+                        />
+                        <label className="flex items-center gap-1">
+                            due in
+                            <Input
+                                aria-label={`${stage.name}: task due in days`}
+                                className="h-8 w-14"
+                                inputMode="numeric"
+                                disabled={!can}
+                                value={days}
+                                onChange={(e) =>
+                                    setDays(
+                                        e.target.value.replace(/[^0-9]/g, ''),
+                                    )
+                                }
+                                onBlur={() =>
+                                    days !== String(stage.entry_task_days) &&
+                                    save({ entry_task_days: Number(days || 0) })
+                                }
+                            />
+                            days
+                        </label>
+                        {plans.length > 0 && (
+                            <select
+                                aria-label={`${stage.name}: follow-up plan`}
+                                className="h-8 rounded-md border bg-background px-1"
+                                disabled={!can}
+                                value={stage.entry_plan ?? ''}
+                                onChange={(e) =>
+                                    save({
+                                        entry_plan:
+                                            e.target.value === ''
+                                                ? null
+                                                : e.target.value,
+                                    })
+                                }
+                            >
+                                <option value="">No follow-up plan</option>
+                                {plans.map((p) => (
+                                    <option key={p.ulid} value={p.ulid}>
+                                        Start plan: {p.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+                )}
         </li>
     );
 }

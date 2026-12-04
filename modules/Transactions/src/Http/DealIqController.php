@@ -20,6 +20,7 @@ use Modules\Transactions\Deals;
 use Modules\Transactions\Documents;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Item;
+use Modules\Transactions\Pipeline\UnderContract;
 use Modules\Transactions\Timeline\Timeline;
 
 /** Deal-IQ: start a deal any way, set it up, talk to it, and ask the other side for documents (specs/ai/02, DQ1–DQ2). */
@@ -28,8 +29,11 @@ final class DealIqController
     public function intakeFile(Request $request, Intake $intake): RedirectResponse
     {
         $user = self::user($request);
-        $data = $request->validate(['file' => ['required', 'file', 'max:25600'], 'agent' => ['nullable', 'string', 'size:26']]);
+        $data = $request->validate(['file' => ['required', 'file', 'max:25600'], 'agent' => ['nullable', 'string', 'size:26'], 'opportunity' => ['nullable', 'string', 'size:26']]);
         $deal = $intake->fromFile($data['file'], self::agentFor($user, $data['agent'] ?? null), $user);
+        if (isset($data['opportunity'])) {
+            app(UnderContract::class)->link($deal, $data['opportunity'], $user); // OP3: started from a CRM card
+        }
 
         return redirect('/deals/'.$deal->ulid.'/setup');
     }
@@ -37,8 +41,11 @@ final class DealIqController
     public function intakeText(Request $request, Intake $intake): RedirectResponse
     {
         $user = self::user($request);
-        $data = $request->validate(['text' => ['required', 'string', 'max:1000'], 'agent' => ['nullable', 'string', 'size:26']]);
+        $data = $request->validate(['text' => ['required', 'string', 'max:1000'], 'agent' => ['nullable', 'string', 'size:26'], 'opportunity' => ['nullable', 'string', 'size:26']]);
         $deal = $intake->fromText($data['text'], self::agentFor($user, $data['agent'] ?? null), $user);
+        if (isset($data['opportunity'])) {
+            app(UnderContract::class)->link($deal, $data['opportunity'], $user);
+        }
 
         return redirect('/deals/'.$deal->ulid.'/setup');
     }

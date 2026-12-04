@@ -7,6 +7,7 @@ namespace Modules\Crm\Http\Controllers;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,8 +66,11 @@ final class OpportunityController
             $board = $current->stages->map(function (Stage $s) use ($base, $totals, $card): array {
                 $cards = (clone $base)->with('contact')->where('stage_id', $s->id)->orderByDesc('stage_changed_at')->limit(self::PER_PAGE)->get();
 
+                $value = (int) ($totals[$s->id]->v ?? 0);
+
                 return ['ulid' => $s->ulid, 'name' => $s->name, 'outcome' => $s->outcome, 'probability' => $s->probability, 'under_contract' => (bool) $s->under_contract,
-                    'count' => (int) ($totals[$s->id]->n ?? 0), 'value_cents' => (int) ($totals[$s->id]->v ?? 0), 'cards' => $cards->map($card)->values()];
+                    'count' => (int) ($totals[$s->id]->n ?? 0), 'value_cents' => $value,
+                    'forecast_cents' => $s->outcome === null ? (int) round($value * ($s->probability ?? 0) / 100) : null, 'cards' => $cards->map($card)->values()];
             })->values();
         } else {
             $sort = self::SORTS[$f['sort']] ?? 'stage_changed_at';
@@ -82,7 +86,7 @@ final class OpportunityController
             'pipeline' => $current !== null ? ['ulid' => $current->ulid, 'name' => $current->name] : null,
             'board' => $board,
             'rows' => $rows,
-            'totals' => ['count' => (clone $base)->count(), 'value_cents' => (int) (clone $base)->sum('value_cents')],
+            'totals' => ['count' => (clone $base)->count(), 'value_cents' => (int) (clone $base)->sum('value_cents'), 'forecast_cents' => $this->forecast($base, $all)],
             'agents' => $manager ? $agents : $agents->where('id', $user->id)->values(),
             'sources' => Opportunity::query()->whereIn('pipeline_id', $all->pluck('id'))->whereNotNull('source')->distinct()->orderBy('source')->pluck('source'),
             'views' => OpportunityView::query()->where(fn ($q) => $q->where('owner_user_id', $user->id)->orWhere('shared', true))->orderBy('name')->get()
@@ -217,6 +221,23 @@ final class OpportunityController
         }
 
         return $q;
+    }
+
+    /**
+     * OP3: the value of the open cards, each weighted by how likely its stage is to close. An estimate, labelled so.
+     *
+     * @param  Builder<Opportunity>  $base
+     * @param  Collection<int, Pipeline>  $all
+     */
+    private function forecast(Builder $base, Collection $all): int
+    {
+        $chance = $all->flatMap(fn (Pipeline $p) => $p->stages)->mapWithKeys(fn (Stage $s): array => [$s->id => $s->outcome === null ? (int) ($s->probability ?? 0) : 0]);
+        $sum = 0.0;
+        foreach ((clone $base)->where('status', 'open')->select('stage_id', DB::raw('coalesce(sum(value_cents), 0) as v'))->groupBy('stage_id')->get() as $row) {
+            $sum += (int) $row->getAttribute('v') * ($chance[$row->stage_id] ?? 0) / 100;
+        }
+
+        return (int) round($sum);
     }
 
     /**
