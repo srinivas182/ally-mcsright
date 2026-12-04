@@ -109,6 +109,7 @@ final class Pipelines
             throw ValidationException::withMessages(['pipeline' => $private ? 'Your brokerage has switched off private pipelines.' : 'Only owners and staff can add brokerage pipelines.']);
         }
         $this->all();
+        $this->guardUniqueName($name, $private ? $by->id : null);
 
         return DB::transaction(function () use ($name, $kind, $private, $by): Pipeline {
             $pipeline = Pipeline::query()->create(['name' => $name, 'kind' => $kind, 'owner_user_id' => $private ? $by->id : null,
@@ -127,6 +128,7 @@ final class Pipelines
         if ($name === '' || mb_strlen($name) > 80) {
             throw ValidationException::withMessages(['name' => 'Give the pipeline a short name.']);
         }
+        $this->guardUniqueName($name, $pipeline->owner_user_id, $pipeline->id);
         $pipeline->update(['name' => $name]);
 
         return $pipeline;
@@ -164,6 +166,9 @@ final class Pipelines
         if ($name === '' || mb_strlen($name) > 60) {
             throw ValidationException::withMessages(['name' => 'Give the stage a short name.']);
         }
+        if (Stage::query()->where('pipeline_id', $pipeline->id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->exists()) {
+            throw ValidationException::withMessages(['name' => "This pipeline already has a stage called \"{$name}\"."]);
+        }
 
         // New stages go before the closed/lost stages.
         $firstOutcome = Stage::query()->where('pipeline_id', $pipeline->id)->whereNotNull('outcome')->min('sort');
@@ -191,6 +196,9 @@ final class Pipelines
             $name = trim((string) $in['name']);
             if ($name === '' || mb_strlen($name) > 60) {
                 throw ValidationException::withMessages(['name' => 'Give the stage a short name.']);
+            }
+            if (Stage::query()->where('pipeline_id', $stage->pipeline_id)->whereKeyNot($stage->id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->exists()) {
+                throw ValidationException::withMessages(['name' => "This pipeline already has a stage called \"{$name}\"."]);
             }
             $changes['name'] = $name;
         }
@@ -280,6 +288,17 @@ final class Pipelines
             [$stageName, $outcome] = is_array($stage) ? $stage : [$stage, null];
             Stage::query()->create(['pipeline_id' => $pipeline->id, 'name' => $stageName, 'outcome' => $outcome, 'sort' => $i,
                 'probability' => self::PROBABILITY[$stageName] ?? null, 'under_contract' => $stageName === 'Under contract']);
+        }
+    }
+
+    /** Two pipelines with the same name (the brokerage's, or one person's own) would be easy to mix up. */
+    private function guardUniqueName(string $name, ?int $ownerId, ?int $except = null): void
+    {
+        $taken = Pipeline::query()->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->where(fn ($q) => $ownerId === null ? $q->whereNull('owner_user_id') : $q->where('owner_user_id', $ownerId))
+            ->when($except !== null, fn ($q) => $q->whereKeyNot($except))->exists();
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => "There is already a pipeline called \"{$name}\"."]);
         }
     }
 
