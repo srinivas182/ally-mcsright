@@ -761,7 +761,7 @@ export default function ContactShow({
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="grid gap-6 lg:col-span-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-6 lg:col-span-2">
                         <AiBrief
                             contactUlid={contact.ulid}
                             brief={brief}
@@ -922,7 +922,7 @@ export default function ContactShow({
                         )}
                     </div>
 
-                    <aside className="grid content-start gap-4">
+                    <aside className="grid min-w-0 grid-cols-1 content-start gap-4 [&_input]:max-w-full [&_input]:min-w-0 [&_select]:max-w-full [&_select]:min-w-0 [&>*]:min-w-0">
                         <div className="grid gap-2 rounded-lg border p-4">
                             <label
                                 htmlFor="stage"
