@@ -20,6 +20,7 @@ use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\ContactBrief;
 use Modules\Crm\Models\ContactImport;
+use Modules\Crm\Models\Lead;
 use Tests\Fixtures\FakeAiProvider;
 
 beforeEach(function (): void {
@@ -163,4 +164,16 @@ it('refreshes briefs overnight for contacts with recent activity, with the same 
     expect($brief->stale)->toBeFalse()
         ->and($brief->content['draft_channel'])->toBe('email') // no texting consent: rule still enforced
         ->and(AiBatchItem::query()->whereNotNull('result')->count())->toBe(0); // answer not kept after use
+});
+
+it('gives the brief what the lead asked for when they came in, such as a website chat and a time to call', function (): void {
+    Lead::query()->create(['contact_id' => $this->pat->id, 'source' => 'website', 'channel' => 'direct', 'status' => 'assigned', 'intent' => 'buy',
+        'message' => "Asked for a call: Tuesday morning.\nLooking for: homes in Houston, under \$2,000,000, 1+ bed (from the chat).\nChat with Ask RightAlly on the website:\nVisitor: How does buying work here?"]);
+    $this->ai->respond(briefJson());
+
+    $this->actingAs($this->agent)->post("/contacts/{$this->pat->ulid}/brief")->assertSessionHasNoErrors();
+
+    expect($this->ai->requests[0]->userMessage)->toContain('Asked for a call: Tuesday morning')->toContain('Looking for: homes in Houston')
+        ->toContain('not answered yet')
+        ->and($this->ai->requests[0]->systemPrompt ?? json_encode($this->ai->requests[0]))->toContain('do not ask again');
 });

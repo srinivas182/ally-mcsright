@@ -236,7 +236,8 @@ final class Assistant
         $score = isset($json['lead_score']) && is_numeric($json['lead_score']) ? max(0, min(100, (int) $json['lead_score'])) : null;
 
         DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)
-            ->incrementEach(['ai_replies' => 1, 'off_topic' => $onTopic ? 0 : 1], ['lead_score' => $score ?? $c->lead_score, 'updated_at' => now()]);
+            ->incrementEach(['ai_replies' => 1, 'off_topic' => $onTopic ? 0 : 1], ['lead_score' => $score ?? $c->lead_score, 'updated_at' => now()]
+                + (is_array($json['search'] ?? null) ? ['wants' => json_encode(self::wants((array) json_decode((string) ($c->wants ?? '[]'), true), $json['search']))] : []));
         $this->say($conversation, 'ailly', $reply, $homes, flags: $removed);
         if ($onTopic && ($json['answered'] ?? true) === false) {
             app(BrokerageAnswers::class)->unanswered($text);
@@ -324,6 +325,13 @@ final class Assistant
             $home = $this->search->find($this->tenants->id(), $in['listing']);
             $lines[] = ($slot !== null ? 'Booked a showing of ' : 'Asked to see ').($home !== null ? ListingSearch::label($home).($home['mls_number'] ? ' (MLS# '.$home['mls_number'].')' : '') : 'a home')
                 .($slot !== null ? ': '.$when : '').'.';
+        }
+        if ($want === 'call' && $slot === null && $when === '') {
+            $lines[0] = 'Asked for a call (no time chosen).';
+        }
+        $looking = self::lookingFor((array) json_decode((string) ($c->wants ?? '[]'), true));
+        if ($looking !== null) {
+            $lines[] = $looking;
         }
         $persona = AillySettings::persona($site, self::brokerageSite())['name'];
         $lines[] = 'Chat with '.$persona.' on the website:';
@@ -483,6 +491,42 @@ final class Assistant
             $user->notify(new LeadAlert('A ready visitor is chatting on your website', 'The website assistant rates this visitor '.$score.' out of 100 and they have not left their details yet. Join the chat while they are there.',
                 $url, 'Join the chat'));
         }
+    }
+
+    /**
+     * What the visitor is looking for so far: each new search in the chat adds to (or changes) what they said before.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $search
+     * @return array<string, mixed>
+     */
+    public static function wants(array $before, array $search): array
+    {
+        $place = is_string($search['q'] ?? null) && trim($search['q']) !== '' ? trim($search['q'])
+            : (is_array($search['near'] ?? null) && is_string($search['near']['place'] ?? null) && ! in_array($search['near']['place'], ['', 'me'], true) ? trim($search['near']['place']) : null);
+        $now = array_filter(['place' => $place, 'min_price' => is_numeric($search['min_price'] ?? null) ? (int) $search['min_price'] : null,
+            'max_price' => is_numeric($search['max_price'] ?? null) ? (int) $search['max_price'] : null, 'beds' => is_numeric($search['beds'] ?? null) ? (int) $search['beds'] : null,
+            'baths' => is_numeric($search['baths'] ?? null) ? (float) $search['baths'] : null,
+            'near' => is_array($search['near'] ?? null) && is_string($search['near']['brand'] ?? null) && $search['near']['brand'] !== '' ? 'near a '.$search['near']['brand'] : null],
+            fn ($v): bool => $v !== null && $v !== 0 && $v !== 0.0);
+
+        return [...$before, ...$now];
+    }
+
+    /** @param  array<string, mixed>  $w */
+    public static function lookingFor(array $w): ?string
+    {
+        $usd = fn (mixed $n): string => '$'.number_format((int) $n);
+        $parts = array_values(array_filter([
+            isset($w['place']) ? 'in '.$w['place'] : null,
+            isset($w['min_price'], $w['max_price']) ? $usd($w['min_price']).' to '.$usd($w['max_price'])
+                : (isset($w['max_price']) ? 'under '.$usd($w['max_price']) : (isset($w['min_price']) ? 'from '.$usd($w['min_price']) : null)),
+            isset($w['beds']) ? $w['beds'].'+ bed' : null,
+            isset($w['baths']) ? rtrim(rtrim(number_format((float) $w['baths'], 1), '0'), '.').'+ bath' : null,
+            is_string($w['near'] ?? null) ? $w['near'] : null,
+        ]));
+
+        return $parts === [] ? null : 'Looking for: homes '.implode(', ', $parts).' (from the chat).';
     }
 
     /** The conversation (this brokerage's only). */

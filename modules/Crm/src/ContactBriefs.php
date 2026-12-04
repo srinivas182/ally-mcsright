@@ -16,6 +16,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\ContactBrief;
+use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Memory;
 use Modules\Crm\Models\Stage;
 use Modules\Crm\Models\Task;
@@ -188,6 +189,17 @@ final class ContactBriefs
                 'type' => $activity->type, 'when' => $activity->occurred_at->toDateString(),
                 'outcome' => $activity->outcome, 'text' => mb_substr((string) $activity->body, 0, 2000),
             ]);
+        }
+
+        // What they asked for when they came in (a website chat, a form, a portal): what they want and when to talk.
+        foreach (Lead::query()->where('contact_id', $contact->id)->latest('id')->limit(5)->get() as $lead) {
+            $records[] = RetrievedRecord::fromModel($lead, array_filter([
+                'lead_enquiry' => 'came in '.$lead->created_at->toDateString().' from '.str_replace('_', ' ', $lead->source).' ('.$lead->channel.')',
+                'wants_to' => $lead->intent, 'home_asked_about' => $lead->property, 'zip' => $lead->zip,
+                'price_range' => $lead->price_min !== null || $lead->price_max !== null ? trim(($lead->price_min !== null ? '$'.number_format($lead->price_min) : '').' to '.($lead->price_max !== null ? '$'.number_format($lead->price_max) : '')) : null,
+                'what_they_wrote' => $lead->message !== null ? mb_substr($lead->message, 0, 3000) : null,
+                'reply_status' => $lead->status === 'responded' ? 'answered' : 'not answered yet',
+            ], fn ($v): bool => $v !== null && $v !== ''));
         }
 
         foreach (Memory::query()->where('contact_id', $contact->id)->limit(10)->get() as $memory) {
