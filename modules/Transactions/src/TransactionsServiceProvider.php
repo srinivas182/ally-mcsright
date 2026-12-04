@@ -135,6 +135,9 @@ final class TransactionsServiceProvider extends ServiceProvider
         $this->app->make(McpToolbox::class)->add(Mcp\CheckDealFile::class);
         $this->app->make(McpToolbox::class)->add(Mcp\DealDocuments::class);
         $this->app->make(McpToolbox::class)->add(Mcp\RiskThisWeek::class);
+        foreach ([Mcp\DealFromContract::class, Mcp\CompareOffers::class, Mcp\InspectionRepairs::class] as $tool) {
+            $this->app->make(McpToolbox::class)->add($tool);
+        }
         $this->app->make(McpToolbox::class)->brief('deal_deadlines', Mcp\DealDeadlines::forBrief(...));
         Gate::define('transactions.queue', fn (User $user): bool => Can::manage($user, 'transactions.review'));
         $nav->add(new NavItem('Overview', 'Deals', '/deals', 'briefcase', 25, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant], mobile: true));
