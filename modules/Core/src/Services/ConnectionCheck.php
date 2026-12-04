@@ -153,9 +153,12 @@ final class ConnectionCheck
             return ['ok' => true, 'message' => 'Connected. The keys work.'];
         }
 
-        return ['ok' => false, 'message' => in_array($r->status(), [401, 403], true)
-            ? 'The provider did not accept these keys. Copy them again from your account.'
-            : 'The provider answered with an error ('.$r->status().'). Check the keys and try again.'];
+        return ['ok' => false, 'message' => match (true) {
+            in_array($r->status(), [401, 403], true) => 'The provider did not accept these keys. Copy them again from your account.',
+            // Busy or down: not a problem with the keys (free OpenStreetMap servers are often overloaded).
+            in_array($r->status(), [429, 502, 503, 504], true) => 'The provider\'s server is busy or down just now ('.$r->status().'), not a problem with your keys. Try again in a few minutes, or use another server.',
+            default => 'The provider answered with an error ('.$r->status().'). Check the keys and try again.',
+        }];
     }
 
     /**

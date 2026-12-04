@@ -76,7 +76,7 @@ final class Catalog
             'nearby_places' => ['label' => 'Nearby schools and transit', 'about' => 'Finds the schools, bus stops, stations, grocery stores and coffee shops near each listing once, and shows straight-line distances on listing pages. No school ratings.',
                 'level' => 'hq', 'sprint' => 'C03', 'contacts' => false, 'providers' => [
                     'osm' => ['label' => 'OpenStreetMap (recommended, free)', 'fields' => ['host' => ['label' => 'Overpass server address (https://…)', 'kind' => 'text',
-                        'hint' => 'https://overpass-api.de/api/interpreter is fine for testing; use your own or a paid Overpass server for many listings.']],
+                        'hint' => 'A free public server such as https://overpass.private.coffee/api/interpreter (or https://overpass-api.de/api/interpreter, often busy) is fine to start; use your own or a paid Overpass server for many listings.']],
                         'note' => 'Results may be kept, with the credit "© OpenStreetMap contributors" on the page.'],
                     'geoapify' => ['label' => 'Geoapify Places', 'fields' => $key, 'note' => 'OpenStreetMap data on Geoapify\'s servers, with a daily free allowance. Results may be kept, with credit.'],
                     'google_places' => ['label' => 'Google Places', 'fields' => $key,
