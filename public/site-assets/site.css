@@ -3440,6 +3440,14 @@ a.contact-value:hover {
 .hdr-overlay .site-header:not(.scrolled) .btn-ghost {
     color: #fff;
     border-color: rgb(255 255 255 / 0.5);
+    /* Readable over any photo, light skies included: a soft dark backing behind the phone and Sign in. */
+    background: rgb(0 0 0 / 0.28);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+.hdr-centered .site-header:not(.scrolled) .nav a,
+.hdr-overlay .site-header:not(.scrolled) .nav a {
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
 }
 /* Pages that start without a banner photo get a solid header even in the overlay designs. */
 body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
@@ -3523,6 +3531,14 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     .hero-split.hdr-overlay .site-header:not(.scrolled),
     .hero-split.hdr-overlay .site-header:not(.scrolled) .nav a {
         color: var(--text);
+        text-shadow: none;
+    }
+    /* The phone and Sign in sit over the photo half: a light pill with dark text, readable on any photo. */
+    .hero-split.hdr-overlay .site-header:not(.scrolled) .btn-ghost {
+        color: var(--text);
+        background: rgb(255 255 255 / 0.88);
+        border-color: transparent;
+        box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
     }
 }
 
