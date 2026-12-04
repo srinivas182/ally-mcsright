@@ -105,6 +105,34 @@ final class NavigationRegistry
     /** @var list<NavItem> */
     private array $items = [];
 
+    /** @var array<string, \Closure(User): int> how many things wait on a page, shown as a number on its menu */
+    private array $badges = [];
+
+    /**
+     * A number on a page's menu entry (e.g. new leads waiting for a reply on CRM). Counted for the person viewing; a
+     * failing count shows no number rather than breaking the menu.
+     *
+     * @param  \Closure(User): int  $count
+     */
+    public function badge(string $href, \Closure $count): void
+    {
+        $this->badges[$href] = $count;
+    }
+
+    private function badgeFor(User $user, string $href): ?int
+    {
+        if (! isset($this->badges[$href])) {
+            return null;
+        }
+        try {
+            return max(0, ($this->badges[$href])($user));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
     public function add(NavItem $item): void
     {
         $this->items[] = $item;
@@ -140,7 +168,8 @@ final class NavigationRegistry
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
             $groups[$menu][] = ['title' => $title, 'href' => $item->href, 'icon' => $item->icon, 'mobile' => $item->mobile] + ($section !== '' ? ['section' => $section] : [])
                 // HQ3: how many things are waiting, on Today › To do.
-                + ($hq && $item->href === '/hq/today' ? ['badge' => self::todoCount($user)] : []);
+                + ($hq && $item->href === '/hq/today' ? ['badge' => self::todoCount($user)] : [])
+                + (! $hq && ($n = $this->badgeFor($user, $item->href)) !== null ? ['badge' => $n] : []);
         }
 
         $out = [];
