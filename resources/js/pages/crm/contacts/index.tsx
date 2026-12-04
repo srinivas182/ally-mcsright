@@ -409,9 +409,7 @@ export default function ContactsIndex({
                                 </Link>
                             </Button>
                             <Button variant="outline" asChild>
-                                <Link href="/contacts/board">
-                                    Pipeline board
-                                </Link>
+                                <Link href="/opportunities">Opportunities</Link>
                             </Button>
                             <Button variant="outline" asChild>
                                 <a

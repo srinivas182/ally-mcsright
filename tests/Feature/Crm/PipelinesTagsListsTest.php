@@ -63,8 +63,9 @@ it('shows a board with only the contacts each person may see', function (): void
     app(Pipelines::class)->move($this->pat, $new, $this->agent);
     app(Pipelines::class)->move($this->bea, $new, $this->other);
 
-    $this->actingAs($this->agent)->get('/contacts/board')->assertInertia(fn (Assert $page) => $page->component('crm/contacts/board')
-        ->where('stages.0.name', 'New')->where('stages.0.count', 1)->where('stages.0.contacts.0.name', 'Pat'));
+    $this->actingAs($this->agent)->get('/contacts/board')->assertRedirect('/opportunities');
+    $this->actingAs($this->agent)->get('/opportunities')->assertInertia(fn (Assert $page) => $page->component('crm/opportunities')
+        ->where('board.0.name', 'New')->where('board.0.count', 1)->where('board.0.cards.0.name', 'Pat'));
 });
 
 it('lets owners and staff add, rename, reorder and delete stages; agents cannot', function (): void {

@@ -8,13 +8,11 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Inertia\Response;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\Actions\Pipelines;
 use Modules\Crm\Actions\Tags;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
-use Modules\Crm\Models\Opportunity;
 use Modules\Crm\Models\Pipeline;
 use Modules\Crm\Models\SmartList;
 use Modules\Crm\Models\Stage;
@@ -22,7 +20,7 @@ use Modules\Crm\Models\Tag;
 use Modules\Crm\SmartLists;
 
 /**
- * Board view, stage moves, tags, smart lists and stage management.
+ * Stage moves (the board is CRM › Opportunities), tags, smart lists and stage management.
  */
 final class PipelineController
 {
@@ -30,36 +28,6 @@ final class PipelineController
         private readonly ContactVisibility $visibility,
         private readonly Pipelines $pipelines,
     ) {}
-
-    public function board(Request $request): Response
-    {
-        $user = self::user($request);
-        $all = $this->pipelines->all($user);
-        $current = $all->firstWhere('ulid', (string) $request->query('pipeline')) ?? $all->first();
-        abort_if($current === null, 404);
-
-        // OP1: the cards in each stage, for the people this person may see.
-        $stages = $current->stages->map(function (Stage $stage) use ($user): array {
-            $query = Opportunity::query()->with('contact')->where('stage_id', $stage->id)->whereIn('contact_id', $this->visibility->query($user)->select('id'));
-
-            return [
-                'ulid' => $stage->ulid, 'name' => $stage->name, 'outcome' => $stage->outcome,
-                'count' => (clone $query)->count(),
-                'contacts' => $query->orderByDesc('stage_changed_at')->limit(50)->get()
-                    ->map(fn (Opportunity $o): ?array => ($c = $o->contact) === null ? null : [
-                        'ulid' => $c->ulid, 'name' => $c->name, 'phone' => $c->primary_phone, 'origin' => $c->origin->value,
-                        'days_in_stage' => $o->stage_changed_at !== null ? (int) $o->stage_changed_at->diffInDays(now()) : null,
-                    ])->filter()->values(),
-            ];
-        });
-
-        return Inertia::render('crm/contacts/board', [
-            'pipelines' => $all->map(fn (Pipeline $p): array => ['ulid' => $p->ulid, 'name' => $p->name])->values(),
-            'pipeline' => ['ulid' => $current->ulid, 'name' => $current->name],
-            'stages' => $stages,
-            'canManage' => $this->pipelines->canChange($user, $current),
-        ]);
-    }
 
     public function move(Request $request, Contact $contact): RedirectResponse
     {

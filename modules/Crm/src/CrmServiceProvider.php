@@ -267,6 +267,9 @@ final class CrmServiceProvider extends ServiceProvider
         // Who gets new leads (round robin, one agent, first to claim, the pond), also from Settings, where brokers look for it.
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Lead routing', '/leads/settings', 'workflow', 74,
             ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));
+        // OP2: every opportunity card, as a board or a list (replaces the old "Pipeline" page).
+        $this->app->make(NavigationRegistry::class)->add(new NavItem('Grow', 'Opportunities', '/opportunities', 'kanban', 26,
+            kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         // OP1: the brokerage's pipelines and stages, under Settings for owners and staff (agents open it from the board).
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Pipelines', '/pipelines', 'workflow', 73,
             ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));

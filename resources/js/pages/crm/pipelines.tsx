@@ -57,7 +57,7 @@ export default function Pipelines({
                     description="The stages your opportunities move through. Moving a card into the Under contract stage starts the transaction."
                     actions={
                         <Button variant="outline" asChild>
-                            <Link href="/contacts/board">Open the board</Link>
+                            <Link href="/opportunities">Open the board</Link>
                         </Button>
                     }
                 />

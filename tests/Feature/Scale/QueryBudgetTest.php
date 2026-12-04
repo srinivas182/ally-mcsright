@@ -47,7 +47,7 @@ it('keeps the busiest list pages flat as a brokerage grows', function (string $u
     $large = pageQueries($owner, $url);
 
     expect($large - $small)->toBeLessThanOrEqual(2, "{$url} ran {$small} queries for a small brokerage and {$large} for a bigger one.");
-})->with(['/deals', '/directory', '/engage/activity', '/apps', '/settings/credits', '/roster', '/insights/database', '/contacts', '/tasks', '/users', '/agent', '/finance/payouts', '/compensation/plans', '/compensation/revenue-share', '/insights', '/contacts/board', '/deals/money', '/listings', '/learn', '/outreach', '/audit', '/settings/approvals', '/finance/receipts', '/finance/statements', '/finance/trust', '/finance/journals', '/finance/agent-billing', '/recruiting', '/reviews', '/studio', '/insights/reports']); // PS1, PS2, S59
+})->with(['/deals', '/directory', '/engage/activity', '/apps', '/settings/credits', '/roster', '/insights/database', '/contacts', '/tasks', '/users', '/agent', '/finance/payouts', '/compensation/plans', '/compensation/revenue-share', '/insights', '/opportunities', '/opportunities?view=list', '/deals/money', '/listings', '/learn', '/outreach', '/audit', '/settings/approvals', '/finance/receipts', '/finance/statements', '/finance/trust', '/finance/journals', '/finance/agent-billing', '/recruiting', '/reviews', '/studio', '/insights/reports']); // PS1, PS2, S59
 
 /** S59: contacts with a task and a note each, spread over the agents (company contacts, so the owner sees them). */
 function growContacts(int $agents, int $each): void
@@ -73,4 +73,4 @@ it('keeps the contact pages flat as the database grows', function (string $url):
     $large = pageQueries($owner, $url);
 
     expect($large - $small)->toBeLessThanOrEqual(2, "{$url} ran {$small} queries for a small database and {$large} for a bigger one.");
-})->with(['/contacts', '/contacts/board', '/contacts/pond', '/contacts/duplicates', '/contacts/work', '/tasks', '/today', '/leads', '/leads/report', '/inbox', '/outreach/calls', '/engage']);
+})->with(['/contacts', '/opportunities', '/opportunities?view=list', '/contacts/pond', '/contacts/duplicates', '/contacts/work', '/tasks', '/today', '/leads', '/leads/report', '/inbox', '/outreach/calls', '/engage']);
