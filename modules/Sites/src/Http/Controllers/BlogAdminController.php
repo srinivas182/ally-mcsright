@@ -12,7 +12,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Listings\Search\MarketStats;
+use Modules\Sites\AgentSites;
 use Modules\Sites\Ai\MarketUpdates;
+use Modules\Sites\Content\AgentPosts;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Content\SeoCheck;
@@ -43,7 +45,44 @@ final class BlogAdminController
                 'ulid' => $p->ulid, 'title' => $p->title, 'slug' => $p->slug, 'category' => $p->category, 'author' => $authors->get($p->author_user_id)?->name,
                 'state' => $p->status === 'draft' ? 'draft' : ($p->isLive() ? 'live' : 'scheduled'), 'published_at' => $p->published_at?->toIso8601String(),
                 'score' => SeoCheck::post($p, $site->displayName())['score']]),
+            'agent_posts' => self::agentPosts(),
+            'post_approval' => AgentSites::rules()['post_approval'],
         ]);
+    }
+
+    /**
+     * Dec 2026: agents' posts — those waiting for approval first (with the text to read), then the latest others.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function agentPosts(): array
+    {
+        $sites = Site::query()->where('kind', 'agent')->get(['id', 'user_id', 'slug', 'info'])->keyBy('id');
+        if ($sites->isEmpty()) {
+            return [];
+        }
+        $rows = SitePost::query()->whereIn('site_id', $sites->keys()->all())
+            ->orderByRaw("case when status = 'review' then 0 else 1 end")->orderByDesc('updated_at')->limit(60)->get();
+
+        return array_values($rows->map(function (SitePost $p) use ($sites): array {
+            $agent = $sites->get($p->site_id);
+            $state = MyBlogController::state($p);
+
+            return ['ulid' => $p->ulid, 'title' => $p->title, 'agent' => (string) ($agent?->info['name'] ?? 'Agent'), 'state' => $state,
+                'submitted_at' => $p->submitted_at?->toIso8601String(), 'note' => $p->review_note,
+                'html' => $state === 'review' ? Posts::render($p->body)['html'] : null, 'excerpt' => $p->excerpt,
+                'preview_url' => $state === 'review' ? app(SiteSetup::class)->previewPostUrl($p) : null];
+        })->all());
+    }
+
+    /** Approve an agent's post (it goes live) or send it back with a note. */
+    public function decide(Request $request, SitePost $post, AgentPosts $posts): RedirectResponse
+    {
+        $data = $request->validate(['approve' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:1000']]);
+        $posts->decide($post, (bool) $data['approve'], $data['note'] ?? null, self::manager($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['approve'] ? 'Approved: it is live on the agent\'s website.' : 'Sent back to the agent with your note.']);
+
+        return back();
     }
 
     public function edit(Request $request, MediaLibrary $media, ?SitePost $post = null): Response

@@ -184,7 +184,8 @@ final class WebsiteSettingsController
     {
         $user = self::manager($request);
         $agents->saveRules($request->validate(['enabled' => ['required', 'boolean'], 'template' => ['required', 'boolean'], 'colours' => ['required', 'boolean'],
-            'sections' => ['required', 'boolean'], 'domain' => ['required', 'boolean'], 'referrals' => ['sometimes', 'boolean'], 'approval' => ['sometimes', 'boolean']]), $user);
+            'sections' => ['required', 'boolean'], 'domain' => ['required', 'boolean'], 'referrals' => ['sometimes', 'boolean'], 'approval' => ['sometimes', 'boolean'],
+            'unjoined' => ['sometimes', 'boolean'], 'post_approval' => ['sometimes', 'boolean']]), $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand kit saved.']);
 
         return back();

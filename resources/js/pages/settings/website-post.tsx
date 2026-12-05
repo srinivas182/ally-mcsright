@@ -37,6 +37,13 @@ type Props = {
     categories: string[];
     media: MediaItem[];
     ai_notes: AiNotes;
+    /** Dec 2026: set when an agent writes a post for their own website (My blog). */
+    agent?: {
+        approval: boolean;
+        state: 'draft' | 'review' | 'returned' | 'live' | 'scheduled';
+        note: string | null;
+        site: string;
+    };
 };
 
 const local = (iso: string | null) =>
@@ -48,7 +55,10 @@ const local = (iso: string | null) =>
               .slice(0, 16)
         : '';
 
-/** Settings → Website → blog post: Markdown with a live search and AI-answer check, scheduling, cover image. */
+/**
+ * Settings → Website → blog post: Markdown with a live search and AI-answer check, scheduling, cover image. Agents
+ * use the same editor for My blog: no AI credits or scheduling, and "Send to my broker" when the broker approves posts.
+ */
 export default function WebsitePost({
     post,
     check: initial,
@@ -57,7 +67,9 @@ export default function WebsitePost({
     categories,
     media: initialMedia,
     ai_notes,
+    agent,
 }: Props) {
+    const base = agent ? '/my-blog' : '/settings/website/blog';
     const form = useForm({
         title: post?.title ?? '',
         slug: post?.slug ?? '',
@@ -119,7 +131,7 @@ export default function WebsitePost({
         const t = setTimeout(async () => {
             try {
                 const res = await postJson<{ check: SeoChecks }>(
-                    '/settings/website/blog/check',
+                    `${base}/check`,
                     {
                         ...form.data,
                         cover_media: form.data.cover_media ?? undefined,
@@ -135,19 +147,23 @@ export default function WebsitePost({
     }, [form.data]);
 
     const submit = (status: 'draft' | 'published') => {
-        form.transform((d) => ({
-            ...d,
-            status,
-            published_at: d.published_at
-                ? new Date(d.published_at).toISOString()
-                : null,
-        }));
+        form.transform((d) =>
+            agent
+                ? { ...d, send: status === 'published' }
+                : {
+                      ...d,
+                      status,
+                      published_at: d.published_at
+                          ? new Date(d.published_at).toISOString()
+                          : null,
+                  },
+        );
         if (post) {
-            form.put(`/settings/website/blog/${post.ulid}`, {
+            form.put(`${base}/${post.ulid}`, {
                 preserveScroll: true,
             });
         } else {
-            form.post('/settings/website/blog');
+            form.post(base);
         }
     };
     const scheduled =
@@ -159,11 +175,8 @@ export default function WebsitePost({
             <Head title={post ? `Edit: ${post.title}` : 'New post'} />
             <div className="grid w-full gap-4 p-4 md:p-6">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href="/settings/website/blog"
-                        className="text-sm text-muted-foreground"
-                    >
-                        ← Blog
+                    <Link href={base} className="text-sm text-muted-foreground">
+                        {agent ? '← My blog' : '← Blog'}
                     </Link>
                     <div className="ml-auto flex flex-wrap gap-2">
                         {live_url && (
@@ -196,19 +209,68 @@ export default function WebsitePost({
                         >
                             Save draft
                         </Button>
+                        {agent && post?.live && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                    router.post(
+                                        `/my-blog/${post.ulid}/unpublish`,
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Take off my website
+                            </Button>
+                        )}
                         <Button
                             size="sm"
-                            disabled={form.processing}
+                            disabled={
+                                form.processing || agent?.state === 'review'
+                            }
                             onClick={() => submit('published')}
                         >
-                            {scheduled
-                                ? 'Schedule'
-                                : post?.live
-                                  ? 'Update'
-                                  : 'Publish'}
+                            {agent
+                                ? agent.approval
+                                    ? agent.state === 'review'
+                                        ? 'With your broker'
+                                        : 'Send to my broker'
+                                    : post?.live
+                                      ? 'Update'
+                                      : 'Publish'
+                                : scheduled
+                                  ? 'Schedule'
+                                  : post?.live
+                                    ? 'Update'
+                                    : 'Publish'}
                         </Button>
                     </div>
                 </div>
+                {agent && agent.state === 'review' && (
+                    <p className="rounded-lg border bg-muted/40 p-3 text-sm">
+                        Your broker is checking this post. You will get a notice
+                        when it is live or if they ask for a change.
+                    </p>
+                )}
+                {agent && agent.state === 'returned' && agent.note && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                        <p className="font-semibold">
+                            Your broker asked for a change
+                        </p>
+                        <p className="mt-1 whitespace-pre-line">{agent.note}</p>
+                        <p className="mt-1 text-xs">
+                            Make the change, then press "Send to my broker"
+                            again.
+                        </p>
+                    </div>
+                )}
+                {agent && agent.approval && agent.state !== 'review' && (
+                    <p className="text-xs text-muted-foreground">
+                        Your brokerage checks posts before they go live. A
+                        change to a live post goes to your broker the same way.
+                    </p>
+                )}
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
                     <div className="grid content-start gap-3 text-sm">
                         <Input
@@ -229,12 +291,14 @@ export default function WebsitePost({
                                 form.setData('body', e.target.value)
                             }
                         />
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-medium">
-                                AI help (uses AI credits):
-                            </span>
-                            {(['improve', 'shorter', 'longer'] as const).map(
-                                (mode) => (
+                        {!agent && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-medium">
+                                    AI help (uses AI credits):
+                                </span>
+                                {(
+                                    ['improve', 'shorter', 'longer'] as const
+                                ).map((mode) => (
                                     <Button
                                         key={mode}
                                         type="button"
@@ -260,71 +324,71 @@ export default function WebsitePost({
                                               ? 'Shorter'
                                               : 'Longer'}
                                     </Button>
-                                ),
-                            )}
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                    aiBusy !== null ||
-                                    form.data.body.trim() === ''
-                                }
-                                onClick={() =>
-                                    assist<{ q: string; a: string }[]>(
-                                        'faq',
-                                        {},
-                                        (items) => {
-                                            if (items.length > 0) {
-                                                form.setData(
-                                                    'body',
-                                                    form.data.body.trimEnd() +
-                                                        '\n\n## Frequently asked questions\n\n' +
-                                                        items
-                                                            .map(
-                                                                (i) =>
-                                                                    `### ${i.q}\n\n${i.a}`,
-                                                            )
-                                                            .join('\n\n') +
-                                                        '\n',
-                                                );
-                                            }
-                                        },
-                                    )
-                                }
-                            >
-                                Add FAQ
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                    aiBusy !== null ||
-                                    form.data.body.trim() === ''
-                                }
-                                onClick={() =>
-                                    assist<{
-                                        seo_title: string;
-                                        meta_description: string;
-                                    }>('meta', {}, (m) =>
-                                        form.setData({
-                                            ...form.data,
-                                            seo_title: m.seo_title,
-                                            meta_description:
-                                                m.meta_description,
-                                        }),
-                                    )
-                                }
-                            >
-                                Write search title and description
-                            </Button>
-                            {aiBusy !== null && (
-                                <span className="text-xs text-muted-foreground">
-                                    Working…
-                                </span>
-                            )}
-                        </div>
+                                ))}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={
+                                        aiBusy !== null ||
+                                        form.data.body.trim() === ''
+                                    }
+                                    onClick={() =>
+                                        assist<{ q: string; a: string }[]>(
+                                            'faq',
+                                            {},
+                                            (items) => {
+                                                if (items.length > 0) {
+                                                    form.setData(
+                                                        'body',
+                                                        form.data.body.trimEnd() +
+                                                            '\n\n## Frequently asked questions\n\n' +
+                                                            items
+                                                                .map(
+                                                                    (i) =>
+                                                                        `### ${i.q}\n\n${i.a}`,
+                                                                )
+                                                                .join('\n\n') +
+                                                            '\n',
+                                                    );
+                                                }
+                                            },
+                                        )
+                                    }
+                                >
+                                    Add FAQ
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={
+                                        aiBusy !== null ||
+                                        form.data.body.trim() === ''
+                                    }
+                                    onClick={() =>
+                                        assist<{
+                                            seo_title: string;
+                                            meta_description: string;
+                                        }>('meta', {}, (m) =>
+                                            form.setData({
+                                                ...form.data,
+                                                seo_title: m.seo_title,
+                                                meta_description:
+                                                    m.meta_description,
+                                            }),
+                                        )
+                                    }
+                                >
+                                    Write search title and description
+                                </Button>
+                                {aiBusy !== null && (
+                                    <span className="text-xs text-muted-foreground">
+                                        Working…
+                                    </span>
+                                )}
+                            </div>
+                        )}
                         {aiError && (
                             <p className="text-xs text-destructive">
                                 {aiError}
@@ -347,9 +411,7 @@ export default function WebsitePost({
                                 className="justify-self-start text-destructive"
                                 onClick={() =>
                                     window.confirm('Delete this post?') &&
-                                    router.delete(
-                                        `/settings/website/blog/${post.ulid}`,
-                                    )
+                                    router.delete(`${base}/${post.ulid}`)
                                 }
                             >
                                 Delete post
@@ -367,6 +429,7 @@ export default function WebsitePost({
                                 media={media}
                                 onChange={(v) => form.setData('cover_media', v)}
                                 onUploaded={(m) => setMedia([m, ...media])}
+                                site={agent?.site}
                             />
                             <label className="grid gap-1 text-xs font-medium">
                                 Category
@@ -395,19 +458,21 @@ export default function WebsitePost({
                                     }
                                 />
                             </label>
-                            <label className="grid gap-1 text-xs font-medium">
-                                Publish date and time (later to schedule)
-                                <Input
-                                    type="datetime-local"
-                                    value={form.data.published_at}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'published_at',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </label>
+                            {!agent && (
+                                <label className="grid gap-1 text-xs font-medium">
+                                    Publish date and time (later to schedule)
+                                    <Input
+                                        type="datetime-local"
+                                        value={form.data.published_at}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'published_at',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                            )}
                         </div>
                         <div className="grid gap-2 rounded-lg border p-3">
                             <h2 className="font-semibold">Search</h2>

@@ -1,10 +1,12 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { Textarea } from '@/components/ui/textarea';
 
 type Post = {
     ulid: string;
@@ -16,17 +18,36 @@ type Post = {
     published_at: string | null;
     score: number;
 };
+type AgentPost = {
+    ulid: string;
+    title: string;
+    agent: string;
+    state: 'draft' | 'review' | 'returned' | 'live' | 'scheduled';
+    submitted_at: string | null;
+    note: string | null;
+    html: string | null;
+    excerpt: string | null;
+    preview_url: string | null;
+};
 type Props = {
     posts: Post[];
     places: { slug: string; name: string }[];
     market_updates: { enabled: boolean; places: string[] };
+    agent_posts: AgentPost[];
+    post_approval: boolean;
 };
 
 const stateLabel = { draft: 'Draft', live: 'Live', scheduled: 'Scheduled' };
 const opts = { preserveScroll: true };
 
 /** Settings → Website → blog: posts with their score, the AI writer and monthly market updates. */
-export default function WebsiteBlog({ posts, places, market_updates }: Props) {
+export default function WebsiteBlog({
+    posts,
+    places,
+    market_updates,
+    agent_posts,
+    post_approval,
+}: Props) {
     return (
         <>
             <Head title="Blog" />
@@ -46,6 +67,7 @@ export default function WebsiteBlog({ posts, places, market_updates }: Props) {
                         <Link href="/settings/website/blog/new">New post</Link>
                     </Button>
                 </div>
+                <AgentPosts posts={agent_posts} approval={post_approval} />
                 <AiWriter places={places} />
                 {posts.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
@@ -95,6 +117,158 @@ export default function WebsiteBlog({ posts, places, market_updates }: Props) {
                 <MarketUpdates places={places} settings={market_updates} />
             </div>
         </>
+    );
+}
+
+const agentLabel: Record<AgentPost['state'], string> = {
+    draft: 'Draft',
+    review: 'Waiting for you',
+    returned: 'Sent back',
+    live: 'Live',
+    scheduled: 'Scheduled',
+};
+
+/** Dec 2026: agents' blog posts — read, approve or send back with a note. */
+function AgentPosts({
+    posts,
+    approval,
+}: {
+    posts: AgentPost[];
+    approval: boolean;
+}) {
+    const waiting = posts.filter((p) => p.state === 'review');
+    const others = posts.filter((p) => p.state !== 'review');
+    if (posts.length === 0) {
+        return null;
+    }
+
+    return (
+        <section
+            id="agent-posts"
+            className="grid gap-3 rounded-lg border p-4 text-sm"
+        >
+            <div>
+                <h2 className="font-semibold">
+                    Agents' blog posts
+                    {waiting.length > 0 &&
+                        ` · ${waiting.length} waiting for you`}
+                </h2>
+                <p className="text-muted-foreground">
+                    {approval
+                        ? 'Posts your agents wrote for their websites. They go live only when you approve them.'
+                        : 'Posts your agents published on their websites. To check posts first, turn on "I approve agent blog posts" in Website builder › Agent websites and brand kit.'}
+                </p>
+            </div>
+            {waiting.map((p) => (
+                <Waiting key={p.ulid} post={p} />
+            ))}
+            {others.length > 0 && (
+                <ul className="grid gap-1">
+                    {others.map((p) => (
+                        <li
+                            key={p.ulid}
+                            className="flex flex-wrap items-center gap-2"
+                        >
+                            <span className="font-medium">{p.title}</span>
+                            <span className="text-muted-foreground">
+                                by {p.agent}
+                            </span>
+                            <Badge variant="outline">
+                                {agentLabel[p.state]}
+                            </Badge>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function Waiting({ post }: { post: AgentPost }) {
+    const [open, setOpen] = useState(false);
+    const [note, setNote] = useState('');
+    const [sendingBack, setSendingBack] = useState(false);
+    const decide = (approve: boolean) =>
+        router.post(
+            `/settings/website/blog/agent-posts/${post.ulid}/decide`,
+            { approve, note },
+            { preserveScroll: true },
+        );
+
+    return (
+        <article className="grid gap-2 rounded-md border bg-muted/30 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-medium">{post.title}</h3>
+                <span className="text-muted-foreground">by {post.agent}</span>
+                <Badge>Waiting for you</Badge>
+            </div>
+            {post.excerpt && (
+                <p className="text-muted-foreground">{post.excerpt}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setOpen(!open)}
+                >
+                    {open ? 'Hide the post' : 'Read the post'}
+                </Button>
+                {post.preview_url && (
+                    <Button asChild size="sm" variant="ghost">
+                        <a
+                            href={post.preview_url}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            See it on their website
+                        </a>
+                    </Button>
+                )}
+            </div>
+            {open && post.html && (
+                <div
+                    className="grid max-w-none gap-2 rounded-md border bg-background p-4 leading-relaxed [&_a]:underline [&_h2]:mt-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
+                    // Markdown turned into HTML on the server with raw HTML stripped and unsafe links dropped.
+                    dangerouslySetInnerHTML={{ __html: post.html }}
+                />
+            )}
+            {sendingBack && (
+                <label className="grid gap-1">
+                    <span className="font-medium">
+                        What should {post.agent} change?
+                    </span>
+                    <Textarea
+                        rows={3}
+                        maxLength={1000}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
+                </label>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => decide(true)}>
+                    Approve and publish
+                </Button>
+                {sendingBack ? (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={note.trim() === ''}
+                        onClick={() => decide(false)}
+                    >
+                        Send back with this note
+                    </Button>
+                ) : (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSendingBack(true)}
+                    >
+                        Ask for a change
+                    </Button>
+                )}
+            </div>
+        </article>
     );
 }
 

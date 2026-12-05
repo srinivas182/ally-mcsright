@@ -41,6 +41,7 @@ use Modules\Sites\AgentSites;
 use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
+use Modules\Sites\Models\SitePost;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Tools\HomeCalculators;
 
@@ -423,6 +424,53 @@ it('shows the agents of a license as soon as the brokerage adds it (Dec 2026)', 
     expect(app(FirmAgents::class)->all())->toBe([]);
     app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2028-01-31');
     expect(collect(app(FirmAgents::class)->all())->pluck('slug')->all())->toBe(['ann-marie-agent']);
+});
+
+it('lets an agent write blog posts that go live on their website once the broker approves them (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    $post = ['title' => 'What Does It Cost to Sell a Home in Austin?', 'excerpt' => 'Fees, taxes and repairs, in plain words.',
+        'body' => "## The short answer\n\nMost sellers spend 6 to 9 percent of the price.\n\n## The details\n\nCommission, title and repairs."];
+
+    // A draft stays private; "Send to my broker" puts it in the broker's queue (approval is on by default).
+    $this->actingAs($this->jane)->post('/my-blog', $post)->assertRedirect();
+    $row = SitePost::query()->where('site_id', $site->id)->sole();
+    expect($row->status)->toBe('draft');
+    $this->actingAs($this->jane)->put("/my-blog/{$row->ulid}", $post + ['send' => true])->assertSessionHasNoErrors();
+    expect($row->fresh()->status)->toBe('review');
+    expect(DB::connection(Connections::cell())->table('user_notices')->where('user_id', $this->owner->id)->where('type', 'agent_post_review')->exists())->toBeTrue();
+    $this->get($this->web.'/agents/jane-doe/blog/what-does-it-cost-to-sell-a-home-in-austin')->assertNotFound();
+    $this->actingAs($this->owner)->get('/settings/website/blog')->assertInertia(fn (Assert $p) => $p->where('agent_posts.0.state', 'review')->where('agent_posts.0.agent', 'Jane Doe')
+        ->where('agent_posts.0.html', fn ($h) => str_contains((string) $h, 'Most sellers spend')));
+
+    // Sent back with a note: the agent sees it; then approved: live on her website, and Blog joins her menu.
+    $this->actingAs($this->owner)->post("/settings/website/blog/agent-posts/{$row->ulid}/decide", ['approve' => false])->assertSessionHasErrors('note');
+    $this->actingAs($this->owner)->post("/settings/website/blog/agent-posts/{$row->ulid}/decide", ['approve' => false, 'note' => 'Add our office phone.'])->assertSessionHasNoErrors();
+    $this->actingAs($this->jane)->get('/my-blog')->assertInertia(fn (Assert $p) => $p->component('my-blog/index')->where('posts.0.state', 'returned')->where('posts.0.note', 'Add our office phone.'));
+    $this->actingAs($this->jane)->put("/my-blog/{$row->ulid}", $post + ['send' => true]);
+    $this->actingAs($this->owner)->post("/settings/website/blog/agent-posts/{$row->ulid}/decide", ['approve' => true])->assertSessionHasNoErrors();
+    expect($row->fresh()->isLive())->toBeTrue();
+
+    $list = (string) $this->get($this->web.'/agents/jane-doe/blog')->assertOk()->getContent();
+    expect($list)->toContain('Jane Doe is part of')->toContain('href="/agents/jane-doe/blog/what-does-it-cost-to-sell-a-home-in-austin"')
+        ->toContain('href="/agents/jane-doe/blog" >Blog'); // in her menu now
+    $page = (string) $this->get($this->web.'/agents/jane-doe/blog/what-does-it-cost-to-sell-a-home-in-austin')->assertOk()->getContent();
+    expect($page)->toContain('Most sellers spend')->toContain('<link rel="canonical" href="'.$this->web.'/agents/jane-doe/blog/what-does-it-cost-to-sell-a-home-in-austin"')
+        ->toContain('"author":{"@type":"Person","name":"Jane Doe"}')->toContain('name="agent" value="'.$site->ulid.'"');
+    $this->get($this->web.'/blog/what-does-it-cost-to-sell-a-home-in-austin')->assertNotFound(); // not on the brokerage's blog
+
+    // Fair Housing wording is stopped before it reaches the broker; another agent can't touch her post.
+    $this->actingAs($this->jane)->put("/my-blog/{$row->ulid}", ['title' => 'Great for young families', 'body' => 'Perfect for young families only.', 'send' => true])
+        ->assertSessionHasErrors('body');
+    $other = User::factory()->create(['first_name' => 'Ann', 'last_name' => 'Other']);
+    app(AgentSites::class)->provision($other);
+    $this->actingAs($other)->put("/my-blog/{$row->ulid}", $post)->assertNotFound();
+    $this->actingAs($this->jane)->post("/settings/website/blog/agent-posts/{$row->ulid}/decide", ['approve' => true])->assertForbidden();
+
+    // Without approval: published straight away.
+    $this->actingAs($this->owner)->post('/settings/website/agents', ['enabled' => true, 'template' => false, 'colours' => false, 'sections' => true, 'domain' => false, 'post_approval' => false]);
+    expect(AgentSites::rules()['post_approval'])->toBeFalse()->and(AgentSites::rules()['unjoined'])->toBeTrue(); // switches not sent keep their setting
+    $this->actingAs($this->jane)->post('/my-blog', ['title' => 'Second Post', 'body' => 'Hello.', 'send' => true]);
+    expect(SitePost::query()->where('slug', 'second-post')->sole()->isLive())->toBeTrue();
 });
 
 it('moves agents\' existing pages to the profile opening, leaving pages they changed alone (AG7)', function (): void {
