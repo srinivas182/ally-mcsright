@@ -357,7 +357,7 @@ it('lets an agent add ready-made pages, which join their menu and fill themselve
     // Homes I've sold: none until her MLS allows sold homes on websites; then her closed sale, marked Sold.
     $this->get($this->web.'/agents/jane-doe/sold')->assertOk()->assertSee("Jane's recent sales will show here as they close.", false);
     $rules = RulesProfile::query()->create(['name' => 'ACTRIS', 'program' => 'idx', 'attribution_template' => 'Listing courtesy of {ListOfficeName}', 'sold_allowed' => true,
-        'sold_delay_days' => 0, 'freshness_minutes' => 100000]);
+        'sold_delay_days' => 0, 'freshness_minutes' => 60000]);
     MlsSource::query()->update(['rules_profile_id' => $rules->id]);
     Listing::query()->where('listing_key', 'A3')->update(['standard_status' => 'Closed', 'close_date' => '2026-05-20', 'close_price_cents' => 49000000]);
     $this->get($this->web.'/agents/jane-doe/sold')->assertOk()->assertSee('Sold May 2026')->assertSee('$490,000')->assertSee('203 Pine Rd')->assertDontSee('202 Pine Rd');
