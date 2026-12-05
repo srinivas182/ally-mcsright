@@ -58,6 +58,52 @@ final class ServiceVerifier implements LicenceVerifier
     }
 
     /**
+     * Name check (Dec 2026): the person's name as the state's list gives it, split into first and last name ("DOE,
+     * JANE MARIE" or "JANE MARIE DOE" → Jane / Doe), or null when the list has no name for that license.
+     *
+     * @return array{first: string, last: string, display: string}|null
+     */
+    public static function nameOnFile(string $state, string $number): ?array
+    {
+        $row = DB::connection(Connections::control())->table('licence_records')->where('state', strtoupper($state))->where('number', self::norm($number))
+            ->first(['last_name', 'full_name']);
+        if ($row === null) {
+            return null;
+        }
+        $full = trim((string) ($row->full_name ?? ''));
+        $last = trim((string) ($row->last_name ?? ''));
+        $first = '';
+        if (str_contains($full, ',')) {
+            [$l, $rest] = array_map('trim', explode(',', $full, 2));
+            $last = $last !== '' ? $last : $l;
+            $first = (string) (preg_split('/\s+/', $rest)[0] ?? '');
+        } elseif ($full !== '') {
+            $words = preg_split('/\s+/', $full) ?: [];
+            // One word is only a surname (or a firm): no first name to check.
+            $first = count($words) > 1 ? (string) $words[0] : '';
+            $last = $last !== '' ? $last : (string) end($words);
+        }
+        if ($first === '' || $last === '') {
+            return null;
+        }
+        $nice = static fn (string $w): string => mb_convert_case(mb_strtolower($w), MB_CASE_TITLE);
+
+        return ['first' => $nice($first), 'last' => $nice($last), 'display' => $nice($first).' '.$nice($last)];
+    }
+
+    /**
+     * Whether a typed name is the license's name: first and last name, ignoring case, accents, punctuation and middle names.
+     *
+     * @param  array{first: string, last: string, display: string}  $onFile
+     */
+    public static function sameName(string $typedFirst, string $typedLast, array $onFile): bool
+    {
+        $n = static fn (string $s): string => (string) preg_replace('/[^a-z]/', '', mb_strtolower((string) iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s)));
+
+        return $n($typedFirst) !== '' && $n($typedFirst) === $n($onFile['first']) && $n($typedLast) === $n($onFile['last']);
+    }
+
+    /**
      * B5: how a state's licenses are checked: "state_data" (its list is loaded), "arello" (no list; ARELLO is on) or
      * "hq" (no list and no ARELLO: HQ confirms each sign-up's license by hand).
      */

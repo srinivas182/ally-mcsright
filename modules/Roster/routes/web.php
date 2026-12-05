@@ -7,8 +7,12 @@ use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Roster\Http\BrokerageLicencesController;
 use Modules\Roster\Http\HqLicenceDataController;
+use Modules\Roster\Http\LicenceNameController;
 use Modules\Roster\Http\MlsIdsController;
 use Modules\Roster\Http\RosterController;
+
+// Name check: the name on a license, for the sign-up and join forms (any host; public records; rate limited).
+Route::get('licence-name', LicenceNameController::class)->middleware(['web', 'throttle:30,1'])->name('licence.name');
 
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('roster')->name('roster.')->group(function (): void {
     Route::get('/', [RosterController::class, 'index'])->name('index');

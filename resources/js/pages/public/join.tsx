@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Check, CircleCheck, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
+import { LicenceNameCheck } from '@/components/licence-name-check';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -721,6 +722,19 @@ export default function Join({
                                             required
                                         />
                                     </Field>
+                                    <LicenceNameCheck
+                                        state={form.data.licence_state}
+                                        number={form.data.licence_number}
+                                        first={form.data.first_name}
+                                        last={form.data.last_name}
+                                        onUse={(first, last) =>
+                                            form.setData((d) => ({
+                                                ...d,
+                                                first_name: first,
+                                                last_name: last,
+                                            }))
+                                        }
+                                    />
                                     <p className="flex items-start gap-2 text-sm text-slate-500 sm:col-span-2">
                                         <ShieldCheck
                                             className="mt-0.5 size-4 shrink-0 text-emerald-600"
