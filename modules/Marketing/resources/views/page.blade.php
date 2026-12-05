@@ -107,8 +107,8 @@
                         <div class="card{{ count($seats) === 3 && $si === 1 ? ' best' : '' }}" data-best="{{ $es ? 'Recomendado' : 'Recommended' }}">
                             <h3>{{ $seat->name }}</h3>
                             <p class="muted small">{{ $seat->description }}</p>
-                            <p class="price">${{ number_format(((int) $seat->floor_cents) / 100, 0) }}<span class="per">{{ $es ? 'al mes con su correduría' : 'per month with your brokerage' }}</span></p>
-                            <p class="small muted">${{ number_format(((int) $seat->list_cents) / 100, 0) }} / {{ $es ? 'mes por su cuenta' : 'month on your own' }}</p>
+                            <p class="price">${{ number_format(((int) $seat->floor_cents) / 100, 0) }}<span class="per">{{ $es ? 'al mes con su correduría' : 'a month with your brokerage' }}</span></p>
+                            <p class="small muted">${{ number_format(((int) $seat->list_cents) / 100, 0) }} {{ $es ? 'al mes por su cuenta' : 'a month on your own' }}</p>
                             <p class="small muted">{{ $es ? 'Con correduría: su broker le invita.' : 'With a brokerage: your broker invites you.' }}</p>
                             @include('marketing::partials.includes', ['lines' => $seatIncludes[$si] ?? []])
                             <a class="btn ghost" href="{{ preg_replace('#/start$#', '/agents', $start) }}{{ ($seatPackages[$si] ?? null) ? '?package='.$seatPackages[$si] : '' }}">{{ $es ? 'Empezar por su cuenta' : 'Start on your own' }}</a>
@@ -167,7 +167,7 @@
                 @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
                 <div class="grid">
                     @foreach ($show['categories'] as $c)
-                        <label><span>{{ $c['label'] }} ({{ $es ? 'al mes' : 'per month' }})</span><input type="number" min="0" step="1" inputmode="numeric" name="{{ $c['key'] }}" placeholder="$0"></label>
+                        <label><span>{{ $c['label'] }} ({{ $es ? 'al mes' : 'a month' }})</span><input type="number" min="0" step="1" inputmode="numeric" name="{{ $c['key'] }}" placeholder="$0"></label>
                     @endforeach
                 </div>
                 <p class="lead" data-savings-result aria-live="polite">{{ $es ? 'Escriba lo que paga hoy por cada herramienta.' : 'Type what you pay today for each tool.' }}</p>
@@ -176,8 +176,8 @@
 function money(c){return '$'+Math.round(c/100).toLocaleString('en-US')}
 function calc(){var total=0,need={};d.categories.forEach(function(c){var el=box.querySelector('[name="'+c.key+'"]'),v=parseFloat((el||{}).value||'0')||0;if(v<0&&el){el.value='';v=0}if(v>0){total+=v*100;c.modules.forEach(function(m){need[m]=1})}});
 if(total<=0){out.textContent=start;return}var best=null;d.packages.forEach(function(p){var ok=Object.keys(need).every(function(m){return p.modules.indexOf(m)>-1});if(ok&&(best===null||p.monthly<best.monthly)){best=p}});
-if(best===null){out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes. Hable con nosotros para un paquete con todo esto.':' per month. Talk to us for a package with all of this.');return}
-var diff=total-best.monthly;out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes en herramientas separadas. ':' per month for separate tools. ')+best.name+(es?' incluye todo esto por ':' includes all of this for ')+money(best.monthly)+(es?' al mes':' per month')+(diff>0?(es?' — ahorra ':' — you save ')+money(diff)+(es?' al mes, con una sola factura.':' per month, on one bill.'):(es?', con una sola factura y todo en un lugar.':', on one bill with everything in one place.'))}
+if(best===null){out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes. Hable con nosotros para un paquete con todo esto.':' a month. Talk to us for a package with all of this.');return}
+var diff=total-best.monthly;out.textContent=(es?'Hoy paga ':'Today you pay ')+money(total)+(es?' al mes en herramientas separadas. ':' a month for separate tools. ')+best.name+(es?' incluye todo esto por ':' includes all of this for ')+money(best.monthly)+(es?' al mes':' a month')+(diff>0?(es?' — ahorra ':' — you save ')+money(diff)+(es?' al mes, con una sola factura.':' a month, on one bill.'):(es?', con una sola factura y todo en un lugar.':', on one bill with everything in one place.'))}
 box.addEventListener('input',calc)})})();</script>
             @break
         @case('cta')

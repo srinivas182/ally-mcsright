@@ -59,7 +59,7 @@ function PlanRow({ plan }: { plan: Plan }) {
             </span>
             <span className="text-muted-foreground">
                 Floor {usd(plan.floor_cents)} · public price{' '}
-                {usd(plan.list_cents)} per month
+                {usd(plan.list_cents)} a month
             </span>
             <span className="flex flex-wrap items-center gap-2">
                 Your agents pay $

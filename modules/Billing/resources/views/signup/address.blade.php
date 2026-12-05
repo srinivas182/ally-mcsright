@@ -2,11 +2,14 @@
     SU1: the RightAlly address field, checked while it is typed: free, taken (with a suggestion) or not allowed.
     Params: $value, $hint, $from (the name of the field it is suggested from, e.g. "brokerage"), $example.
 --}}
-<label>Your RightAlly address
-    <span style="display:flex;align-items:center;gap:6px"><input type="text" name="slug" id="slug" required maxlength="40" value="{{ $value }}" pattern="[a-z0-9\-]+" title="Small letters, numbers and dashes only" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="slug-help slug-status" @error('slug') aria-invalid="true" @enderror> <span class="muted">.{{ config('core.platform_domain') }}</span></span>
+{{-- Week-1 fix (Dec 2026): one address everywhere in sign-up: the website's, as the review step and welcome page show it. --}}
+@php($siteDomain = (string) config('sites.platform_domain'))
+@php($officeDomain = (string) config('core.platform_domain'))
+<label>Your website address
+    <span style="display:flex;align-items:center;gap:6px"><input type="text" name="slug" id="slug" required maxlength="40" value="{{ $value }}" pattern="[a-z0-9\-]+" title="Small letters, numbers and dashes only" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="slug-help slug-status" @error('slug') aria-invalid="true" @enderror> <span class="muted">.{{ $siteDomain }}</span></span>
     <span id="slug-status" class="small slug-status" role="status" aria-live="polite"></span>
     @error('slug')<span class="error" role="alert">{{ $message }}</span>@enderror
-    <span id="slug-help" class="muted small" style="font-weight:400">{{ $hint }}</span>
+    <span id="slug-help" class="muted small" style="font-weight:400">{{ $hint }}@if ($officeDomain !== '' && $officeDomain !== $siteDomain) You and your agents sign in at the same name on .{{ $officeDomain }}.@endif</span>
 </label>
 <script nonce="{{ Vite::cspNonce() }}">
 (function () {

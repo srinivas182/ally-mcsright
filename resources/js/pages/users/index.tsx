@@ -501,7 +501,7 @@ export default function UsersIndex(props: Props) {
             </div>
 
             <Dialog open={inviting} onOpenChange={setInviting}>
-                <DialogContent>
+                <DialogContent className="max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Invite someone</DialogTitle>
                         <DialogDescription>
@@ -602,7 +602,7 @@ export default function UsersIndex(props: Props) {
                             )}
                         </FormField>
                         {form.data.kind === 'agent' && (
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-4">
                                 <FormField
                                     label="Sponsor"
                                     help="Who brought them in. They join their network tree and revenue share."
