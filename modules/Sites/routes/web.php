@@ -105,6 +105,8 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::get('blog/new', [BlogAdminController::class, 'edit'])->name('blog.create');
         Route::post('blog', [BlogAdminController::class, 'store'])->name('blog.store');
         Route::post('blog/check', [BlogAdminController::class, 'check'])->middleware('throttle:120,1,site-check')->name('blog.check');
+        Route::post('blog/preview', [BlogAdminController::class, 'preview'])->middleware('throttle:120,1,site-check')->name('blog.preview');
+        Route::post('blog/blocks', [BlogAdminController::class, 'blocks'])->middleware('throttle:60,1')->name('blog.blocks');
         Route::post('blog/agent-posts/{post}/decide', [BlogAdminController::class, 'decide'])->middleware('throttle:60,1')->name('blog.agent-decide');
         Route::get('blog/{post}', [BlogAdminController::class, 'edit'])->name('blog.edit');
         Route::put('blog/{post}', [BlogAdminController::class, 'update'])->name('blog.update');
@@ -134,6 +136,8 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::get('new', [MyBlogController::class, 'edit'])->name('create');
         Route::post('/', [MyBlogController::class, 'store'])->middleware('throttle:60,1')->name('store');
         Route::post('check', [MyBlogController::class, 'check'])->middleware('throttle:120,1,site-check')->name('check');
+        Route::post('preview', [MyBlogController::class, 'preview'])->middleware('throttle:120,1,site-check')->name('preview');
+        Route::post('blocks', [MyBlogController::class, 'blocks'])->middleware('throttle:60,1')->name('blocks');
         Route::get('{post}', [MyBlogController::class, 'edit'])->name('edit');
         Route::put('{post}', [MyBlogController::class, 'update'])->middleware('throttle:60,1')->name('update');
         Route::post('{post}/unpublish', [MyBlogController::class, 'unpublish'])->name('unpublish');

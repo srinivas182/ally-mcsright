@@ -41,7 +41,8 @@ final class AgentPosts
         $this->own($site, $agent);
         abort_if($post !== null && $post->site_id !== $site->id, 404);
         if ($send) {
-            $text = trim(((string) ($in['title'] ?? ''))."\n".((string) ($in['excerpt'] ?? ''))."\n".((string) ($in['body'] ?? '')));
+            $body = is_array($in['blocks'] ?? null) ? BlogBlocks::toMarkdown(BlogBlocks::clean($in['blocks'])) : (string) ($in['body'] ?? '');
+            $text = trim(((string) ($in['title'] ?? ''))."\n".((string) ($in['excerpt'] ?? ''))."\n".$body);
             if (class_exists(FairHousing::class) && ($flags = FairHousing::screen($text, 'websites', 'blocked', 'Agent blog post')) !== []) {
                 throw ValidationException::withMessages(['body' => 'Fair Housing: please reword "'.implode('", "', $flags).'" before sending.']);
             }

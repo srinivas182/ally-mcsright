@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Modules\Sites\Http\Controllers;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Audit\AuditLogger;
@@ -15,6 +17,7 @@ use Modules\Listings\Search\MarketStats;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ai\MarketUpdates;
 use Modules\Sites\Content\AgentPosts;
+use Modules\Sites\Content\BlogBlocks;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Content\SeoCheck;
@@ -94,7 +97,8 @@ final class BlogAdminController
         return Inertia::render('settings/website-post', [
             'post' => $post === null ? null : ['ulid' => $post->ulid, 'title' => $post->title, 'slug' => $post->slug, 'excerpt' => $post->excerpt, 'body' => $post->body,
                 'category' => $post->category, 'cover_media' => $post->cover_media, 'status' => $post->status, 'published_at' => $post->published_at?->toIso8601String(),
-                'seo_title' => $post->seo_title, 'meta_description' => $post->meta_description, 'noindex' => $post->noindex, 'live' => $post->isLive()],
+                'seo_title' => $post->seo_title, 'meta_description' => $post->meta_description, 'noindex' => $post->noindex, 'live' => $post->isLive(),
+                'blocks' => $post->blocks ?? BlogBlocks::fromMarkdown($post->body)],
             'check' => $post !== null ? SeoCheck::post($post, $site->displayName()) : null,
             'preview_url' => $post !== null ? $this->sites->previewPostUrl($post) : null,
             'live_url' => $post !== null && $post->isLive() && ($host = $this->sites->liveHost()) !== null ? 'https://'.$host.'/blog/'.$post->slug : null,
@@ -126,7 +130,7 @@ final class BlogAdminController
     {
         self::manager($request);
         $in = self::input($request);
-        $post = new SitePost(['title' => (string) ($in['title'] ?? ''), 'body' => (string) ($in['body'] ?? ''), 'excerpt' => $in['excerpt'] ?? null,
+        $post = new SitePost(['title' => (string) ($in['title'] ?? ''), 'body' => self::body($in), 'excerpt' => $in['excerpt'] ?? null,
             'seo_title' => $in['seo_title'] ?? null, 'meta_description' => $in['meta_description'] ?? null, 'noindex' => (bool) ($in['noindex'] ?? false)]);
 
         return response()->json(['check' => SeoCheck::post($post, $this->site()->displayName())]);
@@ -142,6 +146,34 @@ final class BlogAdminController
         return redirect('/settings/website/blog');
     }
 
+    /** Block editor: the post as it will look, from what is in the editor now (nothing saved). */
+    public function preview(Request $request): \Illuminate\Http\Response
+    {
+        self::manager($request);
+        $site = $this->site();
+        $in = self::input($request);
+        $post = new SitePost(['site_id' => $site->id, 'slug' => Str::slug((string) ($in['title'] ?? '')) ?: 'post', 'title' => (string) ($in['title'] ?? ''),
+            'body' => self::body($in), 'excerpt' => $in['excerpt'] ?? null, 'category' => $in['category'] ?? null, 'cover_media' => $in['cover_media'] ?? null,
+            'author_user_id' => $request->user()?->getAuthIdentifier(), 'noindex' => true]);
+        $post->published_at = CarbonImmutable::now();
+
+        return app(BlogController::class)->draft($request, $post, $site);
+    }
+
+    /** Block editor: blocks from Markdown (what the AI writes), so AI help lands as blocks. */
+    public function blocks(Request $request): JsonResponse
+    {
+        self::manager($request);
+
+        return response()->json(['blocks' => BlogBlocks::fromMarkdown((string) $request->validate(['body' => ['required', 'string', 'max:100000']])['body'])]);
+    }
+
+    /** @param array<string, mixed> $in */
+    private static function body(array $in): string
+    {
+        return is_array($in['blocks'] ?? null) ? BlogBlocks::toMarkdown(BlogBlocks::clean($in['blocks'])) : (string) ($in['body'] ?? '');
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -150,7 +182,8 @@ final class BlogAdminController
         return $request->validate(['title' => ['required', 'string', 'max:160'], 'slug' => ['nullable', 'string', 'max:120'], 'excerpt' => ['nullable', 'string', 'max:300'],
             'body' => ['nullable', 'string', 'max:100000'], 'category' => ['nullable', 'string', 'max:60'], 'cover_media' => ['nullable', 'string', 'size:26'],
             'status' => ['nullable', 'in:draft,published'], 'published_at' => ['nullable', 'date'], 'seo_title' => ['nullable', 'string', 'max:70'],
-            'meta_description' => ['nullable', 'string', 'max:300'], 'noindex' => ['nullable', 'boolean']]);
+            'meta_description' => ['nullable', 'string', 'max:300'], 'noindex' => ['nullable', 'boolean'],
+            'blocks' => ['nullable', 'array', 'max:200']]);
     }
 
     private static function saved(SitePost $post): string

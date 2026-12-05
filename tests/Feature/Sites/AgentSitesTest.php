@@ -473,6 +473,23 @@ it('lets an agent write blog posts that go live on their website once the broker
     expect(SitePost::query()->where('slug', 'second-post')->sole()->isLive())->toBeTrue();
 });
 
+it('lets agents build blog posts from blocks with a preview in their own website (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    $in = ['title' => 'Moving to Austin', 'blocks' => [['id' => 'x1', 'type' => 'text', 'text' => 'Austin neighborhoods, in plain words.'], ['id' => 'x2', 'type' => 'tip', 'text' => 'Visit on a weekday.']]];
+    $preview = (string) $this->actingAs($this->jane)->post('/my-blog/preview', $in)->assertOk()->getContent();
+    expect($preview)->toContain('Austin neighborhoods, in plain words.')->toContain('class="post-tip"')->toContain('Jane Doe');
+    $this->actingAs($this->jane)->postJson('/my-blog/blocks', ['body' => "## Hi\n\nThere."])->assertOk()->assertJsonPath('blocks.0.text', 'Hi');
+
+    $this->actingAs($this->jane)->post('/my-blog', $in)->assertRedirect();
+    $row = SitePost::query()->where('site_id', $site->id)->sole();
+    expect($row->body)->toContain('> **Tip:** Visit on a weekday.')->and($row->blocks[1]['type'])->toBe('tip');
+
+    // Fair Housing wording inside a block is stopped too.
+    $this->actingAs($this->jane)->put("/my-blog/{$row->ulid}", ['title' => 'Moving to Austin', 'blocks' => [['id' => 'x1', 'type' => 'tip', 'text' => 'Perfect for young families only.']], 'send' => true])
+        ->assertSessionHasErrors('body');
+    expect($row->fresh()->status)->toBe('draft');
+});
+
 it('moves agents\' existing pages to the profile opening, leaving pages they changed alone (AG7)', function (): void {
     $site = janeSite($this);
     $page = SitePage::query()->where('site_id', $site->id)->where('path', '/')->sole();

@@ -66,3 +66,21 @@ export async function getJson<T>(url: string): Promise<T> {
     });
     return handle<T>(response);
 }
+
+/** POST JSON and get HTML back (the blog editor's live preview). */
+export async function postHtml(url: string, data: unknown): Promise<string> {
+    const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/html',
+            'X-XSRF-TOKEN': xsrf(),
+        },
+        body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+        throw new Error('The preview could not be made just now.');
+    }
+    return response.text();
+}
