@@ -19,6 +19,7 @@ use Modules\Recruiting\Models\Enrollment;
 use Modules\Recruiting\Models\MlsAgent;
 use Modules\Recruiting\Models\Recruit;
 use Modules\Recruiting\Pipeline;
+use Modules\Recruiting\SelfJoin;
 
 /** Recruiting (RC1, specs/grow/17): the pipeline, the MLS agent database, and each recruit with "what you'd earn here". */
 final class RecruitingController
@@ -35,6 +36,8 @@ final class RecruitingController
             'recruits' => $recruits->map(fn (Recruit $r): array => self::card($r, $owners->get((int) $r->owner_user_id)?->first_name))->values()->all(),
             'alerts' => $pipeline->alerts(),
             'due' => $pipeline->dueCount(),
+            // B1 hold: agents from the join page whose license the owner confirms by hand.
+            'licences' => self::user($request)->isKind(UserKind::Owner) ? app(SelfJoin::class)->licencesToConfirm() : [],
         ]);
     }
 

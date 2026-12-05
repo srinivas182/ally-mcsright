@@ -13,6 +13,7 @@ use Modules\Recruiting\Http\RecruitingController;
 // CM4: join through an agent's link; licence checked, pack paid, placed under the sponsor (no approval).
 Route::middleware(['web', EnsureTenantWorkspace::class])->group(function (): void {
     Route::get('join/done', [JoinController::class, 'done'])->name('join.done');
+    Route::get('join/continue/{application}', [JoinController::class, 'continue'])->middleware('signed')->name('join.continue'); // B1 hold: pay after the broker confirms
     Route::post('join/referrer', [JoinController::class, 'lookup'])->middleware('throttle:10,1')->name('join.referrer'); // FX4: Change on Referred by
     Route::get('join/{code?}', [JoinController::class, 'show'])->where('code', '[a-z0-9]{6,12}')->middleware('throttle:60,1')->name('join');
     Route::post('join/{code?}', [JoinController::class, 'store'])->where('code', '[a-z0-9]{6,12}')->middleware('throttle:6,60')->name('join.store');
@@ -20,6 +21,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class])->group(function (): voi
 
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function (): void {
     Route::get('my-network', [MyNetworkController::class, 'show'])->name('my-network'); // AG1: the agent's Overview
+    Route::post('recruiting/licences/{application}', [JoinController::class, 'licence'])->name('join.licence'); // B1 hold: the broker confirms a license
     Route::get('my-network/tree', [MyNetworkController::class, 'tree'])->name('my-network.tree'); // AG1b
     Route::get('recruiting/join-page', [JoinController::class, 'edit'])->name('join.page');
     Route::post('recruiting/join-page', [JoinController::class, 'save'])->name('join.page.save');

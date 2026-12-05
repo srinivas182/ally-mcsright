@@ -6,6 +6,7 @@ namespace Modules\Recruiting;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Billing\AgentPayments;
@@ -263,14 +264,17 @@ final class SelfJoin
             }
         }
 
-        $user = DB::transaction(function () use ($data, $email, $sponsor, $licence, $plan, $commission): User {
+        // B1 hold (Dec 2026): a state whose license records RightAlly can't read: the broker confirms the license with the
+        // state before the agent pays or is placed.
+        $hold = $licence['status'] === 'unchecked';
+        $user = DB::transaction(function () use ($data, $email, $sponsor, $licence, $plan, $commission, $hold): User {
             $user = new User(['kind' => UserKind::Agent, 'first_name' => trim($data['first_name']), 'last_name' => trim($data['last_name']), 'email' => $email,
                 'phone' => trim($data['phone']), 'password' => $data['password'], 'status' => UserStatus::Invited]);
             $user->save();
             $db = DB::connection(Connections::cell());
             $db->table('recruiting_join_applications')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->tenants->id(), 'user_id' => $user->id,
                 'sponsor_user_id' => $sponsor?->id, 'agent_plan_id' => $plan?->id, 'comp_plan_id' => $commission?->id, 'licence_state' => $licence['state'], 'licence_number' => $licence['number'],
-                'licence_status' => $licence['status'], 'status' => 'payment', 'created_at' => now(), 'updated_at' => now()]);
+                'licence_status' => $licence['status'], 'status' => $hold ? 'licence_check' : 'payment', 'created_at' => now(), 'updated_at' => now()]);
             $db->table('roster_credentials')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->tenants->id(), 'user_id' => $user->id, 'kind' => 'licence',
                 'state_code' => $licence['state'], 'number' => $licence['number'], 'expires_on' => $licence['expires_on'], 'status' => 'current',
                 'verified_at' => $licence['status'] === 'active' ? now() : null, 'verification_method' => $licence['status'] === 'active' ? 'state_data' : null,
@@ -279,6 +283,16 @@ final class SelfJoin
             return $user;
         });
         app(AuditLogger::class)->record('recruiting.join.applied', $user, metadata: ['sponsor' => $sponsor?->name, 'licence' => $licence['state'].' '.$licence['status'], 'plan' => $commission?->name], label: $user->name);
+
+        if ($hold) {
+            foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
+                $owner->notify(new JoinMail("License to confirm: {$user->name}", "{$user->name} wants to join through your join page with {$stateName} license {$licence['number']}. "
+                    ."RightAlly can't check {$stateName} licenses automatically, so please confirm it with the state before they pay and are set up.",
+                    url('/recruiting').'#licences', 'Confirm the license'));
+            }
+
+            return '/join/done?check=1';
+        }
 
         if ($plan === null) {
             // The brokerage pays for its agents: nothing to pay, placed now.
@@ -293,6 +307,76 @@ final class SelfJoin
     public function paid(AgentPlanStarted $event): void
     {
         $this->place($event->userId);
+    }
+
+    /**
+     * Join applications waiting for the broker to confirm the license (newest first).
+     *
+     * @return list<array{ulid: string, name: string, email: string, licence: string, sponsor: string|null, applied: string}>
+     */
+    public function licencesToConfirm(): array
+    {
+        $apps = DB::connection(Connections::cell())->table('recruiting_join_applications')->where('status', 'licence_check')->orderByDesc('id')->get();
+        $users = User::query()->whereIn('id', $apps->pluck('user_id')->merge($apps->pluck('sponsor_user_id'))->filter()->unique()->all())->get()->keyBy('id');
+
+        $out = [];
+        foreach ($apps as $a) {
+            $u = $users->get((int) $a->user_id);
+            if ($u instanceof User) {
+                $out[] = ['ulid' => (string) $a->ulid, 'name' => (string) $u->name, 'email' => (string) $u->email, 'licence' => $a->licence_state.' '.$a->licence_number,
+                    'sponsor' => $a->sponsor_user_id !== null ? $users->get((int) $a->sponsor_user_id)?->name : null, 'applied' => substr((string) $a->created_at, 0, 10)];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The broker's answer on a held license. Confirmed: the agent is placed (the brokerage pays) or emailed a link to
+     * pay. Not confirmed: the application closes and the agent is told why.
+     */
+    public function confirmLicence(string $ulid, bool $active, User $by): void
+    {
+        abort_unless($by->isKind(UserKind::Owner), 403);
+        $db = DB::connection(Connections::cell());
+        $app = $db->table('recruiting_join_applications')->where('ulid', $ulid)->where('status', 'licence_check')->first();
+        $user = $app !== null ? User::query()->find((int) $app->user_id) : null;
+        if ($app === null || ! $user instanceof User) {
+            throw ValidationException::withMessages(['licence' => 'This application has already been answered.']);
+        }
+        $brokerage = $this->tenants->current()->name;
+        if (! $active) {
+            $db->table('recruiting_join_applications')->where('id', $app->id)->update(['status' => 'refused', 'updated_at' => now()]);
+            $user->forceFill(['status' => UserStatus::Deactivated])->save();
+            $user->notify(new JoinMail("About joining {$brokerage}", "{$brokerage} could not confirm an active {$app->licence_state} real estate license {$app->licence_number} for you. "
+                .'An active license is required to join. Please contact the brokerage if the state\'s records are wrong.'));
+            app(AuditLogger::class)->record('recruiting.join.licence_refused', $user, label: $user->name);
+
+            return;
+        }
+        $db->table('recruiting_join_applications')->where('id', $app->id)->update(['status' => 'payment', 'licence_status' => 'active', 'updated_at' => now()]);
+        $db->table('roster_credentials')->where('user_id', $user->id)->where('kind', 'licence')->update(['verified_at' => now(), 'verification_method' => 'broker',
+            'verification_note' => "Confirmed with the state by {$by->name} when they joined online.", 'updated_at' => now()]);
+        app(AuditLogger::class)->record('recruiting.join.licence_confirmed', $user, label: $user->name);
+        if ($app->agent_plan_id === null) {
+            $this->place($user->id);
+            $user->notify(new JoinMail("Welcome to {$brokerage}", "{$brokerage} confirmed your license. Your account is ready: sign in with the email and password you chose.", url('/login'), 'Sign in'));
+
+            return;
+        }
+        $user->notify(new JoinMail("{$brokerage} confirmed your license", "{$brokerage} confirmed your license. One step left: choose your card to start your plan.",
+            URL::temporarySignedRoute('join.continue', now()->addDays(14), ['application' => $ulid]), 'Finish joining'));
+    }
+
+    /** The confirmed agent's link to the payment page for the plan they picked. */
+    public function continueUrl(string $ulid, string $returnBase): string
+    {
+        $app = DB::connection(Connections::cell())->table('recruiting_join_applications')->where('ulid', $ulid)->where('status', 'payment')->first();
+        $user = $app !== null ? User::query()->find((int) $app->user_id) : null;
+        $plan = $app !== null && $app->agent_plan_id !== null ? AgentPlan::query()->find((int) $app->agent_plan_id) : null;
+        abort_unless($user instanceof User && $user->status === UserStatus::Invited && $plan instanceof AgentPlan, 404);
+
+        return app(AgentPayments::class)->checkout($user, $plan, $returnBase, '/join/done', '/join/done?cancelled=1');
     }
 
     /** Placed: the account is active, under the sponsor, on the plan they picked (or the default plan). Runs once. */

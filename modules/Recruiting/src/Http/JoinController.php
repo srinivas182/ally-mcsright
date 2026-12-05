@@ -90,7 +90,25 @@ final class JoinController
 
     public function done(Request $request): Response
     {
-        return Inertia::render('public/join-done', ['brokerage' => app(TenantContext::class)->current()->name]);
+        return Inertia::render('public/join-done', ['brokerage' => app(TenantContext::class)->current()->name, 'check' => $request->boolean('check'), 'cancelled' => $request->boolean('cancelled')]);
+    }
+
+    /** B1 hold: the confirmed agent's emailed link goes on to payment. */
+    public function continue(Request $request, string $application, SelfJoin $join): HttpResponse
+    {
+        return Inertia::location($join->continueUrl($application, $request->getSchemeAndHttpHost()));
+    }
+
+    /** B1 hold: the owner confirms (or can't confirm) a joining agent's license. */
+    public function licence(Request $request, string $application, SelfJoin $join): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $active = $request->boolean('active');
+        $join->confirmLicence($application, $active, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $active ? 'License confirmed: they can finish joining.' : 'Not confirmed: they have been told.']);
+
+        return back();
     }
 
     /** CM4b: the owner's join page (words, video, extra states). */

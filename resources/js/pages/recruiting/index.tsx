@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -100,17 +100,29 @@ function RecruitCard({ r }: { r: Card }) {
     );
 }
 
+/** B1 hold: an agent from the join page whose license the owner confirms with the state. */
+type LicenceToConfirm = {
+    ulid: string;
+    name: string;
+    email: string;
+    licence: string;
+    sponsor: string | null;
+    applied: string;
+};
+
 /** Recruiting pipeline (RC1): recruits by stage, alerts, and adding someone you met. */
 export default function Recruiting({
     stages,
     recruits,
     alerts,
     due,
+    licences = [],
 }: {
     stages: Stage[];
     recruits: Card[];
     alerts: Alert[];
     due: number;
+    licences?: LicenceToConfirm[];
 }) {
     const [adding, setAdding] = useState(false);
     const form = useForm({
@@ -237,6 +249,67 @@ export default function Recruiting({
                             </p>
                         ))}
                     </form>
+                )}
+
+                {licences.length > 0 && (
+                    <section
+                        id="licences"
+                        className="grid gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30"
+                        aria-labelledby="licences-title"
+                    >
+                        <h2 id="licences-title" className="font-semibold">
+                            Licenses to confirm
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            These agents joined through your join page in a
+                            state whose license records RightAlly can't read.
+                            Look the license up on the state's website, then
+                            confirm it. They pay and join only after you
+                            confirm.
+                        </p>
+                        <ul className="grid gap-2">
+                            {licences.map((l) => (
+                                <li
+                                    key={l.ulid}
+                                    className="flex flex-wrap items-center gap-3 rounded-md border bg-background p-3"
+                                >
+                                    <span className="min-w-0 flex-1">
+                                        <strong>{l.name}</strong> ({l.email}),
+                                        license {l.licence}
+                                        {l.sponsor
+                                            ? `, referred by ${l.sponsor}`
+                                            : ''}
+                                        , applied {l.applied}
+                                    </span>
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            router.post(
+                                                `/recruiting/licences/${l.ulid}`,
+                                                { active: true },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        License is active
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            router.post(
+                                                `/recruiting/licences/${l.ulid}`,
+                                                { active: false },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        Can't confirm
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 )}
 
                 {alerts.length > 0 && (
