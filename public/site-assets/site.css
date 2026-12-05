@@ -4936,3 +4936,89 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 .ailly-revealing > :not(.ailly-line) {
     visibility: hidden;
 }
+
+/* B3 / grace period: the agent's own view of their page ("what you're missing"). */
+.claim-panel {
+    background: color-mix(in srgb, var(--brand, #1d4ed8) 7%, #fff);
+    border-bottom: 1px solid color-mix(in srgb, var(--brand, #1d4ed8) 18%, #fff);
+}
+.claim-grid {
+    display: grid;
+    gap: 2.5rem;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+}
+.claim-kicker {
+    font-size: 0.95rem;
+    color: #475569;
+    margin: 0 0 0.5rem;
+}
+.claim-title {
+    font-size: clamp(1.6rem, 3vw, 2.3rem);
+    line-height: 1.15;
+    margin: 0 0 1.25rem;
+}
+.claim-number {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #0f172a;
+}
+.claim-number strong {
+    display: block;
+    font-size: clamp(3.5rem, 8vw, 5.5rem);
+    line-height: 1;
+    color: var(--brand, #1d4ed8);
+}
+.claim-note {
+    color: #334155;
+    max-width: 34ch;
+}
+.claim-gets {
+    background: #fff;
+    border-radius: 14px;
+    padding: 1.75rem;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.06),
+        0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.claim-gets-title {
+    font-size: 1.25rem;
+    margin: 0 0 1rem;
+}
+.claim-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    display: grid;
+    gap: 0.9rem;
+}
+.claim-list li {
+    padding-left: 1.75rem;
+    position: relative;
+    color: #334155;
+}
+.claim-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 0.9rem;
+    height: 0.5rem;
+    border-left: 3px solid var(--brand, #1d4ed8);
+    border-bottom: 3px solid var(--brand, #1d4ed8);
+    transform: rotate(-45deg);
+}
+.claim-list strong {
+    color: #0f172a;
+}
+.claim-fine {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin: 0.75rem 0 0;
+}
+@media (max-width: 760px) {
+    .claim-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+}

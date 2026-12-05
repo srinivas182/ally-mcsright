@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Billing\SeatGrace;
 use Modules\Core\Tenancy\DomainResolver;
+use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\ManageContacts;
@@ -346,7 +348,7 @@ it('gives every agent the state lists under the brokerage a page, with enquiries
         ->and($lead->landing_url)->toBe('/agents/ann-marie-agent');
 
     // The claim link shows Ann what she is missing.
-    $this->get($this->web.'/agents/ann-marie-agent?claim=1')->assertSee('Ann, this is your page')->assertSee('1 person asked about working with you');
+    $this->get($this->web.'/agents/ann-marie-agent?claim=1')->assertSee('Ann, buyers and sellers are asking for you')->assertSee('<strong>1</strong> enquiry', false)->assertSee('on RightAlly</a>', false);
 
     // The broker can switch these pages off.
     app(AgentSites::class)->saveRules(['unjoined' => false] + AgentSites::DEFAULT_RULES, $this->owner);
@@ -354,14 +356,30 @@ it('gives every agent the state lists under the brokerage a page, with enquiries
     $this->get($this->web.'/agents/ann-marie-agent')->assertNotFound();
 });
 
-it('sends enquiries from the page of an agent without a RightAlly seat to the broker, saying whose page it was (B3)', function (): void {
+it('gives an agent without a seat a grace period, then shows what they are missing and sends enquiries to the broker (B3, grace period)', function (): void {
+    config(['billing.no_seat_from' => '2026-05-01', 'billing.no_seat_grace_days' => 14]);
     $site = janeSite($this);
     $tenant = app(TenantContext::class)->current();
     $tenant->forceFill(['billing_model' => 'agent_pays'])->save();
     app(TenantContext::class)->set($tenant->fresh());
-    $form = ['name' => 'Pat Buyer', 'email' => 'pat-seat@x.test', 'message' => 'Hi Jane', 'agent' => $site->ulid, 'return' => '/agents/jane-doe', 't' => Crypt::encryptString((string) (time() - 30))];
+    DB::table('roster_credentials')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $tenant->id, 'user_id' => $this->jane->id, 'kind' => 'licence', 'state_code' => 'TX',
+        'number' => '0712345', 'status' => 'current', 'created_at' => now(), 'updated_at' => now()]);
+    $form = fn (string $email): array => ['name' => 'Pat Buyer', 'email' => $email, 'message' => 'Hi Jane', 'agent' => $site->ulid, 'return' => '/agents/jane-doe', 't' => Crypt::encryptString((string) (time() - 30))];
 
-    $this->post($this->web.'/_lead', $form)->assertRedirect();
+    // Jane joined on 1 June: until 15 June her page is hers and so are its enquiries.
+    $this->post($this->web.'/_lead', $form('pat-grace@x.test'))->assertRedirect();
+    expect(Lead::query()->latest('id')->firstOrFail()->assigned_user_id)->toBe($this->jane->id);
+    expect(app(SeatGrace::class)->ends($this->jane)?->toDateString())->toBe('2026-06-15');
+    // She is told, once, that her enquiries will go to the broker unless she chooses a plan.
+    $this->artisan('billing:seat-grace')->assertSuccessful();
+    $this->artisan('billing:seat-grace')->assertSuccessful();
+    expect(DB::table('user_notices')->where('user_id', $this->jane->id)->where('type', 'seat_grace')->count())->toBe(1);
+
+    // After the grace period: the page shows what she is missing; enquiries go to the broker, saying whose page it was.
+    $this->travelTo(CarbonImmutable::parse('2026-06-16 15:00', 'UTC'));
+    $this->get($this->web.'/agents/jane-doe')->assertOk()->assertSee('Real estate agent with')->assertSee('TX real estate license 0712345')->assertDontSee('buyers and sellers are asking for you');
+    $this->get($this->web.'/agents/jane-doe?claim=1')->assertSee('Jane, buyers and sellers are asking for you')->assertSee('Choose my plan')->assertSee(Host::platformHostFor('acme').'/plans');
+    $this->post($this->web.'/_lead', $form('pat-seat@x.test'))->assertRedirect();
     $lead = Lead::query()->latest('id')->firstOrFail();
     expect($lead->assigned_user_id)->not->toBe($this->jane->id)
         ->and((string) $lead->getAttribute('message'))->toStartWith("Asked on Jane Doe's page (Jane has no RightAlly seat yet, so this comes to you).")

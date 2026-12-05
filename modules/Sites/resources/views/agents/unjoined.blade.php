@@ -3,7 +3,8 @@
     RightAlly yet. It reads like any agent's page (built from the public license record and the brokerage's details),
     and everything it brings in goes to the broker: calls go to the office, the form and the website assistant to the
     brokerage. The agent's own phone, email and photo appear only once they join. "Are you {name}?" (?claim=1) shows
-    the agent what joining gives them, and how many people asked about them in the last 30 days.
+    the agent what joining gives them, and how many people asked about them in the last 30 days. Grace period (Dec 2026):
+    also the page of a joined agent with no seat once their grace period is over ($lapsed: "Choose my plan").
 --}}
 @extends('sites::layout')
 
@@ -18,21 +19,28 @@
 @section('content')
 <main id="main">
     @if ($claim)
-        {{-- What the agent gets by joining: shown only on the claim link, never to visitors. --}}
+        {{-- What the agent gets by joining (or choosing a plan): shown only on the claim link, never to visitors. --}}
         <section class="section claim-panel" aria-labelledby="claim-title">
-            <div class="wrap">
-                <h1 class="section-title" id="claim-title">{{ $first }}, this is your page on {{ $brokerageName }}'s website</h1>
-                @if ($asked > 0)
-                    <p class="lead"><strong>{{ $asked }} {{ $asked === 1 ? 'person' : 'people' }} asked about working with you in the last 30 days.</strong> Their enquiries went to your broker, because you haven't joined yet.</p>
-                @else
-                    <p class="lead">Buyers and sellers find you here. Until you join, their enquiries go to your broker.</p>
-                @endif
-                <ul class="feature-list">
-                    <li>Every enquiry from your page, and from your website assistant, comes straight to you.</li>
-                    <li>Your photo, your story, your listings and reviews, edited in minutes.</li>
-                    <li>Your own CRM, follow-ups and AI help to win more of those leads.</li>
-                </ul>
-                <p><a class="btn btn-primary" href="/join-us">Join {{ $brokerageName }} on RightAlly</a></p>
+            <div class="wrap claim-grid">
+                <div class="claim-missed">
+                    <p class="claim-kicker">{{ $lapsed ? 'Your plan' : 'Your page on '.$brokerageName."'s website" }}</p>
+                    <h1 class="claim-title" id="claim-title">{{ $first }}, buyers and sellers are asking for you</h1>
+                    <p class="claim-number"><strong>{{ $asked }}</strong> {{ $asked === 1 ? 'enquiry' : 'enquiries' }}</p>
+                    <p class="claim-note">from your page and your website assistant in the last 30 days.
+                        {{ $asked > 0 ? 'They went to your broker, not to you,' : 'Until you '.($lapsed ? 'choose a plan' : 'join').', every new one goes to your broker,' }}
+                        because {{ $lapsed ? "you don't have a RightAlly plan" : "you haven't joined RightAlly" }} yet.</p>
+                </div>
+                <div class="claim-gets">
+                    <h2 class="claim-gets-title">What you get{{ $lapsed ? ' back' : '' }}</h2>
+                    <ul class="claim-list">
+                        <li><strong>Your leads, straight to you.</strong> Every enquiry from this page and from your website assistant, with a text and email the moment it arrives.</li>
+                        <li><strong>A page that sells you.</strong> Your photo, your story, your listings and reviews, edited in minutes.</li>
+                        <li><strong>Follow-up that runs itself.</strong> Your own CRM, reminders and AI help to answer fast and win more of those leads.</li>
+                        <li><strong>Bookings in your calendar.</strong> Visitors pick a time you're free; it lands in Google or Outlook.</li>
+                    </ul>
+                    <p><a class="btn btn-primary" href="{{ $claimUrl }}">{{ $lapsed ? 'Choose my plan' : 'Join '.$brokerageName.' on RightAlly' }}</a></p>
+                    <p class="claim-fine">Visitors never see this box. They see the page below.</p>
+                </div>
             </div>
         </section>
     @endif
@@ -52,7 +60,7 @@
                     @if ($tel !== '')<a class="btn btn-ghost agent-act" href="tel:{{ $tel }}"><span>Call the office</span></a>@endif
                 </div>
                 <p class="agent-more"><a href="/home-value">What is my home worth?</a> <a href="/homes">Search homes for sale</a></p>
-                <p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>
+                @if ($agent['number'] !== '')<p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>@endif
             </div>
         </div>
     </section>

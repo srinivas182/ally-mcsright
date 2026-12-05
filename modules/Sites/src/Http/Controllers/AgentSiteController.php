@@ -7,6 +7,9 @@ namespace Modules\Sites\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Agents\AgentLeads;
 use Modules\Sites\Agents\FirmAgents;
@@ -71,6 +74,15 @@ final class AgentSiteController
         if ($agent === null || ! $this->active($agent)) {
             return response()->view('sites::missing', ['site' => $brokerage], 404)->header('Cache-Control', 'public, max-age=60');
         }
+        // Grace period over and still no seat (where agents pay): the page shows what they're missing, as for an agent
+        // who hasn't joined, and enquiries go to the broker (SiteLeads).
+        $owner = User::query()->find($agent->user_id);
+        if ($owner instanceof User && app()->bound('core.agent_has_seat') && ! (app('core.agent_has_seat'))($owner)) {
+            $licence = DB::connection(Connections::cell())->table('roster_credentials')->where('user_id', $owner->id)->where('kind', 'licence')->orderByDesc('id')->first(['state_code', 'number']);
+
+            return $this->unjoined($request, $brokerage, ['slug' => (string) $agent->slug, 'name' => $owner->name, 'first_name' => (string) $owner->first_name,
+                'number' => (string) ($licence->number ?? ''), 'state' => (string) ($licence->state_code ?? '')], true);
+        }
         $this->context->enterAgent($agent, '/agents/'.$agent->slug);
         $page = SitePage::query()->where('site_id', $agent->id)->where('path', '/'.trim((string) $path, '/'))->where('status', 'published')->first();
         if ($page === null) {
@@ -86,9 +98,11 @@ final class AgentSiteController
      * from the public record and the brokerage's details. Enquiries go to the broker. "Are you {name}?" leads the agent
      * to join, showing how many people asked about them.
      *
+     * Grace period (Dec 2026): also the page of a joined agent whose grace period ended without a seat ($lapsed).
+     *
      * @param  array{slug: string, name: string, first_name: string, number: string, state: string}  $firm
      */
-    private function unjoined(Request $request, Site $brokerage, array $firm): Response
+    private function unjoined(Request $request, Site $brokerage, array $firm, bool $lapsed = false): Response
     {
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
         $path = '/agents/'.$firm['slug'];
@@ -96,7 +110,9 @@ final class AgentSiteController
         $person = ['@type' => 'RealEstateAgent', 'name' => $firm['name'], 'url' => $base.$path, 'parentOrganization' => ['@id' => $base.'/#organization']];
 
         return response()->view('sites::agents.unjoined', [
-            'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim,
+            'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim, 'lapsed' => $lapsed,
+            // Joined but without a seat: "make this page yours" is choosing a plan in their back office.
+            'claimUrl' => $lapsed ? 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/plans' : '/join-us',
             'asked' => $claim ? AgentLeads::since($path, now()->subDays(30)) : 0,
             'area' => (string) ($brokerage->info['area'] ?? ''), 'brokerageName' => $brokerage->displayName(),
             'phone' => (string) ($brokerage->info['phone'] ?? ''),
