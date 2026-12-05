@@ -7,6 +7,14 @@
     'use strict';
     var root = document.querySelector('[data-search]');
     if (!root) return;
+    // On an agent's website (Dec 2026) home search lives under their address, so the visitor stays with the agent.
+    var BASE = document.documentElement.getAttribute('data-base') || '';
+    function inside(el) {
+        if (!BASE || !el) return;
+        el.querySelectorAll('a[href^="/homes"]').forEach(function (a) {
+            a.setAttribute('href', BASE + a.getAttribute('href'));
+        });
+    }
     var form = root.querySelector('[data-filters]');
     var cards = root.querySelector('[data-cards]');
     var heading = root.querySelector('[data-heading]');
@@ -53,7 +61,8 @@
         controller = new AbortController();
         params.delete('pins');
         var qs = params.toString();
-        if (push) history.pushState(null, '', '/homes' + (qs ? '?' + qs : ''));
+        if (push)
+            history.pushState(null, '', BASE + '/homes' + (qs ? '?' + qs : ''));
         ['bounds', 'poly'].forEach(syncHidden);
         if (clearBtn)
             clearBtn.hidden = !(params.get('bounds') || params.get('poly'));
@@ -74,6 +83,8 @@
                 heading.textContent = data.heading;
                 cards.innerHTML = data.cards; // server-rendered, escaped by Blade
                 pager.innerHTML = data.pagination;
+                inside(cards);
+                inside(pager);
                 document.dispatchEvent(
                     new CustomEvent('ra:results', {
                         detail: { query: params.toString(), push: push },
@@ -85,7 +96,7 @@
             })
             .catch(function (e) {
                 if (e && e.name === 'AbortError') return;
-                location.href = '/homes' + (qs ? '?' + qs : '');
+                location.href = BASE + '/homes' + (qs ? '?' + qs : '');
             })
             .finally(function () {
                 root.classList.remove('is-loading');
@@ -111,7 +122,8 @@
                 form.q.value,
             )
         ) {
-            location.href = '/homes?q=' + encodeURIComponent(form.q.value);
+            location.href =
+                BASE + '/homes?q=' + encodeURIComponent(form.q.value);
             return;
         }
         if (form.q.value !== '') {
@@ -423,7 +435,7 @@
                 setTimeout(function () {
                     card.closest('.card').classList.remove('is-hl');
                 }, 1600);
-            } else location.href = '/homes/' + encodeURIComponent(u);
+            } else location.href = BASE + '/homes/' + encodeURIComponent(u);
         });
         ['clusters', 'pins'].forEach(function (l) {
             map.on('mouseenter', l, function () {

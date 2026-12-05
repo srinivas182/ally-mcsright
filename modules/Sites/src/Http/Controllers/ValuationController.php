@@ -68,6 +68,12 @@ final class ValuationController
     {
         $site = Site::query()->where('kind', 'brokerage')->where('status', 'live')->first();
         $back = $request->getSchemeAndHttpHost().'/home-value';
+        // Asked on an agent's website (Dec 2026): back to their home value page.
+        $agentSite = is_string($request->input('agent')) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', (string) $request->input('agent')) === 1
+            ? Site::query()->where('ulid', $request->input('agent'))->where('kind', 'agent')->where('status', 'live')->first() : null;
+        if ($agentSite !== null) {
+            $back = $request->getSchemeAndHttpHost().'/agents/'.$agentSite->slug.'/home-value';
+        }
         if ($site === null || trim((string) $request->input('website', '')) !== '' || ! app(BotProtection::class)->passes($request, $this->tenants->id())) {
             return redirect($back.'?sent=1', 303); // honeypot or bot check (TR1)
         }

@@ -118,6 +118,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::post('/', [MyWebsiteController::class, 'store'])->name('store');
         Route::patch('/', [MyWebsiteController::class, 'update'])->name('update');
         Route::post('publish', [MyWebsiteController::class, 'publish'])->name('publish');
+        Route::post('pages', [MyWebsiteController::class, 'page'])->middleware('throttle:60,1')->name('pages');
         Route::get('qr.png', [MyWebsiteController::class, 'qr'])->middleware('throttle:30,1')->name('qr');
         Route::post('domains', [MyWebsiteController::class, 'domain'])->middleware('throttle:10,1,agent-domain')->name('domains');
     });

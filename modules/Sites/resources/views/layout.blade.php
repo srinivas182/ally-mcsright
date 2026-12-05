@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="theme-{{ $chrome['template'] }} {{ (string) config('sites.templates.'.$chrome['template'].'.layout', 'hdr-solid hero-full cards-classic shape-soft btn-solid title-left') }}">
+<html lang="en" @if (($chrome['agent']['base'] ?? '') !== '') data-base="{{ $chrome['agent']['base'] }}" @endif class="theme-{{ $chrome['template'] }} {{ (string) config('sites.templates.'.$chrome['template'].'.layout', 'hdr-solid hero-full cards-classic shape-soft btn-solid title-left') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,13 +18,17 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=32">
+    <link rel="stylesheet" href="/site-assets/site.css?v=33">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
 </head>
 <body data-signup-after="{{ $chrome['signup_after'] }}">
 <a class="skip" href="#main">Skip to content</a>
+@if (($chrome['agent']['base'] ?? '') !== '')
+    {{-- Owner's request (Dec 2026): on an agent's website, the way back to the brokerage and its other agents. --}}
+    <nav class="agent-strip" aria-label="{{ $chrome['agent']['brokerage'] }}"><div class="wrap"><span>{{ $chrome['agent']['name'] }} is part of <a href="/">{{ $chrome['agent']['brokerage'] }}</a></span><a href="/agents">Meet our other agents</a></div></nav>
+@endif
 <header class="site-header" data-header>
     <div class="wrap header-row">
         @if ($chrome['agent'])
@@ -210,7 +214,7 @@ var hc=document.querySelector('.header-call');if(hc&&tel){hc.href='tel:'+tel;var
     </section>
     <button type="button" class="ailly-open" data-ailly-open aria-expanded="false"><span class="ailly-face" data-ailly-face></span><span class="ailly-name">{{ $ally['name'] }}</span></button>
 </div>
-<script src="/site-assets/ailly.js?v=10" defer></script>
+<script src="/site-assets/ailly.js?v=11" defer></script>
 @endif
 @stack('scripts')
 </body>

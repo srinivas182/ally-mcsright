@@ -6,6 +6,7 @@ namespace Modules\Sites\Rendering;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\AgentSites;
@@ -42,10 +43,25 @@ final class PageRenderer
             }
             if ($s['type'] === 'neighbourhoods') {
                 // UX1: photo tiles for each area, including every state the brokerage has an MLS board in.
-                $s['areas'] = AreaTiles::build($tenantId, array_values(array_map('strval', (array) $s['props']['places'])));
+                $places = array_values(array_map('strval', (array) $s['props']['places']));
+                $own = $places === [] && $agent !== null && $agent['areas'] !== [];
+                if ($own) {
+                    // Owner's request (Dec 2026): "My neighborhoods" shows the areas on the agent's profile.
+                    $state = strtolower((string) (($brokerage->info['state'] ?? '') ?: ($agent['licence']['state'] ?? '')));
+                    $places = array_map(fn (string $a): string => Str::slug($a).($state !== '' ? '-'.$state : ''), $agent['areas']);
+                }
+                $s['areas'] = AreaTiles::build($tenantId, $places, ! $own);
             }
             if ($s['type'] === 'listings') {
                 $p = $s['props'];
+                if ($p['sold']) {
+                    // Owner's request (Dec 2026): "Homes I've sold", as each MLS's rules allow.
+                    $s['listings'] = $agent !== null ? app(ListingSearch::class)->soldBy($tenantId, $agent['mls_ids'], (int) $p['limit']) : [];
+                    $s['agent_first'] = $agent['first_name'] ?? null;
+                    $blocks[] = $s;
+
+                    continue;
+                }
                 $mine = $p['mine'] && $agent !== null ? ($agent['mls_ids'][0] ?? '') : null;
                 $s['listings'] = $mine === '' ? [] : app(ListingSearch::class)->search($tenantId, array_filter(['q' => $p['q'] ?? '', 'min_price' => $p['min_price'] ?? null,
                     'max_price' => $p['max_price'] ?? null, 'sort' => $p['sort'] ?? 'newest', 'per_page' => $p['limit'] ?? 6, 'agent_mls_id' => $mine]))['results'];

@@ -96,5 +96,5 @@
 @endsection
 
 @push('scripts')
-    <script src="/site-assets/search.js?v=3" defer></script>
+    <script src="/site-assets/search.js?v=4" defer></script>
 @endpush

@@ -227,6 +227,35 @@ final class ListingSearch
     }
 
     /**
+     * Owner's request (Dec 2026): the homes an agent sold (listing side, co-listing or buyer side), newest first, for
+     * "Homes I've sold". Each MLS's own rules decide (ListingPresenter): sold homes only where the MLS allows them on
+     * websites, after its waiting time, and the sold price only where it may be shown.
+     *
+     * @param  list<string>  $mlsIds
+     * @return list<array<string, mixed>>
+     */
+    public function soldBy(int $tenantId, array $mlsIds, int $limit = 12): array
+    {
+        $mlsIds = array_values(array_filter($mlsIds, fn (string $id): bool => $id !== ''));
+        if ($mlsIds === []) {
+            return [];
+        }
+        $rows = Listing::query()->visibleTo($tenantId, 'idx')->where('internet_display_allowed', true)->where('standard_status', 'Closed')
+            ->where(fn (Builder $w) => $w->whereIn('list_agent_mls_id', $mlsIds)->orWhereIn('co_list_agent_mls_id', $mlsIds)->orWhereIn('buyer_agent_mls_id', $mlsIds))
+            ->with('source.rulesProfile')->orderByDesc('close_date')->orderByDesc('id')->limit($limit * 2)->get();
+        $out = [];
+        foreach ($rows as $l) {
+            $shown = ListingPresenter::forDisplay($l);
+            if ($shown !== null && count($out) < $limit) {
+                $out[] = $shown + ['photo' => Photos::url($l->cover_path), 'reduced' => false, 'listed' => $l->on_market_date?->toDateString(),
+                    'added_at' => $l->created_at?->toIso8601String(), 'price_changed_at' => null, 'url' => self::publicUrl($l->ulid, self::label($shown)), 'miles' => null];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * One listing for a detail page, with photos and price history (null: not licensed or not allowed).
      *
      * @return array<string, mixed>|null

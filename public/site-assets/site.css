@@ -5412,3 +5412,39 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     color: inherit;
     border-color: color-mix(in oklab, currentColor 30%, transparent);
 }
+
+/* An agent's website: the way back to the brokerage (Dec 2026). */
+.agent-strip {
+    background: var(--accent, #0f172a);
+    color: #fff;
+    font-size: 0.85rem;
+}
+.agent-strip .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding-block: 0.45rem;
+}
+.agent-strip a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+@media (max-width: 640px) {
+    .agent-strip .wrap {
+        justify-content: center;
+        text-align: center;
+    }
+}
+.tag-sold {
+    background: var(--accent, #0f172a);
+    color: #fff;
+}
+.sold-empty {
+    padding: 2rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius, 14px);
+    text-align: center;
+}

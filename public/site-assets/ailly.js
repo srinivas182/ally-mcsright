@@ -12,6 +12,11 @@
  */
 (function () {
     'use strict';
+    // On an agent's website (Dec 2026) home links stay under their address, so the visitor stays with the agent.
+    var BASE = document.documentElement.getAttribute('data-base') || '';
+    function within(u) {
+        return BASE && /^\/(homes|home-value|market\/)/.test(u) ? BASE + u : u;
+    }
     var root = document.querySelector('[data-ailly]');
     if (!root) return;
     var name = root.getAttribute('data-ailly') || 'Ally';
@@ -336,7 +341,7 @@
         (item.homes || []).forEach(function (h) {
             var card = el('div', 'ailly-home');
             var a = el('a');
-            a.href = h.url || '/homes/' + encodeURIComponent(h.ulid);
+            a.href = within(h.url || '/homes/' + encodeURIComponent(h.ulid));
             if (h.photo) {
                 var img = el('img');
                 img.src = h.photo;
@@ -410,7 +415,9 @@
                 });
             if (next === 'see_homes' || next === 'save_search') {
                 // The homes page with what they asked for; "Save a search" also opens "Save this search" there.
-                var lastSearch = item.search || state.search || '/homes';
+                var lastSearch = within(
+                    item.search || state.search || '/homes',
+                );
                 chip(
                     next === 'save_search' ? t('save') : t('allHomes'),
                     function () {
@@ -457,7 +464,7 @@
                 });
             if (next === 'home_value')
                 chip(t('worth'), function () {
-                    location.href = '/home-value';
+                    location.href = within('/home-value');
                 });
             if (
                 next !== 'book_call' &&

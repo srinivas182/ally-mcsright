@@ -85,6 +85,13 @@ final class SiteRouter
         $r->get('_ref', [ReferralController::class, 'me']); // AG2: remember the agent, and "Your agent" on every page
         $r->get('r/{slug}', [ReferralController::class, 'go'])->where('slug', '[a-z0-9-]{1,80}');
         $r->get('agents', [AgentSiteController::class, 'directory']);
+        // Owner's request (Dec 2026): home search, home pages, home value and area pages inside an agent's website, so the
+        // visitor keeps the agent's header and menu and every enquiry is theirs.
+        $agentSlug = ['slug' => '[a-z0-9-]{1,80}'];
+        $r->get('agents/{slug}/homes', [AgentSiteController::class, 'homes'])->where($agentSlug);
+        $r->get('agents/{slug}/homes/{listing}/{words?}', [AgentSiteController::class, 'home'])->where($agentSlug + ['listing' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}', 'words' => '[a-z0-9-]{0,140}']);
+        $r->get('agents/{slug}/home-value', [AgentSiteController::class, 'homeValue'])->where($agentSlug);
+        $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
         $r->get('agents/{slug}/{path?}', [AgentSiteController::class, 'show'])->where(['slug' => '[a-z0-9-]{1,80}', 'path' => '[a-z0-9/\-]{0,130}']);
         $r->get('market', [IdxController::class, 'markets']);
         $r->get('market/{place}', [IdxController::class, 'market'])->where('place', '[a-z0-9-]{2,140}');

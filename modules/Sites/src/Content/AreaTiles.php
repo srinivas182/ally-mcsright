@@ -22,12 +22,13 @@ final class AreaTiles
 
     /**
      * @param  list<string>  $places  place slugs such as "houston-tx"
+     * @param  bool  $boards  also each MLS board's state's main places (not for an agent's own areas)
      * @return list<array{name: string, href: string, photo: string|null, line: string|null, fine: string|null}>
      */
-    public static function build(int $tenantId, array $places): array
+    public static function build(int $tenantId, array $places, bool $boards = true): array
     {
         $places = array_values(array_unique(array_map('strtolower', $places)));
-        foreach (self::boardStates($tenantId) as $state) {
+        foreach ($boards ? self::boardStates($tenantId) : [] as $state) {
             if (! collect($places)->contains(fn (string $p): bool => str_ends_with($p, '-'.strtolower($state)))) {
                 $places = [...$places, ...array_slice(StarterSite::places(['state' => $state]), 0, 4)];
             }
