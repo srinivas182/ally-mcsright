@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Connect\Calendars;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Models\Contact;
@@ -47,6 +48,29 @@ final class Availability
         // Off until the agent turns it on: nobody is booked on hours they never chose.
         return ['enabled' => (bool) ($row->enabled ?? false), 'hours' => self::cleanHours($hours), 'slot_minutes' => (int) ($row->slot_minutes ?? 30),
             'notice_hours' => (int) ($row->notice_hours ?? 2)];
+    }
+
+    /** Website booking on from the start: Monday to Friday, 9am to 5pm (owner's decision, Dec 2026). */
+    public const STARTER_HOURS = ['mon' => [['09:00', '17:00']], 'tue' => [['09:00', '17:00']], 'wed' => [['09:00', '17:00']], 'thu' => [['09:00', '17:00']],
+        'fri' => [['09:00', '17:00']], 'sat' => [], 'sun' => []];
+
+    /**
+     * A new agent or owner takes website bookings from day one (Mon–Fri 9–5, 30-minute slots, 2 hours' notice), so a
+     * visitor can always pick a time. They can change or switch it off in Settings › My availability; anyone who has
+     * saved their own hours is left alone. Returns whether it was switched on.
+     */
+    public function startFor(User $user): bool
+    {
+        if (! $user->isKind(UserKind::Agent, UserKind::Owner)
+            || DB::connection(Connections::cell())->table('agent_availability')->where('tenant_id', $this->tenants->id())->where('user_id', $user->id)->exists()) {
+            return false;
+        }
+        DB::connection(Connections::cell())->table('agent_availability')->insert(['tenant_id' => $this->tenants->id(), 'user_id' => $user->id, 'enabled' => true,
+            'hours' => json_encode(self::STARTER_HOURS), 'slot_minutes' => 30, 'notice_hours' => 2, 'created_at' => now(), 'updated_at' => now()]);
+        app(Notices::class)->add($user, 'booking_started', 'Website visitors can book you Mon–Fri, 9am–5pm',
+            'Calls and showings only go in open times. Change your hours, or connect your Google or Microsoft calendar so busy times are skipped.', '/settings/availability');
+
+        return true;
     }
 
     /** @param array<string, mixed> $hours */
