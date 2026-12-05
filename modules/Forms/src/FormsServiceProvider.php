@@ -47,6 +47,10 @@ final class FormsServiceProvider extends ServiceProvider
         // Assistant skills: find the brokerage's forms and prepare a deal's packet (never sends for signing).
         $this->app->make(McpToolbox::class)->add(Mcp\ListForms::class);
         $this->app->make(McpToolbox::class)->add(Mcp\PrepareForms::class);
+        // CA2 (Dec 2026): the contract assistant by chat or voice.
+        $this->app->make(McpToolbox::class)->add(Mcp\ContractQuestions::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\ContractAnswers::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\PrepareContract::class);
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Forms', '/forms/templates', 'file-text', 77, ability: 'forms.templates'));
     }
 }
