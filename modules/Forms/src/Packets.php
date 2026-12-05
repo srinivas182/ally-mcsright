@@ -14,6 +14,7 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
 use Modules\Transactions\Models\Deal;
 
@@ -153,6 +154,10 @@ final class Packets
         }
         if ($packet->status === 'draft' && ($clauses = ClauseCheck::sendProblem($packet)) !== null) {
             $problems[] = $clauses;
+        }
+        // CA3: a contract from the contract assistant goes to the broker before the client.
+        if ($packet->status === 'draft' && ($broker = BrokerReview::sendProblem($packet)) !== null) {
+            $problems[] = $broker;
         }
 
         return array_values(array_unique($problems));

@@ -65,6 +65,12 @@ type Props = {
     summary: PacketSummary;
     clause_review: ClauseReview;
     outdated: { form_id: number; name: string; edition: string }[];
+    broker_review: {
+        status: string | null;
+        note: string | null;
+        needed: boolean;
+        can_decide: boolean;
+    };
 };
 
 function FormValues({
@@ -197,6 +203,7 @@ export default function Packet({
     summary,
     clause_review,
     outdated,
+    broker_review,
 }: Props) {
     const locked = packet.status !== 'draft';
     const signerForm = useForm<{ signers: Omit<Signer, 'status'>[] }>({
@@ -432,6 +439,12 @@ export default function Packet({
                         <p role="alert" className="text-destructive">
                             {Object.values(signerForm.errors)[0]}
                         </p>
+                    )}
+                    {broker_review.needed && packet.status === 'draft' && (
+                        <BrokerPanel
+                            packet={packet.ulid}
+                            review={broker_review}
+                        />
                     )}
                     <SendPanel
                         packet={packet}
@@ -685,5 +698,82 @@ function RiskPanel({
                 </span>
             )}
         </section>
+    );
+}
+
+/** CA3 (Dec 2026): a contract from the assistant goes to the broker before the client. */
+function BrokerPanel({
+    packet,
+    review,
+}: {
+    packet: string;
+    review: Props['broker_review'];
+}) {
+    const [note, setNote] = useState('');
+    const opts = { preserveScroll: true };
+    const decide = (approve: boolean) =>
+        router.post(
+            `/forms/packets/${packet}/broker/decide`,
+            { approve, note },
+            opts,
+        );
+    const text: Record<string, string> = {
+        waiting: 'Waiting for your broker to check it.',
+        approved: 'Your broker approved this contract. You can send it.',
+        returned: 'Your broker asked for a change.',
+        changed:
+            'The contract changed after your broker approved it. Send it to your broker again.',
+    };
+
+    return (
+        <div className="grid gap-2 rounded-lg border-2 border-primary/30 p-3">
+            <p className="font-medium">
+                {review.status
+                    ? text[review.status]
+                    : 'Your broker approves contracts before they go to the client.'}
+            </p>
+            {review.note && (
+                <p className="rounded bg-muted p-2 whitespace-pre-line">
+                    {review.note}
+                </p>
+            )}
+            {review.status !== 'waiting' && review.status !== 'approved' && (
+                <div>
+                    <Button
+                        onClick={() =>
+                            router.post(
+                                `/forms/packets/${packet}/broker`,
+                                {},
+                                opts,
+                            )
+                        }
+                    >
+                        Send to my broker
+                    </Button>
+                </div>
+            )}
+            {review.status === 'waiting' && review.can_decide && (
+                <div className="grid gap-2">
+                    <textarea
+                        aria-label="Note to the agent"
+                        className="rounded border bg-background p-2"
+                        rows={2}
+                        placeholder="Note to the agent (needed to send it back)"
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        <Button onClick={() => decide(true)}>Approve</Button>
+                        <Button
+                            variant="outline"
+                            disabled={note.trim() === ''}
+                            onClick={() => decide(false)}
+                        >
+                            Send back with this note
+                        </Button>
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }

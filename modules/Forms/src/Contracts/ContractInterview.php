@@ -105,7 +105,7 @@ final class ContractInterview
             $lines[] = ['group' => 'Price and money', 'label' => 'Loan amount (worked out)', 'value' => $loan > 0 ? self::money($loan) : '—', 'key' => 'down_payment'];
         }
 
-        return ['lines' => $lines, 'warnings' => self::warnings($a), 'blanks' => $blanks, 'forms' => self::templatesFor($a)];
+        return ['lines' => $lines, 'warnings' => [...self::dealChecks($deal), ...self::warnings($a)], 'blanks' => $blanks, 'forms' => self::templatesFor($a)];
     }
 
     /**
@@ -132,6 +132,8 @@ final class ContractInterview
             throw ValidationException::withMessages(['forms' => 'These TREC forms are not in the brokerage\'s forms yet (your broker adds them once under Forms → Templates): '.implode('; ', $missing).'.']);
         }
         $ulid = app(Packets::class)->create($deal, 'Contract for '.$deal->street, $templates, $by);
+        // CA3: marked as a contract, so it goes to the broker before the client (when the brokerage has that on).
+        DB::connection(Connections::cell())->table('form_packets')->where('ulid', $ulid)->update(['contract' => true]);
         app(AuditLogger::class)->record('forms.contract.prepared', $deal, metadata: ['packet' => $ulid, 'forms' => count($summary['forms'])], label: $deal->street);
 
         return $ulid;
@@ -308,6 +310,38 @@ final class ContractInterview
         }
         if (isset($a['seller_contribution'], $a['price']) && (int) $a['seller_contribution'] >= (int) $a['price']) {
             $w[] = 'The seller\'s contribution is the whole price or more.';
+        }
+
+        return $w;
+    }
+
+    /**
+     * CA3: checks about the deal itself, before writing: a signed buyer agreement (Texas law since Jan 1, 2026), the
+     * brokerage on both sides, and the home's MLS status.
+     *
+     * @return list<string>
+     */
+    private static function dealChecks(Deal $deal): array
+    {
+        $w = [];
+        $db = DB::connection(Connections::cell());
+        $agreement = $db->table('form_packets')->join('form_packet_forms', 'form_packet_forms.packet_id', '=', 'form_packets.id')
+            ->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')
+            ->where('form_packets.deal_id', $deal->id)->where('form_packets.status', 'completed')
+            ->where(fn ($q) => $q->where('form_templates.name', 'like', '%buyer%representation%')->orWhere('form_templates.name', 'like', '%buyer%agreement%'))->exists();
+        if (! $agreement) {
+            $w[] = 'No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.';
+        }
+        if ($deal->paired_deal_id !== null) {
+            $w[] = 'Your brokerage is on both sides of this sale: add the intermediary consent and tell your broker.';
+        }
+        try {
+            $status = $deal->mls_number !== null && $deal->mls_number !== '' ? Listing::query()->where('listing_id', $deal->mls_number)->value('standard_status') : null;
+            if (is_string($status) && ! in_array($status, ['Active', 'Coming Soon'], true)) {
+                $w[] = 'The MLS shows this home as "'.$status.'". Check it is still for sale.';
+            }
+        } catch (Throwable) {
+            // listings are optional
         }
 
         return $w;
