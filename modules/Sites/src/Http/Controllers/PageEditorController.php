@@ -38,6 +38,7 @@ final class PageEditorController
                 'in_menu' => $page->in_menu, 'status' => $page->status, 'has_draft' => $page->draft_sections !== null],
             'sections' => $sections,
             'site' => ['ulid' => $site->ulid, 'kind' => $site->kind],
+            'styles' => Sections::STYLES,
             'types' => collect(Sections::LABELS)->map(fn (string $label, string $type): array => ['type' => $type, 'label' => $label, 'layouts' => Sections::LAYOUTS[$type] ?? []])->values(),
             'versions' => $this->pages->versions($page),
             'check' => SeoCheck::page($page->title, $page->meta_description, $sections, $page->noindex, (string) ($site->seo['title_suffix'] ?? $site->displayName())),
