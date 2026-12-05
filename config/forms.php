@@ -22,4 +22,10 @@ return [
     // Association form libraries offered here (comma-separated connector keys, see Library\Libraries::CONNECTORS).
     // "test" is a stand-in library for development until association licences are signed.
     'libraries' => array_values(array_filter(explode(',', (string) env('FORMS_LIBRARIES', '')))),
+
+    // TREC's promulgated forms (free and public), offered to every brokerage; read from TREC's own website.
+    'trec' => [
+        'base' => env('FORMS_TREC_BASE', 'https://www.trec.texas.gov'),
+        'index' => array_values(array_filter(explode(',', (string) env('FORMS_TREC_INDEX', 'https://www.trec.texas.gov/agency-information/contracts')))),
+    ],
 ];

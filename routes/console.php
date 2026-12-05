@@ -58,6 +58,7 @@ Schedule::command('transactions:playbooks')->hourlyAt(10)->onOneServer();
 
 // Association form libraries: new editions of forms brokerages use.
 Schedule::command('forms:library-sync')->dailyAt('10:00')->onOneServer();
+Schedule::command('forms:trec-setup')->dailyAt('10:20')->onOneServer(); // Dec 2026: TREC forms for new Texas brokerages too
 // Nightly AI brief refresh at batch price (specs/crm/01).
 Schedule::command('crm:refresh-briefs')->dailyAt('02:00')->onOneServer();
 Schedule::command('crm:practice-cleanup')->dailyAt('02:20')->onOneServer(); // SX5

@@ -25,6 +25,8 @@ final class TexasResale
         $loan = ['financing', '!=', 'cash'];
 
         return [
+            ['key' => 'property_kind', 'group' => 'home', 'ask' => 'What kind of home is it?', 'help' => 'A condominium uses TREC\'s condominium contract.', 'type' => 'choice',
+                'options' => ['house' => 'A house (one to four family)', 'condo' => 'A condominium']],
             ['key' => 'buyers', 'group' => 'people', 'ask' => 'Buyer names, as they will sign', 'help' => 'Everyone who is buying. Separate names with "and".', 'type' => 'text'],
             ['key' => 'sellers', 'group' => 'people', 'ask' => 'Seller names', 'help' => 'As shown on the listing or the tax record. Leave for later if you don\'t know yet.', 'type' => 'text', 'optional' => true],
             ['key' => 'price', 'group' => 'money', 'ask' => 'Offer price', 'help' => 'The price the buyer is offering.', 'type' => 'money'],
@@ -42,7 +44,8 @@ final class TexasResale
                 'options' => ['closing' => 'At closing and funding', 'buyer_lease' => 'Buyer moves in before closing (a lease)', 'seller_lease' => 'Seller stays after closing (a lease)']],
             ['key' => 'offer_expires', 'group' => 'dates', 'ask' => 'When does the offer expire?', 'help' => 'The seller must answer by this day.', 'type' => 'date', 'optional' => true],
             ['key' => 'year_built', 'group' => 'home', 'ask' => 'Year the home was built', 'help' => 'Homes built before 1978 need the lead-based paint addendum.', 'type' => 'year'],
-            ['key' => 'hoa', 'group' => 'home', 'ask' => 'Is there a homeowners association (HOA) the owner must join?', 'help' => 'If yes, the HOA addendum is added.', 'type' => 'yesno'],
+            ['key' => 'hoa', 'group' => 'home', 'ask' => 'Is there a homeowners association (HOA) the owner must join?', 'help' => 'If yes, the HOA addendum is added.', 'type' => 'yesno',
+                'when' => ['property_kind', '!=', 'condo']],
             ['key' => 'other_sale', 'group' => 'home', 'ask' => 'Does the buyer need to sell another home first?', 'help' => 'If yes, the addendum for the sale of other property is added.', 'type' => 'yesno'],
             ['key' => 'survey', 'group' => 'home', 'ask' => 'Survey', 'help' => 'Use the seller\'s existing survey, or a new one.', 'type' => 'choice',
                 'options' => ['existing' => 'Seller\'s existing survey (with the T-47 affidavit)', 'new_buyer' => 'New survey, buyer pays', 'new_seller' => 'New survey, seller pays']],
@@ -63,11 +66,13 @@ final class TexasResale
      */
     public static function forms(array $a): array
     {
-        $forms = [['name' => 'One to Four Family Residential Contract (Resale)', 'why' => 'The contract.', 'match' => ['resale']]];
+        $forms = ($a['property_kind'] ?? 'house') === 'condo'
+            ? [['name' => 'Residential Condominium Contract (Resale)', 'why' => 'The contract for a condominium.', 'match' => ['condominium contract']]]
+            : [['name' => 'One to Four Family Residential Contract (Resale)', 'why' => 'The contract.', 'match' => ['one to four family residential contract (resale)', 'four family residential contract']]];
         if (($a['financing'] ?? null) !== null && $a['financing'] !== 'cash') {
             $forms[] = ['name' => 'Third Party Financing Addendum', 'why' => 'The buyer is getting a loan.', 'match' => ['third party financing']];
         }
-        if (($a['hoa'] ?? null) === true) {
+        if (($a['hoa'] ?? null) === true && ($a['property_kind'] ?? 'house') !== 'condo') {
             $forms[] = ['name' => 'Addendum for Property Subject to Mandatory Membership in a Property Owners Association', 'why' => 'The home has an HOA.',
                 'match' => ['owners association', 'mandatory membership']];
         }

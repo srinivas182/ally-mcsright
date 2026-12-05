@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Forms\Console;
+
+use App\Models\User;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Attributes\CrossTenantAccess;
+use Modules\Core\Tenancy\Models\Tenant;
+use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Library\Libraries;
+use Modules\Forms\Library\TrecLibrary;
+use Throwable;
+
+/**
+ * Dec 2026: gives every Texas brokerage, new and existing, TREC's forms for the contract assistant (the resale
+ * contract, its common addenda and the temporary leases), read from TREC's website. A brokerage that already added a
+ * form itself keeps its own. "--check" only reads TREC's website and lists what it found, changing nothing.
+ */
+#[CrossTenantAccess('Add TREC forms to every Texas brokerage')]
+final class TrecSetup extends Command
+{
+    protected $signature = 'forms:trec-setup {--check : Only list the forms found on TREC\'s website} {--tenant= : One brokerage (its slug)}';
+
+    protected $description = 'Add TREC\'s contract forms to Texas brokerages';
+
+    /** The forms the contract assistant uses, by words in their names. */
+    public const NEEDED = [['four family residential contract'], ['condominium contract'], ['third party financing'], ['owners association', 'mandatory membership'], ['lead-based paint', 'lead based paint'],
+        ['sale of other property'], ['buyer\'s temporary', 'buyers temporary'], ['seller\'s temporary', 'sellers temporary']];
+
+    public function handle(TenantContext $tenants): int
+    {
+        try {
+            $catalog = app(TrecLibrary::class)->catalog();
+        } catch (Throwable $e) {
+            $this->error('Could not read TREC\'s website: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
+        if ($this->option('check')) {
+            $this->table(['Form', 'Edition', 'Needed by the contract assistant'], array_map(fn (array $f): array => [$f['name'], $f['edition'], self::needed($f['name']) ? 'yes' : ''], $catalog));
+            $missing = array_filter(self::NEEDED, fn (array $words): bool => ! collect($catalog)->contains(fn (array $f): bool => self::matches($f['name'], $words)));
+            $this->line($missing === [] ? 'All forms the contract assistant needs were found.' : 'Not found: '.implode('; ', array_map(fn (array $w): string => $w[0], $missing)));
+
+            return self::SUCCESS;
+        }
+        $query = Tenant::query()->where('status', 'active')->where('state_code', 'TX');
+        if (is_string($this->option('tenant'))) {
+            $query->where('slug', $this->option('tenant'));
+        }
+        $added = 0;
+        foreach ($query->cursor() as $tenant) {
+            $added += (int) $tenants->runAs($tenant, fn (): int => $this->setUp($tenant));
+        }
+        $this->info("{$added} form(s) added.");
+
+        return self::SUCCESS;
+    }
+
+    private function setUp(Tenant $tenant): int
+    {
+        $owner = User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->orderBy('id')->first();
+        if ($owner === null) {
+            return 0;
+        }
+        $db = DB::connection(Connections::cell());
+        $libraries = app(Libraries::class);
+        try {
+            $ulid = $db->table('form_libraries')->where('connector', 'trec')->value('ulid') ?? $libraries->connect('trec', null, null, $owner);
+            $libraries->sync((string) $ulid);
+            $library = $db->table('form_libraries')->where('ulid', $ulid)->first();
+            if ($library === null) {
+                return 0;
+            }
+            $own = $db->table('form_templates')->where('active', true)->pluck('name')->map(fn ($n): string => (string) $n)->all();
+            $added = 0;
+            foreach ($db->table('form_library_forms')->where('library_id', $library->id)->whereNull('template_id')->get() as $form) {
+                $words = collect(self::NEEDED)->first(fn (array $w): bool => self::matches((string) $form->name, $w));
+                if ($words === null || collect($own)->contains(fn (string $n): bool => self::matches($n, $words))) {
+                    continue; // not needed, or the brokerage already has its own copy
+                }
+                $libraries->import((int) $form->id, $owner);
+                $added++;
+            }
+
+            return $added;
+        } catch (Throwable $e) {
+            report($e);
+            $this->warn("{$tenant->slug}: ".$e->getMessage());
+
+            return 0;
+        }
+    }
+
+    private static function needed(string $name): bool
+    {
+        return collect(self::NEEDED)->contains(fn (array $w): bool => self::matches($name, $w));
+    }
+
+    /** @param list<string> $words */
+    private static function matches(string $name, array $words): bool
+    {
+        $name = mb_strtolower(str_replace('’', "'", $name));
+        foreach ($words as $w) {
+            if (str_contains($name, $w)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
