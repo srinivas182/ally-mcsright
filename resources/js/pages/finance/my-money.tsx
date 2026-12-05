@@ -16,6 +16,8 @@ type Props = {
         deduction_cents: number;
         pending_cents: number;
         pending_deals: number;
+        contract_cents: number;
+        contract_deals: number;
     };
     bank: {
         last4: string;
@@ -102,9 +104,16 @@ export default function MyMoney({
                             {usd(balances.pending_cents)}
                         </p>
                         <p className="text-muted-foreground">
-                            {balances.pending_deals} deal(s) waiting for title's
-                            payment
+                            {balances.pending_deals} closed deal(s) waiting for
+                            title's payment
                         </p>
+                        {balances.contract_deals > 0 && (
+                            <p className="text-muted-foreground">
+                                Plus {usd(balances.contract_cents)} from{' '}
+                                {balances.contract_deals} deal(s) under
+                                contract, once they close
+                            </p>
+                        )}
                     </div>
                 </section>
                 {instant.enabled && (

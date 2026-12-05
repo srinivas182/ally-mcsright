@@ -11,6 +11,7 @@ use Modules\Compensation\Calculator\AgentShare;
 use Modules\Compensation\Calculator\CommissionCalculator;
 use Modules\Compensation\Calculator\DealSideInput;
 use Modules\Compensation\Calculator\ResolvedPlan;
+use Modules\Compensation\Enums\SplitMode;
 use Modules\Compensation\Models\Calculation;
 use Modules\Compensation\Models\CalculationAgent;
 use Modules\Compensation\Models\CapPeriod;
@@ -43,14 +44,22 @@ final class Insights
         $cap = $resolved->rules->cap?->amountCents;
         $paid = $period !== null ? $period->company_dollar_cents : 0;
 
+        // QA (Lakshmi B054): the pace comes from deals, not days since the cap year began (a new cap year made one deal
+        // look like capping next month). A date is given only with three months of history.
         $forecast = null;
         if ($cap !== null && $period !== null && $paid < $cap && $paid > 0) {
-            $days = max(1, (int) $period->starts_on->diffInDays($now));
-            $perDay = $paid / $days;
-            $capDate = $now->addDays((int) ceil(($cap - $paid) / $perDay));
-            $forecast = $capDate->lte($period->ends_on)
-                ? "At your current pace you'll cap in ".$capDate->format('F').'.'
-                : 'At your current pace you won\'t reach the cap this year; '.self::money($cap - $paid).' to go.';
+            $dealsInPeriod = CalculationAgent::query()->where('agent_user_id', $agent->id)->where('status', 'final')
+                ->whereIn('calculation_id', Calculation::query()->where('created_at', '>=', $period->starts_on)->select('id'))->count();
+            $perDeal = $paid / max(1, $dealsInPeriod);
+            $more = (int) ceil(($cap - $paid) / max(1, $perDeal));
+            $months = max(0.0, $period->starts_on->diffInDays($now) / 30.4);
+            $perMonth = $months >= 3 ? $dealsInPeriod / $months : null;
+            $line = self::money($cap - $paid).' to go: about '.$more.' more '.($more === 1 ? 'deal' : 'deals').' like your recent ones.';
+            if ($perMonth !== null && $perMonth > 0) {
+                $capDate = $now->addDays((int) ceil($more / $perMonth * 30.4));
+                $line .= $capDate->lte($period->ends_on) ? ' At your pace you\'ll cap around '.$capDate->format('F').'.' : ' At your pace you won\'t reach the cap before it resets.';
+            }
+            $forecast = $line;
         }
 
         $pendingIds = CalculationAgent::query()->where('agent_user_id', $agent->id)->where('status', 'pending')->pluck('calculation_id');
@@ -67,6 +76,7 @@ final class Insights
 
         return [
             'plan' => $resolved->planName,
+            'terms' => self::terms($resolved->rules),
             'cap_cents' => $cap,
             'paid_cents' => $paid,
             'to_cap_cents' => $cap !== null ? max(0, $cap - $paid) : null,
@@ -77,6 +87,46 @@ final class Insights
             'forecast' => $forecast,
             'year' => $this->yearForecast($agent, $now, $pending),
         ];
+    }
+
+    /**
+     * QA (Lakshmi B054): the plan in plain words: the split or fee, the cap and what happens after it, and fees.
+     *
+     * @return list<string>
+     */
+    public static function terms(CommissionRules $rules): array
+    {
+        $split = $rules->split;
+        $out = [];
+        if ($split->mode === SplitMode::Percentage && $split->agentPercent !== null) {
+            $out[] = 'You keep '.self::pct($split->agentPercent).'% of each commission; the brokerage keeps '.self::pct(number_format(100 - (float) $split->agentPercent, 2, '.', '')).'%.';
+        } elseif ($split->mode === SplitMode::FlatFee) {
+            $bands = $split->bands;
+            if (count($bands) === 1) {
+                $out[] = 'You pay the brokerage a flat '.self::money((int) $bands[0]['fee_cents']).' per deal and keep the rest.';
+            } else {
+                $parts = array_map(fn (array $b): string => self::money((int) $b['fee_cents']).($b['up_to_price_cents'] !== null ? ' up to a '.self::money((int) $b['up_to_price_cents']).' sale' : ' above that'), $bands);
+                $out[] = 'You pay the brokerage a flat fee per deal: '.implode(', ', $parts).'.';
+            }
+        } elseif ($split->mode === SplitMode::Tiered && $split->tiers !== []) {
+            $parts = array_map(fn (array $t): string => self::pct((string) $t['agent_percent']).'% from '.self::money((int) $t['from']), $split->tiers);
+            $out[] = 'Your share grows as you produce this year: '.implode(', ', $parts).'.';
+        }
+        if ($rules->cap !== null) {
+            $after = match ($rules->cap->postCapCalc) {
+                'flat' => ', apart from a '.self::money((int) $rules->cap->postCapAmount).' fee per deal',
+                'percent' => ', apart from a '.self::pct((string) $rules->cap->postCapAmount).'% fee per deal',
+                default => '',
+            };
+            $out[] = 'Once you have paid the brokerage '.self::money($rules->cap->amountCents).' in your cap year, you keep 100%'.$after.'.';
+        }
+        foreach (array_merge($rules->preSplit, $rules->postSplit) as $d) {
+            if ($d->chargedTo === 'agent') {
+                $out[] = $d->name.': '.($d->calc === 'flat' ? self::money((int) $d->amount) : self::pct($d->amount).'%').' per deal.';
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -221,6 +271,12 @@ final class Insights
     private static function blank(int $userId): array
     {
         return ['user_id' => $userId, 'deals' => 0, 'actual_company_cents' => 0, 'proposed_company_cents' => 0, 'actual_agent_cents' => 0, 'proposed_agent_cents' => 0];
+    }
+
+    /** "80" → 80, "12.50" → 12.5 (only decimals lose their trailing zeros). */
+    private static function pct(string $value): string
+    {
+        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
     }
 
     private static function money(int $cents): string

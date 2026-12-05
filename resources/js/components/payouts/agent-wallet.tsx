@@ -57,6 +57,11 @@ export function AgentWallet({ wallet }: { wallet: Wallet }) {
                     <p className="text-2xl font-semibold">
                         {usd(wallet.earned_ytd_cents)}
                     </p>
+                    {/* QA (Lakshmi B053): what "earned" means, so it matches My plan. */}
+                    <p className="text-xs text-muted-foreground">
+                        From deals whose money has arrived. Closed deals still
+                        waiting for title are under On its way.
+                    </p>
                 </div>
                 <div className="rounded-lg border p-3">
                     <p className="text-sm text-muted-foreground">
