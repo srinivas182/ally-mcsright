@@ -325,7 +325,7 @@ it('shows an agent\'s own social media, and the office\'s phone, email and socia
     $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
     expect($html)->toContain('Call the office')->toContain('href="tel:5125550100"')->not->toContain('href="sms:')
         ->toContain('Email the office')->toContain('href="mailto:hello@acme.test"')
-        ->toContain('aria-label="'.$this->brokerage->displayName().' on Facebook"')->toContain('rel="noopener"');
+        ->toContain('aria-label="'.e($this->brokerage->displayName()).' on Facebook"')->toContain('rel="noopener"');
 });
 
 it('cleans social media links: only the network\'s own site, over https', function (): void {
