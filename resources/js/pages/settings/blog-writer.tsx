@@ -117,32 +117,6 @@ export default function BlogWriter(props: Props) {
                         : posts appear on its blog.
                     </p>
                 )}
-                {included && (
-                    <>
-                        {desks.map((d) => (
-                            <div key={d.id} className="grid gap-3">
-                                <DeskForm desk={d} {...props} />
-                                {manager && (
-                                    <AutoPublishCard
-                                        url={`/settings/blog-writer/desks/${d.id}/auto`}
-                                        auto={d.auto}
-                                        canChange={props.owner}
-                                        terms={props.autoTerms}
-                                        who="the brokerage owner"
-                                    />
-                                )}
-                            </div>
-                        ))}
-                        {manager && (
-                            <DeskForm
-                                desk={null}
-                                {...props}
-                                first={desks.length === 0}
-                            />
-                        )}
-                    </>
-                )}
-
                 {included && desks.length > 0 && (
                     <section
                         aria-labelledby="plan-title"
@@ -211,6 +185,32 @@ export default function BlogWriter(props: Props) {
                         />
                     ))}
                 </section>
+
+                {included && (
+                    <>
+                        {desks.map((d) => (
+                            <div key={d.id} className="grid gap-3">
+                                <DeskForm desk={d} {...props} />
+                                {manager && (
+                                    <AutoPublishCard
+                                        url={`/settings/blog-writer/desks/${d.id}/auto`}
+                                        auto={d.auto}
+                                        canChange={props.owner}
+                                        terms={props.autoTerms}
+                                        who="the brokerage owner"
+                                    />
+                                )}
+                            </div>
+                        ))}
+                        {manager && (
+                            <DeskForm
+                                desk={null}
+                                {...props}
+                                first={desks.length === 0}
+                            />
+                        )}
+                    </>
+                )}
 
                 {skipped.length > 0 && (
                     <section className="grid gap-1">
