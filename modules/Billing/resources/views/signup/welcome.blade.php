@@ -61,7 +61,12 @@
             <div class="card">
                 <p class="small muted">Your website</p>
                 <p><strong>{{ $website ?? $host }}</strong></p>
-                <p class="small muted">Live now, in the design you chose, with sample homes until your MLS board approves.</p>
+                @if ($siteLive ?? true)
+                    <p class="small muted">Live now, in the design you chose, with sample homes until your MLS board approves.</p>
+                @else
+                    {{-- QA (Lakshmi B033): kept back until a license is confirmed; it then goes live by itself. --}}
+                    <p class="small muted">Ready in the design you chose. It goes live by itself as soon as your license is confirmed; until then visitors see "coming soon".</p>
+                @endif
                 <a class="btn ghost" href="https://{{ $website ?? $host }}" target="_blank" rel="noopener">See my website</a>
             </div>
         </div>

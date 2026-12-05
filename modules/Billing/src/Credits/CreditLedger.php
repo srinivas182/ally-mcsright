@@ -48,6 +48,7 @@ final class CreditLedger
      */
     public function charge(string $actionKey, ?int $userId, string $idempotencyKey, int $quantity = 1, bool $overdraw = false): int
     {
+        $this->ensureMonthGranted();
         $rate = $this->rates->rate($actionKey);
         $credits = $rate['credits'] * max(1, $quantity);
         if ($credits <= 0 || $this->entry($idempotencyKey) !== null) {
@@ -260,6 +261,7 @@ final class CreditLedger
      */
     public function poolSummary(): array
     {
+        $this->ensureMonthGranted();
         $pool = $this->account(null);
         $used = $this->usedFrom($pool?->id);
 
@@ -492,6 +494,42 @@ final class CreditLedger
     private function accountQuery(?int $userId): Builder
     {
         return $userId === null ? CreditAccount::query()->whereNull('user_id') : CreditAccount::query()->where('user_id', $userId);
+    }
+
+    /** @var array<string, true> brokerages (and months) already checked by this ledger (one request) */
+    private array $grantChecked = [];
+
+    /**
+     * QA (Lakshmi B010): this month's included credits arrive the first time they're needed, not only with the
+     * nightly grant, so a brokerage that just signed up (or one the night run missed) can use its package at once.
+     */
+    public function ensureMonthGranted(): void
+    {
+        if (! $this->tenants->check()) {
+            return;
+        }
+        $key = $this->tenants->id().':'.self::period();
+        if (isset($this->grantChecked[$key])) {
+            return;
+        }
+        $this->grantChecked[$key] = true;
+        if ($this->entry('grant:'.self::period()) !== null) {
+            return;
+        }
+        // Nothing to grant (no package yet): leave the month open for the nightly run once a package is in place.
+        $credits = self::includedCredits($this->tenants->id());
+        if ($credits > 0) {
+            $this->grantIncluded($credits);
+        }
+    }
+
+    /** The credits the brokerage's current package includes each month. */
+    public static function includedCredits(int $tenantId): int
+    {
+        return (int) (DB::connection(Connections::control())->table('billing_tenant_subscriptions')
+            ->join('billing_packages', 'billing_packages.id', '=', 'billing_tenant_subscriptions.package_id')
+            ->where('billing_tenant_subscriptions.tenant_id', $tenantId)->whereIn('billing_tenant_subscriptions.status', ['active', 'grace'])
+            ->orderByDesc('billing_tenant_subscriptions.id')->value('billing_packages.included_credits') ?? 0);
     }
 
     private function entry(string $key): ?CreditLedgerEntry
