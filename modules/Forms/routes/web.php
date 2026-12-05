@@ -30,6 +30,9 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('forms'
     Route::get('deals/{deal}/contract', [ContractController::class, 'show'])->name('contract');
     Route::post('deals/{deal}/contract/answer', [ContractController::class, 'answer'])->middleware('throttle:120,1')->name('contract.answer');
     Route::post('deals/{deal}/contract/prepare', [ContractController::class, 'prepare'])->middleware('throttle:20,1')->name('contract.prepare');
+    Route::post('packets/{packet}/broker', [ContractController::class, 'toBroker'])->middleware('throttle:20,1')->name('packets.broker');
+    Route::post('packets/{packet}/broker/decide', [ContractController::class, 'decide'])->name('packets.broker.decide');
+    Route::post('contract-setting', [ContractController::class, 'setting'])->name('contract-setting');
     Route::get('packets/{packet}', [FormsController::class, 'packet'])->name('packets.show');
     Route::post('packets/{packet}/forms/{form}/values', [FormsController::class, 'values'])->whereNumber('form')->name('packets.values');
     Route::post('packets/{packet}/signers', [FormsController::class, 'signers'])->name('packets.signers');

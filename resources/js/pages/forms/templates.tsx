@@ -42,6 +42,7 @@ type Props = {
     types: string[];
     identity: IdentitySettingsData;
     clause_review: string;
+    contracts_need_broker: boolean;
 };
 
 const blank: Field = {
@@ -374,6 +375,7 @@ export default function FormTemplates({
     types,
     identity,
     clause_review,
+    contracts_need_broker,
 }: Props) {
     const upload = useForm<{
         name: string;
@@ -454,6 +456,30 @@ export default function FormTemplates({
                     />
                 ))}
                 <IdentitySettings settings={identity} templates={templates} />
+                <section className="grid gap-1 rounded-lg border p-4 text-sm">
+                    <h2 className="font-semibold">
+                        Contracts from the assistant
+                    </h2>
+                    <label className="flex items-center gap-2">
+                        <input
+                            type="checkbox"
+                            checked={contracts_need_broker}
+                            onChange={(e) =>
+                                router.post(
+                                    '/forms/contract-setting',
+                                    { on: e.target.checked },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                        The broker approves each contract before it goes to the
+                        client
+                    </label>
+                    <p className="text-muted-foreground">
+                        On by default. Any change after approval needs a new
+                        approval.
+                    </p>
+                </section>
                 <section className="grid gap-2 rounded-lg border p-4 text-sm">
                     <h2 className="font-semibold">Clause library</h2>
                     <label className="flex flex-wrap items-center gap-2">

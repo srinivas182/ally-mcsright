@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
 use Modules\Forms\Templates;
 use Modules\Transactions\Models\Deal;
@@ -48,6 +49,32 @@ final class ContractController
         $ulid = $this->interview->prepare($deal, self::user($request));
 
         return redirect("/forms/packets/{$ulid}");
+    }
+
+    /** CA3: the agent sends the contract to the broker. */
+    public function toBroker(Request $request, string $packet, BrokerReview $review): RedirectResponse
+    {
+        $review->send($packet, self::user($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Sent to your broker. You get a notice when they answer.']);
+
+        return back();
+    }
+
+    /** CA3: the broker approves the contract or sends it back with a note. */
+    public function decide(Request $request, string $packet, BrokerReview $review): RedirectResponse
+    {
+        $data = $request->validate(['approve' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:1000']]);
+        $review->decide($packet, (bool) $data['approve'], $data['note'] ?? null, self::user($request));
+
+        return back();
+    }
+
+    /** CA3: the broker switches "Contracts go to the broker first" on or off. */
+    public function setting(Request $request): RedirectResponse
+    {
+        BrokerReview::set((bool) $request->validate(['on' => ['required', 'boolean']])['on'], self::user($request));
+
+        return back();
     }
 
     private static function user(Request $request): User

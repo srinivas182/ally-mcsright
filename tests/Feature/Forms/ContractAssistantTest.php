@@ -135,3 +135,41 @@ it('works by chat or voice in the assistant: reads back what it understood, save
     expect($skill('contract_answers')->forAssistant($this->other, $args, true)['error'])->toContain('No deal with that id');
     expect($skill('prepare_contract')->forAssistant($this->agent, ['deal_id' => $this->deal->ulid], true)['error'])->toContain('Answer these first');
 });
+
+it('sends a contract to the broker before the client, and checks the deal before writing (CA3)', function (): void {
+    foreach (['buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
+        'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        caAnswer($this, $k, $v)->assertSessionHasNoErrors();
+    }
+    expect(app(ContractInterview::class)->summary($this->deal->fresh())['warnings'])->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
+    caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money']);
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertRedirect();
+    $packet = DB::table('form_packets')->sole();
+    expect((bool) $packet->contract)->toBeTrue();
+
+    // Not to the client until the broker approves.
+    $problems = app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent);
+    expect($problems)->toContain('Your broker approves contracts before they go to the client. Press "Send to my broker".');
+    $this->actingAs($this->agent)->post('/forms/packets/'.$packet->ulid.'/broker')->assertSessionHasNoErrors();
+    expect(DB::table('user_notices')->where('user_id', $this->owner->id)->where('type', 'contract_review')->exists())->toBeTrue();
+    $this->actingAs($this->agent)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => true])->assertSessionHasErrors('packet'); // agents can't approve
+    $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => false])->assertSessionHasErrors('note');
+    $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => false, 'note' => 'Use our usual title company.']);
+    $this->actingAs($this->agent)->get('/forms/packets/'.$packet->ulid)->assertInertia(fn (Assert $p) => $p->where('broker_review.status', 'returned')
+        ->where('broker_review.note', 'Use our usual title company.'));
+    $this->actingAs($this->agent)->post('/forms/packets/'.$packet->ulid.'/broker');
+    $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => true])->assertSessionHasNoErrors();
+    expect(app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent))->not->toContain('Your broker is checking this contract.')
+        ->and(collect(app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent))->filter(fn ($p) => str_contains($p, 'broker')))->toBeEmpty();
+
+    // A change after approval needs a new approval.
+    $form = DB::table('form_packet_forms')->where('packet_id', $packet->id)->first();
+    app(Modules\Forms\Packets::class)->setValues($packet->ulid, (int) $form->id, ['f0' => '6,000.00'], $this->agent);
+    expect(app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent))->toContain('The contract changed after your broker approved it. Send it to your broker again.');
+
+    // The brokerage can switch it off; other packets were never affected.
+    $this->actingAs($this->owner)->post('/forms/contract-setting', ['on' => false])->assertSessionHasNoErrors();
+    expect(collect(app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent))->filter(fn ($p) => str_contains($p, 'broker')))->toBeEmpty();
+    $this->actingAs($this->agent)->post('/forms/contract-setting', ['on' => true])->assertSessionHasErrors('contracts_need_broker');
+});
