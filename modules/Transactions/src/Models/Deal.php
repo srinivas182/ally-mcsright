@@ -46,6 +46,7 @@ use Modules\Transactions\DealAccess;
  * @property string|null $money_note
  * @property string|null $paid_fingerprint
  * @property bool $agent_paid_outside
+ * @property array<string, mixed>|null $contract_answers CA1: the contract assistant's answers
  */
 final class Deal extends Model
 {
@@ -67,7 +68,7 @@ final class Deal extends Model
      */
     protected function casts(): array
     {
-        return ['pay_overrides' => 'array', 'agent_paid_outside' => 'boolean', 'contract_date' => 'immutable_date', 'closing_date' => 'immutable_date', 'closed_on' => 'immutable_date', 'locked_at' => 'immutable_datetime'];
+        return ['pay_overrides' => 'array', 'contract_answers' => 'array', 'agent_paid_outside' => 'boolean', 'contract_date' => 'immutable_date', 'closing_date' => 'immutable_date', 'closed_on' => 'immutable_date', 'locked_at' => 'immutable_datetime'];
     }
 
     /** SX1: as DealAccess (the agent's own deals and deals they share, or every deal for a reviewer). */
