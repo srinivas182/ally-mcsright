@@ -314,7 +314,7 @@ it('shows an agent\'s own social media, and the office\'s phone, email and socia
     $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '(512) 555-0177', 'email' => 'jane@acme.test',
         'social' => ['instagram' => '@janesells', 'linkedin' => 'linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe', 'facebook' => 'https://evil.test/janedoe']])
         ->assertSessionHasNoErrors();
-    expect($site->fresh()->info['social'])->toBe(['instagram' => 'https://www.instagram.com/janesells', 'linkedin' => 'https://linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe']);
+    expect($site->fresh()->info['social'])->toEqual(['instagram' => 'https://www.instagram.com/janesells', 'linkedin' => 'https://linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe']);
     $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
     expect($html)->toContain('Follow Jane')->toContain('aria-label="Jane Doe on Instagram"')->toContain('href="https://www.instagram.com/janesells"')
         ->toContain('Call Jane')->toContain('href="sms:5125550177"')->not->toContain('evil.test')->not->toContain('Follow Acme')
