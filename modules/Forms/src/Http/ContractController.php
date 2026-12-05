@@ -29,6 +29,7 @@ final class ContractController
         return Inertia::render('forms/contract', [
             'deal' => ['ulid' => $deal->ulid, 'street' => $deal->street, 'city' => $deal->city, 'state' => $deal->state_code],
             'supported' => ContractInterview::supports($deal),
+            'manages' => Templates::manages($user),
             'interview' => ContractInterview::supports($deal) ? $this->interview->state($deal) : null,
             'summary' => ContractInterview::supports($deal) ? $this->interview->summary($deal) : null,
         ]);
