@@ -114,3 +114,24 @@ it('only writes Texas buyer contracts for now', function (): void {
     $this->actingAs($this->agent)->get('/forms/deals/'.$fl->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false)->where('interview', null));
     $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/answer', ['key' => 'price', 'value' => '1'])->assertSessionHasErrors('deal');
 });
+
+it('works by chat or voice in the assistant: reads back what it understood, saves it, and asks the next question (CA2)', function (): void {
+    $skill = fn (string $name) => collect(app(Modules\Core\Mcp\McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === $name);
+    $status = $skill('contract_questions')->forAssistant($this->agent, ['deal_id' => $this->deal->ulid], true)['data'];
+    expect($status['next_question'])->toMatchArray(['key' => 'buyers', 'ask' => 'Buyer names, as they will sign'])->and($status['done'])->toBeFalse();
+
+    // A voice note: "John Smith, 470 thousand, conventional loan, 20 percent down, 5,000 earnest, close January 29; not sure about the sellers."
+    $args = ['deal_id' => $this->deal->ulid, 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'conventional', 'down_payment' => '94000',
+        'earnest_money' => '5000', 'closing_date' => '2027-01-29', 'option_days' => 'seven', 'later' => ['sellers']];
+    $preview = $skill('contract_answers')->forAssistant($this->agent, $args, false)['preview'];
+    expect($preview['understood'])->toContain('How will the buyer pay?: Conventional loan')->toContain('Seller names: later')
+        ->and($this->deal->fresh()->contract_answers)->toBeNull(); // nothing saved before "Do it"
+    $done = $skill('contract_answers')->forAssistant($this->agent, $args, true)['data'];
+    expect($done['saved'])->toBe(7)->and($done['please_check'])->toBe(['How many option days?: Type a number of days.'])
+        ->and($done['next_question']['key'])->toBe('option_fee')
+        ->and(ContractInterview::answers($this->deal->fresh()))->toMatchArray(['price' => 47_000_000, 'down_payment' => 9_400_000, 'closing_date' => '2027-01-29']);
+
+    // Someone else's deal, or a deal outside Texas: not here.
+    expect($skill('contract_answers')->forAssistant($this->other, $args, true)['error'])->toContain('No deal with that id');
+    expect($skill('prepare_contract')->forAssistant($this->agent, ['deal_id' => $this->deal->ulid], true)['error'])->toContain('Answer these first');
+});
