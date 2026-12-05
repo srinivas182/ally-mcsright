@@ -129,7 +129,7 @@ final class ContractInterview
             }
         }
         if ($missing !== []) {
-            throw ValidationException::withMessages(['forms' => 'Add these TREC forms to your form library first (Forms → Libraries): '.implode('; ', $missing).'.']);
+            throw ValidationException::withMessages(['forms' => 'These TREC forms are not in the brokerage\'s forms yet (your broker adds them once under Forms → Templates): '.implode('; ', $missing).'.']);
         }
         $ulid = app(Packets::class)->create($deal, 'Contract for '.$deal->street, $templates, $by);
         app(AuditLogger::class)->record('forms.contract.prepared', $deal, metadata: ['packet' => $ulid, 'forms' => count($summary['forms'])], label: $deal->street);
