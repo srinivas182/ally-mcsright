@@ -22,6 +22,23 @@ final class Sections
         'video' => 'Video', 'neighbourhoods' => 'Neighborhoods', 'banner' => 'Photo banner', 'split' => 'Photo and text', 'agent' => 'Agent profile', 'recruit' => 'Join our team'];
 
     /**
+     * Ready-made layouts for a section (owner's request, Dec 2026: "like Wix or WordPress"): the same content shown
+     * another way, chosen from pictures in the builder. An empty layout is the design's standard one, so pages made
+     * before this look exactly as they did.
+     */
+    public const LAYOUTS = [
+        'hero' => ['center' => 'Centered', 'short' => 'Shorter'],
+        'features' => ['two' => 'Two across', 'list' => 'One per row', 'cards' => 'In cards'],
+        'text' => ['center' => 'Centered', 'wide' => 'Full width'],
+        'faq' => ['two' => 'Two columns'],
+        'cta' => ['card' => 'In a card', 'center' => 'Centered'],
+        'testimonials' => ['one' => 'One big quote at a time'],
+        'team' => ['round' => 'Round photos', 'four' => 'Four across'],
+        'stats' => ['boxes' => 'In boxes'],
+        'gallery' => ['two' => 'Two across', 'four' => 'Four across'],
+    ];
+
+    /**
      * Cleans untrusted section data (from the builder, a stored version or AI): unknown types and malformed values
      * are dropped.
      *
@@ -78,7 +95,8 @@ final class Sections
                     array_slice((array) ($p['places'] ?? []), 0, 12))))],
             };
             $out[] = ['type' => $type, 'id' => preg_match('/^[a-z0-9-]{1,40}$/', (string) ($s['id'] ?? '')) === 1 ? (string) $s['id'] : $type.'-'.$i, 'props' => $props,
-                'hidden' => (bool) ($s['hidden'] ?? false)];
+                'hidden' => (bool) ($s['hidden'] ?? false)]
+                + (is_string($s['layout'] ?? null) && isset(self::LAYOUTS[$type][$s['layout']]) ? ['layout' => $s['layout']] : []);
         }
 
         return $out;
@@ -127,6 +145,46 @@ final class Sections
                 'points' => [['text' => 'Start the same day your license checks out']], 'plans' => true],
             default => [],
         }]])[0] ?? [];
+    }
+
+    /** Keys that are not words people read on the page (links, photos, filters), so never edited on the page. */
+    private const NOT_TEXT = ['link', 'url', 'image', 'photo', 'images', 'email', 'phone', 'sort', 'side', 'q', 'places', 'rating', 'min_price', 'max_price', 'limit'];
+
+    /**
+     * The short texts of each section that can be edited on the page in the builder (Dec 2026): [path, text] pairs,
+     * e.g. ["headline", "Find your home"] or ["items.1.title", "Local experts"]. Long texts stay in the side panel.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return array<string, list<array{0: string, 1: string}>>
+     */
+    public static function editableTexts(array $blocks): array
+    {
+        $out = [];
+        foreach ($blocks as $b) {
+            $id = (string) ($b['id'] ?? '');
+            $pairs = [];
+            foreach ((array) ($b['props'] ?? []) as $key => $value) {
+                if (in_array($key, self::NOT_TEXT, true)) {
+                    continue;
+                }
+                if (is_string($value) && $value !== '' && mb_strlen($value) <= 600 && ! str_contains($value, "\n")) {
+                    $pairs[] = [(string) $key, $value];
+                } elseif (is_array($value) && array_is_list($value)) {
+                    foreach (array_slice($value, 0, 30) as $n => $item) {
+                        foreach (is_array($item) ? $item : [] as $k => $v) {
+                            if (is_string($v) && $v !== '' && mb_strlen($v) <= 600 && ! str_contains($v, "\n") && ! in_array($k, self::NOT_TEXT, true)) {
+                                $pairs[] = [$key.'.'.$n.'.'.$k, $v];
+                            }
+                        }
+                    }
+                }
+            }
+            if ($id !== '' && $pairs !== []) {
+                $out[$id] = $pairs;
+            }
+        }
+
+        return $out;
     }
 
     /** An image: a media-library id (26 characters) or an https link. */

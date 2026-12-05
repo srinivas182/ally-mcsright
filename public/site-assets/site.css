@@ -5488,3 +5488,99 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 .post-body .post-tip p {
     margin: 0;
 }
+
+/* Section layouts (Dec 2026): the same content shown another way, chosen in the builder. No layout = the standard one. */
+.lay-hero-center .hero-inner {
+    text-align: center;
+    margin-inline: auto;
+}
+.lay-hero-center .hero-inner .lead,
+.lay-hero-center .hero-inner h1 {
+    margin-inline: auto;
+}
+.lay-hero-center .hero-search,
+.lay-hero-center .hero-actions {
+    justify-content: center;
+    margin-inline: auto;
+}
+.lay-hero-short .hero {
+    min-height: min(60vh, 560px);
+    padding-bottom: 3.5rem;
+}
+.lay-features-two .features {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+@media (min-width: 760px) {
+    .lay-features-two .features {
+        grid-template-columns: 1fr 1fr;
+    }
+    .lay-faq-two .faq {
+        columns: 2;
+        column-gap: 2.5rem;
+    }
+    .lay-faq-two .faq details {
+        break-inside: avoid;
+    }
+    .lay-team-four .team {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    .lay-gallery-two .gallery-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .lay-gallery-four .gallery-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+.lay-features-list .features {
+    grid-template-columns: 1fr;
+    max-width: 46rem;
+}
+.lay-features-cards .feature {
+    border-top: 0;
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.lay-text-center .prose,
+.lay-text-center .section-title {
+    text-align: center;
+}
+.lay-text-wide .narrow {
+    max-width: none;
+}
+.lay-faq-two .narrow {
+    max-width: 72rem;
+}
+.lay-cta-card .cta-inner {
+    padding: clamp(1.5rem, 4vw, 3rem);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.lay-cta-center .cta-inner {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+}
+.lay-testimonials-one .quotes {
+    grid-template-columns: 1fr;
+    max-width: 48rem;
+    margin-inline: auto;
+    text-align: center;
+}
+.lay-testimonials-one .quotes blockquote,
+.lay-testimonials-one .quotes p {
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+}
+.lay-team-round .team img,
+.lay-team-round .team-ph {
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+.lay-team-round .team li {
+    text-align: center;
+}
+.lay-stats-boxes .stats li {
+    padding: 1.25rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+}
