@@ -154,6 +154,8 @@ final class BlogController
         $r = Posts::render($post->body);
         $cta = PostCta::for($site, $post);
         $author = $post->author_user_id !== null ? User::query()->find($post->author_user_id) : null;
+        // An agent's post is signed with the name on their website (as visitors know them), not the account name.
+        $byline = $from !== null && is_string($from->info['name'] ?? null) && trim((string) $from->info['name']) !== '' ? trim((string) $from->info['name']) : $author?->name;
         $cover = $this->media->url($post->cover_media, 'hero');
         $path = $prefix.'/blog/'.$post->slug;
         $description = $post->meta_description ?: $post->excerpt ?: Str::limit(strip_tags($r['html']), 155);
@@ -161,7 +163,7 @@ final class BlogController
             ->when($post->category !== null, fn ($q) => $q->where('category', $post->category))->orderByDesc('published_at')->limit(3)->get();
         $article = array_filter(['@type' => 'BlogPosting', '@id' => $base.$path.'#article', 'headline' => mb_substr($post->title, 0, 110), 'description' => $description,
             'image' => $cover, 'datePublished' => $post->published_at?->toIso8601String(), 'dateModified' => $post->updated_at?->toIso8601String(),
-            'author' => $author !== null ? ['@type' => 'Person', 'name' => $author->name] : ['@id' => rtrim($base, '/').'/#organization'],
+            'author' => $byline !== null ? ['@type' => 'Person', 'name' => $byline] : ['@id' => rtrim($base, '/').'/#organization'],
             'publisher' => ['@id' => rtrim($base, '/').'/#organization'], 'mainEntityOfPage' => $base.$path, 'wordCount' => $r['words'],
             'articleSection' => $post->category], fn ($v): bool => $v !== null);
         // CT1: the post's questions as FAQPage structured data, so AI answer engines can quote them.
@@ -173,7 +175,7 @@ final class BlogController
 
         return response()->view('sites::blog.show', [
             'site' => $site, 'current' => '/blog', 'post' => $post, 'html' => PostCta::insertMid($r['html'], $cta['mid']), 'cta' => $cta, 'toc' => $r['toc'], 'minutes' => $r['minutes'], 'cover' => $cover,
-            'coverAlt' => $this->media->alt($post->cover_media, $post->title), 'coverCredit' => $this->media->credit($post->cover_media), 'author' => $author?->name, 'related' => $related->map(fn (SitePost $p): array => $this->card($p))->all(),
+            'coverAlt' => $this->media->alt($post->cover_media, $post->title), 'coverCredit' => $this->media->credit($post->cover_media), 'author' => $byline, 'related' => $related->map(fn (SitePost $p): array => $this->card($p))->all(),
             'seo' => Seo::build($site, $base, $path, ($post->seo_title ?: $post->title).' | '.(string) ($site->seo['title_suffix'] ?? $site->displayName()), $description, $cover,
                 $indexable && ! $post->noindex, array_values(array_filter([['Blog', $prefix.'/blog'], $post->category !== null ? [$post->category, $prefix.'/blog/category/'.Str::slug($post->category)] : null,
                     [$post->title, $path]])), [], $graph, $post->updated_at?->toIso8601String(), 'article'),

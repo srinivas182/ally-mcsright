@@ -227,7 +227,7 @@ function Waiting({ post }: { post: AgentPost }) {
             </div>
             {open && post.html && (
                 <div
-                    className="prose prose-sm dark:prose-invert max-w-none rounded-md border bg-background p-3"
+                    className="grid max-w-none gap-2 rounded-md border bg-background p-4 leading-relaxed [&_a]:underline [&_h2]:mt-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
                     // Markdown turned into HTML on the server with raw HTML stripped and unsafe links dropped.
                     dangerouslySetInnerHTML={{ __html: post.html }}
                 />
