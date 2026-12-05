@@ -11,12 +11,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
+use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Consent;
 use Modules\Crm\Enums\Lifecycle;
 use Modules\Crm\Enums\Origin;
 use Modules\Crm\Enums\Source;
+use Modules\Crm\Inbox\Inbox;
+use Modules\Crm\Models\AiThread;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
@@ -125,18 +129,46 @@ final class LeadIntake
         $lead = app(AuditLogger::class)->asAutomation('lead_intake', null, 'Receive leads from '.$source->name, $run);
         if ($lead->status === 'new' && $lead->wasRecentlyCreated) {
             // A sign code's lead goes to that listing's agent, unless the person already has an agent.
-            if ($assignTo !== null && $lead->contact?->owner_user_id === null) {
+            // QA (Lakshmi B039): someone who writes to an agent goes to that agent, unless another agent already has them
+            // (a contact the brokerage itself holds, as a house lead, moves to the agent they chose).
+            $current = $lead->contact?->owner_user_id !== null ? User::query()->find($lead->contact->owner_user_id) : null;
+            if ($assignTo !== null && ($current === null || ($current->id !== $assignTo->id && ! $current->isKind(UserKind::Agent)))) {
                 $this->routing->assign($lead, $assignTo, 'their sign');
             } else {
                 $this->routing->route($lead);
             }
             app(LeadCopies::class)->send($lead); // FX6: pond leads to the broker; copies for owners and staff who asked
             app(AiResponder::class)->leadReceived($lead->refresh(), self::handoff($in['ai_handoff'] ?? null));
+            self::websiteFollowUp($lead->refresh(), $message, $source->heading ?: $source->name);
             app(LeadScoring::class)->score($lead->refresh());
             CrmEvents::lead($lead);
         }
 
         return $lead->refresh();
+    }
+
+    /**
+     * QA (Lakshmi B038, B043): a website enquiry starts the person's inbox conversation and, unless the AI first
+     * responder is already writing to them, gets a short "we got your message" email.
+     */
+    private static function websiteFollowUp(Lead $lead, string $message, string $form): void
+    {
+        $contact = $lead->contact;
+        if ($lead->source !== 'website' || $contact === null) {
+            return;
+        }
+        try {
+            $inbox = app(Inbox::class);
+            if ($message !== '') {
+                $inbox->fromWebsite($contact, $message, 'Website: '.$form);
+            }
+            if (! AiThread::query()->where('lead_id', $lead->id)->exists()) {
+                $agent = $lead->assigned_user_id !== null ? User::query()->find($lead->assigned_user_id) : null;
+                $inbox->thankWebsiteVisitor($contact, app(TenantContext::class)->current()->name, $agent instanceof User && $agent->isKind(UserKind::Agent) ? $agent->first_name : null);
+            }
+        } catch (\Throwable $e) {
+            report($e); // never lose the lead over a thank-you note
+        }
     }
 
     /**

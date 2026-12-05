@@ -24,7 +24,8 @@ type Conversation = {
 };
 type Msg = {
     ulid: string;
-    channel: 'sms' | 'email';
+    /** "web": what they wrote in a website form (QA, Lakshmi B043). */
+    channel: 'sms' | 'email' | 'web';
     direction: 'in' | 'out';
     subject: string | null;
     body: string;
@@ -623,7 +624,11 @@ function Thread({
                                         {who}
                                     </span>
                                     <span>
-                                        {m.channel === 'sms' ? 'Text' : 'Email'}{' '}
+                                        {m.channel === 'sms'
+                                            ? 'Text'
+                                            : m.channel === 'web'
+                                              ? 'Website form'
+                                              : 'Email'}{' '}
                                         ·{' '}
                                         {new Date(m.at).toLocaleTimeString(
                                             undefined,
