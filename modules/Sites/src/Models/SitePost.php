@@ -35,6 +35,7 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property string|null $review_note
  * @property int|null $reviewed_by
  * @property CarbonImmutable|null $reviewed_at
+ * @property list<array<string, mixed>>|null $blocks
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -58,7 +59,7 @@ final class SitePost extends Model
      */
     protected function casts(): array
     {
-        return ['published_at' => 'immutable_datetime', 'noindex' => 'boolean', 'submitted_at' => 'immutable_datetime', 'reviewed_at' => 'immutable_datetime'];
+        return ['published_at' => 'immutable_datetime', 'noindex' => 'boolean', 'submitted_at' => 'immutable_datetime', 'reviewed_at' => 'immutable_datetime', 'blocks' => 'array'];
     }
 
     /**

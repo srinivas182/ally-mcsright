@@ -70,6 +70,22 @@ final class BlogController
         return $this->render($request, $site, $row, false)->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
     }
 
+    /**
+     * Block editor (Dec 2026): the post as it will look, from what is in the editor now (nothing saved). Shown in the
+     * editor's preview pane, without scripts.
+     */
+    public function draft(Request $request, SitePost $post, Site $postsSite): Response
+    {
+        $brokerage = Site::query()->where('kind', 'brokerage')->firstOrFail();
+        if ($postsSite->kind === 'agent') {
+            $this->context()->enterAgent($postsSite, '/agents/'.$postsSite->slug);
+
+            return $this->render($request, $brokerage, $post, false, $postsSite)->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
+        }
+
+        return $this->render($request, $brokerage, $post, false)->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
+    }
+
     public function feed(Request $request): Response
     {
         $site = Site::query()->where('kind', 'brokerage')->where('status', 'live')->first();
@@ -159,7 +175,7 @@ final class BlogController
         $cover = $this->media->url($post->cover_media, 'hero');
         $path = $prefix.'/blog/'.$post->slug;
         $description = $post->meta_description ?: $post->excerpt ?: Str::limit(strip_tags($r['html']), 155);
-        $related = SitePost::query()->where('site_id', ($from ?? $site)->id)->live()->whereKeyNot($post->id)
+        $related = SitePost::query()->where('site_id', ($from ?? $site)->id)->live()->when($post->exists, fn ($q) => $q->whereKeyNot($post->id))
             ->when($post->category !== null, fn ($q) => $q->where('category', $post->category))->orderByDesc('published_at')->limit(3)->get();
         $article = array_filter(['@type' => 'BlogPosting', '@id' => $base.$path.'#article', 'headline' => mb_substr($post->title, 0, 110), 'description' => $description,
             'image' => $cover, 'datePublished' => $post->published_at?->toIso8601String(), 'dateModified' => $post->updated_at?->toIso8601String(),

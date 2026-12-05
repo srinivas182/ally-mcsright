@@ -37,6 +37,9 @@ final class Posts
         if (SitePost::query()->where('site_id', $site->id)->where('slug', $slug)->when($post !== null, fn ($q) => $q->whereKeyNot($post?->id))->exists()) {
             throw ValidationException::withMessages(['slug' => 'Another post already uses that address.']);
         }
+        // Block editor (Dec 2026): blocks, when sent, are the post; its Markdown is built from them. Without blocks (the
+        // AI writer, market updates, the API) the Markdown is the post, and the editor reads blocks from it when opened.
+        $blocks = is_array($in['blocks'] ?? null) ? BlogBlocks::clean($in['blocks']) : null;
         $status = ($in['status'] ?? 'draft') === 'published' ? 'published' : 'draft';
         $when = null;
         if (is_string($in['published_at'] ?? null) && $in['published_at'] !== '') {
@@ -49,7 +52,8 @@ final class Posts
         $values = [
             'site_id' => $site->id, 'slug' => $slug, 'title' => $title,
             'excerpt' => mb_substr(trim(strip_tags((string) ($in['excerpt'] ?? ''))), 0, 300) ?: null,
-            'body' => mb_substr((string) ($in['body'] ?? ''), 0, 100_000),
+            'body' => mb_substr($blocks !== null ? BlogBlocks::toMarkdown($blocks) : (string) ($in['body'] ?? ''), 0, 100_000),
+            'blocks' => $blocks,
             'category' => mb_substr(trim(strip_tags((string) ($in['category'] ?? ''))), 0, 60) ?: null,
             'cover_media' => is_string($in['cover_media'] ?? null) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $in['cover_media']) === 1 ? $in['cover_media'] : null,
             'status' => $status,
@@ -87,6 +91,11 @@ final class Posts
 
             return '<h'.$m[1].' id="'.$id.'">'.$m[2].'</h'.$m[1].'>';
         }, $html);
+        // Block editor (Dec 2026): a YouTube link on its own line becomes the video; a photo with a caption becomes a
+        // figure; a "Tip:" quote becomes a tip box.
+        $html = (string) preg_replace_callback('#<p><a href="(https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{6,20}))">([^<]*)</a></p>#', fn (array $m): string => '<figure class="post-video"><iframe src="https://www.youtube-nocookie.com/embed/'.$m[2].'?rel=0" title="'.e(html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5)).'" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></figure>', $html);
+        $html = (string) preg_replace('#<p><img src="([^"]+)" alt="([^"]*)" title="([^"]*)" ?/?></p>#', '<figure class="post-figure"><img src="$1" alt="$2" /><figcaption>$3</figcaption></figure>', $html);
+        $html = str_replace("<blockquote>\n<p><strong>Tip:</strong>", "<blockquote class=\"post-tip\">\n<p><strong>Tip:</strong>", $html);
         // Links leaving the site open safely; images load lazily.
         $html = (string) preg_replace('#<a href="(https?://[^"]+)"#', '<a href="$1" rel="noopener" target="_blank"', $html);
         $html = str_replace('<img ', '<img loading="lazy" decoding="async" ', $html);

@@ -119,6 +119,46 @@ it('stores uploads as WebP in three sizes with alt text, and keeps images that a
     assertPageContract($this->actingAs($this->owner)->get('/settings/website/media'), 'settings/website-media');
 });
 
+it('builds blog posts from blocks, with a live preview, and opens older posts as blocks (owner, Dec 2026)', function (): void {
+    $blocks = [
+        ['id' => 'a1', 'type' => 'heading', 'level' => 2, 'text' => 'The short answer'],
+        ['id' => 'a2', 'type' => 'text', 'text' => "Most buyers pay **2% to 4%** at closing.\n\n# not a heading"],
+        ['id' => 'a3', 'type' => 'tip', 'text' => 'Ask the lender for a Loan Estimate early.'],
+        ['id' => 'a4', 'type' => 'image', 'src' => 'https://cdn.example/title.jpg', 'alt' => 'Title office', 'caption' => 'Where you sign'],
+        ['id' => 'a5', 'type' => 'list', 'ordered' => true, 'items' => ['Lender fees', 'Title fees', '']],
+        ['id' => 'a6', 'type' => 'video', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'title' => 'Closing day'],
+        ['id' => 'a7', 'type' => 'faq', 'title' => 'Questions', 'items' => [['q' => 'Who pays title?', 'a' => 'It depends on the county.']]],
+        ['id' => 'a8', 'type' => 'evil', 'text' => '<script>alert(1)</script>'],
+        ['id' => 'a9', 'type' => 'video', 'url' => 'https://evil.example/x', 'title' => 'Not YouTube'],
+    ];
+    $in = ['title' => 'How much are closing costs in Austin?', 'blocks' => $blocks, 'status' => 'published'];
+
+    // The preview is the website's own design, before anything is saved; agents can't use the broker's.
+    $this->actingAs($this->agent)->post('/settings/website/blog/preview', $in)->assertForbidden();
+    $preview = (string) $this->actingAs($this->owner)->post('/settings/website/blog/preview', $in)->assertOk()->getContent();
+    expect($preview)->toContain('Most buyers pay <strong>2% to 4%</strong>')->toContain('class="post-tip"')->toContain('<figcaption>Where you sign</figcaption>')
+        ->toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')->not->toContain('evil.example')->not->toContain('<script>alert(1)');
+    expect(SitePost::query()->count())->toBe(0);
+
+    $this->actingAs($this->owner)->post('/settings/website/blog', $in)->assertRedirect();
+    $post = SitePost::query()->sole();
+    expect($post->body)->toContain("## The short answer\n\n")->toContain('\# not a heading')->toContain('> **Tip:** Ask the lender')
+        ->toContain('![Title office](https://cdn.example/title.jpg "Where you sign")')->toContain("1. Lender fees\n2. Title fees")
+        ->toContain('[Closing day](https://www.youtube.com/watch?v=dQw4w9WgXcQ)')->toContain("## Questions\n\n**Who pay")
+        ->and(collect($post->blocks)->pluck('type')->all())->toBe(['heading', 'text', 'tip', 'image', 'list', 'video', 'faq', 'video'])
+        ->and($post->blocks[7]['url'])->toBe('');
+    $html = (string) $this->get($this->web.'/blog/'.$post->slug)->assertOk()->getContent();
+    expect($html)->toContain('<figure class="post-figure">')->toContain('<figure class="post-video">')->toContain('<p># not a heading</p>');
+
+    // The editor opens saved blocks as they were; an older Markdown post opens as blocks read from it.
+    $this->actingAs($this->owner)->get('/settings/website/blog/'.$post->ulid)->assertInertia(fn (Assert $p) => $p->where('post.blocks.0.text', 'The short answer'));
+    $old = app(Posts::class)->save($this->site, null, ['title' => 'Old post', 'body' => "Intro line.\n\n## Frequently asked questions\n\n### Is it hard?\n\nNo.\n\n- one\n- two", 'status' => 'draft'], $this->owner);
+    $this->actingAs($this->owner)->get('/settings/website/blog/'.$old->ulid)->assertInertia(fn (Assert $p) => $p
+        ->where('post.blocks.0.type', 'text')->where('post.blocks.1.type', 'faq')->where('post.blocks.1.items.0.q', 'Is it hard?')->where('post.blocks.1.items.0.a', 'No.')
+        ->where('post.blocks.2.type', 'list'));
+    $this->actingAs($this->owner)->postJson('/settings/website/blog/blocks', ['body' => "## Hi\n\nThere."])->assertOk()->assertJsonPath('blocks.0.type', 'heading')->assertJsonPath('blocks.1.text', 'There.');
+});
+
 it('publishes blog posts safely with a table of contents, Article data, scheduling, categories, RSS, sitemap and llms.txt', function (): void {
     $body = "Closing costs in Austin are usually 2% to 4% of the price for buyers. Here is what they include, who pays what, and how to lower them before you sign anything at all.\n\n"
         ."## What are closing costs?\n\nFees for the loan, title and taxes. <script>alert(1)</script>\n\n## How much are closing costs in Austin?\n\nSee [homes for sale](/homes) and [bad](javascript:alert(1)).\n\n### Lender fees\n\nOrigination.\n\n![Title office](https://cdn.example/title.jpg)";
