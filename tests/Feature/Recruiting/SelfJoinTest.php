@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\Catalogue;
 use Modules\Billing\Gateway\FakeGateway;
@@ -19,6 +20,7 @@ use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Recruiting\Http\MyNetworkController;
+use Modules\Recruiting\JoinMail;
 use Modules\Recruiting\SelfJoin;
 
 /*
@@ -216,4 +218,41 @@ it('finds the agent who referred someone by phone, email or code for Change, and
     // OK on the form sends the code; it wins over the link they came in on.
     $this->post('/join', joinForm(['referral' => $this->code]), ['X-Inertia' => 'true'])->assertStatus(409);
     expect(DB::connection(Connections::cell())->table('recruiting_join_applications')->value('sponsor_user_id'))->toBe($this->sponsor->id);
+});
+
+it('holds an agent from a state whose license records can\'t be read until the owner confirms the license (B1 hold)', function (): void {
+    Notification::fake();
+    $this->post("/join/{$this->code}", joinForm(['licence_number' => '01234567']), ['X-Inertia' => 'true'])->assertRedirect('/join/done?check=1');
+    $nina = User::query()->where('email', 'nina@example.test')->sole();
+    expect($nina->status)->toBe(UserStatus::Invited)->and($this->gateway->checkouts)->toBe([]);
+    Notification::assertSentTo($this->owner, JoinMail::class, fn ($m): bool => str_contains($m->subject, 'License to confirm: Nina Ortiz'));
+    $this->get('/join/done?check=1')->assertInertia(fn (Assert $p) => $p->component('public/join-done')->where('check', true));
+
+    // The owner sees it on Recruiting and confirms it: Nina is emailed a link that goes on to payment.
+    $this->actingAs($this->owner)->get('/recruiting')->assertInertia(fn (Assert $p) => $p->where('licences.0.name', 'Nina Ortiz')->where('licences.0.licence', 'TX 01234567'));
+    $ulid = (string) DB::table('recruiting_join_applications')->where('user_id', $nina->id)->value('ulid');
+    $this->actingAs($this->sponsor)->post("/recruiting/licences/{$ulid}", ['active' => true])->assertForbidden();
+    $this->actingAs($this->owner)->post("/recruiting/licences/{$ulid}", ['active' => true])->assertRedirect();
+    expect(DB::table('roster_credentials')->where('user_id', $nina->id)->value('verification_method'))->toBe('broker');
+    $link = null;
+    Notification::assertSentTo($nina, JoinMail::class, function ($m) use (&$link): bool {
+        $link = $m->url;
+
+        return str_contains($m->subject, 'confirmed your license');
+    });
+    auth()->logout();
+    $this->get((string) $link)->assertRedirect('https://checkout.example/session/1');
+    $this->get(str_replace('signature=', 'signature=x', (string) $link))->assertForbidden();
+});
+
+it('tells the agent when the owner can\'t confirm their license, and closes the application (B1 hold)', function (): void {
+    Notification::fake();
+    $this->post("/join/{$this->code}", joinForm(['licence_number' => '07654321']));
+    $nina = User::query()->where('email', 'nina@example.test')->sole();
+    $ulid = (string) DB::table('recruiting_join_applications')->where('user_id', $nina->id)->value('ulid');
+    $this->actingAs($this->owner)->post("/recruiting/licences/{$ulid}", ['active' => false])->assertRedirect();
+    expect($nina->fresh()->status)->toBe(UserStatus::Deactivated)
+        ->and(DB::table('recruiting_join_applications')->where('ulid', $ulid)->value('status'))->toBe('refused');
+    Notification::assertSentTo($nina, JoinMail::class, fn ($m): bool => str_contains($m->line, 'could not confirm an active TX real estate license'));
+    $this->actingAs($this->owner)->post("/recruiting/licences/{$ulid}", ['active' => true])->assertSessionHasErrors('licence');
 });
