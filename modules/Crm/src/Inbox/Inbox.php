@@ -33,6 +33,7 @@ use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Message;
+use Modules\Forms\Contracts\ContractByText;
 
 /**
  * The unified inbox (specs/grow/05): texts and emails both ways, one conversation per contact. Every send passes
@@ -190,6 +191,10 @@ final class Inbox
             event(new SmsKeywordReceived($from, $keyword, in_array($keyword, self::STOP, true)));
         }
 
+        // CA4 (Dec 2026): one of the brokerage's own agents texts "contract": only a sign-in link comes back.
+        if (! in_array($keyword, [...self::STOP, ...self::START], true) && class_exists(ContractByText::class) && ($reply = ContractByText::reply($from, $body)) !== null) {
+            return $reply;
+        }
         if ($contact !== null) {
             // A bridge (the Movewise relay) answers its own keywords: PAUSE, CHANGE. It also hears STOP, then STOP runs as usual.
             $answer = app(Bridges::class)->keyword($contact, $keyword);

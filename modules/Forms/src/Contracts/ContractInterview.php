@@ -245,6 +245,16 @@ final class ContractInterview
         return preg_match('/^\d{1,10}(\.\d{1,2})?$/', $s) === 1 ? (int) round((float) $s * 100) : null;
     }
 
+    /**
+     * An answer in plain words (for read-backs and counter-offers).
+     *
+     * @param  array<string, mixed>  $q
+     */
+    public static function shown(array $q, mixed $v): string
+    {
+        return self::show($q, $v);
+    }
+
     /** @param array<string, mixed> $q */
     private static function show(array $q, mixed $v): string
     {

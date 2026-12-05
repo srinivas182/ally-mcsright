@@ -51,6 +51,7 @@ final class FormsServiceProvider extends ServiceProvider
         $this->app->make(McpToolbox::class)->add(Mcp\ContractQuestions::class);
         $this->app->make(McpToolbox::class)->add(Mcp\ContractAnswers::class);
         $this->app->make(McpToolbox::class)->add(Mcp\PrepareContract::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\CounterContract::class); // CA4
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Forms', '/forms/templates', 'file-text', 77, ability: 'forms.templates'));
     }
 }
