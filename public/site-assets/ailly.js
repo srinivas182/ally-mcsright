@@ -260,8 +260,9 @@
         return n;
     }
     var agentSite =
-        (location.pathname.match(/^\/agents\/([a-z0-9-]{1,80})(\/|$)/) ||
-            [])[1] || null;
+        (
+            location.pathname.match(/^\/agents\/([a-z0-9-]{1,80})(\/|$)/) || []
+        )[1] || null;
     function post(url, body) {
         if (agentSite) body.agent_site = agentSite;
         return fetch(url, {
