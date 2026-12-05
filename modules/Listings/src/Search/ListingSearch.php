@@ -40,7 +40,7 @@ final class ListingSearch
         $filters = self::clean($f);
         $index = app(SearchIndex::class);
         // A drawn area, or features seen in photos (C03), are answered by the database.
-        $server = $filters['polygon'] === null && $filters['features'] === [] && ! self::hasFacts($filters) ? $index->engine() : null;
+        $server = $filters['polygon'] === null && $filters['features'] === [] && $filters['agent_name'] === null && ! self::hasFacts($filters) ? $index->engine() : null;
         $started = microtime(true);
         $rows = null;
         $total = 0;
@@ -322,6 +322,13 @@ final class ListingSearch
         if ($filters['agent_mls_id'] !== null) {
             $q->where('list_agent_mls_id', $filters['agent_mls_id']);
         }
+        // An agent known only by name (not on RightAlly yet), listing for a named office: their homes on their page.
+        if ($filters['agent_name'] !== null) {
+            $q->whereRaw('lower(list_agent_name) = ?', [mb_strtolower($filters['agent_name'])]);
+            if ($filters['office_name'] !== null) {
+                $q->whereRaw('lower(list_office_name) like ?', ['%'.mb_strtolower($filters['office_name']).'%']);
+            }
+        }
         if ($filters['states'] !== []) {
             $q->whereIn('state_or_province', $filters['states']); // Movewise: only the states switched on
         }
@@ -367,7 +374,7 @@ final class ListingSearch
 
     /**
      * @param  array<string, mixed>  $f
-     * @return array{q: string, min_price: int|null, max_price: int|null, beds: int|null, baths: int|null, min_sqft: int|null, types: list<string>, statuses: list<string>, bounds: list<float>|null, polygon: list<array{0: float, 1: float}>|null, near: array{0: float, 1: float, 2: float}|null, agent_mls_id: string|null, since: string|null, features: list<string>, states: list<string>, pool: bool, waterfront: bool, new_build: bool, garage: int|null, acres: int|null, sub: string|null, sort: string, page: int, per_page: int}
+     * @return array{q: string, min_price: int|null, max_price: int|null, beds: int|null, baths: int|null, min_sqft: int|null, types: list<string>, statuses: list<string>, bounds: list<float>|null, polygon: list<array{0: float, 1: float}>|null, near: array{0: float, 1: float, 2: float}|null, agent_mls_id: string|null, since: string|null, agent_name: string|null, office_name: string|null, features: list<string>, states: list<string>, pool: bool, waterfront: bool, new_build: bool, garage: int|null, acres: int|null, sub: string|null, sort: string, page: int, per_page: int}
      */
     public static function clean(array $f): array
     {
@@ -415,6 +422,8 @@ final class ListingSearch
             'beds' => $int('beds', 20), 'baths' => $int('baths', 20), 'min_sqft' => $int('min_sqft', 1_000_000), 'types' => $list('types'),
             'statuses' => $statuses !== [] ? $statuses : ['Active', 'Coming Soon'], 'bounds' => $bounds, 'polygon' => $polygon, 'near' => $near,
             'agent_mls_id' => is_string($f['agent_mls_id'] ?? null) && $f['agent_mls_id'] !== '' ? mb_substr($f['agent_mls_id'], 0, 30) : null, 'since' => $since,
+            'agent_name' => is_string($f['agent_name'] ?? null) && trim($f['agent_name']) !== '' ? mb_substr(trim($f['agent_name']), 0, 120) : null,
+            'office_name' => is_string($f['office_name'] ?? null) && trim($f['office_name']) !== '' ? mb_substr(trim($f['office_name']), 0, 120) : null,
             'features' => array_values(array_intersect(array_keys(PhotoTags::FEATURES), $list('features'))),
             'states' => array_values(array_filter(array_map(fn ($s): string => strtoupper((string) $s), (array) ($f['states'] ?? [])), fn (string $s): bool => preg_match('/^[A-Z]{2}$/', $s) === 1)),
             'pool' => $yes('pool'), 'waterfront' => $yes('waterfront'), 'new_build' => $yes('new_build'), 'garage' => $int('garage', 10), 'acres' => $int('acres', 1000),

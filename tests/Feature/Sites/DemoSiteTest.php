@@ -51,7 +51,11 @@ it('shows the demo in the chosen design with the visitor\'s name and area on eve
     // A link inside the demo keeps the choice (from the cookie).
     $cookie = $first->headers->getCookies()[0]->getValue();
     $buy = (string) $this->withUnencryptedCookie(DemoView::COOKIE, $cookie)->get($web.'/buy')->assertOk()->getContent();
-    expect($buy)->toContain('class="theme-aurum')->toContain('Buying a home in Greater Houston');
+    expect($buy)->toContain('class="theme-aurum')->toContain('Buying a home in Greater Houston')->toContain('>Our agents<');
+
+    // Every design's preview has an "Our agents" page with sample agents, each opening a profile (owner, Dec 2026).
+    $this->withUnencryptedCookie(DemoView::COOKIE, $cookie)->get($web.'/agents')->assertOk()->assertSee('Avery Brooks')->assertSee('href="/agents/avery-brooks"', false);
+    $this->withUnencryptedCookie(DemoView::COOKIE, $cookie)->get($web.'/agents/avery-brooks')->assertOk()->assertSee('Avery Brooks');
 
     // Nothing was saved: the demo website itself is unchanged.
     $tenant = Tenant::query()->where('slug', DemoSite::SLUG)->sole();

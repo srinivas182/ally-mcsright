@@ -7,11 +7,13 @@ namespace Modules\Sites\Rendering;
 use Carbon\CarbonImmutable;
 use Modules\Crm\Consent;
 use Modules\Listings\Idx\FooterDisclosures;
+use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\DemoView;
 use Modules\Sites\Content\LicenceView;
 use Modules\Sites\Content\Menus;
+use Modules\Sites\Http\Controllers\AgentSiteController;
 use Modules\Sites\Maps;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
@@ -85,6 +87,18 @@ final class Chrome
                 $menu[] = ['path' => '/blog', 'title' => 'Blog'];
             }
         }
+        // Owner's request (Dec 2026): "Our agents" in every design's menu (unless a saved menu says otherwise), when the
+        // brokerage has agents to show: before About, Join us or Contact.
+        if ($agentSite === null && ! (is_array($custom) && $custom !== []) && ! in_array('/agents', array_column($menu, 'path'), true) && self::hasAgents()) {
+            $at = count($menu);
+            foreach (['/about', '/join-us', '/contact', '/blog'] as $before) {
+                $i = array_search($before, array_column($menu, 'path'), true);
+                if ($i !== false) {
+                    $at = min($at, (int) $i);
+                }
+            }
+            array_splice($menu, $at, 0, [['path' => '/agents', 'title' => 'Our agents']]);
+        }
         $footer = [];
         foreach ((array) ($site->menus['footer'] ?? []) as $m) {
             $footer[] = ['path' => (string) $m['url'], 'title' => (string) $m['label']];
@@ -118,5 +132,18 @@ final class Chrome
         $settings = AillySettings::for($brokerage);
 
         return $settings['enabled'] ? AillySettings::persona(app(SiteContext::class)->agent() ?? $brokerage, $brokerage) + ['nudge' => $settings['nudge']] : null;
+    }
+
+    /** Whether the brokerage's agent directory has anyone in it: live agent websites, or agents the state lists under it. */
+    private static function hasAgents(): bool
+    {
+        if (app(DemoView::class)->active()) {
+            return true; // design previews show the sample agents
+        }
+        if (! AgentSites::rules()['enabled']) {
+            return false;
+        }
+
+        return app(AgentSiteController::class)->live() !== [] || app(FirmAgents::class)->all() !== [];
     }
 }

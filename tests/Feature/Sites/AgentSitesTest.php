@@ -386,6 +386,33 @@ it('gives an agent without a seat a grace period, then shows what they are missi
         ->and($lead->landing_url)->toBe('/agents/jane-doe');
 });
 
+it('shows ten sample agents for a test license, in an "Our agents" page with search, area and sort, linked from the menu (owner, Dec 2026)', function (): void {
+    app(BrokerageLicences::class)->save('TX', 'test', 'Acme Realty LLC', 'test', null);
+
+    $agents = app(FirmAgents::class)->all();
+    expect($agents)->toHaveCount(10)->and($agents[0])->toMatchArray(['name' => 'Avery Brooks', 'number' => 'SAMPLE-1', 'sample' => true]);
+    // The menu gets "Our agents"; the page lists the joined agent first, then the samples, marked as samples.
+    $page = $this->get($this->web.'/agents')->assertOk()->assertSee('href="/agents"', false)->assertSee('Our agents')
+        ->assertSee('Avery Brooks')->assertSee('Sample agent: your real agents show once your license is verified')->assertSee('View profile');
+    $page->assertSeeInOrder(['Avery Brooks', 'Omar Haddad']);
+    $this->get($this->web.'/agents?q=priya')->assertSee('Priya Raman')->assertDontSee('Avery Brooks');
+    $this->get($this->web.'/agents?sort=za')->assertSeeInOrder(['Omar Haddad', 'Avery Brooks']);
+    $this->get($this->web.'/agents?q=nobody-by-this-name')->assertSee('Clear filters');
+    $this->get($this->web.'/agents/priya-raman')->assertOk()->assertSee('Sample agent: your real agents appear here once your license is verified.');
+});
+
+it('shows an agent without a seat their homes for sale in a sliding row, found by MLS id (B3)', function (): void {
+    config(['billing.no_seat_from' => '2026-05-01', 'billing.no_seat_grace_days' => 14]);
+    janeSite($this);
+    $tenant = app(TenantContext::class)->current();
+    $tenant->forceFill(['billing_model' => 'agent_pays'])->save();
+    app(TenantContext::class)->set($tenant->fresh());
+    $this->travelTo(CarbonImmutable::parse('2026-06-16 15:00', 'UTC'));
+
+    $this->get($this->web.'/agents/jane-doe')->assertOk()->assertSee("Jane's homes for sale", false)->assertSee('cards-row', false)
+        ->assertSee('201 Pine Rd')->assertSee('203 Pine Rd')->assertDontSee('202 Pine Rd');
+});
+
 it('gives a house contact who writes to an agent to that agent, starts the conversation and thanks them (QA: Lakshmi B038, B039, B043)', function (): void {
     Mail::fake();
     $site = janeSite($this);

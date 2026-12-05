@@ -60,7 +60,11 @@
                     @if ($tel !== '')<a class="btn btn-ghost agent-act" href="tel:{{ $tel }}"><span>Call the office</span></a>@endif
                 </div>
                 <p class="agent-more"><a href="/home-value">What is my home worth?</a> <a href="/homes">Search homes for sale</a></p>
-                @if ($agent['number'] !== '')<p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>@endif
+                @if ($agent['sample'] ?? false)
+                    <p class="agent-licence">Sample agent: your real agents appear here once your license is verified.</p>
+                @elseif ($agent['number'] !== '')
+                    <p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>
+                @endif
             </div>
         </div>
     </section>
@@ -82,6 +86,19 @@
             </div>
         </div>
     </section>
+
+    @if (! empty($listings))
+        {{-- The agent's homes for sale, in a row that slides sideways. --}}
+        <section class="section" aria-labelledby="homes-title">
+            <div class="wrap">
+                <div class="section-head">
+                    <h2 class="section-title" id="homes-title">{{ $first }}'s homes for sale</h2>
+                    <a class="link-more" href="/homes">See all homes</a>
+                </div>
+                <ul class="cards cards-row" aria-label="{{ $first }}'s homes for sale">@include('sites::idx.cards', ['listings' => $listings])</ul>
+            </div>
+        </section>
+    @endif
 
     <section class="section" aria-labelledby="contact">
         <div class="wrap">
