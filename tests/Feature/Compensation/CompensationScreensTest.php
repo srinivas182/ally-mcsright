@@ -10,8 +10,10 @@ use Modules\Compensation\Calculator\AgentShare;
 use Modules\Compensation\Calculator\DealSideInput;
 use Modules\Compensation\CommissionService;
 use Modules\Compensation\Enums\PlanType;
+use Modules\Compensation\Insights;
 use Modules\Compensation\Models\Calculation;
 use Modules\Compensation\Models\Plan;
+use Modules\Compensation\Rules\CommissionRules;
 use Modules\Ledger\Money\Money;
 
 beforeEach(function (): void {
@@ -108,7 +110,10 @@ it('shows each agent their plan: cap progress, forecast and pending take-home', 
     $this->actingAs($this->agent)->get('/my-plan')->assertInertia(fn (Assert $page) => $page
         ->component('compensation/my-plan')->where('me.plan', '80/20 capped')->where('me.paid_cents', 500_000)->where('me.to_cap_cents', 1_100_000)
         ->where('me.pending_deals', 1)->where('me.pending_take_home_cents', 800_000)
-        ->where('me.forecast', fn ($f) => str_starts_with((string) $f, "At your current pace you'll cap in"))
+        // QA (Lakshmi B054): the pace in deals, the plan in plain words.
+        ->where('me.forecast', fn ($f) => str_starts_with((string) $f, '$11,000 to go: about 3 more deals like your recent ones.'))
+        ->where('me.terms', fn ($t) => collect($t)->contains('You keep 80% of each commission; the brokerage keeps 20%.')
+            && collect($t)->contains(fn (string $l): bool => str_starts_with($l, 'Once you have paid the brokerage $16,000 in your cap year, you keep 100%')))
         // CP1: this year's take-home: closed, under contract, and the rest of the year at the last 12 months' pace.
         ->where('me.year.closed_cents', 2_000_000)->where('me.year.pending_cents', 800_000)->where('me.year.months_left', 6)
         ->where('me.year.projected_cents', 1_000_000)->where('me.year.total_cents', 3_800_000));
@@ -136,4 +141,9 @@ it('shows agents My commission plan and owners the Compensation menu', function 
 
     expect($menu($this->agent))->toContain('My commission plan')->not->toContain('Commission calculator')
         ->and($menu($this->owner))->toContain('Commission plans', 'Fees', 'Credits', 'Commission calculator', 'Profitability')->not->toContain('My commission plan');
+});
+
+it('tells a flat-fee agent the fee in plain words (QA: Lakshmi B054)', function (): void {
+    expect(Insights::terms(CommissionRules::fromArray(['split' => ['mode' => 'flat_fee', 'bands' => [['up_to_price_cents' => null, 'fee_cents' => 50_000]]]])))
+        ->toBe(['You pay the brokerage a flat $500 per deal and keep the rest.']);
 });

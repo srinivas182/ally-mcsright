@@ -297,7 +297,9 @@ export const PAGE_HINTS: Record<string, PageHint> = {
             lesson: 'my-money',
         },
     },
-    '/my-plan': { tip: 'The bar shows how close you are to your cap.' },
+    '/my-plan': {
+        tip: 'How you are paid, in plain words. If your plan has a cap, the bar shows how close you are to it.',
+    },
 
     // Accounting
     '/finance/receipts': {

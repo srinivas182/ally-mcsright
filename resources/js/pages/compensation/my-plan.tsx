@@ -8,6 +8,8 @@ import { usd } from '@/lib/cents';
 
 type Me = {
     plan: string | null;
+    /** QA (Lakshmi B054): the split or fee, the cap and fees, in plain words. */
+    terms?: string[];
     cap_cents?: number | null;
     paid_cents?: number;
     to_cap_cents?: number | null;
@@ -44,6 +46,18 @@ export default function MyPlan({ me }: { me: Me }) {
                     />
                 ) : (
                     <>
+                        {(me.terms ?? []).length > 0 && (
+                            <section className="grid gap-1 rounded-lg border p-4">
+                                <h2 className="text-sm text-muted-foreground">
+                                    How you're paid
+                                </h2>
+                                <ul className="grid gap-1">
+                                    {(me.terms ?? []).map((t) => (
+                                        <li key={t}>{t}</li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
                         {me.capped && (
                             <div
                                 role="status"
@@ -126,7 +140,10 @@ export default function MyPlan({ me }: { me: Me }) {
                                     {usd(me.year.total_cents)}
                                 </p>
                                 <dl className="grid grid-cols-[1fr_auto] gap-1 text-sm">
-                                    <dt>Closed so far</dt>
+                                    <dt>
+                                        Closed so far (paid or waiting for
+                                        title)
+                                    </dt>
                                     <dd className="text-right">
                                         {usd(me.year.closed_cents)}
                                     </dd>

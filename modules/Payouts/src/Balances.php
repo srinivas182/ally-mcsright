@@ -19,7 +19,7 @@ use Modules\Transactions\Models\Deal;
 final class Balances
 {
     /**
-     * @return array{commission_cents: int, revenue_share_cents: int, available_cents: int, pending_cents: int, pending_deals: int}
+     * @return array{commission_cents: int, revenue_share_cents: int, available_cents: int, pending_cents: int, pending_deals: int, contract_cents: int, contract_deals: int}
      */
     public function for(User $user): array
     {
@@ -29,15 +29,25 @@ final class Balances
         $commission = $ledger->balance($accounts->subAccount('2000', 'user', $user->id, 'Commission payable — '.$user->first_name))->cents;
         $revenueShare = $ledger->balance($accounts->subAccount('2100', 'user', $user->id, 'Revenue share — '.$user->first_name))->cents;
 
+        // QA (Lakshmi B053): "on its way" is closed deals waiting for title's payment; deals still under contract are
+        // shown on their own, as they may not close.
         $pending = 0;
         $deals = 0;
+        $contract = 0;
+        $contractDeals = 0;
         $settled = DB::connection(Connections::cell())->table('pay_recognitions')->pluck('deal_id')->all();
+        $receiving = DB::connection(Connections::cell())->table('pay_receipts')->pluck('deal_id')->map(fn ($v): int => (int) $v)->all(); // money already arriving
         foreach (Deal::query()->whereIn('status', ['under_contract', 'closed'])->whereNotIn('id', $settled)->whereNotNull('calculation_id')->where('agent_paid_outside', false)->get() as $deal) {
             $calc = Calculation::query()->find($deal->calculation_id);
             foreach ((array) ($calc?->result['agents'] ?? []) as $row) {
                 if ((int) $row['user_id'] === $user->id) {
-                    $pending += (int) $row['agent_net_cents'];
-                    $deals++;
+                    if ($deal->status === 'closed' || in_array($deal->id, $receiving, true)) {
+                        $pending += (int) $row['agent_net_cents'];
+                        $deals++;
+                    } else {
+                        $contract += (int) $row['agent_net_cents'];
+                        $contractDeals++;
+                    }
                 }
             }
         }
@@ -46,7 +56,7 @@ final class Balances
         $waiting = self::revenueShareWaiting($user->id);
 
         return ['commission_cents' => $commission, 'revenue_share_cents' => $revenueShare - $waiting, 'available_cents' => $commission + $revenueShare - $waiting,
-            'pending_cents' => $pending + $waiting, 'pending_deals' => $deals];
+            'pending_cents' => $pending + $waiting, 'pending_deals' => $deals, 'contract_cents' => $contract, 'contract_deals' => $contractDeals];
     }
 
     /**
