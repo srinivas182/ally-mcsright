@@ -69,7 +69,7 @@ final class StudioController
     /**
      * @return array<string, list<string>>
      */
-    private static function briefRules(): array
+    public static function briefRules(): array
     {
         return ['topic' => ['required', 'string', 'max:200'], 'audience' => ['nullable', 'string', 'max:120'], 'tone' => ['nullable', 'in:friendly,expert,luxury'],
             'area' => ['nullable', 'string', 'max:80'], 'keywords' => ['nullable', 'string', 'max:300']];
@@ -83,7 +83,7 @@ final class StudioController
      * @param  callable(): T  $work
      * @return T
      */
-    private static function safely(callable $work): mixed
+    public static function safely(callable $work): mixed
     {
         try {
             return $work();

@@ -22,6 +22,7 @@ use Modules\Sites\Content\AreaPages;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Jobs\AddPostCover;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SiteMedia;
 use Modules\Sites\Models\SitePost;
 use Modules\Sites\SiteAccess;
 use Modules\Sites\SiteSetup;
@@ -128,7 +129,7 @@ final class Publisher
      * MK4: a brokerage's owner or staff approves a draft from its own blog writer. It becomes a post on the brokerage's
      * website with the author named and a short "who wrote this" line; in Test mode it stays a website draft.
      *
-     * @param  array{title?: string, description?: string, body?: string}  $edits
+     * @param  array{title?: string, description?: string, body?: string, cover?: string, share_text?: string}  $edits
      */
     public function approveForTenant(int $tenantId, string $ulid, User $by, array $edits = []): string
     {
@@ -171,6 +172,11 @@ final class Publisher
         if ($agent !== null) {
             $post->forceFill(['author_user_id' => $agent->id])->save();
         }
+        // Dec 2026: the photo the broker saw on the approval card; otherwise CT1 adds one (stock or drawn).
+        $cover = is_string($edits['cover'] ?? null) ? $edits['cover'] : (is_string($d->cover ?? null) ? $d->cover : null);
+        if ($cover !== null && $cover !== '' && SiteMedia::query()->where('site_id', $site->id)->where('ulid', $cover)->exists()) {
+            $post->forceFill(['cover_media' => $cover])->save();
+        }
         // CT1: a cover in the website's own colours, also the picture shown when the post is shared.
         AddPostCover::dispatch((int) $post->id, (int) $by->id);
         $host = $sites->liveHost();
@@ -187,11 +193,24 @@ final class Publisher
             }
             $places = self::sharePlaces($desk);
             if ($places !== []) {
-                SharePost::dispatch($url, (int) $by->id, $places, (int) $post->id)->delay($when->isFuture() ? $when : null);
+                SharePost::dispatch($url, (int) $by->id, $places, (int) $post->id, [], self::shareWords($edits, $d))->delay($when->isFuture() ? $when : null);
             }
         }
 
         return $url;
+    }
+
+    /**
+     * Dec 2026: the social media wording from the approval card (changed now, or saved on the draft before); null
+     * lets sharing build it.
+     *
+     * @param  array<string, string>  $edits
+     */
+    private static function shareWords(array $edits, stdClass $d): ?string
+    {
+        $words = $edits['share_text'] ?? (is_string($d->share_text ?? null) ? $d->share_text : null);
+
+        return is_string($words) && trim($words) !== '' ? trim($words) : null;
     }
 
     /**

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
@@ -17,6 +21,8 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Marketing\Content\Cadence;
 use Modules\Marketing\Content\Publisher;
 use Modules\Marketing\Content\Writer;
+use Modules\Marketing\Jobs\SharePost;
+use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Models\SitePost;
 use Modules\Sites\SiteSetup;
 use Tests\Fixtures\FakeAiProvider;
@@ -153,4 +159,38 @@ it('is an extra: only brokerages that have it can turn it on, and only the broke
     $this->actingAs($owner)->post('/settings/blog-writer', ['mode' => 'test', 'state' => 'TX', 'cities' => 'Austin'])->assertSessionHasNoErrors();
     $staffAgent = User::factory()->create();
     $this->actingAs($staffAgent)->post('/settings/blog-writer/drafts/01J00000000000000000000000/reject')->assertForbidden();
+});
+
+it('shows one approval card: the photo, the text and the social media wording, all changeable before approving (owner, Dec 2026)', function (): void {
+    Storage::fake('public');
+    Queue::fake([SharePost::class]);
+    [$tenant, $owner] = bwBrokerage('acme', 'Acme Realty');
+    $this->ai->respond(bwDraft('card'));
+    $this->artisan('content:tenant-desks')->assertSuccessful();
+    $draft = DB::connection(Connections::control())->table('content_drafts')->sole();
+    // The broker chose where new posts are shared (CT4).
+    DB::connection(Connections::control())->table('content_desks')->update(['inputs' => json_encode(['words' => 'Our words.', 'share' => ['facebook:1']])]);
+
+    app(TenantContext::class)->set($tenant);
+    $site = app(SiteSetup::class)->brokerageSite();
+    $photo = app(MediaLibrary::class)->store($site, UploadedFile::fake()->image('porch.jpg', 1200, 800), 'Front porch', $owner);
+    $this->actingAs($owner)->get('/settings/blog-writer')->assertInertia(fn (Assert $p) => $p
+        ->where('drafts.0.photo', null)->where('drafts.0.kind', 'post')
+        ->where('drafts.0.share_text', fn ($t) => str_contains((string) $t, 'Selling an older Austin home: card') && str_contains((string) $t, '#AustinHomes') && str_contains((string) $t, '#AcmeRealty'))
+        ->where('plan.waiting', 1)->where('plan.coming.0.day', 'Up to 3 this week')->has('media'));
+
+    // No stock photos switched on: "Another photo" says so; one of the website's own photos is chosen instead.
+    $this->actingAs($owner)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/cover', ['another' => true])->assertSessionHasErrors('cover');
+    $this->actingAs($owner)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/cover', ['media' => (string) Str::ulid()])->assertSessionHasErrors('cover');
+    $this->actingAs($owner)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/cover', ['media' => $photo->ulid])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->get('/settings/blog-writer')->assertInertia(fn (Assert $p) => $p->where('drafts.0.cover', $photo->ulid)->where('drafts.0.photo', fn ($u) => is_string($u) && $u !== ''));
+
+    // Approving publishes with that photo and shares the broker's own words.
+    $this->actingAs($owner)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/approve', ['share_text' => 'Thinking of selling an older home? Read this first.'])->assertSessionHasNoErrors();
+    expect(SitePost::query()->sole()->cover_media)->toBe($photo->ulid);
+    Queue::assertPushed(SharePost::class, fn ($job) => $job->text === 'Thinking of selling an older home? Read this first.' && $job->places === ['facebook:1']);
+
+    // Agents see the card but only the broker changes or approves it.
+    $agent = User::factory()->create();
+    $this->actingAs($agent)->post('/settings/blog-writer/drafts/'.$draft->ulid.'/cover', ['media' => $photo->ulid])->assertForbidden();
 });

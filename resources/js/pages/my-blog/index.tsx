@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 
+import { AiWriter } from '@/components/sites/ai-writer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -33,7 +34,9 @@ export default function MyBlog({
     website_live,
     blog_url,
     posts,
+    places,
 }: {
+    places: { slug: string; name: string }[];
     approval: boolean;
     website_live: boolean;
     blog_url: string | null;
@@ -87,6 +90,7 @@ export default function MyBlog({
                         </li>
                     )}
                 </ul>
+                <AiWriter places={places} url="/my-blog/ai" />
 
                 {posts.length === 0 ? (
                     <div className="rounded-lg border border-dashed p-8 text-center">

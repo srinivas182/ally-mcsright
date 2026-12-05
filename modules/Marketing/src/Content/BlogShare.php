@@ -77,8 +77,9 @@ final class BlogShare
      * Shares a brokerage's post to the chosen places. Returns null (and records why) when nothing could be shared.
      *
      * @param  list<string>  $places  place keys from SocialPosts::places()
+     * @param  string|null  $text  the words to share (from the approval card); null builds them
      */
-    public function shareSitePost(Site $site, SitePost $post, string $url, User $by, array $places): ?SocialPost
+    public function shareSitePost(Site $site, SitePost $post, string $url, User $by, array $places, ?string $text = null): ?SocialPost
     {
         $info = (array) $site->info;
         $brand = (array) $site->brand;
@@ -91,7 +92,10 @@ final class BlogShare
             'topic' => trim((string) $post->category) ?: 'Guide', 'area' => $city ?: $site->displayName(),
             'primary' => (string) ($brand['primary'] ?? ''), 'accent' => (string) ($brand['accent'] ?? '')] + $this->photo($post), self::SIZE, self::SIZE), 'sites/'.(int) $site->tenant_id.'/share');
 
-        return $this->send($by, self::text((string) $post->title, (string) ($post->meta_description ?: $post->excerpt), $tags), $url, $image, $places, (string) $post->title);
+        // Dec 2026: the wording the broker saw (and maybe changed) on the approval card, when there is one.
+        $words = $text !== null && trim($text) !== '' ? mb_substr(trim($text), 0, 2000) : self::text((string) $post->title, (string) ($post->meta_description ?: $post->excerpt), $tags);
+
+        return $this->send($by, $words, $url, $image, $places, (string) $post->title);
     }
 
     /**

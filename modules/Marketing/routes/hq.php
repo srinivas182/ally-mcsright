@@ -45,4 +45,5 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('settin
     Route::post('desks/{desk}/auto', [BlogWriterController::class, 'auto'])->whereNumber('desk')->middleware(['password.confirm', 'throttle:10,1'])->name('auto'); // CT2
     Route::post('drafts/{draft}/approve', [BlogWriterController::class, 'approve'])->where('draft', $ulid)->middleware('throttle:60,1')->name('approve');
     Route::post('drafts/{draft}/reject', [BlogWriterController::class, 'reject'])->where('draft', $ulid)->name('reject');
+    Route::post('drafts/{draft}/cover', [BlogWriterController::class, 'cover'])->where('draft', $ulid)->middleware('throttle:30,1')->name('cover'); // Dec 2026: the approval card's photo
 });

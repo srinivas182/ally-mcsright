@@ -138,6 +138,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::post('check', [MyBlogController::class, 'check'])->middleware('throttle:120,1,site-check')->name('check');
         Route::post('preview', [MyBlogController::class, 'preview'])->middleware('throttle:120,1,site-check')->name('preview');
         Route::post('blocks', [MyBlogController::class, 'blocks'])->middleware('throttle:60,1')->name('blocks');
+        Route::post('ai', [MyBlogController::class, 'ai'])->middleware('throttle:20,1,site-ai')->name('ai'); // Dec 2026: agents write with AI
         Route::get('{post}', [MyBlogController::class, 'edit'])->name('edit');
         Route::put('{post}', [MyBlogController::class, 'update'])->middleware('throttle:60,1')->name('update');
         Route::post('{post}/unpublish', [MyBlogController::class, 'unpublish'])->name('unpublish');

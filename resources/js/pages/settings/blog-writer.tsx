@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { AutoPublishCard } from '@/components/auto-publish-card';
+import { MediaPicker, type MediaItem } from '@/components/sites/media-picker';
 import { SharePlaces, type Place } from '@/components/share-places';
 import {
     SchedulePicker,
@@ -41,6 +42,11 @@ type Draft = {
     note: string | null;
     faq: { q: string; a: string }[];
     facts: { fact: string; source: string }[];
+    kind: string;
+    photo: string | null;
+    cover: string | null;
+    share_text: string;
+    share_to: string[];
 };
 type Props = {
     included: boolean;
@@ -56,6 +62,12 @@ type Props = {
     published: { title: string; published_url: string }[];
     places: Place[];
     topicGroups: TopicGroup[];
+    media: MediaItem[];
+    plan: {
+        coming: { day: string; who: string }[];
+        waiting: number;
+        out: number;
+    };
 };
 
 const LEVELS = ['', 'Starting: 3 posts a week', 'Trusted: up to 1 a day'];
@@ -67,7 +79,9 @@ const field = 'rounded-md border bg-background p-2 text-base';
  * 3 a week and unlocks up to 1 a day only when Google indexes the posts.
  */
 export default function BlogWriter(props: Props) {
-    const { included, manager, hasSite, desks, drafts, published } = props;
+    const { included, manager, hasSite, desks, drafts, published, plan } =
+        props;
+    const [media, setMedia] = useState<MediaItem[]>(props.media);
     const review = drafts.filter((d) => d.status === 'review');
     const skipped = drafts.filter((d) => d.status === 'skipped');
 
@@ -103,6 +117,75 @@ export default function BlogWriter(props: Props) {
                         : posts appear on its blog.
                     </p>
                 )}
+                {included && desks.length > 0 && (
+                    <section
+                        aria-labelledby="plan-title"
+                        className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3"
+                    >
+                        <h2 id="plan-title" className="sr-only">
+                            Content plan
+                        </h2>
+                        <div>
+                            <p className="text-sm text-muted-foreground">
+                                Coming this week
+                            </p>
+                            {plan.coming.length === 0 ? (
+                                <p>
+                                    Nothing planned. Switch a writer on below.
+                                </p>
+                            ) : (
+                                <ul className="grid gap-0.5">
+                                    {plan.coming.map((c, i) => (
+                                        <li key={i}>
+                                            {c.day}
+                                            {desks.length > 1 && (
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    ({c.who})
+                                                </span>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        <div>
+                            <p className="text-sm text-muted-foreground">
+                                Waiting for you
+                            </p>
+                            <p className="text-3xl font-semibold">
+                                {plan.waiting}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-sm text-muted-foreground">
+                                Went out in the last 7 days
+                            </p>
+                            <p className="text-3xl font-semibold">{plan.out}</p>
+                        </div>
+                    </section>
+                )}
+
+                <section className="grid gap-3">
+                    <h2 className="text-lg font-medium">
+                        Waiting for approval ({review.length})
+                    </h2>
+                    {review.length === 0 && (
+                        <p className="text-muted-foreground">
+                            Nothing waiting. New posts arrive overnight.
+                        </p>
+                    )}
+                    {review.map((d) => (
+                        <DraftCard
+                            key={d.ulid}
+                            draft={d}
+                            manager={manager}
+                            media={media}
+                            onUploaded={(m) => setMedia([m, ...media])}
+                        />
+                    ))}
+                </section>
+
                 {included && (
                     <>
                         {desks.map((d) => (
@@ -128,20 +211,6 @@ export default function BlogWriter(props: Props) {
                         )}
                     </>
                 )}
-
-                <section className="grid gap-3">
-                    <h2 className="text-lg font-medium">
-                        Waiting for approval ({review.length})
-                    </h2>
-                    {review.length === 0 && (
-                        <p className="text-muted-foreground">
-                            Nothing waiting. New posts arrive overnight.
-                        </p>
-                    )}
-                    {review.map((d) => (
-                        <DraftCard key={d.ulid} draft={d} manager={manager} />
-                    ))}
-                </section>
 
                 {skipped.length > 0 && (
                     <section className="grid gap-1">
@@ -376,21 +445,98 @@ function DeskForm({
     );
 }
 
-function DraftCard({ draft: d, manager }: { draft: Draft; manager: boolean }) {
+/**
+ * One approval card (Dec 2026): the title and text, the photo and the social media wording, all seen and changed
+ * before approving. Approving publishes the post and shares it with that photo and those words.
+ */
+function DraftCard({
+    draft: d,
+    manager,
+    media,
+    onUploaded,
+}: {
+    draft: Draft;
+    manager: boolean;
+    media: MediaItem[];
+    onUploaded: (m: MediaItem) => void;
+}) {
     const [open, setOpen] = useState(false);
     const [e, setE] = useState<Partial<Draft>>({});
+    const [choosing, setChoosing] = useState(false);
+    const words = e.share_text ?? d.share_text;
+    const changePhoto = (data: { another: boolean } | { media: string }) =>
+        router.post(`/settings/blog-writer/drafts/${d.ulid}/cover`, data, {
+            ...opts,
+            onSuccess: () => setChoosing(false),
+        });
 
     return (
-        <article className="grid gap-2 rounded-lg border p-4">
-            <h3 className="text-lg font-medium">{d.title}</h3>
-            <p className="text-muted-foreground">{d.description}</p>
-            <Button
-                variant="ghost"
-                className="justify-start"
-                onClick={() => setOpen(!open)}
-            >
-                {open ? 'Hide' : 'Read and edit'}
-            </Button>
+        <article className="grid gap-3 rounded-lg border p-4">
+            <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                {d.kind === 'post' && (
+                    <figure className="grid content-start gap-1">
+                        {d.photo ? (
+                            <img
+                                src={d.photo}
+                                alt=""
+                                className="aspect-[16/10] w-full rounded-md object-cover"
+                            />
+                        ) : (
+                            <div className="grid aspect-[16/10] place-items-center rounded-md bg-muted p-3 text-center text-sm text-muted-foreground">
+                                No photo yet. A cover in your website&apos;s
+                                colours is made if you don&apos;t choose one.
+                            </div>
+                        )}
+                        {manager && (
+                            <div className="flex flex-wrap gap-1">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        changePhoto({ another: true })
+                                    }
+                                >
+                                    Another photo
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setChoosing(!choosing)}
+                                >
+                                    My photos
+                                </Button>
+                            </div>
+                        )}
+                    </figure>
+                )}
+                <div className="grid content-start gap-1">
+                    <h3 className="text-lg font-medium">
+                        {e.title ?? d.title}
+                    </h3>
+                    <p className="text-muted-foreground">{d.description}</p>
+                    <Button
+                        variant="ghost"
+                        className="justify-self-start"
+                        onClick={() => setOpen(!open)}
+                    >
+                        {open ? 'Hide the text' : 'Read and edit the text'}
+                    </Button>
+                </div>
+            </div>
+            {choosing && manager && (
+                <MediaPicker
+                    label="Choose one of your photos"
+                    value={d.cover}
+                    media={media}
+                    onChange={(v) => v && changePhoto({ media: v })}
+                    onUploaded={(m) => {
+                        onUploaded(m);
+                        changePhoto({ media: m.ulid });
+                    }}
+                />
+            )}
             {open && (
                 <div className="grid gap-2">
                     <input
@@ -432,6 +578,30 @@ function DraftCard({ draft: d, manager }: { draft: Draft; manager: boolean }) {
                     </ul>
                 </div>
             )}
+            {manager && d.kind === 'post' && (
+                <div className="grid gap-1 rounded-md bg-muted/40 p-3">
+                    <p className="text-sm font-medium">
+                        {d.share_to.length > 0
+                            ? `Social media post, shared to ${d.share_to.join(', ')}`
+                            : 'Social media post (not shared yet: choose your pages under "Share new posts to" below)'}
+                    </p>
+                    <textarea
+                        aria-label="Social media post"
+                        className={field}
+                        rows={4}
+                        maxLength={2000}
+                        value={words}
+                        disabled={d.share_to.length === 0}
+                        onChange={(ev) =>
+                            setE({ ...e, share_text: ev.target.value })
+                        }
+                    />
+                    <p className="text-xs text-muted-foreground">
+                        The link to the post and the photo are added for each
+                        network.
+                    </p>
+                </div>
+            )}
             {manager ? (
                 <div className="flex flex-wrap gap-2">
                     <Button
@@ -439,12 +609,18 @@ function DraftCard({ draft: d, manager }: { draft: Draft; manager: boolean }) {
                         onClick={() =>
                             router.post(
                                 `/settings/blog-writer/drafts/${d.ulid}/approve`,
-                                { title: e.title ?? '', body: e.body ?? '' },
+                                {
+                                    title: e.title ?? '',
+                                    body: e.body ?? '',
+                                    share_text: e.share_text ?? '',
+                                },
                                 opts,
                             )
                         }
                     >
-                        Approve and publish
+                        {d.share_to.length > 0
+                            ? 'Approve: publish and share'
+                            : 'Approve and publish'}
                     </Button>
                     <Button
                         size="lg"
