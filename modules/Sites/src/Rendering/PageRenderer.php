@@ -10,6 +10,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\AreaTiles;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Http\SiteExtensions;
 use Modules\Sites\Models\Site;
@@ -57,6 +58,10 @@ final class PageRenderer
                 $mls = (string) ($agent['mls_ids'][0] ?? '');
                 $reviews = app(Reviews::class)->shown($owner->user_id !== null ? (int) $owner->user_id : null, 1);
                 $rated = array_values(array_filter(array_column($reviews['sources'], 'average'), fn ($v): bool => $v !== null));
+                // Owner's request (Dec 2026): what the agent hasn't filled in (phone, email, social media) falls back to
+                // the office's, so the page never runs out of ways to get in touch.
+                $s['office'] = ['phone' => (string) ($brokerage->info['phone'] ?? ''), 'email' => (string) ($brokerage->info['email'] ?? ''),
+                    'social' => SocialLinks::clean($brokerage->info['social'] ?? [])];
                 $s['agent'] = $agent + ['brokerage' => $brokerage->displayName(),
                     'active' => $mls !== '' ? (int) app(ListingSearch::class)->search($tenantId, ['agent_mls_id' => $mls, 'per_page' => 1])['total'] : 0,
                     'reviews' => (int) $reviews['count'], 'rating' => $rated !== [] ? round(array_sum($rated) / count($rated), 1) : null];
@@ -91,7 +96,7 @@ final class PageRenderer
             $root = rtrim($base, '/');
             $node = array_filter(['@type' => 'RealEstateAgent', '@id' => $root.$this->context->url('/').'#agent', 'name' => $agent['name'], 'url' => $root.$this->context->url('/'),
                 'image' => $agent['photo'], 'telephone' => $agent['phone'] ?: null, 'email' => $agent['email'] ?: null, 'description' => $agent['tagline'] ?: null,
-                'areaServed' => $agent['areas'] ?: null, 'knowsLanguage' => $agent['languages'] ?: null, 'parentOrganization' => ['@id' => $root.'/#organization'],
+                'areaServed' => $agent['areas'] ?: null, 'knowsLanguage' => $agent['languages'] ?: null, 'sameAs' => array_values($agent['social']) ?: null, 'parentOrganization' => ['@id' => $root.'/#organization'],
                 'identifier' => $agent['licence'] !== null ? ['@type' => 'PropertyValue', 'name' => trim(($agent['licence']['state'] ?? '').' real estate license'), 'value' => $agent['licence']['number']] : null,
             ], fn ($v): bool => $v !== null);
             $title = $page->path === '/' ? $agent['name'].' | Real estate agent at '.$brokerage->displayName() : $page->title.' | '.$agent['name'];

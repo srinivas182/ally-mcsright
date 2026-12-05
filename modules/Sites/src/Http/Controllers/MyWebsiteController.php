@@ -107,7 +107,8 @@ final class MyWebsiteController
             'phone' => ['nullable', 'string', 'max:30'], 'email' => ['nullable', 'email', 'max:150'], 'areas' => ['nullable', 'string', 'max:200'], 'languages' => ['nullable', 'string', 'max:120'],
             'photo' => ['nullable', 'string', 'size:26'], 'template' => ['nullable', 'string'], 'brand' => ['nullable', 'array'],
             'brand.primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'brand.accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'ailly_name' => ['nullable', 'string', 'max:30'], 'ailly_photo' => ['nullable', 'string', 'size:26']]);
+            'ailly_name' => ['nullable', 'string', 'max:30'], 'ailly_photo' => ['nullable', 'string', 'size:26'],
+            'social' => ['nullable', 'array'], 'social.*' => ['nullable', 'string', 'max:290']]);
         $site = self::mine($this->agents, $user);
         $this->agents->saveProfile($site, Arr::except($data, ['ailly_name', 'ailly_photo']), $user);
         if ($request->has('ailly_name') || $request->has('ailly_photo')) {

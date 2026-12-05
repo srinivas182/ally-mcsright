@@ -13,6 +13,7 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Sites\Content\MediaLibrary;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 
@@ -111,7 +112,8 @@ final class AgentSites
         $email = $t('email', 150);
         $photo = is_string($in['photo'] ?? null) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $in['photo']) === 1 ? $in['photo'] : null;
         $info = ['name' => $t('name', 120) ?: (string) ($site->info['name'] ?? ''), 'tagline' => $t('tagline', 160), 'bio' => $t('bio', 4000), 'phone' => $t('phone', 30),
-            'email' => filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '', 'areas' => $t('areas', 200), 'languages' => $t('languages', 120), 'photo' => $photo];
+            'email' => filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '', 'areas' => $t('areas', 200), 'languages' => $t('languages', 120), 'photo' => $photo,
+            'social' => array_key_exists('social', $in) ? SocialLinks::clean($in['social']) : (array) ($site->info['social'] ?? [])];
         $changes = ['info' => $info];
         $rules = self::rules();
         if ($rules['template'] && isset($in['template']) && array_key_exists((string) $in['template'], (array) config('sites.templates'))) {
@@ -158,7 +160,7 @@ final class AgentSites
     /**
      * What visitors see about the agent (profile, licence, MLS ids, photo).
      *
-     * @return array{name: string, first_name: string, tagline: string, bio: string, phone: string, email: string, areas: list<string>, languages: list<string>, photo: string|null, licence: array{state: string|null, number: string}|null, mls_ids: list<string>}
+     * @return array{name: string, first_name: string, tagline: string, bio: string, phone: string, email: string, areas: list<string>, languages: list<string>, photo: string|null, licence: array{state: string|null, number: string}|null, mls_ids: list<string>, social: array<string, string>}
      */
     public static function profile(Site $site): array
     {
@@ -171,7 +173,8 @@ final class AgentSites
         return ['name' => $name, 'first_name' => (string) strtok($name, ' '), 'tagline' => (string) ($info['tagline'] ?? ''), 'bio' => (string) ($info['bio'] ?? ''),
             'phone' => (string) ($info['phone'] ?? ''), 'email' => (string) ($info['email'] ?? ''), 'areas' => $list((string) ($info['areas'] ?? '')),
             'languages' => $list((string) ($info['languages'] ?? '')), 'photo' => app(MediaLibrary::class)->url(is_string($info['photo'] ?? null) ? $info['photo'] : null, 'card'),
-            'licence' => $userId > 0 ? $credentials->licence($userId) : null, 'mls_ids' => $userId > 0 ? $credentials->mlsIds($userId) : []];
+            'licence' => $userId > 0 ? $credentials->licence($userId) : null, 'mls_ids' => $userId > 0 ? $credentials->mlsIds($userId) : [],
+            'social' => SocialLinks::clean($info['social'] ?? [])];
     }
 
     private static function guardOwner(Site $site, User $by): void

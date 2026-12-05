@@ -14,6 +14,11 @@
     $tel = preg_replace('/[^0-9+]/', '', $phone);
     $place = \Modules\Sites\Content\DemoPhotos::url(\Modules\Sites\Content\StarterSite::cityPhoto((array) $site->info), 'card');
     $where = $area !== '' ? ' in '.$area : '';
+    // Owner's request (Dec 2026): until the agent has a seat, the office's email and social media stand in for theirs.
+    $officeEmail = (string) ($site->info['email'] ?? '');
+    $officeSocial = \Modules\Sites\Content\SocialLinks::clean($site->info['social'] ?? []);
+    $phoneIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>';
+    $mailIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 7 8-5H4l8 5zm0 2L4 8v10h16V8l-8 5z"/></svg>';
 @endphp
 
 @section('content')
@@ -34,7 +39,7 @@
                     <h2 class="claim-gets-title">What you get{{ $lapsed ? ' back' : '' }}</h2>
                     <ul class="claim-list">
                         <li><strong>Your leads, straight to you.</strong> Every enquiry from this page and from your website assistant, with a text and email the moment it arrives.</li>
-                        <li><strong>A page that sells you.</strong> Your photo, your story, your listings and reviews, edited in minutes.</li>
+                        <li><strong>A page that sells you.</strong> Your photo, your own phone, email and social media, your story, listings and reviews, edited in minutes.</li>
                         <li><strong>Follow-up that runs itself.</strong> Your own CRM, reminders and AI help to answer fast and win more of those leads.</li>
                         <li><strong>Bookings in your calendar.</strong> Visitors pick a time you're free; it lands in Google or Outlook.</li>
                     </ul>
@@ -57,8 +62,10 @@
                 <p class="agent-tagline">Helping people buy and sell homes{{ $where }}, from the first look to the keys.</p>
                 <div class="agent-actions">
                     <a class="btn btn-primary agent-act" href="#contact"><span>Work with {{ $first }}</span></a>
-                    @if ($tel !== '')<a class="btn btn-ghost agent-act" href="tel:{{ $tel }}"><span>Call the office</span></a>@endif
+                    @if ($tel !== '')<a class="btn btn-ghost agent-act" href="tel:{{ $tel }}">{!! $phoneIcon !!}<span>Call the office</span></a>@endif
+                    @if ($officeEmail !== '')<a class="btn btn-ghost agent-act" href="mailto:{{ $officeEmail }}">{!! $mailIcon !!}<span>Email the office</span></a>@endif
                 </div>
+                @include('sites::partials.social-row', ['links' => $officeSocial, 'label' => 'Follow '.$brokerageName, 'who' => $brokerageName, 'me' => false])
                 <p class="agent-more"><a href="/home-value">What is my home worth?</a> <a href="/homes">Search homes for sale</a></p>
                 @if ($agent['sample'] ?? false)
                     <p class="agent-licence">Sample agent: your real agents appear here once your license is verified.</p>
@@ -67,6 +74,13 @@
                 @endif
             </div>
         </div>
+        @if ($tel !== '' || $officeEmail !== '')
+            <nav class="agent-dock" aria-label="Contact the office">
+                @if ($tel !== '')<a href="tel:{{ $tel }}" class="agent-dock-main">{!! $phoneIcon !!}<span>Call</span></a>@endif
+                @if ($officeEmail !== '')<a href="mailto:{{ $officeEmail }}" @class(['agent-dock-main' => $tel === ''])>{!! $mailIcon !!}<span>Email</span></a>@endif
+                <a href="#contact">{!! $mailIcon !!}<span>Message</span></a>
+            </nav>
+        @endif
     </section>
 
     <section class="section" aria-labelledby="about-title">

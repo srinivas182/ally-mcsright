@@ -637,6 +637,101 @@ h3 {
     }
 }
 
+/* Owner's request (Dec 2026): menu items never break onto two lines. When the menu doesn't fit beside the logo, the
+   phone button first shows just its icon (nav-snug), then the menu folds behind "Menu" as on phones (nav-tight). */
+.nav a,
+.header-actions .btn {
+    white-space: nowrap;
+}
+@media (min-width: 721px) {
+    html:not(.nav-tight) .site-header .brand {
+        white-space: nowrap;
+    }
+}
+html.nav-snug .nav {
+    gap: 1.1rem;
+}
+html.nav-snug .header-call span {
+    display: none;
+}
+html.nav-tight .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    padding: 0.6rem 0.9rem;
+    min-height: 44px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+html.nav-tight .nav-toggle span,
+html.nav-tight .nav-toggle span::before,
+html.nav-tight .nav-toggle span::after {
+    display: block;
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    position: relative;
+}
+html.nav-tight .nav-toggle span::before,
+html.nav-tight .nav-toggle span::after {
+    content: '';
+    position: absolute;
+    left: 0;
+}
+html.nav-tight .nav-toggle span::before {
+    top: -5px;
+}
+html.nav-tight .nav-toggle span::after {
+    top: 5px;
+}
+html.nav-tight .site-header .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+    line-height: 1.2;
+}
+html.nav-tight .site-header .nav-toggle {
+    flex: 0 0 auto;
+}
+html.nav-tight:not(.nav-open) #site-nav,
+html.nav-tight:not(.nav-open) .site-header .header-account {
+    display: none !important;
+}
+html.nav-tight.nav-open #site-nav {
+    display: block;
+    flex-basis: 100%;
+    order: 10;
+    padding: 0.5rem 0 1rem;
+}
+html.nav-tight.nav-open .site-header .header-account {
+    display: inline-flex;
+    order: 11;
+}
+html.nav-tight.nav-open #site-nav .nav {
+    display: grid;
+    gap: 0;
+    overflow: visible;
+}
+html.nav-tight.nav-open #site-nav .nav a {
+    display: block;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    white-space: normal;
+}
+html.nav-tight .nav {
+    gap: 1rem;
+}
+html.nav-tight .header-row {
+    flex-wrap: wrap;
+    min-height: 64px;
+}
+
 /* Buttons */
 .btn {
     display: inline-flex;
@@ -5148,7 +5243,11 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     border-radius: var(--radius, 14px);
     overflow: hidden;
     background:
-        radial-gradient(120% 90% at 30% 10%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 60%),
+        radial-gradient(
+            120% 90% at 30% 10%,
+            color-mix(in oklab, var(--brand) 22%, transparent),
+            transparent 60%
+        ),
         color-mix(in oklab, var(--brand) 9%, var(--surface, var(--bg)));
 }
 .dir-photo img {
@@ -5249,4 +5348,67 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     .dir-name {
         font-size: 1.1rem;
     }
+}
+
+/* Social media icons on agent pages (Dec 2026): round in rounded designs, square in square ones. */
+.social-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+}
+.social-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+.social-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.social-btn {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--text);
+    transition:
+        background 0.15s,
+        color 0.15s,
+        border-color 0.15s;
+}
+.social-btn:hover,
+.social-btn:focus-visible {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: var(--on-brand, #fff);
+}
+.social-btn:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+}
+.shape-square .social-btn {
+    border-radius: 0;
+}
+@media (max-width: 760px) {
+    .social-row {
+        justify-content: center;
+    }
+}
+.site-footer .social-row {
+    margin-top: 1rem;
+}
+.site-footer .social-label {
+    color: inherit;
+    opacity: 0.75;
+}
+.site-footer .social-btn {
+    color: inherit;
+    border-color: color-mix(in oklab, currentColor 30%, transparent);
 }

@@ -34,6 +34,7 @@ use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\SiteSetup;
@@ -304,6 +305,36 @@ it('opens an agent\'s page with their profile: photo or initials, Call/Text/Emai
         ->not->toContain('Helping you buy and sell with'); // the old opening is gone
 });
 
+it('shows an agent\'s own social media, and the office\'s phone, email and social media for what they leave empty (owner, Dec 2026)', function (): void {
+    $this->brokerage->forceFill(['info' => ['email' => 'hello@acme.test', 'social' => ['facebook' => 'https://www.facebook.com/acmerealty', 'youtube' => 'https://www.youtube.com/@acme']]
+        + $this->brokerage->info])->save();
+    $site = janeSite($this);
+
+    // Her own links: an @name, a link without https, a full link; one pointing somewhere else is left off.
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '(512) 555-0177', 'email' => 'jane@acme.test',
+        'social' => ['instagram' => '@janesells', 'linkedin' => 'linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe', 'facebook' => 'https://evil.test/janedoe']])
+        ->assertSessionHasNoErrors();
+    expect($site->fresh()->info['social'])->toBe(['instagram' => 'https://www.instagram.com/janesells', 'linkedin' => 'https://linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe']);
+    $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($html)->toContain('Follow Jane')->toContain('aria-label="Jane Doe on Instagram"')->toContain('href="https://www.instagram.com/janesells"')
+        ->toContain('Call Jane')->toContain('href="sms:5125550177"')->not->toContain('evil.test')->not->toContain('Follow Acme')
+        ->toContain('"sameAs":["https://www.instagram.com/janesells"'); // search engines link her profiles to her
+
+    // Nothing of her own: the office's phone (no texting a landline), email and social media, said so.
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '', 'email' => '', 'social' => []])->assertSessionHasNoErrors();
+    $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($html)->toContain('Call the office')->toContain('href="tel:5125550100"')->not->toContain('href="sms:')
+        ->toContain('Email the office')->toContain('href="mailto:hello@acme.test"')
+        ->toContain('aria-label="'.$this->brokerage->displayName().' on Facebook"')->toContain('rel="noopener"');
+});
+
+it('cleans social media links: only the network\'s own site, over https', function (): void {
+    expect(SocialLinks::clean(['instagram' => '@jane.sells', 'x' => 'twitter.com/jane', 'tiktok' => '@jane', 'youtube' => 'http://youtu.be/abc',
+        'google' => 'javascript:alert(1)', 'linkedin' => 'https://linkedin.com.evil.test/in/x', 'facebook' => 'https://m.facebook.com/jane', 'myspace' => 'https://myspace.com/j']))
+        ->toBe(['facebook' => 'https://m.facebook.com/jane', 'instagram' => 'https://www.instagram.com/jane.sells', 'youtube' => 'https://youtu.be/abc', 'tiktok' => 'https://www.tiktok.com/@jane',
+            'x' => 'https://twitter.com/jane']);
+});
+
 it('moves agents\' existing pages to the profile opening, leaving pages they changed alone (AG7)', function (): void {
     $site = janeSite($this);
     $page = SitePage::query()->where('site_id', $site->id)->where('path', '/')->sole();
@@ -339,7 +370,8 @@ it('gives every agent the state lists under the brokerage a page, with enquiries
     expect(collect(app(FirmAgents::class)->all())->pluck('slug')->all())->toBe(['ann-marie-agent']);
     $this->get($this->web.'/agents')->assertOk()->assertSee('Ann Marie Agent')->assertSee('TX license 0700001')->assertDontSee('Ed Else');
     $this->get($this->web.'/agents/ann-marie-agent')->assertOk()->assertSee('Ann Marie Agent')->assertSee('Real estate agent with')
-        ->assertSee('TX real estate license 0700001')->assertSee('Work with Ann')->assertSee('Make this page yours')->assertDontSee('this is your page');
+        ->assertSee('TX real estate license 0700001')->assertSee('Work with Ann')->assertSee('Make this page yours')->assertDontSee('this is your page')
+        ->assertSee('Call the office')->assertSee('href="tel:5125550100"', false);
 
     $this->post($this->web.'/_lead', ['name' => 'Pat Buyer', 'email' => 'pat-b3@x.test', 'message' => 'Hi Ann', 'return' => '/agents/ann-marie-agent', 't' => Crypt::encryptString((string) (time() - 30))])
         ->assertRedirect();

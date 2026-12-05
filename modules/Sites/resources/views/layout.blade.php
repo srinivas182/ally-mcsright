@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=29">
+    <link rel="stylesheet" href="/site-assets/site.css?v=32">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
@@ -51,7 +51,7 @@
         @php($callPhone = ($chrome['agent']['phone'] ?? '') !== '' ? $chrome['agent']['phone'] : (string) ($site->info['phone'] ?? ''))
         <div class="header-actions">
             @if (! empty($callPhone))
-                <a class="btn btn-ghost header-call" href="tel:{{ preg_replace('/[^0-9+]/', '', $callPhone) }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>{{ $callPhone }}</span></a>
+                <a class="btn btn-ghost header-call" href="tel:{{ preg_replace('/[^0-9+]/', '', $callPhone) }}" aria-label="Call {{ $callPhone }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>{{ $callPhone }}</span></a>
             @else
                 <a class="btn btn-ghost header-call" href="/contact">Contact us</a>
             @endif
@@ -73,11 +73,8 @@
                 @if (! empty($site->brand['logo_url']))<img class="footer-logo" src="{{ $site->brand['logo_url'] }}" alt="{{ $site->displayName() }}" height="44" loading="lazy">@else<p class="footer-name">{{ $site->displayName() }}</p>@endif
             @endif
             <p class="footer-about">{{ mb_strimwidth((string) (($site->info['tagline'] ?? '') ?: 'Local real estate professionals helping people buy and sell homes'.(! empty($site->info['area']) ? ' in '.$site->info['area'] : '').'.'), 0, 180, '…') }}</p>
-            @if (! empty($site->info['social']))
-                <ul class="social" aria-label="Follow us">
-                    @foreach ($site->info['social'] as $network => $url)<li><a href="{{ $url }}" rel="me noopener" target="_blank">{{ $network === 'x' ? 'X' : ucfirst($network) }}</a></li>@endforeach
-                </ul>
-            @endif
+            @include('sites::partials.social-row', ['links' => \Modules\Sites\Content\SocialLinks::clean($site->info['social'] ?? []), 'label' => 'Follow us',
+                'who' => $site->displayName(), 'me' => true])
         </div>
         <nav class="footer-col" aria-label="Footer">
             <p class="footer-head">Explore</p>
@@ -163,6 +160,10 @@ document.addEventListener('click',function(e){var b=e.target.closest('.video-pla
 f.src=v.getAttribute('data-video');f.title=b.getAttribute('aria-label');f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.loading='lazy';v.replaceChildren(f);});
 (function(){var t=document.querySelector('[data-nav-toggle]');if(t){t.addEventListener('click',function(){var o=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',String(o));document.documentElement.classList.toggle('nav-open',o);});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&t.getAttribute('aria-expanded')==='true'){t.click();t.focus();}});}})();
+(function(){var d=document.documentElement,r=document.querySelector('.header-row'),n=document.getElementById('site-nav');if(!r||!n)return;
+function over(){return r.scrollWidth>r.clientWidth+1||n.scrollWidth>n.clientWidth+1;}
+function fit(){d.classList.remove('nav-snug','nav-tight');if(window.innerWidth<=720||!over())return;d.classList.add('nav-snug');if(over())d.classList.add('nav-tight');}
+fit();window.addEventListener('resize',fit,{passive:true});if(document.fonts)document.fonts.ready.then(fit);})();
 (function(){var h=document.querySelector('[data-header]');function s(){h&&h.classList.toggle('scrolled',window.scrollY>24)}s();window.addEventListener('scroll',s,{passive:true});
 try{var k='ra_first_touch',st=window.localStorage,v=JSON.parse(st.getItem(k)||'null');if(!v){v={r:document.referrer,l:location.href};st.setItem(k,JSON.stringify(v));}
 document.querySelectorAll('form[data-lead]').forEach(function(f){f.first_referrer.value=v.r;f.landing_url.value=v.l;});}catch(e){}})();

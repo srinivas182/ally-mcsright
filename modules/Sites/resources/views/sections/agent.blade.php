@@ -7,7 +7,13 @@
 @php
     $a = $block['agent'];
     $first = $a['first_name'] !== '' ? $a['first_name'] : $a['name'];
-    $tel = preg_replace('/[^0-9+]/', '', (string) $a['phone']);
+    // Owner's request (Dec 2026): what the agent hasn't filled in falls back to the office's phone, email and social media.
+    $office = $block['office'] ?? ['phone' => '', 'email' => '', 'social' => []];
+    $ownTel = preg_replace('/[^0-9+]/', '', (string) $a['phone']);
+    $tel = $ownTel !== '' ? $ownTel : preg_replace('/[^0-9+]/', '', (string) $office['phone']);
+    $email = $a['email'] !== '' ? $a['email'] : (string) $office['email'];
+    $ownSocial = ($a['social'] ?? []) !== [];
+    $social = $ownSocial ? $a['social'] : $office['social'];
     $initials = mb_strtoupper(collect(explode(' ', $a['name']))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode(''));
     $tagline = $a['tagline'] !== '' ? $a['tagline']
         : ($a['areas'] !== [] ? 'Helping people buy and sell homes in '.collect($a['areas'])->take(3)->join(', ', ' and ').'.' : 'Helping people buy and sell homes, from the first look to the keys.');
@@ -43,13 +49,15 @@
             @endif
             <div class="agent-actions">
                 @if ($tel !== '')
-                    <a class="btn btn-primary agent-act" href="tel:{{ $tel }}">{!! $phoneIcon !!}<span>Call {{ $first }}</span></a>
-                    <a class="btn btn-ghost agent-act" href="sms:{{ $tel }}">{!! $textIcon !!}<span>Text</span></a>
+                    <a class="btn btn-primary agent-act" href="tel:{{ $tel }}">{!! $phoneIcon !!}<span>{{ $ownTel !== '' ? 'Call '.$first : 'Call the office' }}</span></a>
+                    @if ($ownTel !== '')<a class="btn btn-ghost agent-act" href="sms:{{ $tel }}">{!! $textIcon !!}<span>Text</span></a>@endif
                 @endif
-                @if ($a['email'] !== '')
-                    <a class="btn {{ $tel === '' ? 'btn-primary' : 'btn-ghost' }} agent-act" href="mailto:{{ $a['email'] }}">{!! $mailIcon !!}<span>Email</span></a>
+                @if ($email !== '')
+                    <a class="btn {{ $tel === '' ? 'btn-primary' : 'btn-ghost' }} agent-act" href="mailto:{{ $email }}">{!! $mailIcon !!}<span>{{ $a['email'] !== '' ? 'Email' : 'Email the office' }}</span></a>
                 @endif
             </div>
+            @include('sites::partials.social-row', ['links' => $social, 'label' => $ownSocial ? 'Follow '.$first : 'Follow '.$a['brokerage'],
+                'who' => $ownSocial ? $a['name'] : $a['brokerage'], 'me' => $ownSocial])
             @if ($p['home_value'] || $p['search'])
                 <p class="agent-more">
                     @if ($p['home_value'])<a href="/home-value">What is my home worth?</a>@endif
@@ -66,13 +74,13 @@
             @endif
         </div>
     </div>
-    @if ($tel !== '' || $a['email'] !== '')
+    @if ($tel !== '' || $email !== '')
         <nav class="agent-dock" aria-label="Contact {{ $first }}">
             @if ($tel !== '')
                 <a href="tel:{{ $tel }}" class="agent-dock-main">{!! $phoneIcon !!}<span>Call</span></a>
-                <a href="sms:{{ $tel }}">{!! $textIcon !!}<span>Text</span></a>
+                @if ($ownTel !== '')<a href="sms:{{ $tel }}">{!! $textIcon !!}<span>Text</span></a>@endif
             @endif
-            @if ($a['email'] !== '')<a href="mailto:{{ $a['email'] }}" @class(['agent-dock-main' => $tel === ''])>{!! $mailIcon !!}<span>Email</span></a>@endif
+            @if ($email !== '')<a href="mailto:{{ $email }}" @class(['agent-dock-main' => $tel === ''])>{!! $mailIcon !!}<span>Email</span></a>@endif
         </nav>
     @endif
 </section>
