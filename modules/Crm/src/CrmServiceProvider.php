@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Crm;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,7 @@ use Modules\AI\Support\PromptRegistry;
 use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Events\UserActivated;
 use Modules\Core\Identity\Events\UserDeactivated;
 use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
@@ -144,6 +146,18 @@ final class CrmServiceProvider extends ServiceProvider
 
         // Connected apps hear about company contacts, stage changes and completed tasks (specs/connect/01).
         // The portability guarantee (specs/grow/03): an agent who is deactivated is offered their own people.
+        // Booking on by default (Dec 2026): a new agent or owner takes website bookings Mon–Fri 9–5 from day one.
+        Event::listen(UserActivated::class, function (UserActivated $e): void {
+            $tenant = Tenant::query()->find($e->tenantId);
+            if ($tenant !== null) {
+                app(TenantContext::class)->runAs($tenant, function () use ($e): void {
+                    $user = User::query()->find($e->userId);
+                    if ($user !== null) {
+                        app(Booking\Availability::class)->startFor($user);
+                    }
+                });
+            }
+        });
         Event::listen(UserDeactivated::class, function (UserDeactivated $e): void {
             $tenant = Tenant::query()->find($e->tenantId);
             if ($tenant !== null) {
@@ -271,6 +285,11 @@ final class CrmServiceProvider extends ServiceProvider
         $this->app->make(NavigationRegistry::class)->badge('/leads', fn (User $u): int => Leads\WaitingLeads::count($u));
         // AP2: times clients asked for that wait for the agent to confirm.
         $this->app->make(NavigationRegistry::class)->badge('/appointments', fn (User $u): int => app(Booking\Appointments::class)->waiting($u));
+        // Menu counts (Dec 2026): unread conversations they can see, and their tasks due today or overdue.
+        $this->app->make(NavigationRegistry::class)->badge('/inbox', fn (User $u): int => Models\Conversation::query()->where('unread', true)
+            ->whereIn('contact_id', app(ContactVisibility::class)->query($u)->select('crm_contacts.id'))->count());
+        $this->app->make(NavigationRegistry::class)->badge('/tasks', fn (User $u): int => Models\Task::query()->where('assigned_to', $u->id)->whereNull('completed_at')
+            ->where('due_at', '<=', CarbonImmutable::now(app(Booking\Availability::class)->timezone())->endOfDay()->utc())->count());
         // Who gets new leads (round robin, one agent, first to claim, the pond), also from Settings, where brokers look for it.
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Lead routing', '/leads/settings', 'workflow', 74,
             ability: 'crm.settings.manage', kinds: [UserKind::Owner, UserKind::Staff]));

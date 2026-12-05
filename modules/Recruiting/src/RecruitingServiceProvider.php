@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Recruiting;
 
+use App\Models\User;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -65,6 +66,8 @@ final class RecruitingServiceProvider extends ServiceProvider
         }
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('People', 'Recruiting', '/recruiting', 'user-plus', 13, ability: 'recruiting.manage'));
+        // Menu count (Dec 2026): join-page licenses waiting for the owner to confirm.
+        $nav->badge('/recruiting', fn (User $u): int => $u->isKind(UserKind::Owner) ? count(app(SelfJoin::class)->licencesToConfirm()) : 0);
         $nav->add(new NavItem('People', 'Join page', '/recruiting/join-page', 'link', 13, kinds: [UserKind::Owner]));
         $nav->add(new NavItem('People', 'Agent database', '/recruiting/agents', 'user-search', 14, ability: 'recruiting.manage'));
         $nav->add(new NavItem('People', 'Keeping agents', '/recruiting/retention', 'heart-handshake', 15, ability: 'recruiting.manage'));
