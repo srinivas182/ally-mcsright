@@ -33,7 +33,7 @@ final class SharePost implements ShouldQueue
      * @param  array{title?: string, summary?: string, state?: string, city?: string, slug?: string}  $hq  set for RightAlly's own posts and pages
      */
     public function __construct(public readonly string $url, public readonly int $byUserId, public readonly array $places, public readonly ?int $postId = null,
-        public readonly array $hq = [])
+        public readonly array $hq = [], public readonly ?string $text = null)
     {
         $this->afterCommit();
     }
@@ -62,7 +62,7 @@ final class SharePost implements ShouldQueue
         $post = SitePost::query()->find($this->postId);
         $site = $post !== null ? Site::query()->find($post->site_id) : null;
         if ($post !== null && $site !== null && $post->isLive()) {
-            $share->shareSitePost($site, $post, $this->url, $by, $this->places);
+            $share->shareSitePost($site, $post, $this->url, $by, $this->places, $this->text);
         }
     }
 }

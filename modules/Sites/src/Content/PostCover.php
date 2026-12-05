@@ -65,32 +65,43 @@ final class PostCover
     /** CT5: a stock photo as the cover, not one the website already used. */
     private function addPhoto(Site $site, SitePost $post, User $by): bool
     {
+        $media = $this->stockPhoto($site, (string) $post->title, (string) $post->category, $by);
+        if ($media === null) {
+            return false;
+        }
+        $post->forceFill(['cover_media' => $media->ulid])->save();
+
+        return true;
+    }
+
+    /**
+     * A stock photo (homes, rooms, streets; never people) saved in the website's media library with its credit, one
+     * the website has not used before. Null when stock photos are off or none was found. Also used for drafts waiting
+     * for approval, so the broker sees the photo before it goes out (Dec 2026).
+     */
+    public function stockPhoto(Site $site, string $title, string $topic, User $by): ?SiteMedia
+    {
         $service = $this->stock->service(false);
         if ($service === null) {
-            return false;
+            return null;
         }
         try {
             $info = (array) $site->info;
             $used = SiteMedia::query()->where('site_id', $site->id)->whereNotNull('credit')->latest('id')->limit(500)->pluck('credit')
                 ->map(fn ($c): string => is_array($c) ? (string) ($c['id'] ?? '') : '')->filter()->values()->all();
-            $photo = $this->stock->find($service, StockPhotos::query((string) $post->title, (string) $post->category, (string) ($info['city'] ?? '')), $used);
+            $photo = $this->stock->find($service, StockPhotos::query($title, $topic, (string) ($info['city'] ?? '')), $used);
             $bytes = $photo !== null ? $this->stock->download($photo['url']) : null;
             if ($photo === null || $bytes === null) {
-                return false;
+                return null;
             }
-            $alt = trim($photo['alt']) !== '' && ! StockPhotos::showsPeople($photo['alt']) ? $photo['alt'] : 'Photo for '.$post->title;
+            $alt = trim($photo['alt']) !== '' && ! StockPhotos::showsPeople($photo['alt']) ? $photo['alt'] : 'Photo for '.$title;
             $credit = array_intersect_key($photo, array_flip(['id', 'by', 'by_url', 'page', 'source', 'licence', 'licence_url']));
-            $media = $this->media->storeStock($site, $bytes, $alt, $credit, $by);
-            if ($media === null) {
-                return false;
-            }
-            $post->forceFill(['cover_media' => $media->ulid])->save();
 
-            return true;
+            return $this->media->storeStock($site, $bytes, $alt, $credit, $by);
         } catch (Throwable $e) {
             report($e);
 
-            return false;
+            return null;
         }
     }
 

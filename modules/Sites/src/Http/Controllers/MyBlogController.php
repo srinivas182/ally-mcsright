@@ -12,7 +12,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Listings\Search\MarketStats;
 use Modules\Sites\AgentSites;
+use Modules\Sites\Ai\ContentStudio;
 use Modules\Sites\Content\AgentPosts;
 use Modules\Sites\Content\BlogBlocks;
 use Modules\Sites\Content\MediaLibrary;
@@ -26,7 +28,7 @@ final class MyBlogController
 {
     public function __construct(private readonly AgentSites $agents, private readonly AgentPosts $posts, private readonly SiteSetup $sites) {}
 
-    public function index(Request $request): Response|RedirectResponse
+    public function index(Request $request, MarketStats $stats): Response|RedirectResponse
     {
         $site = $this->agents->forUser(self::user($request));
         if ($site === null) {
@@ -37,12 +39,30 @@ final class MyBlogController
 
         return Inertia::render('my-blog/index', [
             'approval' => AgentSites::rules()['post_approval'],
+            // Dec 2026: agents write with AI too (their own AI credits first), with the area's market figures.
+            'places' => array_map(fn (array $p): array => ['slug' => $p['slug'], 'name' => $p['name']], $stats->places($site->tenant_id, 60)),
             'website_live' => $site->status === 'live',
             'blog_url' => $site->status === 'live' && ($host = $this->sites->liveHost()) !== null ? 'https://'.$host.'/agents/'.$site->slug.'/blog' : null,
             'posts' => SitePost::query()->where('site_id', $site->id)->orderByDesc('updated_at')->limit(300)->get()->map(fn (SitePost $p): array => [
                 'ulid' => $p->ulid, 'title' => $p->title, 'state' => self::state($p), 'updated_at' => $p->updated_at?->toIso8601String(),
                 'note' => $p->status === 'returned' ? $p->review_note : null])->all(),
         ]);
+    }
+
+    /**
+     * Dec 2026: "Write a post with AI" on My blog. The same checked draft as the brokerage's (MLS figures only, Fair
+     * Housing wording removed), on the agent's own website, as a draft they check and send to their broker.
+     */
+    public function ai(Request $request, ContentStudio $studio): RedirectResponse
+    {
+        $user = self::user($request);
+        $site = $this->site($request);
+        $brief = $request->validate(StudioController::briefRules() + ['length' => ['nullable', 'in:short,medium,long']]);
+        $r = StudioController::safely(fn (): array => $studio->writePost($site, $brief, $user));
+        $request->session()->flash('ai_notes', ['score' => $r['score'], 'warnings' => $r['warnings']]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft written. Check it, then '.(AgentSites::rules()['post_approval'] ? 'send it to your broker.' : 'publish it.')]);
+
+        return redirect('/my-blog/'.$r['post']->ulid);
     }
 
     public function edit(Request $request, MediaLibrary $media, ?SitePost $post = null): Response
@@ -60,7 +80,7 @@ final class MyBlogController
             'live_url' => $post !== null && $post->isLive() && ($host = $this->sites->liveHost()) !== null ? 'https://'.$host.'/agents/'.$site->slug.'/blog/'.$post->slug : null,
             'categories' => SitePost::query()->where('site_id', $site->id)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->values(),
             'media' => PageEditorController::mediaList($site, $media),
-            'ai_notes' => null,
+            'ai_notes' => $request->session()->get('ai_notes'),
             'agent' => ['approval' => AgentSites::rules()['post_approval'], 'state' => $post !== null ? self::state($post) : 'draft',
                 'note' => $post?->status === 'returned' ? $post->review_note : null, 'site' => $site->ulid],
         ]);

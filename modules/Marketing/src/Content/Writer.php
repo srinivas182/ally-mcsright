@@ -15,6 +15,7 @@ use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\FairHousing;
 use Modules\Marketing\ClaimsCheck;
+use Modules\Marketing\Jobs\PickDraftCover;
 use stdClass;
 
 /**
@@ -87,12 +88,17 @@ final class Writer
             $similarity = 0.0;
             $problem = $this->problem($d, $body, array_values(array_map('strval', $others->pluck('body')->all())), $similarity, $tenant);
             if ($problem === '') {
-                DB::connection(Connections::control())->table('content_drafts')->insert(['ulid' => (string) Str::ulid(), 'desk_id' => $desk->id, 'tenant_id' => (int) $desk->tenant_id,
+                $ulid = (string) Str::ulid();
+                DB::connection(Connections::control())->table('content_drafts')->insert(['ulid' => $ulid, 'desk_id' => $desk->id, 'tenant_id' => (int) $desk->tenant_id,
                     'state' => (string) $desk->state, 'city' => $topic['city'], 'kind' => $topic['kind'], 'topic' => $topic['topic'], 'title' => mb_substr((string) $d['title'], 0, 120),
                     'slug' => (string) ($topic['slug'] ?? Topics::slug((string) $desk->state, (string) $d['title'], $topic['angle'])), 'description' => mb_substr((string) $d['description'], 0, 300), 'body' => $body,
                     'faq' => json_encode(array_values((array) $d['faq'])), 'facts' => json_encode(array_values((array) $d['facts'])),
                     'checks' => json_encode(['attempts' => $attempt + 1, 'similarity' => $similarity, 'answer' => (string) $d['answer']]), 'similarity' => $similarity,
                     'status' => 'review', 'created_at' => now(), 'updated_at' => now()]);
+                // Dec 2026: a brokerage post gets its photo now, so the broker sees it on the approval card.
+                if ($tenant && $topic['kind'] === 'post' && $owner !== null) {
+                    app(TenantContext::class)->runAs($owner, fn () => PickDraftCover::dispatch($ulid));
+                }
 
                 return true;
             }

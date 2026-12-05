@@ -14,6 +14,7 @@ use Modules\Core\Branding\OfficeBrandSource;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Leads\VisitorJourneys;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Privacy\PrivacyRegistry;
@@ -62,6 +63,8 @@ final class SitesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Dec 2026: "write a blog post about…" by chat or voice in the assistant (drafts only).
+        $this->app->make(McpToolbox::class)->add(Mcp\WriteBlogPost::class);
         Brief\ChatBriefItems::register($this->app->make(DailyBriefs::class));
         // TP4: on the demo website, the site shows in the design the visitor is looking at.
         Site::retrieved(fn (Site $site) => $this->app->make(Content\DemoView::class)->apply($site));

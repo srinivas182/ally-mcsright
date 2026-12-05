@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Notification;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
+use Modules\Core\Mcp\McpToolbox;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
@@ -146,4 +147,44 @@ it('reads figures the way people write them', function (): void {
     expect(ContentStudio::numbers('$450,000 and 12% over 22 days in 2026, $1.2M or 450k'))->toBe(['450000', '12', '22', '2026', '1200000']);
     [$text, $w] = ContentStudio::guard("Median is \$450,000. Rates hit 7.1%. Prices rose 5%. Read 3 tips.\n## A heading", ['450000']);
     expect($text)->toBe("Median is \$450,000. Read 3 tips.\n## A heading")->and($w)->toHaveCount(2);
+});
+
+it('lets agents write with AI on My blog, and anyone write a draft by asking the assistant (owner, Dec 2026)', function (): void {
+    $good = fn (string $title): string => (string) json_encode(['title' => $title, 'excerpt' => 'What the Austin market looks like this month.',
+        'meta_description' => 'Austin homes have a median list price of $450,000 as of June 1, 2026. See what that means for buyers and sellers this month.',
+        'body' => goodPostBody()]);
+    $this->actingAs($this->agent)->post('/settings/my-website')->assertSessionHasNoErrors();
+    $mine = Site::query()->where('kind', 'agent')->sole();
+
+    // My blog: a checked draft on her own website, never the brokerage's, never published by the AI.
+    $this->ai->respond($good('Buying in South Austin'));
+    $post = null;
+    $this->actingAs($this->agent)->post('/my-blog/ai', ['topic' => 'Buying in South Austin', 'area' => 'austin-tx'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    $post = SitePost::query()->where('site_id', $mine->id)->sole();
+    expect($post->status)->toBe('draft')->and($post->author_user_id)->toBe($this->agent->id);
+    $this->actingAs($this->agent)->get('/my-blog/'.$post->ulid)->assertInertia(fn ($p) => $p->where('ai_notes.score', fn ($s) => $s >= 80));
+    // AI help in the editor works on her own website only.
+    $this->ai->respond((string) json_encode(['result' => 'A clearer version.']));
+    $this->actingAs($this->agent)->postJson('/settings/website/ai/assist', ['action' => 'rewrite', 'content' => 'Hello Austin.', 'site' => $mine->ulid])->assertOk();
+    $this->actingAs($this->agent)->postJson('/settings/website/ai/assist', ['action' => 'rewrite', 'content' => 'Hello Austin.', 'site' => $this->site->ulid])->assertUnprocessable();
+
+    // The assistant: a preview first ("Do it"), then a draft and a link to check it.
+    $skill = collect(app(McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === 'write_blog_post');
+    $preview = $skill->forAssistant($this->owner, ['topic' => 'Closing costs in Austin', 'area' => 'Austin'], false);
+    expect($preview['preview'])->toMatchArray(['website' => 'Acme Realty (brokerage)', 'cost' => 'Uses AI credits'])->and(SitePost::query()->where('site_id', $this->site->id)->count())->toBe(0);
+    $this->ai->respond($good('Closing costs in Austin'));
+    $done = $skill->forAssistant($this->owner, ['topic' => 'Closing costs in Austin', 'area' => 'Austin'], true);
+    $brokerPost = SitePost::query()->where('site_id', $this->site->id)->sole();
+    expect($done['data']['draft']['link'])->toEndWith('/settings/website/blog/'.$brokerPost->ulid)->and($brokerPost->status)->toBe('draft');
+    expect(json_encode($this->ai->requests[count($this->ai->requests) - 1]))->toContain('Median list price'); // "Austin" matched the area's MLS figures
+
+    // An agent asking always gets a draft on her own website, with the next step in plain words.
+    expect($skill->forAssistant($this->agent, ['topic' => 'Moving to Austin', 'for' => 'brokerage'], false)['preview']['website'])->toBe('Your own website');
+    $this->ai->respond($good('Moving to Austin'));
+    $mineDone = $skill->forAssistant($this->agent, ['topic' => 'Moving to Austin', 'area' => 'austin-tx'], true);
+    expect($mineDone['data']['draft']['next'])->toContain('Send to my broker');
+    expect(SitePost::query()->where('site_id', $mine->id)->count())->toBe(2);
+    $other = User::factory()->create();
+    expect($skill->forAssistant($other, ['topic' => 'Anything'], true)['error'])->toContain('Set up your own website first');
 });
