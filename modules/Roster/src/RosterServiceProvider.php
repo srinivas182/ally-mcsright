@@ -54,6 +54,7 @@ final class RosterServiceProvider extends ServiceProvider
         Gate::define('roster.view', fn (User $user): bool => Roster::manages($user));
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('People', 'Roster and compliance', '/roster', 'id-card', 12, ability: 'roster.view'));
+        $nav->add(new NavItem('People', 'License expiry dates', '/roster/licenses', 'calendar-check', 13, ability: 'roster.view'));
         $nav->add(new NavItem('Overview', 'My licenses and onboarding', '/roster/me', 'id-card', 33, kinds: [UserKind::Agent]));
         $nav->add(new NavItem('People', 'Directory', '/directory', 'users', 11, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent]));
         $nav->add(new NavItem('Settings', 'Licenses', '/settings/licences', 'badge-check', 64, kinds: [UserKind::Owner])); // LV2

@@ -33,7 +33,7 @@ final class NavWords
         // MN3
         'All transactions' => 'Todas las transacciones', 'Compliance review' => 'Revisión de cumplimiento', 'Checklists' => 'Listas de verificación', 'Forms and e-sign' => 'Formularios y firma',
         'Campaigns' => 'Campañas', 'Movewise leads' => 'Prospectos de Movewise', 'Database health' => 'Salud de la base de datos', 'MLS search' => 'Búsqueda MLS', 'My listings' => 'Mis propiedades',
-        'Licenses and onboarding' => 'Licencias e incorporación', 'Retention' => 'Retención', 'Training' => 'Capacitación', 'Commission plans' => 'Planes de comisión',
+        'Licenses and onboarding' => 'Licencias e incorporación', 'License expiry dates' => 'Vencimiento de licencias', 'Retention' => 'Retención', 'Training' => 'Capacitación', 'Commission plans' => 'Planes de comisión',
         'Website assistant' => 'Asistente del sitio web', 'MLS / IDX' => 'MLS / IDX', 'Referral network settings' => 'Ajustes de la red de referidos', 'Plans and fees' => 'Planes y cargos',
         'My transactions' => 'Mis transacciones',
         // MN2
