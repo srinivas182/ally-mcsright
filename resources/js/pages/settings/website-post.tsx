@@ -74,7 +74,8 @@ const starter = (): Block[] => [
 /**
  * Settings → Website → blog post, built from blocks (Dec 2026: heading, text, photo, list, tip, quote, questions,
  * video, divider) with a live preview in the website's own design, a a live search and AI-answer check, scheduling, cover image. Agents
- * use the same editor for My blog: no AI credits or scheduling, and "Send to my broker" when the broker approves posts.
+ * use the same editor for My blog (with AI help from their own credits first, no scheduling) and "Send to my broker"
+ * when the broker approves posts.
  */
 export default function WebsitePost({
     post,
@@ -179,6 +180,7 @@ export default function WebsitePost({
                     action,
                     title: form.data.title,
                     content: text,
+                    ...(agent ? { site: agent.site } : {}),
                     ...extra,
                 },
             );
@@ -398,10 +400,10 @@ export default function WebsitePost({
                             onUploaded={(m) => setMedia([m, ...media])}
                             site={agent?.site}
                         />
-                        {!agent && (
+                        {
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-medium">
-                                    AI help (uses AI credits):
+                                    AI help (uses your AI credits):
                                 </span>
                                 {(
                                     ['improve', 'shorter', 'longer'] as const
@@ -484,7 +486,7 @@ export default function WebsitePost({
                                     </span>
                                 )}
                             </div>
-                        )}
+                        }
                         {aiError && (
                             <p className="text-xs text-destructive">
                                 {aiError}

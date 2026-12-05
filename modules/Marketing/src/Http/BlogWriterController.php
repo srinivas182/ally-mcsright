@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Modules\Marketing\Http;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Ads\Social\SocialPosts;
@@ -16,10 +19,13 @@ use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Marketing\Content\AutoPublish;
 use Modules\Marketing\Content\Cadence;
+use Modules\Marketing\Content\DraftCard;
 use Modules\Marketing\Content\Publisher;
 use Modules\Marketing\Content\Schedule;
 use Modules\Marketing\Content\TenantDesk;
 use Modules\Marketing\Content\Topics;
+use Modules\Sites\Content\MediaLibrary;
+use Modules\Sites\Http\Controllers\PageEditorController;
 use Modules\Sites\SiteAccess;
 use Modules\Sites\SiteSetup;
 use stdClass;
@@ -43,6 +49,8 @@ final class BlogWriterController
         $drafts = DB::connection(Connections::control())->table('content_drafts')->where('tenant_id', (int) $this->tenants->id())->whereIn('desk_id', $ids === [] ? [0] : $ids);
         $site = $sites->brokerageSite();
         $info = $site !== null ? (array) $site->info : [];
+        $cards = app(DraftCard::class);
+        $deskById = collect($mine)->keyBy(fn (stdClass $d): int => (int) $d->id)->all();
         $names = User::query()->whereIn('id', array_filter(array_map(fn (stdClass $d): ?int => $d->user_id !== null ? (int) $d->user_id : null, $mine)))->get(['id', 'first_name', 'last_name'])->mapWithKeys(fn (User $u): array => [$u->id => $u->name]);
 
         return Inertia::render('settings/blog-writer', [
@@ -73,7 +81,13 @@ final class BlogWriterController
             'drafts' => $drafts->clone()->whereIn('status', ['review', 'skipped'])->where('created_at', '>', now()->subDays(14))->orderBy('status')->orderByDesc('id')->limit(50)->get()
                 ->map(fn (stdClass $d): array => ['ulid' => (string) $d->ulid, 'city' => (string) $d->city, 'status' => (string) $d->status, 'title' => (string) $d->title,
                     'description' => (string) $d->description, 'body' => (string) $d->body, 'note' => $d->note, 'faq' => (array) json_decode((string) ($d->faq ?? '[]'), true),
-                    'facts' => (array) json_decode((string) ($d->facts ?? '[]'), true), 'created_at' => (string) $d->created_at])->values(),
+                    'facts' => (array) json_decode((string) ($d->facts ?? '[]'), true), 'created_at' => (string) $d->created_at, 'kind' => (string) $d->kind,
+                    // Dec 2026: one approval card: the photo and the social media wording, seen before approving.
+                    'photo' => $cards->photoUrl($d), 'cover' => $d->cover,
+                    'share_text' => DraftCard::shareText($d, $site, (string) ($deskById[(int) $d->desk_id]->state ?? ($info['state'] ?? ''))),
+                    'share_to' => $manager ? DraftCard::shareTo($deskById[(int) $d->desk_id] ?? null, $user) : []])->values(),
+            'media' => $manager && $site !== null ? PageEditorController::mediaList($site, app(MediaLibrary::class)) : [],
+            'plan' => self::plan($mine, $drafts->clone()),
             'published' => $drafts->clone()->where('status', 'published')->orderByDesc('reviewed_at')->limit(20)->get(['title', 'published_url', 'reviewed_at']),
         ]);
     }
@@ -112,9 +126,24 @@ final class BlogWriterController
 
     public function approve(Request $request, string $draft, Publisher $publisher): RedirectResponse
     {
-        $d = $request->validate(['title' => ['nullable', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:300'], 'body' => ['nullable', 'string', 'max:60000']]);
+        $d = $request->validate(['title' => ['nullable', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:300'], 'body' => ['nullable', 'string', 'max:60000'],
+            'cover' => ['nullable', 'string', 'size:26'], 'share_text' => ['nullable', 'string', 'max:2000']]);
         $url = $publisher->approveForTenant((int) $this->tenants->id(), $draft, self::user($request), array_filter($d, fn ($v): bool => is_string($v) && $v !== ''));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Published: '.$url]);
+
+        return back();
+    }
+
+    /** Dec 2026: the broker changes a draft's photo: another stock photo, or one of the website's own. */
+    public function cover(Request $request, string $draft, DraftCard $cards): RedirectResponse
+    {
+        abort_unless(SiteAccess::manager(self::user($request)), 403);
+        $d = $request->validate(['media' => ['nullable', 'string', 'size:26'], 'another' => ['nullable', 'boolean']]);
+        if (isset($d['media'])) {
+            $cards->choosePhoto($draft, $d['media']);
+        } elseif (! $cards->pickPhoto($draft, self::user($request), true)) {
+            throw ValidationException::withMessages(['cover' => 'No other photo was found just now. Choose one of your own photos instead.']);
+        }
 
         return back();
     }
@@ -143,6 +172,42 @@ final class BlogWriterController
         }
 
         return array_map(fn (string $g, array $t): array => ['group' => $g, 'topics' => $t], array_keys($out), array_values($out));
+    }
+
+    /**
+     * Dec 2026, the content plan at a glance: the days each writer writes in the coming week, what waits for approval
+     * and what went out this week.
+     *
+     * @param  list<stdClass>  $desks
+     * @return array{coming: list<array{day: string, who: string}>, waiting: int, out: int}
+     */
+    private static function plan(array $desks, Builder $drafts): array
+    {
+        $coming = [];
+        $names = User::query()->whereIn('id', array_filter(array_map(fn (stdClass $d): ?int => $d->user_id !== null ? (int) $d->user_id : null, $desks)))
+            ->get(['id', 'first_name', 'last_name'])->mapWithKeys(fn (User $u): array => [$u->id => $u->name]);
+        foreach ($desks as $desk) {
+            if (in_array($desk->mode, ['off', null], true) || $desk->paused_reason !== null) {
+                continue;
+            }
+            $who = $desk->user_id !== null ? (string) ($names[(int) $desk->user_id] ?? 'Agent') : 'Brokerage';
+            $schedule = Schedule::of($desk);
+            if ($schedule['every'] === 'default') {
+                $coming[] = ['day' => 'Up to '.Cadence::allowance($desk)['week'].' this week', 'who' => $who];
+
+                continue;
+            }
+            $zone = Schedule::zone($desk);
+            for ($i = 0; $i < 7; $i++) {
+                $day = CarbonImmutable::now($zone)->startOfDay()->addDays($i);
+                if (Schedule::isDay($schedule, $day, $desk)) {
+                    $coming[] = ['day' => $day->format('D j M'), 'who' => $who];
+                }
+            }
+        }
+
+        return ['coming' => array_slice($coming, 0, 21), 'waiting' => $drafts->clone()->where('status', 'review')->count(),
+            'out' => $drafts->clone()->where('status', 'published')->where('reviewed_at', '>', now()->subDays(7))->count()];
     }
 
     private static function user(Request $request): User
