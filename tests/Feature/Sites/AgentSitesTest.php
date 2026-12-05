@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\SeatGrace;
 use Modules\Core\Identity\Actions\ManageUserStatus;
+use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\TenantDomain;
@@ -398,6 +399,30 @@ it('keeps visitors inside the agent\'s website when they search homes, open a ho
     // An agent whose website isn't live: the brokerage's own page.
     $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
     $this->get($this->web.'/agents/jane-doe/homes?beds=3')->assertRedirect('/homes?beds=3');
+});
+
+it('brings existing portals up to date: booking hours for people without any, and Our agents in saved menus (Dec 2026)', function (): void {
+    $db = DB::connection(Connections::cell());
+    $db->table('agent_availability')->where('tenant_id', $this->tenant->id)->delete();
+    $db->table('agent_availability')->insert(['tenant_id' => $this->tenant->id, 'user_id' => $this->ann->id, 'enabled' => false, 'hours' => '{}', 'slot_minutes' => 60,
+        'notice_hours' => 4, 'created_at' => now(), 'updated_at' => now()]);
+    (require base_path('modules/Crm/database/migrations/2027_08_01_000002_booking_on_for_existing_people.php'))->up();
+    expect($db->table('agent_availability')->where('user_id', $this->jane->id)->value('slot_minutes'))->toBe(30)
+        ->and($db->table('agent_availability')->where('user_id', $this->ann->id)->value('slot_minutes'))->toBe(60) // her own hours: left alone
+        ->and($db->table('user_notices')->where('user_id', $this->jane->id)->where('type', 'booking_started')->exists())->toBeTrue();
+
+    $this->brokerage->forceFill(['menus' => ['main' => [['url' => '/', 'label' => 'Home'], ['url' => '/homes', 'label' => 'Homes'], ['url' => '/about', 'label' => 'About us']]]])->save();
+    (require base_path('modules/Sites/database/migrations/2027_08_01_000003_our_agents_in_saved_menus.php'))->up();
+    (require base_path('modules/Sites/database/migrations/2027_08_01_000003_our_agents_in_saved_menus.php'))->up();
+    expect(array_column($this->brokerage->fresh()->menus['main'], 'url'))->toBe(['/', '/homes', '/agents', '/about']);
+});
+
+it('shows the agents of a license as soon as the brokerage adds it (Dec 2026)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
+        ."BLLC,9001234,Acme Realty LLC,Active,2028-01-31,0654321\nSALE,0700001,\"AGENT, ANN MARIE\",Active,2028-01-31,9001234\n");
+    expect(app(FirmAgents::class)->all())->toBe([]);
+    app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2028-01-31');
+    expect(collect(app(FirmAgents::class)->all())->pluck('slug')->all())->toBe(['ann-marie-agent']);
 });
 
 it('moves agents\' existing pages to the profile opening, leaving pages they changed alone (AG7)', function (): void {

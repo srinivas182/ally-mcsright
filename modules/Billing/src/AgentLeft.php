@@ -40,36 +40,65 @@ final class AgentLeft
     {
         $this->inTenant($event->tenantId, function () use ($event): void {
             $agent = User::query()->find($event->userId);
-            if (! $agent instanceof User || ! $agent->isKind(UserKind::Agent)) {
-                return;
-            }
-            $sub = AgentSubscription::query()->where('user_id', $agent->id)->whereIn('status', ['active', 'grace'])->latest('id')->first();
-            if ($sub === null) {
-                return;
-            }
-            $paid = ! $sub->covered && ! $sub->sponsored && $sub->gateway_ref !== null && ! in_array($sub->gateway_ref, ['', 'sponsored', 'covered'], true);
-            $stopped = true;
-            if ($paid) {
-                try {
-                    $this->gateway->cancelAtPeriodEnd((string) $sub->gateway_ref);
-                } catch (RuntimeException $e) {
-                    $stopped = false;
-                    // The agent must not be charged again: the owners are asked to stop it by hand.
-                    foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
-                        app(Notices::class)->add($owner, 'billing_problem', "Stop {$agent->name}'s RightAlly plan",
-                            "{$agent->name} left, but the payment provider didn't stop their plan ({$e->getMessage()}). Ask RightAlly support to cancel it so they aren't charged again.", '/users', true);
-                    }
-                }
-            }
-            $sub->update(['status' => 'ended']);
-            app(AuditLogger::class)->record('billing.agent_left', $agent, metadata: ['subscription' => $sub->ulid, 'paid' => $paid, 'stopped' => $stopped,
-                'covered' => (bool) $sub->covered, 'by' => $event->byUserId], severity: $stopped ? 'notice' : 'warning', label: $agent->name);
-            if ($paid && $stopped) {
-                $brokerage = (string) $this->tenants->current()->name;
-                $agent->notify(new RefundMail("Your RightAlly plan with {$brokerage} is cancelled",
-                    "{$brokerage} has closed your RightAlly account, so your plan is cancelled and you won't be charged again. If you join {$brokerage} again, ask them to reopen your account: your website, contacts and history will be as you left them."));
+            if ($agent instanceof User) {
+                $this->stop($agent, $event->byUserId);
             }
         });
+    }
+
+    /**
+     * Daily safety net, and the catch-up for agents who left before this existed: any departed agent whose plan is
+     * still running in this brokerage is stopped. Returns who was stopped (for HQ's list).
+     *
+     * @return list<string>
+     */
+    public function stopDeparted(): array
+    {
+        $ids = AgentSubscription::query()->whereIn('status', ['active', 'grace'])->pluck('user_id')->all();
+        $out = [];
+        foreach (User::query()->whereIn('id', $ids)->where('kind', UserKind::Agent)->whereIn('status', [UserStatus::Deactivated])->get() as $agent) {
+            if ($this->stop($agent, null)) {
+                $out[] = $agent->name;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Stops the departed agent's running plan or seat. Returns false when there was nothing to stop. */
+    public function stop(User $agent, ?int $by): bool
+    {
+        if (! $agent->isKind(UserKind::Agent)) {
+            return false;
+        }
+        $sub = AgentSubscription::query()->where('user_id', $agent->id)->whereIn('status', ['active', 'grace'])->latest('id')->first();
+        if ($sub === null) {
+            return false;
+        }
+        $paid = ! $sub->covered && ! $sub->sponsored && $sub->gateway_ref !== null && ! in_array($sub->gateway_ref, ['', 'sponsored', 'covered'], true);
+        $stopped = true;
+        if ($paid) {
+            try {
+                $this->gateway->cancelAtPeriodEnd((string) $sub->gateway_ref);
+            } catch (RuntimeException $e) {
+                $stopped = false;
+                // The agent must not be charged again: the owners are asked to stop it by hand.
+                foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
+                    app(Notices::class)->add($owner, 'billing_problem', "Stop {$agent->name}'s RightAlly plan",
+                        "{$agent->name} left, but the payment provider didn't stop their plan ({$e->getMessage()}). Ask RightAlly support to cancel it so they aren't charged again.", '/users', true);
+                }
+            }
+        }
+        $sub->update(['status' => 'ended']);
+        app(AuditLogger::class)->record('billing.agent_left', $agent, metadata: ['subscription' => $sub->ulid, 'paid' => $paid, 'stopped' => $stopped,
+            'covered' => (bool) $sub->covered, 'by' => $by], severity: $stopped ? 'notice' : 'warning', label: $agent->name);
+        if ($paid && $stopped) {
+            $brokerage = (string) $this->tenants->current()->name;
+            $agent->notify(new RefundMail("Your RightAlly plan with {$brokerage} is cancelled",
+                "{$brokerage} has closed your RightAlly account, so your plan is cancelled and you won't be charged again. If you join {$brokerage} again, ask them to reopen your account: your website, contacts and history will be as you left them."));
+        }
+
+        return true;
     }
 
     public function onReactivated(UserReactivated $event): void

@@ -16,6 +16,7 @@ use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
 use Modules\Billing\RefundMail;
 use Modules\Billing\SeatGrace;
+use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Tenancy\TenantContext;
 
 beforeEach(function (): void {
@@ -145,4 +146,16 @@ it('stops an agent\'s plan and frees a covered seat when they leave, and gives a
     $this->actingAs($this->owner)->withSession($confirm)->post("/users/{$this->agent->ulid}/reactivate")->assertRedirect();
     expect(app(SeatGrace::class)->ends($this->agent->fresh())?->toDateString())->toBe('2027-01-03');
     Notification::assertSentTo($this->agent, RefundMail::class, fn (RefundMail $m): bool => str_contains($m->subject, 'Welcome back') && str_contains($m->line, 'January 3'));
+});
+
+it('stops plans still running for agents who left before plans stopped on leaving, and lists them (Dec 2026)', function (): void {
+    Notification::fake();
+    $sub = AgentSubscription::query()->create(['user_id' => $this->agent->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 15_000, 'gateway_ref' => 'sub_old_leaver']);
+    $this->agent->forceFill(['status' => UserStatus::Deactivated])->save(); // left earlier: nothing stopped then
+    $stays = User::factory()->create();
+    $kept = AgentSubscription::query()->create(['user_id' => $stays->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 15_000, 'gateway_ref' => 'sub_stays']);
+
+    $this->artisan('billing:stop-departed')->expectsOutputToContain($this->agent->name)->expectsOutputToContain('Stopped 1 plan(s)')->assertSuccessful();
+    expect($this->gateway->cancelled)->toBe(['sub_old_leaver'])->and($sub->fresh()->status)->toBe('ended')->and($kept->fresh()->status)->toBe('active');
+    $this->artisan('billing:stop-departed')->expectsOutputToContain('Stopped 0 plan(s)')->assertSuccessful(); // once only
 });
