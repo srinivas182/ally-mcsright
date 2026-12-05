@@ -118,6 +118,18 @@ it('runs the monthly grant from each brokerage\'s package', function (): void {
     expect(app(TenantContext::class)->runAs($this->tenant, fn () => ($this->ledger)()->poolSummary()['available']))->toBe(500);
 });
 
+it('gives a brokerage its package credits the first time they are needed, before the nightly grant (QA: Lakshmi B010)', function (): void {
+    $package = Package::query()->create(['name' => 'Starter', 'monthly_cents' => 29900, 'yearly_cents' => 0, 'ailly_conversations' => 0, 'features' => [], 'active' => true]);
+    $package->forceFill(['included_credits' => 300])->save();
+    DB::connection(Connections::control())->table('billing_tenant_subscriptions')->insert(['tenant_id' => $this->tenant->id, 'package_id' => $package->id, 'interval' => 'month', 'status' => 'active', 'price_cents' => 29900,
+        'created_at' => now(), 'updated_at' => now()]);
+
+    expect(($this->ledger)()->poolSummary())->toMatchArray(['available' => 300, 'included' => 300]);
+    // The nightly run doesn't grant the month twice.
+    $this->artisan('credits:grant-monthly')->assertSuccessful();
+    expect(($this->ledger)()->poolSummary()['available'])->toBe(300);
+});
+
 it('emails owners at 80% and 100% used, once each per month', function (): void {
     enforceCredits();
     poolCredits(25);

@@ -162,6 +162,7 @@ final class SignupController
     {
         $row = Signups::find($signup) ?? abort(404);
         $response = response()->view('billing::signup.welcome', ['s' => $row, 'host' => Host::platformHostFor((string) $row->slug), 'website' => Signups::websiteHost((string) $row->slug),
+            'siteLive' => Signups::websiteLive($row),
             'signer' => (array) config('core.welcome_signer')]);
         $response->headers->add(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'private, no-store']);
 

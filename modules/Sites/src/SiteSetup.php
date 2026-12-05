@@ -84,7 +84,9 @@ final class SiteSetup
         $info = self::cleanInfo($info + ['name' => $tenant->name]);
         $site = Site::query()->create(['kind' => 'brokerage', 'template' => $template, 'info' => $info, 'status' => $status,
             'brand' => (array) config("sites.templates.{$template}.brand", ['primary' => '#1d4ed8', 'accent' => '#0f172a']),
-            'seo' => ['title_suffix' => $info['name'], 'description' => (string) ($info['tagline'] ?? '')]]);
+            'seo' => ['title_suffix' => $info['name'], 'description' => (string) ($info['tagline'] ?? '')]
+                // QA (Lakshmi B033): a sign-up website kept back for its license goes live by itself once one is good.
+                + ($by === null && $status === 'draft' ? ['held_for_licence' => true] : [])]);
         $this->addStarterPages($site, $by);
         $host = Str::slug($tenant->slug).'.'.config('sites.platform_domain');
         TenantDomain::query()->firstOrCreate(['host' => $host], ['tenant_id' => $tenant->id, 'kind' => DomainKind::Platform, 'is_primary' => false,
@@ -172,6 +174,24 @@ final class SiteSetup
         app(AuditLogger::class)->record('sites.updated', $site, metadata: ['fields' => array_keys($changes)]);
 
         return $site;
+    }
+
+    /**
+     * QA (Lakshmi B033): a website created at sign-up and kept back until a license is good goes live as soon as one
+     * is, in the design chosen. Only websites held that way: a draft the owner is still working on is left alone.
+     */
+    public function releaseIfLicensed(Site $site): bool
+    {
+        if ($site->status === 'live' || ! (bool) (((array) $site->seo)['held_for_licence'] ?? false)
+            || (class_exists(BrokerageLicences::class) && ! app(BrokerageLicences::class)->mayPublish())) {
+            return false;
+        }
+        $seo = (array) $site->seo;
+        unset($seo['held_for_licence']);
+        $site->forceFill(['status' => 'live', 'published_at' => CarbonImmutable::now(), 'seo' => $seo])->save();
+        app(AuditLogger::class)->record('sites.published', $site, metadata: ['why' => 'license confirmed'], severity: 'notice');
+
+        return true;
     }
 
     public function publish(Site $site, bool $live, User $by): void

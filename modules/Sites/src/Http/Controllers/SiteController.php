@@ -30,6 +30,7 @@ use Modules\Sites\Rendering\PageRenderer;
 use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Rendering\SiteContext;
 use Modules\Sites\Rendering\Urls;
+use Modules\Sites\SiteSetup;
 use Modules\Sites\Visitors\SiteLeads;
 
 /**
@@ -46,7 +47,7 @@ final class SiteController
         if ($site === null) {
             return $this->missing();
         }
-        if ($site->status !== 'live') {
+        if ($site->status !== 'live' && ! app(SiteSetup::class)->releaseIfLicensed($site)) {
             return response()->view('sites::coming-soon', ['site' => $site], 200)->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
         }
         $owner = app(SiteContext::class)->agent() ?? $site;

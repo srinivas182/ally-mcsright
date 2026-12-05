@@ -33,6 +33,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Idx\Coverage;
 use Modules\Listings\Idx\Subscriptions;
 use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Sites\Models\Site;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Support\Designs;
 use stdClass;
@@ -441,6 +442,21 @@ final class Signups
     }
 
     /** DM1: the brokerage's public website address (name.rightally.app), the one it tells clients. */
+    /** QA (Lakshmi B033): whether the new brokerage's website is live yet (it waits for a good license). */
+    public static function websiteLive(object $signup): bool
+    {
+        $tenant = $signup->tenant_id !== null ? Tenant::query()->find((int) $signup->tenant_id) : null;
+        if (! $tenant instanceof Tenant || ! class_exists(Site::class)) {
+            return true;
+        }
+
+        return (bool) app(TenantContext::class)->runAs($tenant, function (): bool {
+            $site = Site::query()->where('kind', 'brokerage')->first();
+
+            return $site === null || $site->status === 'live' || app(SiteSetup::class)->releaseIfLicensed($site);
+        });
+    }
+
     public static function websiteHost(string $slug): string
     {
         return Host::normalise($slug.'.'.(string) config('sites.platform_domain'));
