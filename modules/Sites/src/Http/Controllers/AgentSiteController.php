@@ -23,6 +23,8 @@ use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\PageRenderer;
 use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Rendering\SiteContext;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The agent directory (/agents) and each agent's website at /agents/{slug} (specs/websites/09). Only live websites
@@ -115,8 +117,88 @@ final class AgentSiteController
             return response()->view('sites::missing', ['site' => $brokerage], 404)->header('Cache-Control', 'public, max-age=60');
         }
 
-        return app(PageRenderer::class)->render($request, $brokerage, $agent, $page, $page->sections, true)
+        $response = app(PageRenderer::class)->render($request, $brokerage, $agent, $page, $page->sections, true)
             ->header('Cache-Control', 'public, max-age=60, s-maxage='.config('sites.cache_seconds').', stale-while-revalidate='.config('sites.stale_seconds'));
+
+        return self::keepInside($response, $this->context->prefix());
+    }
+
+    /** Home search inside the agent's website (owner's request, Dec 2026). */
+    public function homes(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/homes', fn (): SymfonyResponse => app(IdxController::class)->search($request));
+    }
+
+    /** A home's page inside the agent's website. */
+    public function home(Request $request, string $slug, string $listing, ?string $words = null): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/homes/'.$listing.($words !== null ? '/'.$words : ''), fn (): SymfonyResponse => app(IdxController::class)->listing($request, $listing, $words));
+    }
+
+    /** "What is my home worth?" inside the agent's website: the request is theirs. */
+    public function homeValue(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/home-value', fn (): SymfonyResponse => app(ValuationController::class)->show($request));
+    }
+
+    /** An area page (homes for sale and prices in a city or ZIP) inside the agent's website. */
+    public function market(Request $request, string $slug, string $place): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/market/'.$place, fn (): SymfonyResponse => app()->call([app(IdxController::class), 'market'], ['request' => $request, 'place' => $place]));
+    }
+
+    /**
+     * Shows a brokerage page (home search, a home, home value, an area) inside a live agent's website: their header,
+     * menu and Call button stay, and the page's links stay inside their website. Anyone else (no such agent, not live,
+     * no seat) is sent to the brokerage's own page.
+     *
+     * @param  \Closure(): SymfonyResponse  $render
+     */
+    private function inside(Request $request, string $slug, string $path, \Closure $render): SymfonyResponse
+    {
+        $agent = Site::query()->where('kind', 'agent')->where('slug', $slug)->where('status', 'live')->first();
+        $owner = $agent !== null ? User::query()->find($agent->user_id) : null;
+        if ($agent === null || ! $this->active($agent) || ! $owner instanceof User
+            || (app()->bound('core.agent_has_seat') && ! (app('core.agent_has_seat'))($owner))) {
+            $query = $request->getQueryString();
+
+            return redirect($path.($query !== null ? '?'.$query : ''), 302)->header('Cache-Control', 'public, max-age=60');
+        }
+        $this->context->enterAgent($agent, '/agents/'.$agent->slug);
+
+        return self::keepInside($render(), $this->context->prefix());
+    }
+
+    /**
+     * Keeps a visitor inside the agent's website: links (and redirects) to home search, home pages, home value and area
+     * pages get the agent's address in front. Full addresses (canonical links, other websites) are left alone, so search
+     * engines still see the brokerage's page as the original.
+     *
+     * @template T of SymfonyResponse
+     *
+     * @param  T  $response
+     * @return T
+     */
+    public static function keepInside(SymfonyResponse $response, string $prefix): SymfonyResponse
+    {
+        if ($prefix === '') {
+            return $response;
+        }
+        if ($response instanceof RedirectResponse) {
+            $to = $response->getTargetUrl();
+            $path = (string) parse_url($to, PHP_URL_PATH);
+            if (preg_match('#^/(homes|home-value|market/)#', $path) === 1) {
+                $response->setTargetUrl(str_replace($path, $prefix.$path, $to));
+            }
+
+            return $response;
+        }
+        $content = $response->getContent();
+        if (is_string($content) && str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'html')) {
+            $response->setContent((string) preg_replace('#((?:href|action)=")(/(?:homes|home-value|market/)[^"]*)#', '$1'.$prefix.'$2', $content));
+        }
+
+        return $response;
     }
 
     /**

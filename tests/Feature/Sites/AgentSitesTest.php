@@ -26,8 +26,10 @@ use Modules\Crm\Models\Message;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
+use Modules\Listings\Models\Listing;
 use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
+use Modules\Listings\Models\RulesProfile;
 use Modules\Listings\Sync\ListingSync;
 use Modules\Recruiting\SelfJoin;
 use Modules\Roster\Brokerage\BrokerageLicences;
@@ -333,6 +335,61 @@ it('cleans social media links: only the network\'s own site, over https', functi
         'google' => 'javascript:alert(1)', 'linkedin' => 'https://linkedin.com.evil.test/in/x', 'facebook' => 'https://m.facebook.com/jane', 'myspace' => 'https://myspace.com/j']))
         ->toBe(['facebook' => 'https://m.facebook.com/jane', 'instagram' => 'https://www.instagram.com/jane.sells', 'youtube' => 'https://youtu.be/abc', 'tiktok' => 'https://www.tiktok.com/@jane',
             'x' => 'https://twitter.com/jane']);
+});
+
+it('lets an agent add ready-made pages, which join their menu and fill themselves in (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    foreach (['about', 'neighborhoods', 'sold', 'reviews', 'contact'] as $type) {
+        $this->actingAs($this->jane)->post('/settings/my-website/pages', ['type' => $type, 'on' => true])->assertSessionHasNoErrors();
+    }
+    $this->actingAs($this->jane)->get('/settings/my-website')->assertInertia(fn (Assert $p) => $p->where('site.library.2', ['type' => 'sold', 'label' => "Homes I've sold",
+        'hint' => 'Your closed sales from the MLS, as your MLS allows on websites.', 'path' => '/sold', 'on' => true]));
+
+    // Her menu: Home, home search and home value inside her website, then her pages, Contact last.
+    $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($html)->toContain('Jane Doe is part of <a href="/">')->toContain('href="/agents">Meet our other agents')
+        ->toContain('data-base="/agents/jane-doe"')->toContain('href="/agents/jane-doe/homes" >Homes for sale')->toContain('href="/agents/jane-doe/home-value" >Home value')
+        ->toContain('href="/agents/jane-doe/about" >About')->toContain('href="/agents/jane-doe/sold" >Sold')->toContain('href="/agents/jane-doe/contact" >Contact');
+    $this->get($this->web.'/agents/jane-doe/about')->assertOk()->assertSee('About Jane')->assertSee('Twelve years helping buyers.')->assertSee('How Jane can help');
+    $this->get($this->web.'/agents/jane-doe/neighborhoods')->assertOk()->assertSee('Neighborhoods Jane knows')->assertSee('Travis Heights');
+    $this->get($this->web.'/agents/jane-doe/reviews')->assertOk();
+
+    // Homes I've sold: none until her MLS allows sold homes on websites; then her closed sale, marked Sold.
+    $this->get($this->web.'/agents/jane-doe/sold')->assertOk()->assertSee("Jane's recent sales will show here as they close.", false);
+    $rules = RulesProfile::query()->create(['name' => 'ACTRIS', 'program' => 'idx', 'attribution_template' => 'Listing courtesy of {ListOfficeName}', 'sold_allowed' => true,
+        'sold_delay_days' => 0, 'freshness_minutes' => 100000]);
+    MlsSource::query()->update(['rules_profile_id' => $rules->id]);
+    Listing::query()->where('listing_key', 'A3')->update(['standard_status' => 'Closed', 'close_date' => '2026-05-20', 'close_price_cents' => 49000000]);
+    $this->get($this->web.'/agents/jane-doe/sold')->assertOk()->assertSee('Sold May 2026')->assertSee('$490,000')->assertSee('203 Pine Rd')->assertDontSee('202 Pine Rd');
+
+    // Taking a page off hides it and takes it out of her menu.
+    $this->actingAs($this->jane)->post('/settings/my-website/pages', ['type' => 'sold', 'on' => false])->assertSessionHasNoErrors();
+    $this->get($this->web.'/agents/jane-doe/sold')->assertNotFound();
+    expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('href="/agents/jane-doe/sold"');
+    expect($site->fresh())->not->toBeNull();
+});
+
+it('keeps visitors inside the agent\'s website when they search homes, open a home or ask for a home value, and the enquiry is theirs (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    $home = Listing::query()->where('listing_key', 'A1')->firstOrFail();
+
+    $search = (string) $this->get($this->web.'/agents/jane-doe/homes')->assertOk()->getContent();
+    expect($search)->toContain('Jane Doe is part of')->toContain('href="/agents/jane-doe/homes/'.$home->ulid)
+        ->toContain('<link rel="canonical" href="'.$this->web.'/homes'); // search engines: the brokerage's page is the original
+    // A home's address without its words: on to the full address, still inside her website.
+    $this->get($this->web.'/agents/jane-doe/homes/'.$home->ulid)->assertRedirectContains('/agents/jane-doe/homes/'.$home->ulid.'/');
+    $page = $this->get($this->web.'/agents/jane-doe/homes/'.$home->ulid.'/201-pine-rd-austin-tx-78704')->assertOk();
+    expect((string) $page->getContent())->toContain('Jane Doe is part of')->toContain('name="agent" value="'.$site->ulid.'"');
+
+    $value = (string) $this->get($this->web.'/agents/jane-doe/home-value')->assertOk()->getContent();
+    expect($value)->toContain('name="agent" value="'.$site->ulid.'"');
+    $this->post($this->web.'/_valuation', ['address' => '1 Elm St', 'zip' => '78704', 'name' => 'Val Seller', 'email' => 'val@x.test', 'agent' => $site->ulid,
+        't' => Crypt::encryptString((string) (time() - 30))])->assertRedirectContains('/agents/jane-doe/home-value?');
+    expect(Lead::query()->latest('id')->firstOrFail()->assigned_user_id)->toBe($this->jane->id);
+
+    // An agent whose website isn't live: the brokerage's own page.
+    $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
+    $this->get($this->web.'/agents/jane-doe/homes?beds=3')->assertRedirect('/homes?beds=3');
 });
 
 it('moves agents\' existing pages to the profile opening, leaving pages they changed alone (AG7)', function (): void {

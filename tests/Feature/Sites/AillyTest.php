@@ -245,7 +245,7 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
-    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=10');
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=11');
 });
 
 it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { DomainGuide } from '@/components/domain-guide';
 import { PageHeader } from '@/components/ui/page-header';
 import { SocialLinksFields } from '@/components/social-links-fields';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { postJson } from '@/lib/http';
 
@@ -31,6 +32,13 @@ type Site = {
     info: Record<string, string | null>;
     url: string | null;
     pages: { ulid: string; path: string; title: string; has_draft: boolean }[];
+    library: {
+        type: string;
+        label: string;
+        hint: string;
+        path: string;
+        on: boolean;
+    }[];
     domains: { host: string; verified: boolean }[];
     credentials: {
         licence: { state: string | null; number: string } | null;
@@ -459,6 +467,57 @@ function Manage({
                     <Button disabled={form.processing}>Save</Button>
                 </div>
             </form>
+
+            <section className="grid gap-3 rounded-lg border p-4 text-sm">
+                <div>
+                    <h2 className="font-semibold">Add pages to your website</h2>
+                    <p className="text-muted-foreground">
+                        Each page fills itself in from your profile, your MLS
+                        sales and your reviews, and appears in your menu.
+                        Visitors stay on your website when they search homes or
+                        ask for a home value.
+                    </p>
+                </div>
+                <ul className="grid gap-2">
+                    {site.library.map((p) => (
+                        <li
+                            key={p.type}
+                            className="flex items-start gap-3 rounded-md border p-3"
+                        >
+                            <Switch
+                                id={`page-${p.type}`}
+                                checked={p.on}
+                                onCheckedChange={(on) =>
+                                    router.post(
+                                        '/settings/my-website/pages',
+                                        { type: p.type, on },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            />
+                            <label
+                                htmlFor={`page-${p.type}`}
+                                className="grid flex-1 gap-0.5"
+                            >
+                                <span className="font-medium">{p.label}</span>
+                                <span className="text-muted-foreground">
+                                    {p.hint}
+                                </span>
+                            </label>
+                            {p.on && site.url && site.status === 'live' && (
+                                <a
+                                    className="text-primary underline"
+                                    href={`${site.url}${p.path}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    View
+                                </a>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </section>
 
             <section className="grid gap-2 rounded-lg border p-4 text-sm">
                 <h2 className="font-semibold">Pages</h2>

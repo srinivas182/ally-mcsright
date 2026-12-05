@@ -35,13 +35,13 @@ final class Chrome
         $agentSite = $context->agent();
         $custom = $site->menus['main'] ?? null;
         if ($agentSite !== null) {
-            // An agent's website: their pages, then the brokerage's home search and home value.
             foreach (SitePage::query()->where('site_id', $agentSite->id)->where('status', 'published')->where(fn ($q) => $q->where('in_menu', true)->orWhere('path', '/'))
                 ->orderBy('position')->get(['path', 'title']) as $p) {
                 $menu[] = ['path' => $context->url($p->path), 'title' => $p->path === '/' ? 'Home' : $p->title];
             }
-            $menu[] = ['path' => '/homes', 'title' => 'Homes for sale'];
-            $menu[] = ['path' => '/home-value', 'title' => 'Home value'];
+            // Owner's request (Dec 2026): Home, then home search and home value (inside the agent's website), then the
+            // pages the agent added (About, Neighborhoods, Sold, Reviews…), with Contact last.
+            array_splice($menu, 1, 0, [['path' => '/homes', 'title' => 'Homes for sale'], ['path' => '/home-value', 'title' => 'Home value']]);
         } elseif (is_array($custom) && $custom !== []) {
             foreach ($custom as $m) {
                 $menu[] = ['path' => (string) $m['url'], 'title' => (string) $m['label']];
@@ -110,7 +110,7 @@ final class Chrome
         if ($agentSite !== null) {
             $p = AgentSites::profile($agentSite);
             $agent = ['name' => $p['name'], 'phone' => $p['phone'], 'email' => $p['email'], 'photo' => $p['photo'], 'licence' => $p['licence'], 'home' => $context->url('/'),
-                'ulid' => $agentSite->ulid, 'slug' => (string) $agentSite->slug];
+                'ulid' => $agentSite->ulid, 'slug' => (string) $agentSite->slug, 'base' => $context->prefix(), 'brokerage' => $site->displayName()];
         }
 
         return ['agent' => $agent, 'template' => $agentSite !== null && $rules['template'] ? $agentSite->template : $site->template,

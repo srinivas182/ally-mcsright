@@ -16,6 +16,7 @@ use Inertia\Response;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Idx\Subscriptions;
+use Modules\Sites\Agents\AgentPages;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\MediaLibrary;
@@ -69,6 +70,7 @@ final class MyWebsiteController
                 'referral' => $host !== null && $site->status === 'live' && $rules['referrals'] ? 'https://'.$host.'/r/'.$site->slug : null,
                 'pages' => SitePage::query()->where('site_id', $site->id)->orderBy('position')->get()->map(fn (SitePage $p): array => ['ulid' => $p->ulid, 'path' => $p->path, 'title' => $p->title,
                     'has_draft' => $p->draft_sections !== null])->values(),
+                'library' => AgentPages::state($site),
                 'domains' => TenantDomain::query()->where('site_ulid', $site->ulid)->get()->map(fn (TenantDomain $d): array => ['host' => $d->host,
                     'verified' => $d->verification_status->value === 'verified'])->values(),
                 'credentials' => ['licence' => AgentSites::profile($site)['licence'], 'mls_ids' => AgentSites::profile($site)['mls_ids']],
@@ -90,6 +92,17 @@ final class MyWebsiteController
         $png = (new Writer(new GDLibRenderer(600, 2)))->writeString('https://'.$host.'/r/'.$site->slug);
 
         return response($png, 200, ['Content-Type' => 'image/png', 'Content-Disposition' => 'inline; filename="my-website-qr.png"', 'Cache-Control' => 'private, max-age=300']);
+    }
+
+    /** Adds a ready-made page to the agent's website, or takes it off (owner's request, Dec 2026). */
+    public function page(Request $request, AgentPages $pages): RedirectResponse
+    {
+        $data = $request->validate(['type' => ['required', 'string', 'in:'.implode(',', array_keys(AgentPages::TYPES))], 'on' => ['required', 'boolean']]);
+        $pages->set(self::mine($this->agents, self::user($request)), (string) $data['type'], (bool) $data['on'], self::user($request));
+        $label = AgentPages::TYPES[(string) $data['type']][2];
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['on'] ? '"'.$label.'" is on your website.' : '"'.$label.'" is off your website.']);
+
+        return back();
     }
 
     public function store(Request $request): RedirectResponse

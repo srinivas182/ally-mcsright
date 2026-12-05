@@ -22,6 +22,7 @@ use Modules\Sites\Maps;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Rendering\SiteContext;
 use Modules\Sites\Rendering\Urls;
 use Modules\Sites\Tools\HomeCalculators;
 
@@ -118,7 +119,8 @@ final class IdxController
             return response()->view('sites::missing', ['site' => $site], 404)->header('Cache-Control', 'public, max-age=300');
         }
         $path = Urls::listing($home['ulid'], ListingSearch::label($home));
-        if ('/'.$request->path() !== $path) {
+        // Inside an agent's website (Dec 2026) the address starts with theirs.
+        if ('/'.$request->path() !== app(SiteContext::class)->prefix().$path) {
             return redirect($request->getSchemeAndHttpHost().$path, 301);
         }
         $base = $request->getSchemeAndHttpHost();
