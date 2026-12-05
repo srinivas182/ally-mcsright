@@ -16,6 +16,7 @@ use Modules\Sites\Http\Controllers\HomeDashboardController;
 use Modules\Sites\Http\Controllers\HomeReportController;
 use Modules\Sites\Http\Controllers\HqSitesController;
 use Modules\Sites\Http\Controllers\MediaController;
+use Modules\Sites\Http\Controllers\MyBlogController;
 use Modules\Sites\Http\Controllers\MyWebsiteController;
 use Modules\Sites\Http\Controllers\PageEditorController;
 use Modules\Sites\Http\Controllers\ReviewsController;
@@ -104,6 +105,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::get('blog/new', [BlogAdminController::class, 'edit'])->name('blog.create');
         Route::post('blog', [BlogAdminController::class, 'store'])->name('blog.store');
         Route::post('blog/check', [BlogAdminController::class, 'check'])->middleware('throttle:120,1,site-check')->name('blog.check');
+        Route::post('blog/agent-posts/{post}/decide', [BlogAdminController::class, 'decide'])->middleware('throttle:60,1')->name('blog.agent-decide');
         Route::get('blog/{post}', [BlogAdminController::class, 'edit'])->name('blog.edit');
         Route::put('blog/{post}', [BlogAdminController::class, 'update'])->name('blog.update');
         Route::delete('blog/{post}', [BlogAdminController::class, 'destroy'])->name('blog.destroy');
@@ -121,6 +123,21 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::post('pages', [MyWebsiteController::class, 'page'])->middleware('throttle:60,1')->name('pages');
         Route::get('qr.png', [MyWebsiteController::class, 'qr'])->middleware('throttle:30,1')->name('qr');
         Route::post('domains', [MyWebsiteController::class, 'domain'])->middleware('throttle:10,1,agent-domain')->name('domains');
+    });
+
+// My blog (agents, Dec 2026): posts for their own website, approved by the broker when the brokerage asks for that.
+Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
+    ->prefix('my-blog')
+    ->name('my-blog.')
+    ->group(function (): void {
+        Route::get('/', [MyBlogController::class, 'index'])->name('index');
+        Route::get('new', [MyBlogController::class, 'edit'])->name('create');
+        Route::post('/', [MyBlogController::class, 'store'])->middleware('throttle:60,1')->name('store');
+        Route::post('check', [MyBlogController::class, 'check'])->middleware('throttle:120,1,site-check')->name('check');
+        Route::get('{post}', [MyBlogController::class, 'edit'])->name('edit');
+        Route::put('{post}', [MyBlogController::class, 'update'])->middleware('throttle:60,1')->name('update');
+        Route::post('{post}/unpublish', [MyBlogController::class, 'unpublish'])->name('unpublish');
+        Route::delete('{post}', [MyBlogController::class, 'destroy'])->name('destroy');
     });
 
 // HQ → Websites: the "Powered by RightAlly" credit and every brokerage's site.

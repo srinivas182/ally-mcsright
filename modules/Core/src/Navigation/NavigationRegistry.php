@@ -37,7 +37,7 @@ final class NavigationRegistry
         'Transactions' => ['' => ['/deals', '/deals/review', '/deals/risk', '/deals/compliance', '/forms/templates', '/deals/vendors', '/deals/money', '/deals/playbooks',
             '/deals/bring-over-files', '/policies', '/settings/transactions']],
         'Marketing' => ['' => ['/studio', '/social', '/ads', '/postcards', '/funnels', '/reviews', '/marketing-check', '/settings/brand-voice']],
-        'Website & IDX' => ['' => ['/settings/website', '/settings/my-website', '/settings/website/blog', '/settings/blog-writer', '/settings/website/media', '/settings/website/areas',
+        'Website & IDX' => ['' => ['/settings/website', '/settings/my-website', '/my-blog', '/settings/website/blog', '/settings/blog-writer', '/settings/website/media', '/settings/website/areas',
             '/settings/ailly', '/settings/mls']],
         'Agents' => ['' => ['/users', '/roster', '/roster/licenses', '/recruiting', '/recruiting/join-page', '/recruiting/agents', '/recruiting/retention', '/engage/activity', '/learn', '/directory']],
         'Commissions' => ['' => ['/compensation/plans', '/compensation/ranks', '/compensation/network', '/compensation/recruiters', '/compensation/revenue-share', '/finance/payouts', '/compensation/fees', '/compensation/simulator', '/compensation/credits']],
@@ -61,7 +61,7 @@ final class NavigationRegistry
 
     /** MN3: agents learn and earn in their own main menus (owners find these pages under Agents and Transactions). */
     private const AGENT_MENUS = ['/learn' => 'Training', '/directory' => 'Training', '/policies' => 'Training', '/roster/me' => 'Training',
-        '/settings/my-website' => 'Marketing', '/settings/blog-writer' => 'Marketing'];
+        '/settings/my-website' => 'Marketing', '/my-blog' => 'Marketing', '/settings/blog-writer' => 'Marketing'];
 
     /** MN3: tab names in the words brokers use (the page itself is unchanged). */
     private const TENANT_TITLES = ['/deals' => 'All transactions', '/deals/review' => 'Compliance review', '/deals/compliance' => 'Checklists', '/forms/templates' => 'Forms and e-sign',

@@ -31,6 +31,10 @@ use Modules\Core\Tenancy\Concerns\HasPublicUlid;
  * @property string|null $seo_title
  * @property string|null $meta_description
  * @property bool $noindex
+ * @property CarbonImmutable|null $submitted_at
+ * @property string|null $review_note
+ * @property int|null $reviewed_by
+ * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -54,7 +58,7 @@ final class SitePost extends Model
      */
     protected function casts(): array
     {
-        return ['published_at' => 'immutable_datetime', 'noindex' => 'boolean'];
+        return ['published_at' => 'immutable_datetime', 'noindex' => 'boolean', 'submitted_at' => 'immutable_datetime', 'reviewed_at' => 'immutable_datetime'];
     }
 
     /**

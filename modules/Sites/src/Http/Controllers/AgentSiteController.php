@@ -152,14 +152,30 @@ final class AgentSiteController
         return $this->inside($request, $slug, '/market/'.$place, fn (): SymfonyResponse => app()->call([app(IdxController::class), 'market'], ['request' => $request, 'place' => $place]));
     }
 
+    /** Dec 2026: the agent's blog on their website. */
+    public function blog(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/blog', fn (Site $agent): SymfonyResponse => app(BlogController::class)->agentListing($request, $agent), true);
+    }
+
+    public function blogCategory(Request $request, string $slug, string $category): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/blog', fn (Site $agent): SymfonyResponse => app(BlogController::class)->agentListing($request, $agent, $category), true);
+    }
+
+    public function blogPost(Request $request, string $slug, string $post): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/blog', fn (Site $agent): SymfonyResponse => app(BlogController::class)->agentShow($request, $agent, $post), true);
+    }
+
     /**
      * Shows a brokerage page (home search, a home, home value, an area) inside a live agent's website: their header,
      * menu and Call button stay, and the page's links stay inside their website. Anyone else (no such agent, not live,
      * no seat) is sent to the brokerage's own page.
      *
-     * @param  \Closure(): SymfonyResponse  $render
+     * @param  \Closure(Site): SymfonyResponse  $render
      */
-    private function inside(Request $request, string $slug, string $path, \Closure $render): SymfonyResponse
+    private function inside(Request $request, string $slug, string $path, \Closure $render, bool $blog = false): SymfonyResponse
     {
         $agent = Site::query()->where('kind', 'agent')->where('slug', $slug)->where('status', 'live')->first();
         $owner = $agent !== null ? User::query()->find($agent->user_id) : null;
@@ -171,7 +187,7 @@ final class AgentSiteController
         }
         $this->context->enterAgent($agent, '/agents/'.$agent->slug);
 
-        return self::keepInside($render(), $this->context->prefix());
+        return self::keepInside($render($agent), $this->context->prefix(), $blog);
     }
 
     /**
@@ -184,7 +200,7 @@ final class AgentSiteController
      * @param  T  $response
      * @return T
      */
-    public static function keepInside(SymfonyResponse $response, string $prefix): SymfonyResponse
+    public static function keepInside(SymfonyResponse $response, string $prefix, bool $blog = false): SymfonyResponse
     {
         if ($prefix === '') {
             return $response;
@@ -200,7 +216,9 @@ final class AgentSiteController
         }
         $content = $response->getContent();
         if (is_string($content) && str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'html')) {
-            $response->setContent((string) preg_replace('#((?:href|action)=")(/(?:homes|home-value|market/)[^"]*)#', '$1'.$prefix.'$2', $content));
+            // On the agent's blog its own links (posts, categories) stay inside too; the brokerage's feed stays the brokerage's.
+            $paths = $blog ? 'homes|home-value|market/|blog(?!/feed\.xml)' : 'homes|home-value|market/';
+            $response->setContent((string) preg_replace('#((?:href|action)=")(/(?:'.$paths.')[^"]*)#', '$1'.$prefix.'$2', $content));
         }
 
         return $response;

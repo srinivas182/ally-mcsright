@@ -18,6 +18,8 @@ use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Privacy\PrivacyRegistry;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SitePost;
 
 /** Websites: site engine, templates, SEO and AEO (specs/websites/05). */
 final class SitesServiceProvider extends ServiceProvider
@@ -62,11 +64,11 @@ final class SitesServiceProvider extends ServiceProvider
     {
         Brief\ChatBriefItems::register($this->app->make(DailyBriefs::class));
         // TP4: on the demo website, the site shows in the design the visitor is looking at.
-        Models\Site::retrieved(fn (Models\Site $site) => $this->app->make(Content\DemoView::class)->apply($site));
+        Site::retrieved(fn (Site $site) => $this->app->make(Content\DemoView::class)->apply($site));
         // LV3: while a licence is being checked, the public website shows as a landing page.
-        Models\Site::retrieved(fn (Models\Site $site) => $this->app->make(Content\LicenceView::class)->apply($site));
+        Site::retrieved(fn (Site $site) => $this->app->make(Content\LicenceView::class)->apply($site));
         // BR2: a change to the website's brand shows in the back office straight away.
-        Models\Site::saved(fn (Models\Site $site) => Content\SiteOfficeBrand::forget((int) $site->tenant_id));
+        Site::saved(fn (Site $site) => Content\SiteOfficeBrand::forget((int) $site->tenant_id));
         Models\SitePage::saved(fn (Models\SitePage $page) => $page->path === '/' ? Content\SiteOfficeBrand::forget((int) $page->tenant_id) : null);
         Privacy\WebsitePrivacy::register($this->app->make(PrivacyRegistry::class)); // TR1
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
@@ -105,6 +107,10 @@ final class SitesServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Settings', 'Photos and videos', '/settings/website/media', 'camera', 64, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Settings', 'Communities', '/settings/website/areas', 'map', 64, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Settings', 'My website', '/settings/my-website', 'layout-grid', 65, kinds: [UserKind::Agent]));
+        // Dec 2026: agents' own blog posts; brokers see how many are waiting for them on Blog.
+        $nav->add(new NavItem('Settings', 'My blog', '/my-blog', 'newspaper', 65, kinds: [UserKind::Agent]));
+        $nav->badge('/settings/website/blog', fn (User $u): int => SiteAccess::manager($u)
+            ? SitePost::query()->where('status', 'review')->whereIn('site_id', Site::query()->where('kind', 'agent')->select('id'))->count() : 0);
         $nav->add(new NavItem('Settings', 'Ally assistant', '/settings/ailly', 'sparkles', 66, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Websites and MLS', 'Websites', '/hq/sites', 'layout-grid', 12, ability: 'hq.sites.manage', kinds: [UserKind::HqStaff]));
     }

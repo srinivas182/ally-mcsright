@@ -92,6 +92,9 @@ final class SiteRouter
         $r->get('agents/{slug}/homes/{listing}/{words?}', [AgentSiteController::class, 'home'])->where($agentSlug + ['listing' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}', 'words' => '[a-z0-9-]{0,140}']);
         $r->get('agents/{slug}/home-value', [AgentSiteController::class, 'homeValue'])->where($agentSlug);
         $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
+        $r->get('agents/{slug}/blog', [AgentSiteController::class, 'blog'])->where($agentSlug);
+        $r->get('agents/{slug}/blog/category/{category}', [AgentSiteController::class, 'blogCategory'])->where($agentSlug + ['category' => '[a-z0-9-]{1,60}']);
+        $r->get('agents/{slug}/blog/{post}', [AgentSiteController::class, 'blogPost'])->where($agentSlug + ['post' => '[a-z0-9-]{1,120}']);
         $r->get('agents/{slug}/{path?}', [AgentSiteController::class, 'show'])->where(['slug' => '[a-z0-9-]{1,80}', 'path' => '[a-z0-9/\-]{0,130}']);
         $r->get('market', [IdxController::class, 'markets']);
         $r->get('market/{place}', [IdxController::class, 'market'])->where('place', '[a-z0-9-]{2,140}');
