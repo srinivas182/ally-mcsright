@@ -212,6 +212,9 @@ final class ContractInterview
             if ($listing?->year_built !== null) {
                 $out['year_built'] = (int) $listing->year_built;
             }
+            if ($listing !== null) {
+                $out['property_kind'] = str_contains(mb_strtolower((string) $listing->property_sub_type), 'condo') ? 'condo' : 'house';
+            }
         } catch (Throwable) {
             // listings are optional (no MLS connected)
         }

@@ -25,7 +25,7 @@ use Symfony\Component\Process\Process;
 final class Libraries
 {
     /** Connector key => class. Each real association connector is added here once its licence is signed. */
-    public const CONNECTORS = ['test' => TestLibrary::class];
+    public const CONNECTORS = ['test' => TestLibrary::class, 'trec' => TrecLibrary::class];
 
     public function __construct(private readonly TenantContext $tenants, private readonly Templates $templates) {}
 
@@ -36,7 +36,8 @@ final class Libraries
      */
     public static function available(): array
     {
-        $out = [];
+        // TREC's forms are free and public: every brokerage can add them (Dec 2026).
+        $out = ['trec' => app(TrecLibrary::class)];
         foreach ((array) config('forms.libraries', []) as $key) {
             if (isset(self::CONNECTORS[$key])) {
                 $out[$key] = app(self::CONNECTORS[$key]);
