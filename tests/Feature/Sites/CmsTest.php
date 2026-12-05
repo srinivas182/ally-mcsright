@@ -188,6 +188,36 @@ it('offers ready-made layouts for sections and lets short texts be edited on the
     expect($live)->not->toContain('lay-text');
 });
 
+it('gives sections style choices in the brand\'s colours, a Columns section and an article built from blocks (owner, Dec 2026)', function (): void {
+    $this->actingAs($this->owner)->post('/settings/website/pages', ['path' => '/guide', 'title' => 'Guide'])->assertRedirect();
+    $page = SitePage::query()->where('path', '/guide')->sole();
+    $this->actingAs($this->owner)->get('/settings/website/pages/'.$page->ulid.'/edit')->assertInertia(fn (Assert $p) => $p
+        ->where('styles.bg.brand', 'Brand colour')->where('types', fn ($t) => collect($t)->pluck('type')->contains('columns') && collect($t)->pluck('type')->contains('rich')));
+    $this->actingAs($this->owner)->getJson('/settings/website/pages/blank?type=rich')->assertOk()->assertJsonPath('section.props.blocks.0.type', 'heading');
+
+    $sections = [
+        ['type' => 'columns', 'id' => 'three', 'layout' => 'cards', 'style' => ['bg' => 'brand', 'space' => 'large', 'phone' => 'hide', 'colour' => '#ff00ff', 'align' => 'left'],
+            'props' => ['title' => 'How we help', 'items' => [['title' => 'Buy', 'body' => 'Find the right home.', 'button' => 'Start', 'link' => '/homes'],
+                ['title' => 'Sell', 'body' => 'Price it right.', 'link' => 'javascript:alert(1)'], ['title' => 'Move', 'body' => 'Settle in.'], ['title' => 'Rent', 'body' => 'Find a lease.'], ['title' => 'Fifth', 'body' => 'Dropped.']]]],
+        ['type' => 'rich', 'id' => 'article', 'props' => ['blocks' => [
+            ['type' => 'heading', 'level' => 2, 'text' => 'Moving to Austin'],
+            ['type' => 'tip', 'text' => 'Visit on a weekday.'],
+            ['type' => 'video', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'title' => 'A tour'],
+            ['type' => 'text', 'text' => '<script>alert(1)</script>Plain words.'],
+        ]]],
+    ];
+    $res = $this->actingAs($this->owner)->putJson('/settings/website/pages/'.$page->ulid.'/draft', ['sections' => $sections])->assertOk()->json();
+    expect($res['sections'][0]['style'])->toBe(['bg' => 'brand', 'space' => 'large', 'phone' => 'hide']) // only known choices: no free colours
+        ->and($res['sections'][0]['props']['items'])->toHaveCount(4)->and($res['sections'][0]['props']['items'][1]['link'])->toBe('/contact');
+    $this->actingAs($this->owner)->post('/settings/website/pages/'.$page->ulid.'/publish')->assertRedirect();
+
+    $live = (string) $this->get($this->web.'/guide')->assertOk()->getContent();
+    expect($live)->toContain('<div class="ra-block lay-columns-cards sty-bg-brand sty-space-large sty-phone-hide" style="display:contents">')
+        ->toContain('<div class="cols cols-4">')->toContain('<a class="btn btn-ghost" href="/homes">Start</a>')->not->toContain('javascript:')
+        ->toContain('<h2 id="moving-to-austin">Moving to Austin</h2>')->toContain('class="post-tip"')->toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')
+        ->toContain('Plain words.')->not->toContain('<script>alert(1)');
+});
+
 it('publishes blog posts safely with a table of contents, Article data, scheduling, categories, RSS, sitemap and llms.txt', function (): void {
     $body = "Closing costs in Austin are usually 2% to 4% of the price for buyers. Here is what they include, who pays what, and how to lower them before you sign anything at all.\n\n"
         ."## What are closing costs?\n\nFees for the loan, title and taxes. <script>alert(1)</script>\n\n## How much are closing costs in Austin?\n\nSee [homes for sale](/homes) and [bad](javascript:alert(1)).\n\n### Lender fees\n\nOrigination.\n\n![Title office](https://cdn.example/title.jpg)";

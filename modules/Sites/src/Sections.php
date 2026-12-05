@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Sites;
 
+use Modules\Sites\Content\BlogBlocks;
 use Modules\Sites\Content\DemoPhotos;
 use Modules\Sites\Content\StarterSite;
 
@@ -14,12 +15,25 @@ use Modules\Sites\Content\StarterSite;
  */
 final class Sections
 {
-    public const TYPES = ['hero', 'listings', 'features', 'text', 'faq', 'cta', 'contact', 'testimonials', 'team', 'stats', 'gallery', 'video', 'neighbourhoods', 'banner', 'split', 'agent', 'recruit'];
+    public const TYPES = ['hero', 'listings', 'features', 'text', 'faq', 'cta', 'contact', 'testimonials', 'team', 'stats', 'gallery', 'video', 'neighbourhoods', 'banner', 'split', 'agent', 'recruit',
+        'columns', 'rich'];
 
     /** What the page builder shows for each type. */
     public const LABELS = ['hero' => 'Hero with search', 'listings' => 'Homes for sale', 'features' => 'Features', 'text' => 'Text', 'faq' => 'Questions and answers',
         'cta' => 'Call to action', 'contact' => 'Contact form', 'testimonials' => 'Testimonials', 'team' => 'Team', 'stats' => 'Numbers', 'gallery' => 'Photo gallery',
-        'video' => 'Video', 'neighbourhoods' => 'Neighborhoods', 'banner' => 'Photo banner', 'split' => 'Photo and text', 'agent' => 'Agent profile', 'recruit' => 'Join our team'];
+        'video' => 'Video', 'neighbourhoods' => 'Neighborhoods', 'banner' => 'Photo banner', 'split' => 'Photo and text', 'agent' => 'Agent profile', 'recruit' => 'Join our team',
+        'columns' => 'Columns', 'rich' => 'Article (blocks)'];
+
+    /**
+     * Style choices for any section (Dec 2026), always inside the brand kit: the backgrounds are the design's own
+     * colours, so agents (who may not change colours) stay on brand. Empty = the design's standard.
+     */
+    public const STYLES = [
+        'bg' => ['light' => 'Light', 'brand' => 'Brand colour', 'dark' => 'Dark'],
+        'space' => ['small' => 'Less space', 'large' => 'More space'],
+        'align' => ['center' => 'Centered'],
+        'phone' => ['hide' => 'Hidden on phones'],
+    ];
 
     /**
      * Ready-made layouts for a section (owner's request, Dec 2026: "like Wix or WordPress"): the same content shown
@@ -36,6 +50,7 @@ final class Sections
         'team' => ['round' => 'Round photos', 'four' => 'Four across'],
         'stats' => ['boxes' => 'In boxes'],
         'gallery' => ['two' => 'Two across', 'four' => 'Four across'],
+        'columns' => ['cards' => 'In cards', 'photos' => 'Photos on top'],
     ];
 
     /**
@@ -91,12 +106,18 @@ final class Sections
                 'recruit' => ['headline' => $t('headline', 120), 'body' => $t('body', 600), 'button' => $t('button', 40), 'link' => self::link($p['link'] ?? '/join'),
                     'image' => self::image($p['image'] ?? null), 'points' => array_map(fn (array $it): array => ['text' => $s2($it, 'text', 120)], array_slice(array_values(array_filter((array) ($p['points'] ?? []), 'is_array')), 0, 5)),
                     'plans' => (bool) ($p['plans'] ?? true)],
+                // Dec 2026: two to four columns side by side (heading, text, photo, button), and an article built
+                // from the blog's blocks (headings, text, photos, lists, tips, quotes, questions, video).
+                'columns' => ['title' => $t('title', 120), 'items' => array_map(fn (array $it): array => ['title' => $s2($it, 'title', 120), 'body' => $s2($it, 'body', 800),
+                    'image' => self::image($it['image'] ?? null), 'button' => $s2($it, 'button', 40), 'link' => self::link($it['link'] ?? '')], array_slice($items(4), 0, 4))],
+                'rich' => ['blocks' => BlogBlocks::clean($p['blocks'] ?? [])],
                 'neighbourhoods' => ['title' => $t('title', 120), 'places' => array_values(array_filter(array_map(fn ($v): ?string => is_string($v) && preg_match('/^[a-z0-9-]{2,80}$/', $v) === 1 ? $v : null,
                     array_slice((array) ($p['places'] ?? []), 0, 12))))],
             };
             $out[] = ['type' => $type, 'id' => preg_match('/^[a-z0-9-]{1,40}$/', (string) ($s['id'] ?? '')) === 1 ? (string) $s['id'] : $type.'-'.$i, 'props' => $props,
                 'hidden' => (bool) ($s['hidden'] ?? false)]
-                + (is_string($s['layout'] ?? null) && isset(self::LAYOUTS[$type][$s['layout']]) ? ['layout' => $s['layout']] : []);
+                + (is_string($s['layout'] ?? null) && isset(self::LAYOUTS[$type][$s['layout']]) ? ['layout' => $s['layout']] : [])
+                + (($style = self::style($s['style'] ?? null)) !== [] ? ['style' => $style] : []);
         }
 
         return $out;
@@ -141,14 +162,52 @@ final class Sections
             'video' => ['title' => '', 'url' => null, 'caption' => ''],
             'neighbourhoods' => ['title' => 'Neighborhoods we know', 'places' => []],
             'agent' => ['home_value' => true, 'search' => true],
+            'columns' => ['title' => '', 'items' => [['title' => 'First', 'body' => 'A few words.'], ['title' => 'Second', 'body' => 'A few words.'], ['title' => 'Third', 'body' => 'A few words.']]],
+            'rich' => ['blocks' => [['type' => 'heading', 'level' => 2, 'text' => 'A heading'], ['type' => 'text', 'text' => 'Write here.']]],
             'recruit' => ['headline' => 'Grow your business with us', 'body' => '', 'button' => 'Join us', 'link' => '/join', 'image' => DemoPhotos::pick('neighbourhood', 1),
                 'points' => [['text' => 'Start the same day your license checks out']], 'plans' => true],
             default => [],
         }]])[0] ?? [];
     }
 
+    /**
+     * A section's style choices, cleaned: only known choices are kept.
+     *
+     * @return array<string, string>
+     */
+    public static function style(mixed $style): array
+    {
+        $out = [];
+        foreach (is_array($style) ? $style : [] as $k => $v) {
+            if (is_string($k) && is_string($v) && isset(self::STYLES[$k][$v])) {
+                $out[$k] = $v;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The wrapper classes for a section's layout and style choices (empty: no wrapper, the page as before).
+     *
+     * @param  array<string, mixed>  $block
+     */
+    public static function classes(array $block): string
+    {
+        $c = [];
+        if (is_string($block['layout'] ?? null) && $block['layout'] !== '') {
+            $c[] = 'lay-'.$block['type'].'-'.$block['layout'];
+        }
+        foreach (self::style($block['style'] ?? null) as $k => $v) {
+            $c[] = 'sty-'.$k.'-'.$v;
+        }
+
+        return implode(' ', $c);
+    }
+
     /** Keys that are not words people read on the page (links, photos, filters), so never edited on the page. */
-    private const NOT_TEXT = ['link', 'url', 'image', 'photo', 'images', 'email', 'phone', 'sort', 'side', 'q', 'places', 'rating', 'min_price', 'max_price', 'limit'];
+    private const NOT_TEXT = ['link', 'url', 'image', 'photo', 'images', 'email', 'phone', 'sort', 'side', 'q', 'places', 'rating', 'min_price', 'max_price', 'limit',
+        'type', 'id', 'level', 'src', 'alt', 'ordered'];
 
     /**
      * The short texts of each section that can be edited on the page in the builder (Dec 2026): [path, text] pairs,

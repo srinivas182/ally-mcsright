@@ -4,7 +4,7 @@
 @php($builder = request()->is('_preview/*') && ! request()->is('_preview/post/*'))
 <main id="main">
     @foreach ($blocks as $block)
-        @php($lay = isset($block['layout']) && is_string($block['layout']) ? 'lay-'.$block['type'].'-'.$block['layout'] : null)
+        @php($lay = \Modules\Sites\Sections::classes($block) ?: null)
         @if ($builder || $lay)<div class="ra-block{{ $lay ? ' '.$lay : '' }}"@if ($builder) data-ra-block="{{ $block['id'] }}"@endif style="display:contents">@endif
         @include('sites::sections.'.$block['type'], ['p' => $block['props'], 'block' => $block, 'first' => $loop->first])
         @if ($builder || $lay)</div>@endif

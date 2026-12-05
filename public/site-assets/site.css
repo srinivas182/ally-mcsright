@@ -5584,3 +5584,80 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     border-radius: var(--radius);
     background: var(--surface);
 }
+
+/* Columns section (Dec 2026). */
+.cols {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+@media (min-width: 900px) {
+    .cols-2 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .cols-3 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .cols-4 {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+.col h3 {
+    font-size: 1.2rem;
+    margin: 0 0 0.5rem;
+}
+.col p {
+    color: var(--muted);
+}
+.col-photo {
+    width: 100%;
+    aspect-ratio: 16 / 11;
+    object-fit: cover;
+    border-radius: var(--radius);
+    margin-bottom: 1rem;
+}
+.lay-columns-cards .col {
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.lay-columns-photos .col-photo {
+    aspect-ratio: 4 / 3;
+}
+
+/* Section style choices (Dec 2026), always in the design's own colours. */
+.sty-bg-light > * {
+    background: var(--surface);
+}
+.sty-bg-brand > * {
+    background: var(--brand);
+    color: #fff;
+}
+.sty-bg-dark > * {
+    background: color-mix(in oklab, var(--accent, #0f172a) 92%, #000);
+    color: #f8fafc;
+}
+.sty-bg-brand > * :is(h1, h2, h3, h4, p, li, .section-title, .lead),
+.sty-bg-dark > * :is(h1, h2, h3, h4, p, li, .section-title, .lead) {
+    color: inherit;
+}
+.sty-bg-brand .btn-primary {
+    background: #fff;
+    color: var(--brand);
+}
+.sty-space-small > * {
+    padding-block: clamp(1.5rem, 3vw, 2.5rem);
+}
+.sty-space-large > * {
+    padding-block: clamp(5rem, 10vw, 8rem);
+}
+.sty-align-center
+    > *
+    :is(.section-title, .prose, .feature, .col, .split-text, .cta-inner, p) {
+    text-align: center;
+}
+@media (max-width: 720px) {
+    .sty-phone-hide {
+        display: none !important;
+    }
+}

@@ -31,10 +31,13 @@ import {
     UserPlus,
     Users,
     Video,
+    Columns3,
+    Newspaper,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
+import { BlockEditor, type Block } from '@/components/sites/block-editor';
 import { MediaPicker, type MediaItem } from '@/components/sites/media-picker';
 import { SeoScore, type SeoChecks } from '@/components/sites/seo-score';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +64,7 @@ type Section = {
     hidden: boolean;
     props: Record<string, unknown>;
     layout?: string;
+    style?: Record<string, string>;
 };
 type Props = {
     page: {
@@ -76,6 +80,7 @@ type Props = {
     sections: Section[];
     site: { ulid: string; kind: string };
     back: string;
+    styles: Record<string, Record<string, string>>;
     types: {
         type: string;
         label: string;
@@ -107,7 +112,8 @@ type Field =
               | 'checkbox'
               | 'image'
               | 'places'
-              | 'images';
+              | 'images'
+              | 'blocks';
       }
     | {
           key: string;
@@ -306,6 +312,31 @@ const SCHEMA: Record<string, Field[]> = {
         { key: 'title', label: 'Heading', kind: 'text' },
         { key: 'images', label: 'Photos', kind: 'images' },
     ],
+    columns: [
+        { key: 'title', label: 'Heading (optional)', kind: 'text' },
+        {
+            key: 'items',
+            label: 'Columns (2 to 4)',
+            kind: 'items',
+            max: 4,
+            fields: [
+                { key: 'image', label: 'Photo (optional)', kind: 'image' },
+                { key: 'title', label: 'Heading', kind: 'text' },
+                { key: 'body', label: 'Text', kind: 'textarea' },
+                {
+                    key: 'button',
+                    label: 'Button (leave empty for none)',
+                    kind: 'text',
+                },
+                {
+                    key: 'link',
+                    label: 'Button link (/page or https)',
+                    kind: 'text',
+                },
+            ],
+        },
+    ],
+    rich: [{ key: 'blocks', label: 'Article', kind: 'blocks' }],
     video: [
         { key: 'title', label: 'Heading', kind: 'text' },
         { key: 'url', label: 'YouTube or Vimeo link', kind: 'text' },
@@ -474,6 +505,7 @@ export default function WebsiteEditor(props: Props) {
         change(next);
     };
     const [gallery, setGallery] = useState(false);
+    const styles = props.styles;
     const add = async (type: string, layout?: string) => {
         const res = await getJson<{ section: Section }>(
             `/settings/website/pages/blank?type=${type}`,
@@ -864,6 +896,20 @@ export default function WebsiteEditor(props: Props) {
                                         </div>
                                         {open === s.id && (
                                             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">
+                                                <StylePicker
+                                                    styles={styles}
+                                                    value={s.style ?? {}}
+                                                    onChange={(st) =>
+                                                        update(i, {
+                                                            ...s,
+                                                            style:
+                                                                Object.keys(st)
+                                                                    .length > 0
+                                                                    ? st
+                                                                    : undefined,
+                                                        })
+                                                    }
+                                                />
                                                 <LayoutPicker
                                                     type={s.type}
                                                     layouts={layoutsOf(s.type)}
@@ -1231,6 +1277,8 @@ export default function WebsiteEditor(props: Props) {
 
 /** What each kind of section is for, in the "Add a section" gallery. */
 const SECTION_HINTS: Record<string, string> = {
+    columns: 'Two to four columns side by side: photo, heading, text, button.',
+    rich: 'An article: headings, text, photos, lists, tips, questions, video.',
     hero: 'A big opening with your headline and the home search.',
     listings: 'Homes for sale from your MLS, filtered by place or price.',
     features: 'Up to six reasons to choose you, side by side.',
@@ -1250,6 +1298,8 @@ const SECTION_HINTS: Record<string, string> = {
 };
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
+    columns: Columns3,
+    rich: Newspaper,
     hero: LayoutTemplate,
     listings: Home,
     features: Sparkles,
@@ -1496,6 +1546,22 @@ function Fields({
                                 onChange={(x) => set(f.key, x)}
                                 onUploaded={onUploaded}
                             />
+                        );
+                    case 'blocks':
+                        // Dec 2026: the blog's block editor inside a page section.
+                        return (
+                            <div key={f.key} className="grid gap-1">
+                                <span className="text-xs font-medium">
+                                    {f.label}
+                                </span>
+                                <BlockEditor
+                                    blocks={(v as Block[] | undefined) ?? []}
+                                    onChange={(b) => set(f.key, b)}
+                                    media={media}
+                                    onUploaded={onUploaded}
+                                    site={site}
+                                />
+                            </div>
                         );
                     case 'images': {
                         const list = (v as string[] | undefined) ?? [];
@@ -1967,6 +2033,29 @@ function SectionThumb({
                 </>
             );
             break;
+        case 'columns':
+            body =
+                layout === 'cards' || layout === 'photos' ? (
+                    <>
+                        {across(3, 8, layout === 'photos' ? 30 : 20, 'box')}
+                        {across(3, layout === 'photos' ? 44 : 34, 22, 'card')}
+                    </>
+                ) : (
+                    across(3, 14, 44, 'card')
+                );
+            break;
+        case 'rich':
+            body = (
+                <>
+                    {line(10, 8, 60, 6)}
+                    {line(10, 20, 96)}
+                    {box(10, 30, 50, 22)}
+                    {line(66, 32, 44)}
+                    {line(66, 40, 36)}
+                    {line(10, 58, 80)}
+                </>
+            );
+            break;
         case 'banner':
             body = (
                 <>
@@ -2011,4 +2100,65 @@ function SectionIcon({ type }: { type: string }) {
     const Icon = SECTION_ICONS[type] ?? LayoutTemplate;
 
     return <Icon aria-hidden="true" className="size-4 text-primary" />;
+}
+
+/**
+ * Dec 2026: style choices for a section: background (the design's own colours, so agents stay on brand), space
+ * around it, centred text, and hiding it on phones. "Standard" is the design's own look.
+ */
+function StylePicker({
+    styles,
+    value,
+    onChange,
+}: {
+    styles: Record<string, Record<string, string>>;
+    value: Record<string, string>;
+    onChange: (style: Record<string, string>) => void;
+}) {
+    const names: Record<string, string> = {
+        bg: 'Background',
+        space: 'Space',
+        align: 'Text',
+        phone: 'On phones',
+    };
+    const set = (key: string, v: string) => {
+        const next = { ...value };
+        if (v === '') {
+            delete next[key];
+        } else {
+            next[key] = v;
+        }
+        onChange(next);
+    };
+
+    return (
+        <fieldset className="grid gap-1.5 rounded-md border p-2">
+            <legend className="px-1 text-xs font-medium">Style</legend>
+            {Object.entries(styles).map(([key, options]) => (
+                <div key={key} className="flex flex-wrap items-center gap-1">
+                    <span className="w-20 text-xs text-muted-foreground">
+                        {names[key] ?? key}
+                    </span>
+                    {[
+                        ['', key === 'phone' ? 'Shown' : 'Standard'],
+                        ...Object.entries(options),
+                    ].map(([v, label]) => (
+                        <Button
+                            key={v || 'standard'}
+                            type="button"
+                            size="sm"
+                            variant={
+                                (value[key] ?? '') === v ? 'secondary' : 'ghost'
+                            }
+                            aria-pressed={(value[key] ?? '') === v}
+                            className="h-7 px-2 text-xs"
+                            onClick={() => set(key, v)}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </div>
+            ))}
+        </fieldset>
+    );
 }
