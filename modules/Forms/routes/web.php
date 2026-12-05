@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
+use Modules\Forms\Http\ContractController;
 use Modules\Forms\Http\FormsController;
 use Modules\Forms\Http\LibraryController;
 use Modules\Forms\Http\SigningController;
@@ -25,6 +26,10 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('forms'
     Route::post('templates/{template}/risk', [FormsController::class, 'templateRisk'])->name('templates.risk');
     Route::get('deals/{deal}', [FormsController::class, 'forDeal'])->name('deal');
     Route::post('deals/{deal}/packets', [FormsController::class, 'createPacket'])->name('packets.create');
+    // CA1 (Dec 2026): the contract assistant.
+    Route::get('deals/{deal}/contract', [ContractController::class, 'show'])->name('contract');
+    Route::post('deals/{deal}/contract/answer', [ContractController::class, 'answer'])->middleware('throttle:120,1')->name('contract.answer');
+    Route::post('deals/{deal}/contract/prepare', [ContractController::class, 'prepare'])->middleware('throttle:20,1')->name('contract.prepare');
     Route::get('packets/{packet}', [FormsController::class, 'packet'])->name('packets.show');
     Route::post('packets/{packet}/forms/{form}/values', [FormsController::class, 'values'])->whereNumber('form')->name('packets.values');
     Route::post('packets/{packet}/signers', [FormsController::class, 'signers'])->name('packets.signers');

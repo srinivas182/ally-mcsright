@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Compensation\Actions\ManagePlans;
+use Modules\Compensation\Enums\PlanType;
+use Modules\Forms\Contracts\ContractInterview;
+use Modules\Forms\Templates;
+use Modules\Transactions\Models\Deal;
+
+/* CA1 (Dec 2026): the contract assistant asks plain questions one at a time, reads the offer back with anything that
+   looks wrong, picks the TREC addenda the answers call for and fills the contract from the answers; nothing is sent. */
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    Notification::fake();
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00'));
+    $this->onTenantHost('acme');
+    $this->owner = User::factory()->owner()->create();
+    $this->agent = User::factory()->create(['first_name' => 'Pat']);
+    $this->other = User::factory()->create(['first_name' => 'Sam']);
+    $plans = app(ManagePlans::class);
+    $plan = $plans->create(PlanType::Commission, '80/20', ['split' => ['mode' => 'percentage', 'agent_percent' => '80']]);
+    $plans->publish($plan->versions()->sole(), CarbonImmutable::parse('2026-01-01'));
+    $plans->setDefault($plan->fresh());
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '1408 Wren Ln', 'city' => 'Frisco', 'state_code' => 'TX', 'price' => '470000']);
+    $this->deal = Deal::query()->latest('id')->firstOrFail();
+});
+
+/** A form in the brokerage's library, with fields bound to the contract assistant's answers. */
+function caTemplate(object $t, string $name, array $binds = []): string
+{
+    $pdf = new FPDF('P', 'pt', 'Letter');
+    $pdf->AddPage();
+    $pdf->SetFont('Helvetica', '', 12);
+    $pdf->Text(72, 60, strtoupper($name));
+    $templates = app(Templates::class);
+    $tpl = $templates->upload($name, UploadedFile::fake()->createWithContent('f.pdf', $pdf->Output('S')), null, $t->owner);
+    $fields = [];
+    foreach ($binds as $i => $bind) {
+        $fields[] = ['key' => 'f'.$i, 'type' => 'text', 'page' => 1, 'x' => 72, 'y' => 100 + $i * 20, 'w' => 300, 'h' => 14, 'bind' => $bind, 'label' => $bind];
+    }
+    if ($fields !== []) {
+        $templates->saveFields($tpl, $fields, $t->owner);
+    }
+
+    return $tpl;
+}
+
+function caAnswer(object $t, string $key, mixed $value, bool $later = false): Illuminate\Testing\TestResponse
+{
+    return $t->actingAs($t->agent)->post('/forms/deals/'.$t->deal->ulid.'/contract/answer', ['key' => $key, 'value' => $value, 'later' => $later]);
+}
+
+it('asks one plain question at a time, suggests only what RightAlly knows, and skips loan questions for cash', function (): void {
+    $this->actingAs($this->agent)->get('/forms/deals/'.$this->deal->ulid.'/contract')->assertOk()->assertInertia(fn (Assert $p) => $p
+        ->component('forms/contract')->where('supported', true)->where('interview.next', 'buyers')
+        ->where('interview.questions', fn ($q) => collect($q)->firstWhere('key', 'price')['suggestion'] === 47_000_000
+            && collect($q)->firstWhere('key', 'earnest_money')['suggestion'] === null // never an amount to pay
+            && collect($q)->pluck('key')->doesntContain('down_payment')));
+    $this->actingAs($this->other)->get('/forms/deals/'.$this->deal->ulid.'/contract')->assertNotFound(); // another agent's deal
+
+    caAnswer($this, 'buyers', 'John Smith and Mary Smith')->assertSessionHasNoErrors();
+    caAnswer($this, 'sellers', null, true)->assertSessionHasNoErrors(); // "I don't know yet"
+    caAnswer($this, 'price', 'nope')->assertSessionHasErrors('value');
+    caAnswer($this, 'price', '$470,000')->assertSessionHasNoErrors();
+    caAnswer($this, 'financing', 'cash')->assertSessionHasNoErrors();
+    $state = app(ContractInterview::class)->state($this->deal->fresh());
+    expect($state['next'])->toBe('earnest_money')->and(collect($state['questions'])->pluck('key'))->not->toContain('down_payment')->not->toContain('loan_days');
+    caAnswer($this, 'financing', 'conventional');
+    expect(collect(app(ContractInterview::class)->state($this->deal->fresh())['questions'])->pluck('key'))->toContain('down_payment')->toContain('loan_days');
+    $this->actingAs($this->other)->post('/forms/deals/'.$this->deal->ulid.'/contract/answer', ['key' => 'price', 'value' => '1'])->assertNotFound();
+});
+
+it('reads the offer back, flags what looks wrong, picks the TREC addenda and fills the contract without sending it', function (): void {
+    $answers = ['buyers' => 'John Smith', 'price' => '470000', 'financing' => 'conventional', 'down_payment' => '94,000', 'earnest_money' => '5000', 'option_fee' => '0',
+        'option_days' => '7', 'title_company' => 'Frisco Title', 'seller_contribution' => '5000', 'closing_date' => '2027-01-30', 'loan_days' => '21', 'possession' => 'closing',
+        'year_built' => '1972', 'hoa' => 'yes', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'];
+    foreach ($answers as $k => $v) {
+        caAnswer($this, $k, $v)->assertSessionHasNoErrors();
+    }
+    $summary = app(ContractInterview::class)->summary($this->deal->fresh());
+    expect($summary['blanks'])->toBe([])
+        ->and($summary['warnings'])->toContain('The closing date is a Saturday. Title companies usually close on weekdays.')->toContain('There are option days but no option fee.')
+        ->and(collect($summary['lines'])->firstWhere('label', 'Loan amount (worked out)')['value'])->toBe('$376,000')
+        ->and(array_column($summary['forms'], 'name'))->toBe(['One to Four Family Residential Contract (Resale)', 'Third Party Financing Addendum',
+            'Addendum for Property Subject to Mandatory Membership in a Property Owners Association', 'Addendum for Seller\'s Disclosure of Information on Lead-Based Paint']);
+
+    // The forms aren't in the library yet: it says which to add.
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertSessionHasErrors('forms');
+    caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money', 'contract.loan_amount', 'contract.cash_portion', 'contract.closing_date', 'contract.title_company', 'deal.address']);
+    caTemplate($this, 'TREC 40-11 Third Party Financing Addendum');
+    caTemplate($this, 'TREC 36-10 Addendum for Property Subject to Mandatory Membership in a Property Owners Association');
+    caTemplate($this, 'TREC OP-L Addendum for Seller’s Disclosure of Information on Lead-Based Paint');
+
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertRedirect();
+    $packet = DB::table('form_packets')->sole();
+    expect($packet->status)->toBe('draft')->and(DB::table('form_packet_forms')->where('packet_id', $packet->id)->count())->toBe(4);
+    $values = json_decode((string) DB::table('form_packet_forms')->where('packet_id', $packet->id)->orderBy('sort')->first()->values, true);
+    expect($values)->toMatchArray(['f0' => '5,000.00', 'f1' => '376,000.00', 'f2' => '94,000.00', 'f3' => '01/30/2027', 'f4' => 'Frisco Title'])
+        ->and($values['f5'])->toContain('1408 Wren Ln');
+});
+
+it('only writes Texas buyer contracts for now', function (): void {
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '1 Ocean Dr', 'city' => 'Miami', 'state_code' => 'FL', 'price' => '500000']);
+    $fl = Deal::query()->latest('id')->firstOrFail();
+    $this->actingAs($this->agent)->get('/forms/deals/'.$fl->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false)->where('interview', null));
+    $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/answer', ['key' => 'price', 'value' => '1'])->assertSessionHasErrors('deal');
+});

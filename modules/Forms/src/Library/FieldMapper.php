@@ -25,6 +25,9 @@ final class FieldMapper
         'closing date' => 'deal.closing_date', 'close of escrow' => 'deal.closing_date', 'effective date' => 'deal.contract_date', 'contract date' => 'deal.contract_date',
         'mls' => 'deal.mls', 'zip' => 'deal.postal_code', 'postal' => 'deal.postal_code', 'city' => 'deal.city',
         'property address' => 'deal.address', 'street address' => 'deal.address', 'address' => 'deal.address',
+        // CA1: what the contract assistant asks, for TREC forms' fields (matched before the general "price").
+        'earnest money' => 'contract.earnest_money', 'option fee' => 'contract.option_fee', 'title company' => 'contract.title_company', 'escrow agent' => 'contract.title_company',
+        'cash portion' => 'contract.cash_portion', 'sum of all financing' => 'contract.loan_amount', 'loan amount' => 'contract.loan_amount',
         'list price' => 'deal.price', 'sales price' => 'deal.price', 'purchase price' => 'deal.price', 'price' => 'deal.price',
     ];
 
