@@ -443,7 +443,7 @@ final class Signups
 
     /** DM1: the brokerage's public website address (name.rightally.app), the one it tells clients. */
     /** QA (Lakshmi B033): whether the new brokerage's website is live yet (it waits for a good license). */
-    public static function websiteLive(object $signup): bool
+    public static function websiteLive(stdClass $signup): bool
     {
         $tenant = $signup->tenant_id !== null ? Tenant::query()->find((int) $signup->tenant_id) : null;
         if (! $tenant instanceof Tenant || ! class_exists(Site::class)) {
