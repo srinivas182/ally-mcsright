@@ -173,3 +173,33 @@ it('sends a contract to the broker before the client, and checks the deal before
     expect(collect(app(Modules\Forms\Packets::class)->check($packet->ulid, $this->agent))->filter(fn ($p) => str_contains($p, 'broker')))->toBeEmpty();
     $this->actingAs($this->agent)->post('/forms/contract-setting', ['on' => true])->assertSessionHasErrors('contracts_need_broker');
 });
+
+it('makes a counter-offer from the agent\'s words, and answers a "contract" text only with a sign-in link (CA4)', function (): void {
+    foreach (['buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
+        'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        caAnswer($this, $k, $v);
+    }
+    caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.cash_portion', 'contract.closing_date', 'contract.earnest_money']);
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare');
+    $packet = DB::table('form_packets')->sole();
+    $skill = fn (string $name) => collect(app(Modules\Core\Mcp\McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === $name);
+    $args = ['deal_id' => $this->deal->ulid, 'price' => '480000', 'closing_date' => '2027-02-05'];
+    expect($skill('counter_contract')->forAssistant($this->agent, $args, true)['error'])->toContain('no sent contract');
+
+    DB::table('form_packets')->where('id', $packet->id)->update(['status' => 'sent']); // sent to the listing agent; the seller countered
+    expect($skill('counter_contract')->forAssistant($this->agent, $args, false)['preview']['changes'])->toBe(['Offer price: $470,000 → 480000', 'Closing date: Fri, Jan 29, 2027 → 2027-02-05']);
+    $link = $skill('counter_contract')->forAssistant($this->agent, $args, true)['data']['counter']['link'];
+    $counter = DB::table('form_packets')->where('kind', 'counter')->sole();
+    expect($link)->toEndWith('/forms/packets/'.$counter->ulid)->and((bool) $counter->contract)->toBeTrue()->and($counter->status)->toBe('draft');
+    $values = json_decode((string) DB::table('form_packet_forms')->where('packet_id', $counter->id)->value('values'), true);
+    expect($values)->toMatchArray(['f0' => '480,000.00', 'f1' => '02/05/2027', 'f2' => '5,000.00']);
+    expect(app(Modules\Forms\Packets::class)->check($counter->ulid, $this->agent))->toContain('Your broker approves contracts before they go to the client. Press "Send to my broker".');
+
+    // Texting the brokerage's number: the agent gets only a sign-in link; anyone else gets nothing from this.
+    $this->agent->forceFill(['phone' => '+15125550123'])->save();
+    $reply = app(Modules\Crm\Inbox\Inbox::class)->receiveSms('+15125550123', 'Contract for John Smith 1408 Wren Ln offer 470', 'SMx1');
+    expect($reply)->toContain('/deals')->toContain('never sent by text')->not->toContain('Wren')->not->toContain('470');
+    expect(Modules\Forms\Contracts\ContractByText::reply('+15125559999', 'contract please'))->toBeNull();
+    expect(Modules\Forms\Contracts\ContractByText::reply('+15125550123', 'STOP'))->toBeNull();
+});
