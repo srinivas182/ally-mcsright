@@ -22,6 +22,7 @@ use Modules\Billing\HealthCheck\HealthCopy;
 use Modules\Billing\HealthCheck\HealthReportMail;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
+use Modules\Billing\RefundMail;
 use Modules\Billing\Signup\AddressDns;
 use Modules\Billing\Signup\LicenceCheckedMail;
 use Modules\Billing\Signup\LicenceToCheckMail;
@@ -565,4 +566,25 @@ it('lets HQ upload a state\'s license list, which then checks sign-ups there aut
     expect(json_decode((string) control()->table('signups')->value('licences'), true)[0]['status'])->toBe('active');
     $this->post(RA.'/start/step/about', ['brokerage' => 'Moss Realty', 'slug' => 'moss', 'owner_name' => 'Max Moss', 'owner_email' => 'max@moss.test', 'phone' => '(504) 555-0100',
         'state' => 'LA', 'licence_states' => ['LA'], 'licence_numbers' => ['LA' => '0995000018']])->assertSessionHasErrors();
+});
+
+it('lets HQ reject and refund a paid brokerage: subscription stopped, payment refunded, account closed, owner told why', function (): void {
+    $tenant = Tenant::factory()->create(['name' => 'Fake Realty', 'status' => 'active']);
+    $ulid = (string) Str::ulid();
+    control()->table('signups')->insert(['ulid' => $ulid, 'type' => 'brokerage', 'brokerage' => 'Fake Realty', 'slug' => 'fake-realty', 'owner_name' => 'Pat Fake',
+        'owner_email' => 'pat@fake.test', 'status' => 'live', 'tenant_id' => $tenant->id, 'created_at' => now(), 'updated_at' => now()]);
+    control()->table('billing_tenant_subscriptions')->insert(['tenant_id' => $tenant->id, 'package_id' => $this->package->id, 'interval' => 'month', 'status' => 'active', 'price_cents' => 29_900,
+        'gateway_ref' => 'sub_fake', 'created_at' => now(), 'updated_at' => now()]);
+    $this->gateway->lastPaid['sub_fake'] = 29_900;
+
+    $this->actingAs($this->staff)->get(RA.'/hq/signups?status=all')->assertInertia(fn (Assert $p) => $p->where('signups', fn ($rows): bool => collect($rows)->firstWhere('brokerage', 'Fake Realty')['can_reject'] === true));
+    $this->actingAs($this->staff)->withSession(['auth.password_confirmed_at' => time()])->post(RA."/hq/signups/{$ulid}/reject-refund", ['reason' => 'x'])->assertSessionHasErrors('reason');
+    $this->actingAs($this->staff)->withSession(['auth.password_confirmed_at' => time()])->post(RA."/hq/signups/{$ulid}/reject-refund", ['reason' => 'The license belongs to someone else'])->assertRedirect();
+
+    expect($this->gateway->refunds)->toBe([['subscription' => 'sub_fake', 'cents' => 29_900]])->and($this->gateway->ended)->toContain('sub_fake')
+        ->and($tenant->fresh()->status->value)->toBe('suspended')
+        ->and(control()->table('signups')->where('ulid', $ulid)->value('status'))->toBe('refused')
+        ->and(control()->table('billing_tenant_subscriptions')->where('tenant_id', $tenant->id)->value('status'))->toBe('ended');
+    Notification::assertSentOnDemand(RefundMail::class, fn ($m, $c, $n): bool => $n->routes['mail'] === 'pat@fake.test' && str_contains($m->line, 'refunded $299.00')
+        && str_contains($m->line, 'The license belongs to someone else'));
 });

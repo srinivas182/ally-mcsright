@@ -129,6 +129,22 @@ final class FakeGateway implements PaymentGateway
         $this->ended[] = $subscriptionRef;
     }
 
+    /** @var list<array{subscription: string, cents: int}> */
+    public array $refunds = [];
+
+    /** @var array<string, int> what the fake says each subscription's latest payment was (cents), keyed by subscription */
+    public array $lastPaid = [];
+
+    public function refundLatest(string $subscriptionRef, string $idempotencyKey): int
+    {
+        $cents = (int) ($this->lastPaid[$subscriptionRef] ?? 0);
+        if ($cents > 0) {
+            $this->refunds[] = ['subscription' => $subscriptionRef, 'cents' => $cents];
+        }
+
+        return $cents;
+    }
+
     public function verifyEvent(string $payload, string $signature): array
     {
         if ($signature !== 'fake-signature') {

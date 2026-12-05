@@ -30,6 +30,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('settings/agent-plans/{plan}', [BillingController::class, 'savePrice'])->name('billing.price');
     Route::post('settings/agent-plans-sponsor', [PaymentsController::class, 'sponsor'])->name('billing.sponsor');
     Route::post('settings/covered-seats', [BillingController::class, 'cover'])->name('billing.seats.cover'); // B4
+    Route::post('users/{agent}/reject-refund', [PaymentsController::class, 'rejectAgent'])->where('agent', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware(['password.confirm', 'throttle:10,1'])->name('billing.agent.reject'); // reject and refund
     Route::delete('settings/covered-seats/{agent}', [BillingController::class, 'uncover'])->where('agent', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('billing.seats.uncover');
     Route::post('plans/{plan}/checkout', [PaymentsController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
     Route::get('plans/portal', [PaymentsController::class, 'portal'])->middleware('throttle:10,1')->name('billing.portal');
@@ -105,6 +106,7 @@ Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage
     Route::get('health-checks', [HealthCheckController::class, 'hq'])->name('health-checks');
     Route::get('signups', [HqSignupsController::class, 'index'])->name('signups'); // SU1
     Route::post('signups/{signup}/licence', [HqSignupsController::class, 'licence'])->where('signup', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware('throttle:30,1')->name('signups.licence'); // B1
+    Route::post('signups/{signup}/reject-refund', [HqSignupsController::class, 'reject'])->where('signup', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware(['password.confirm', 'throttle:10,1'])->name('signups.reject'); // reject and refund
     Route::post('signups/{signup}/remind', [HqSignupsController::class, 'remind'])->where('signup', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware('throttle:20,1')->name('signups.remind');
     Route::post('signups/{signup}/resend', [HqSignupsController::class, 'resend'])->where('signup', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware('throttle:20,1')->name('signups.resend'); // QW1
     Route::post('signups/{signup}/email', [HqSignupsController::class, 'email'])->where('signup', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware(['password.confirm', 'throttle:20,1'])->name('signups.email'); // EM1

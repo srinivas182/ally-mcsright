@@ -4,6 +4,7 @@ import {
     type RoleOption,
 } from '@/components/role-assign-dialog';
 import { ViewAsDialog } from '@/components/view-as-dialog';
+import { RejectRefund } from '@/components/reject-refund';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -181,6 +182,11 @@ export default function UsersIndex(props: Props) {
     );
     const act = (path: string) =>
         router.post(path, {}, { preserveScroll: true });
+    // Reject and refund: an agent whose license turned out not to be theirs.
+    const [rejecting, setRejecting] = useState<{
+        ulid: string;
+        name: string;
+    } | null>(null);
 
     return (
         <>
@@ -447,6 +453,21 @@ export default function UsersIndex(props: Props) {
                                                         Deactivate
                                                     </DropdownMenuItem>
                                                 )}
+                                                {user.kind === 'agent' &&
+                                                    user.status !==
+                                                        'deactivated' && (
+                                                        <DropdownMenuItem
+                                                            className="text-destructive"
+                                                            onSelect={() =>
+                                                                setRejecting({
+                                                                    ulid: user.ulid,
+                                                                    name: user.name,
+                                                                })
+                                                            }
+                                                        >
+                                                            Reject and refund…
+                                                        </DropdownMenuItem>
+                                                    )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     )}
@@ -454,6 +475,15 @@ export default function UsersIndex(props: Props) {
                             </li>
                         ))}
                     </ul>
+                )}
+
+                {rejecting && (
+                    <RejectRefund
+                        url={`/users/${rejecting.ulid}/reject-refund`}
+                        who={rejecting.name}
+                        what="Their seat plan is cancelled and their latest payment refunded in full (if they paid by card), their account closed, and they're emailed why. You get a copy."
+                        onDone={() => setRejecting(null)}
+                    />
                 )}
 
                 <Pagination
