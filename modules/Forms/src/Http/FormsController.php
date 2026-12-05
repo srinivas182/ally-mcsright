@@ -13,6 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Support\Connections;
 use Modules\Forms\ClauseCheck;
+use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Identity\IdentityChecks;
 use Modules\Forms\Negotiations;
 use Modules\Forms\Packets;
@@ -37,6 +38,7 @@ final class FormsController
             'bindings' => Packets::bindings(), 'types' => Templates::TYPES,
             'identity' => app(IdentityChecks::class)->settings(),
             'clause_review' => ClauseCheck::setting(),
+            'contracts_need_broker' => BrokerReview::on(), // CA3
         ]);
     }
 
@@ -135,6 +137,7 @@ final class FormsController
             'risk' => self::risk($row, $user),
             'summary' => Summaries::forAgent($row),
             'outdated' => $row->status === 'draft' ? Packets::outdated((int) $row->id) : [],
+            'broker_review' => BrokerReview::state($row, $user), // CA3
             'clause_review' => ['setting' => ClauseCheck::setting(), 'terms' => ClauseCheck::review((int) $row->id), 'approved' => ClauseCheck::approved($row),
                 'can_approve' => Templates::manages($user)],
             'changes' => $db->table('form_changes')->where('packet_id', $row->id)->orderByDesc('id')->get()->map(fn ($c): array => [
