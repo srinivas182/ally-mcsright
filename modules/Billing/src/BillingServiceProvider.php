@@ -16,6 +16,8 @@ use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Credits\CreditSpend;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Events\UserActivated;
+use Modules\Core\Identity\Events\UserDeactivated;
+use Modules\Core\Identity\Events\UserReactivated;
 use Modules\Core\Messaging\SmsSender;
 use Modules\Core\Messaging\VoiceCaller;
 use Modules\Core\Navigation\NavigationRegistry;
@@ -63,6 +65,9 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->make(Router::class)->aliasMiddleware('feature', RequireFeature::class);
         // B4: the package's covered agent seats: offered in Core's invite form, given when the invitation is accepted.
         Event::listen(UserActivated::class, [CoveredSeats::class, 'onActivated']);
+        // Dec 2026: an agent who leaves stops paying and frees a covered seat; one who comes back gets a fresh grace period.
+        Event::listen(UserDeactivated::class, [AgentLeft::class, 'onDeactivated']);
+        Event::listen(UserReactivated::class, [AgentLeft::class, 'onReactivated']);
         $this->app->bind('core.invite_seats', fn ($app) => fn (): array => $app->make(CoveredSeats::class)->summary());
         $this->app->bind('core.invite_seat_check', fn ($app) => fn (string $plan) => $app->make(CoveredSeats::class)->checkInvite($plan));
 
@@ -95,7 +100,7 @@ final class BillingServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Overview', 'Plans', '/plans', 'gift', 90, ability: 'billing.plans.view'));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\ApplyPriceChanges::class, Console\EndGrace::class, Console\BillSubsidies::class, Console\PartnerPayouts::class, Console\GrantMonthlyCredits::class, Console\WatchCreditMargins::class, Console\ExpirePurchasedCredits::class, Console\RemindPausedMaps::class, Console\PruneHealthChecks::class, Console\GoLiveWeekly::class, Console\SettleAffiliates::class, Console\BillAddOns::class, Console\DemoCleanup::class, Console\StarterPrices::class, Console\RemindSignups::class, Console\RemindSeatGrace::class]);
+            $this->commands([Console\ApplyPriceChanges::class, Console\EndGrace::class, Console\BillSubsidies::class, Console\PartnerPayouts::class, Console\GrantMonthlyCredits::class, Console\WatchCreditMargins::class, Console\ExpirePurchasedCredits::class, Console\RemindPausedMaps::class, Console\PruneHealthChecks::class, Console\GoLiveWeekly::class, Console\SettleAffiliates::class, Console\BillAddOns::class, Console\DemoCleanup::class, Console\StarterPrices::class, Console\RemindSignups::class, Console\RemindSeatGrace::class, Console\StopDepartedPlans::class]);
         }
     }
 }

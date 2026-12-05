@@ -40,7 +40,9 @@ final class FirmAgents
             return [];
         }
 
-        return Cache::remember('firm-agents:'.$this->tenants->id(), 3600, fn (): array => $this->build());
+        // Dec 2026: the brokerage's licences are part of the key, so a license added in Settings › Licenses shows its
+        // agents at once (not after the hour).
+        return Cache::remember(self::key($this->tenants->id()), 3600, fn (): array => $this->build());
     }
 
     /** @return array{slug: string, name: string, first_name: string, number: string, state: string, sample?: bool}|null */
@@ -57,10 +59,17 @@ final class FirmAgents
 
     public function forget(): void
     {
-        Cache::forget('firm-agents:'.$this->tenants->id());
+        Cache::forget(self::key($this->tenants->id()));
     }
 
     /** "SMITH, ANN MARIE" or "Ann Smith" → "Ann Marie Smith". */
+    private static function key(int $tenantId): string
+    {
+        $licences = array_map(fn (array $l): string => $l['state'].$l['number'].$l['status'], app(BrokerageLicences::class)->all());
+
+        return 'firm-agents:'.$tenantId.':'.md5(implode('|', $licences));
+    }
+
     public static function displayName(string $full): string
     {
         $full = trim((string) preg_replace('/\s+/', ' ', $full));

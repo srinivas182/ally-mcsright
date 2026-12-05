@@ -88,6 +88,11 @@ it('refuses missing details, a used email and an unchosen pack', function (): vo
     $this->post("/join/{$this->code}", joinForm(['pack' => null]))->assertSessionHasErrors('pack');
     $this->post("/join/{$this->code}", joinForm(['email' => 'nina@', 'phone' => '555-01']))->assertSessionHasErrors(['email', 'phone']);
     expect(User::query()->where('email', 'nina@example.test')->exists())->toBeFalse();
+
+    // Dec 2026: an agent who left and tries to join again keeps their old account: the broker is asked to reopen it.
+    $left = User::factory()->create(['first_name' => 'Lena', 'last_name' => 'Left', 'status' => UserStatus::Deactivated]);
+    $this->post("/join/{$this->code}", joinForm(['email' => $left->email]))->assertSessionHasErrors(['email' => 'Welcome back! You already have an account here from before. We have asked your broker to reopen it, with your website, contacts and history as you left them. You will get an email when it is ready.']);
+    expect(DB::connection(Connections::cell())->table('user_notices')->where('user_id', $this->owner->id)->where('type', 'rejoin_request')->value('title'))->toBe('Lena Left wants to come back');
 });
 
 it('gives agents their link on their dashboard', function (): void {

@@ -89,7 +89,7 @@ final class AgentSiteController
         return app(MediaLibrary::class)->url(is_string($image) ? $image : null, 'hero');
     }
 
-    public function show(Request $request, string $slug, ?string $path = null): Response
+    public function show(Request $request, string $slug, ?string $path = null): Response|RedirectResponse
     {
         $brokerage = $this->brokerage();
         if (! $brokerage instanceof Site) {
@@ -98,6 +98,11 @@ final class AgentSiteController
         $agent = Site::query()->where('kind', 'agent')->where('slug', $slug)->where('status', 'live')->first();
         if ($agent === null && ($path === null || trim($path, '/') === '') && ($firm = app(FirmAgents::class)->find($slug)) !== null) {
             return $this->unjoined($request, $brokerage, $firm);
+        }
+        // Owner's request (Dec 2026): an agent who left the brokerage: their old links go to Our agents, so the visitor can
+        // choose another agent (not a dead end).
+        if ($agent !== null && AgentSites::rules()['enabled'] && ! $this->active($agent)) {
+            return redirect('/agents', 302)->header('Cache-Control', 'public, max-age=300');
         }
         if ($agent === null || ! $this->active($agent)) {
             return response()->view('sites::missing', ['site' => $brokerage], 404)->header('Cache-Control', 'public, max-age=60');
