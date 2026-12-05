@@ -18,8 +18,11 @@ use Modules\Crm\Enums\Source;
 use Modules\Crm\Events\ContactCreated;
 use Modules\Crm\Events\ContactOwnerChanged;
 use Modules\Crm\Events\ContactUpdated;
+use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Household;
+use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Relationship;
 
 /**
@@ -129,6 +132,15 @@ final class ManageContacts
         $contact->update(['owner_user_id' => $newOwner->id]);
         $this->timeline->system($contact, "Assigned to {$newOwner->name} by {$by->name}", $by->id);
         ContactOwnerChanged::dispatch($contact->tenant_id, $contact->id, $from, $newOwner->id, $by->id);
+        // QA (Lakshmi B042): their open leads follow (with any requested appointments), so the new agent sees them as theirs.
+        Lead::query()->where('contact_id', $contact->id)->whereIn('status', ['new', 'assigned', 'offered'])->get()
+            ->each(fn (Lead $l) => $l->forceFill(['assigned_user_id' => $newOwner->id, 'status' => 'assigned', 'offered_to' => null])->save());
+        Conversation::query()->where('contact_id', $contact->id)->update(['assigned_user_id' => $newOwner->id]);
+        // QA (Lakshmi B041): the agent is told (email and notification).
+        if ($newOwner->id !== $by->id) {
+            $newOwner->notify(new LeadAlert("{$contact->name} is now yours", "{$by->name} gave you {$contact->name}. Reach out soon: a quick first reply wins most clients.",
+                url('/contacts/'.$contact->ulid), 'Open '.$contact->first_name));
+        }
 
         return $contact;
     }

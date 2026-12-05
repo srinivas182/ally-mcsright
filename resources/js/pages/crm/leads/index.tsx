@@ -63,7 +63,8 @@ export const channelLabels: Record<string, string> = {
     portal: 'Portals',
     email: 'Email',
     referral_site: 'Other websites',
-    direct: 'Direct',
+    // QA (Lakshmi B042): "Direct" puzzled people: it means they came straight to the website.
+    direct: 'Typed your address or a bookmark',
 };
 const statusLabels: Record<string, string> = {
     new: 'New',
@@ -161,7 +162,9 @@ export default function Leads({
 
                 {channels.length > 0 && (
                     <section className="grid gap-2 text-sm">
-                        <h2 className="font-semibold">Where leads came from</h2>
+                        <h2 className="font-semibold">
+                            How they found your website
+                        </h2>
                         <ul className="flex flex-wrap gap-2">
                             {channels.map(([channel, n]) => (
                                 <li key={channel}>

@@ -6,15 +6,21 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Inbox\MessageMail;
+use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\LeadRouting;
+use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
+use Modules\Crm\Models\Message;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
@@ -360,4 +366,38 @@ it('sends enquiries from the page of an agent without a RightAlly seat to the br
     expect($lead->assigned_user_id)->not->toBe($this->jane->id)
         ->and((string) $lead->getAttribute('message'))->toStartWith("Asked on Jane Doe's page (Jane has no RightAlly seat yet, so this comes to you).")
         ->and($lead->landing_url)->toBe('/agents/jane-doe');
+});
+
+it('gives a house contact who writes to an agent to that agent, starts the conversation and thanks them (QA: Lakshmi B038, B039, B043)', function (): void {
+    Mail::fake();
+    $site = janeSite($this);
+    // Sam asked the brokerage earlier, so the owner holds him as a house contact.
+    $sam = app(ManageContacts::class)->create(['first_name' => 'Sam', 'last_name' => 'Seller', 'email' => 'sam-b39@x.test', 'origin' => 'company', 'owner_user_id' => $this->owner->id], $this->owner);
+    expect($sam->owner_user_id)->toBe($this->owner->id);
+
+    $this->post($this->web.'/_lead', ['name' => 'Sam Seller', 'email' => 'sam-b39@x.test', 'message' => 'Hi Jane, I want to sell', 'agent' => $site->ulid,
+        'return' => '/agents/jane-doe', 't' => Crypt::encryptString((string) (time() - 30))])->assertRedirect();
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    expect($lead->assigned_user_id)->toBe($this->jane->id)->and($sam->fresh()->owner_user_id)->toBe($this->jane->id);
+
+    // The message starts Sam's conversation, and he gets a "we got your message" email that replies come back to.
+    $conversation = Conversation::query()->where('contact_id', $sam->id)->sole();
+    expect(Message::query()->where('conversation_id', $conversation->id)->where('channel', 'web')->value('body'))->toContain('Hi Jane, I want to sell')
+        ->and($conversation->assigned_user_id)->toBe($this->jane->id);
+    Mail::assertSent(MessageMail::class, fn ($m): bool => $m->hasTo('sam-b39@x.test') && str_contains($m->text, 'Jane will be in touch soon'));
+
+    // Another agent's client stays with that agent.
+    $sam->forceFill(['owner_user_id' => $this->ann->id])->save();
+    $this->post($this->web.'/_lead', ['name' => 'Sam Seller', 'email' => 'sam-b39@x.test', 'message' => 'Hi again', 'agent' => $site->ulid,
+        'return' => '/agents/jane-doe', 't' => Crypt::encryptString((string) (time() - 30))])->assertRedirect();
+    expect($sam->fresh()->owner_user_id)->toBe($this->ann->id);
+});
+
+it('tells the agent when a contact is given to them, and their open lead follows (QA: Lakshmi B041, B042)', function (): void {
+    $this->post($this->web.'/_lead', ['name' => 'Bella Buyer', 'email' => 'bella-b41@x.test', 'message' => 'Hello', 'return' => '/', 't' => Crypt::encryptString((string) (time() - 30))]);
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    $bella = $lead->contact;
+    app(ManageContacts::class)->assignOwner($bella, $this->jane, $this->owner);
+    expect($lead->fresh()->assigned_user_id)->toBe($this->jane->id);
+    Notification::assertSentTo($this->jane, LeadAlert::class, fn ($n): bool => $n->subject === 'Bella Buyer is now yours');
 });

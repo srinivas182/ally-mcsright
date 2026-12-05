@@ -239,6 +239,42 @@ final class Inbox
         $this->store($contact, 'email', $body, mb_substr($subject, 0, 200), $messageId, true);
     }
 
+    /**
+     * QA (Lakshmi B043): what someone wrote in a website form starts their conversation, so their agent can reply to
+     * it from the inbox. It is their first message, not a reply, so it doesn't stop plans or mark the lead engaged.
+     */
+    public function fromWebsite(Contact $contact, string $body, string $subject): Message
+    {
+        $conversation = $this->conversationFor($contact);
+        $message = Message::query()->create(['conversation_id' => $conversation->id, 'contact_id' => $contact->id, 'channel' => 'web', 'direction' => 'in',
+            'subject' => mb_substr($subject, 0, 200), 'body' => $body, 'status' => 'received']);
+        $conversation->forceFill(['last_message_at' => $message->created_at, 'last_direction' => 'in', 'preview' => mb_substr($body, 0, 160), 'unread' => true,
+            'needs_reply_since' => $conversation->needs_reply_since ?? $message->created_at, 'assigned_user_id' => $contact->owner_user_id ?? $conversation->assigned_user_id])->save();
+
+        return $message;
+    }
+
+    /**
+     * QA (Lakshmi B038): a short "we got your message" email to someone who just used a website form (not marketing:
+     * a reply to their own request). Replies come back to the conversation. It shows in the conversation too.
+     */
+    public function thankWebsiteVisitor(Contact $contact, string $brokerage, ?string $agentFirstName): void
+    {
+        $email = $contact->primary_email;
+        if ($email === null || $email === '') {
+            return;
+        }
+        $conversation = $this->conversationFor($contact);
+        $first = trim((string) $contact->first_name);
+        $who = $agentFirstName !== null && $agentFirstName !== '' ? $agentFirstName : 'one of our agents';
+        $text = ($first !== '' ? "Hi {$first},\n\n" : "Hello,\n\n")."Thanks for getting in touch with {$brokerage}. We got your message, and {$who} will be in touch soon.\n\n"
+            ."If anything is urgent, just reply to this email.\n\n{$brokerage}";
+        $subject = "We got your message: {$brokerage}";
+        Mail::to($email)->send(new MessageMail($subject, $text, $brokerage, self::replyAddress($conversation)));
+        Message::query()->create(['conversation_id' => $conversation->id, 'contact_id' => $contact->id, 'channel' => 'email', 'direction' => 'out',
+            'subject' => $subject, 'body' => $text, 'status' => 'sent']);
+    }
+
     public function store(Contact $contact, string $channel, string $body, ?string $subject, ?string $providerId, bool $alert): Message
     {
         $conversation = $this->conversationFor($contact);
