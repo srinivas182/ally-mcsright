@@ -7,10 +7,16 @@ namespace Modules\Sites\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Agents\AgentCredentials;
+use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\Agents\AgentLeads;
 use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
+use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\Rendering\Chrome;
@@ -37,13 +43,21 @@ final class AgentSiteController
         $all = array_map(fn (Site $s): array => AgentSites::profile($s) + ['slug' => (string) $s->slug, 'joined' => true], $this->live());
         // B3: the agents the state lists under the brokerage who haven't joined yet (unless the broker switched them off).
         foreach (app(FirmAgents::class)->all() as $f) {
-            $all[] = ['name' => $f['name'], 'first_name' => $f['first_name'], 'tagline' => 'Real estate agent', 'bio' => '', 'phone' => '', 'email' => '', 'areas' => [],
-                'languages' => [], 'photo' => null, 'licence' => ['state' => $f['state'], 'number' => $f['number']], 'mls_ids' => [], 'slug' => $f['slug'], 'joined' => false];
+            $all[] = ['name' => $f['name'], 'first_name' => $f['first_name'], 'tagline' => 'Real estate agent', 'bio' => '', 'phone' => '', 'email' => '',
+                'areas' => ($brokerage->info['area'] ?? '') !== '' ? [(string) $brokerage->info['area']] : [],
+                'languages' => [], 'photo' => null, 'licence' => ['state' => $f['state'], 'number' => $f['number']], 'mls_ids' => [], 'slug' => $f['slug'], 'joined' => false, 'sample' => $f['sample'] ?? false];
         }
         $languages = array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['languages'], $all))));
         sort($languages);
-        $agents = array_values(array_filter($all, fn (array $a): bool => ($q === '' || str_contains(mb_strtolower($a['name'].' '.implode(' ', $a['areas'])), $q))
-            && ($language === '' || in_array($language, $a['languages'], true))));
+        // Owner's request (Dec 2026): filter by area, and sort, as the leading brokerages' agent search does.
+        $areas = array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['areas'], $all))));
+        sort($areas);
+        $area = trim((string) $request->query('area', ''));
+        $sort = $request->query('sort') === 'za' ? 'za' : 'az';
+        $agents = array_values(array_filter($all, fn (array $a): bool => ($q === '' || str_contains(mb_strtolower($a['name'].' '.implode(' ', $a['areas']).' '.implode(' ', $a['languages'])), $q))
+            && ($language === '' || in_array($language, $a['languages'], true)) && ($area === '' || in_array($area, $a['areas'], true))));
+        // Agents with their own page and photo first, then by name.
+        usort($agents, fn (array $x, array $y): int => ($y['joined'] <=> $x['joined']) ?: ($sort === 'za' ? strcmp($y['name'], $x['name']) : strcmp($x['name'], $y['name'])));
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
         $list = ['@type' => 'ItemList', 'name' => 'Agents at '.$brokerage->displayName(), 'itemListElement' => array_map(fn (array $a, int $i): array => ['@type' => 'ListItem',
             'position' => $i + 1, 'item' => array_filter(['@type' => 'RealEstateAgent', 'name' => $a['name'], 'url' => $base.'/agents/'.$a['slug'], 'image' => $a['photo'],
@@ -51,11 +65,26 @@ final class AgentSiteController
 
         return response()->view('sites::agents.directory', [
             'site' => $brokerage, 'current' => '/agents', 'agents' => $agents, 'languages' => $languages, 'q' => $q, 'language' => $language,
+            'areas' => $areas, 'area' => $area, 'sort' => $sort, 'total' => count($all), 'banner' => $this->banner($brokerage),
             'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), '/agents', 'Our agents | '.(string) ($brokerage->seo['title_suffix'] ?? $brokerage->displayName()),
                 'Meet the real estate agents of '.$brokerage->displayName().': local experts for buying and selling'.(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'.',
                 null, $q === '' && $language === '' && $agents !== [], [['Agents', '/agents']], [], [$list]),
             'chrome' => Chrome::for($brokerage, $this->tenants->id()),
         ])->header('Cache-Control', 'public, max-age=60, s-maxage=300');
+    }
+
+    /**
+     * The home page's banner photo, so Our agents opens with the same picture as the landing page (the design's own
+     * photo until the broker picks one).
+     */
+    private function banner(Site $brokerage): ?string
+    {
+        $home = SitePage::query()->where('site_id', $brokerage->id)->where('path', '/')->first(['id', 'sections']);
+        $hero = collect($home !== null ? $home->sections : [])->firstWhere('type', 'hero');
+        $image = is_array($hero) ? ($hero['props']['image'] ?? null) : null;
+        $image = is_string($image) && $image !== '' ? $image : ($brokerage->brand['hero_image'] ?? null);
+
+        return app(MediaLibrary::class)->url(is_string($image) ? $image : null, 'hero');
     }
 
     public function show(Request $request, string $slug, ?string $path = null): Response
@@ -70,6 +99,15 @@ final class AgentSiteController
         }
         if ($agent === null || ! $this->active($agent)) {
             return response()->view('sites::missing', ['site' => $brokerage], 404)->header('Cache-Control', 'public, max-age=60');
+        }
+        // Grace period over and still no seat (where agents pay): the page shows what they're missing, as for an agent
+        // who hasn't joined, and enquiries go to the broker (SiteLeads).
+        $owner = User::query()->find($agent->user_id);
+        if ($owner instanceof User && app()->bound('core.agent_has_seat') && ! (app('core.agent_has_seat'))($owner)) {
+            $licence = DB::connection(Connections::cell())->table('roster_credentials')->where('user_id', $owner->id)->where('kind', 'licence')->orderByDesc('id')->first(['state_code', 'number']);
+
+            return $this->unjoined($request, $brokerage, ['slug' => (string) $agent->slug, 'name' => $owner->name, 'first_name' => (string) $owner->first_name,
+                'number' => (string) ($licence->number ?? ''), 'state' => (string) ($licence->state_code ?? '')], true, app(AgentCredentials::class)->mlsIds($owner->id));
         }
         $this->context->enterAgent($agent, '/agents/'.$agent->slug);
         $page = SitePage::query()->where('site_id', $agent->id)->where('path', '/'.trim((string) $path, '/'))->where('status', 'published')->first();
@@ -86,17 +124,27 @@ final class AgentSiteController
      * from the public record and the brokerage's details. Enquiries go to the broker. "Are you {name}?" leads the agent
      * to join, showing how many people asked about them.
      *
+     * Grace period (Dec 2026): also the page of a joined agent whose grace period ended without a seat ($lapsed).
+     *
      * @param  array{slug: string, name: string, first_name: string, number: string, state: string}  $firm
+     * @param  list<string>  $mlsIds
      */
-    private function unjoined(Request $request, Site $brokerage, array $firm): Response
+    private function unjoined(Request $request, Site $brokerage, array $firm, bool $lapsed = false, array $mlsIds = []): Response
     {
+        // Their homes for sale, at the bottom of the page: by their MLS ID once known; otherwise listings under their name
+        // at this brokerage's office.
+        $office = (string) (collect(explode(' ', $brokerage->displayName()))->first(fn (string $w): bool => mb_strlen($w) >= 4) ?? '');
+        $listings = app(ListingSearch::class)->search($this->tenants->id(), $mlsIds !== [] ? ['agent_mls_id' => $mlsIds[0], 'per_page' => 12]
+            : ['agent_name' => $firm['name'], 'office_name' => $office !== '' ? $office : null, 'per_page' => 12])['results'];
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
         $path = '/agents/'.$firm['slug'];
         $claim = $request->query('claim') === '1';
         $person = ['@type' => 'RealEstateAgent', 'name' => $firm['name'], 'url' => $base.$path, 'parentOrganization' => ['@id' => $base.'/#organization']];
 
         return response()->view('sites::agents.unjoined', [
-            'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim,
+            'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim, 'lapsed' => $lapsed, 'listings' => $listings,
+            // Joined but without a seat: "make this page yours" is choosing a plan in their back office.
+            'claimUrl' => $lapsed ? 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/plans' : '/join-us',
             'asked' => $claim ? AgentLeads::since($path, now()->subDays(30)) : 0,
             'area' => (string) ($brokerage->info['area'] ?? ''), 'brokerageName' => $brokerage->displayName(),
             'phone' => (string) ($brokerage->info['phone'] ?? ''),

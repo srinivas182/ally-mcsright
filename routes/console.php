@@ -77,6 +77,7 @@ Schedule::command('recruiting:refresh')->dailyAt('10:50')->onOneServer(); // RC1
 Schedule::command('recruiting:campaigns')->everyFifteenMinutes()->onOneServer(); // RC2
 Schedule::command('listiq:showing-feedback')->everyFifteenMinutes()->onOneServer(); // SH1
 Schedule::command('credits:grant-monthly')->dailyAt('00:20')->onOneServer();
+Schedule::command('billing:seat-grace')->dailyAt('15:10')->onOneServer(); // tell agents without a seat before their enquiries go to the broker
 Schedule::command('credits:margin-watch')->dailyAt('06:10')->onOneServer();
 Schedule::command('credits:expire-purchases')->dailyAt('00:40')->onOneServer();
 Schedule::command('billing:prune-health-checks')->dailyAt('03:40')->onOneServer();

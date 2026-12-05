@@ -548,8 +548,9 @@ it('shows how many agents the state lists under the brokerage, and what their se
     signupStep1(['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9001234']]);
     // 2 agents (not the broker themselves) at the typical seat ($98, the middle price) × 20% = $39 a month.
     AgentPlan::query()->create(['key' => 'pro', 'name' => 'Pro', 'list_cents' => 13_800, 'floor_cents' => 9_800, 'features' => [], 'sort' => 2, 'active' => true]);
-    $this->get(RA.'/start?step=2')->assertSee('2 active agents are licensed under your brokerage', false)->assertSee('typically $98 a month', false)
-        ->assertSee('about <strong>$39 a month to you</strong>', false)->assertSee('That covers about $39 of your $299 a month Brokerage package', false)
+    $this->get(RA.'/start?step=2')->assertSee('Your agents can pay for RightAlly', false)->assertSee('active agents licensed under your brokerage', false)
+        ->assertSee('typically $98 a month', false)->assertSee('$39<span>/mo</span>', false)
+        ->assertSee('of your $299 a month package. You pay about $260 a month.', false)
         ->assertSee('You owe nothing for agents who don', false);
 });
 

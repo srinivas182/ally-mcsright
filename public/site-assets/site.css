@@ -637,6 +637,101 @@ h3 {
     }
 }
 
+/* Owner's request (Dec 2026): menu items never break onto two lines. When the menu doesn't fit beside the logo, the
+   phone button first shows just its icon (nav-snug), then the menu folds behind "Menu" as on phones (nav-tight). */
+.nav a,
+.header-actions .btn {
+    white-space: nowrap;
+}
+@media (min-width: 721px) {
+    html:not(.nav-tight) .site-header .brand {
+        white-space: nowrap;
+    }
+}
+html.nav-snug .nav {
+    gap: 1.1rem;
+}
+html.nav-snug .header-call span {
+    display: none;
+}
+html.nav-tight .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    padding: 0.6rem 0.9rem;
+    min-height: 44px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+html.nav-tight .nav-toggle span,
+html.nav-tight .nav-toggle span::before,
+html.nav-tight .nav-toggle span::after {
+    display: block;
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    position: relative;
+}
+html.nav-tight .nav-toggle span::before,
+html.nav-tight .nav-toggle span::after {
+    content: '';
+    position: absolute;
+    left: 0;
+}
+html.nav-tight .nav-toggle span::before {
+    top: -5px;
+}
+html.nav-tight .nav-toggle span::after {
+    top: 5px;
+}
+html.nav-tight .site-header .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+    line-height: 1.2;
+}
+html.nav-tight .site-header .nav-toggle {
+    flex: 0 0 auto;
+}
+html.nav-tight:not(.nav-open) #site-nav,
+html.nav-tight:not(.nav-open) .site-header .header-account {
+    display: none !important;
+}
+html.nav-tight.nav-open #site-nav {
+    display: block;
+    flex-basis: 100%;
+    order: 10;
+    padding: 0.5rem 0 1rem;
+}
+html.nav-tight.nav-open .site-header .header-account {
+    display: inline-flex;
+    order: 11;
+}
+html.nav-tight.nav-open #site-nav .nav {
+    display: grid;
+    gap: 0;
+    overflow: visible;
+}
+html.nav-tight.nav-open #site-nav .nav a {
+    display: block;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    white-space: normal;
+}
+html.nav-tight .nav {
+    gap: 1rem;
+}
+html.nav-tight .header-row {
+    flex-wrap: wrap;
+    min-height: 64px;
+}
+
 /* Buttons */
 .btn {
     display: inline-flex;
@@ -4935,4 +5030,385 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 /* AI-8: while an answer appears word by word, its home cards and buttons wait. */
 .ailly-revealing > :not(.ailly-line) {
     visibility: hidden;
+}
+
+/* B3 / grace period: the agent's own view of their page ("what you're missing"). */
+.claim-panel {
+    background: color-mix(in srgb, var(--brand, #1d4ed8) 7%, #fff);
+    border-bottom: 1px solid color-mix(in srgb, var(--brand, #1d4ed8) 18%, #fff);
+}
+.claim-grid {
+    display: grid;
+    gap: 2.5rem;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+}
+.claim-kicker {
+    font-size: 0.95rem;
+    color: #475569;
+    margin: 0 0 0.5rem;
+}
+.claim-title {
+    font-size: clamp(1.6rem, 3vw, 2.3rem);
+    line-height: 1.15;
+    margin: 0 0 1.25rem;
+}
+.claim-number {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #0f172a;
+}
+.claim-number strong {
+    display: block;
+    font-size: clamp(3.5rem, 8vw, 5.5rem);
+    line-height: 1;
+    color: var(--brand, #1d4ed8);
+}
+.claim-note {
+    color: #334155;
+    max-width: 34ch;
+}
+.claim-gets {
+    background: #fff;
+    border-radius: 14px;
+    padding: 1.75rem;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.06),
+        0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.claim-gets-title {
+    font-size: 1.25rem;
+    margin: 0 0 1rem;
+}
+.claim-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    display: grid;
+    gap: 0.9rem;
+}
+.claim-list li {
+    padding-left: 1.75rem;
+    position: relative;
+    color: #334155;
+}
+.claim-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 0.9rem;
+    height: 0.5rem;
+    border-left: 3px solid var(--brand, #1d4ed8);
+    border-bottom: 3px solid var(--brand, #1d4ed8);
+    transform: rotate(-45deg);
+}
+.claim-list strong {
+    color: #0f172a;
+}
+.claim-fine {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin: 0.75rem 0 0;
+}
+@media (max-width: 760px) {
+    .claim-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+}
+
+/* A row of home cards that slides sideways (an agent's homes for sale). */
+.cards.cards-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(260px, 31%);
+    grid-template-columns: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 1.25rem;
+    padding-bottom: 0.75rem;
+    overscroll-behavior-x: contain;
+}
+.cards.cards-row > li {
+    scroll-snap-align: start;
+}
+@media (max-width: 760px) {
+    .cards.cards-row {
+        grid-auto-columns: 82%;
+    }
+}
+
+/* An agent without a photo yet: their initials in the brokerage's colour (as on their page). */
+.team-ph.team-ph-monogram {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--brand) 10%, var(--surface, #fff));
+}
+.team-ph-monogram span {
+    display: grid;
+    place-items: center;
+    width: 44%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--brand);
+    color: var(--on-brand, #fff);
+    font-size: clamp(1.5rem, 3vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+/* Our agents (Dec 2026): the landing page's banner and search box (so every design matches), one filter bar, and
+   portrait cards like the leading brokerages' agent search. */
+.hero.dir-hero {
+    min-height: 0;
+    padding: 8.5rem 0 3.25rem;
+}
+.dir-hero h1 {
+    max-width: none;
+    font-size: clamp(2.4rem, 5vw, 4.2rem);
+}
+.dir-hero .hero-search {
+    margin-top: 1.5rem;
+}
+.dir-bar {
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+}
+.dir-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding-block: 0.9rem;
+}
+.dir-filters label {
+    margin: 0;
+}
+.dir-filters select {
+    min-height: 2.75rem;
+    padding: 0 2.4rem 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface, var(--bg))
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+        no-repeat right 1rem center;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    appearance: none;
+    cursor: pointer;
+}
+.dir-filters select:hover,
+.dir-filters select:focus-visible {
+    border-color: var(--brand);
+}
+.shape-square .dir-filters select {
+    border-radius: 0;
+}
+.dir-count {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    margin: 0 0 0 auto;
+    color: var(--muted);
+}
+.dir-count strong {
+    color: var(--text);
+}
+/* Every design's own section spacing is generous; under the filter bar the cards start straight away. */
+#main .dir-results {
+    padding-top: clamp(1.75rem, 4vw, 2.75rem);
+}
+.dir-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 2.25rem 1.5rem;
+}
+.dir-card {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+}
+.dir-photo {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius, 14px);
+    overflow: hidden;
+    background:
+        radial-gradient(
+            120% 90% at 30% 10%,
+            color-mix(in oklab, var(--brand) 22%, transparent),
+            transparent 60%
+        ),
+        color-mix(in oklab, var(--brand) 9%, var(--surface, var(--bg)));
+}
+.dir-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s var(--ease, ease);
+}
+.dir-card:hover .dir-photo img {
+    transform: scale(1.04);
+}
+.dir-photo:has(.dir-mono) {
+    aspect-ratio: 4 / 3;
+}
+.dir-mono {
+    font-family: var(--font-head);
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: color-mix(in oklab, var(--brand) 70%, var(--text));
+}
+.dir-body {
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+}
+.dir-name {
+    font-family: var(--font-head);
+    font-size: 1.3rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+.dir-role {
+    color: var(--muted);
+}
+.dir-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+.dir-note {
+    font-style: italic;
+}
+.dir-more {
+    justify-self: start;
+    margin-top: 0.6rem;
+    padding-bottom: 2px;
+    border-bottom: 1px solid currentColor;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--brand);
+}
+.dir-card:hover .dir-name,
+.dir-card:focus-visible .dir-name {
+    color: var(--brand);
+}
+.dir-card:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 4px;
+    border-radius: var(--radius, 14px);
+}
+.dir-empty {
+    padding: 2rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius, 14px);
+    margin: 0 0 1.5rem;
+}
+.dir-empty-title {
+    font-weight: 700;
+    font-size: 1.15rem;
+    margin: 0 0 0.25rem;
+}
+.dir-apply {
+    min-height: 2.75rem;
+    padding: 0 1.1rem;
+    border: 1px solid var(--line);
+}
+.dir-filters.js .dir-apply {
+    display: none;
+}
+@media (max-width: 640px) {
+    .hero.dir-hero {
+        padding: 7rem 0 2.25rem;
+    }
+    .dir-filters select {
+        font-size: 0.9rem;
+    }
+    .dir-count {
+        margin-left: 0;
+        width: 100%;
+    }
+    .dir-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem 0.9rem;
+    }
+    .dir-name {
+        font-size: 1.1rem;
+    }
+}
+
+/* Social media icons on agent pages (Dec 2026): round in rounded designs, square in square ones. */
+.social-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+}
+.social-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+.social-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.social-btn {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--text);
+    transition:
+        background 0.15s,
+        color 0.15s,
+        border-color 0.15s;
+}
+.social-btn:hover,
+.social-btn:focus-visible {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: var(--on-brand, #fff);
+}
+.social-btn:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+}
+.shape-square .social-btn {
+    border-radius: 0;
+}
+@media (max-width: 760px) {
+    .social-row {
+        justify-content: center;
+    }
+}
+.site-footer .social-row {
+    margin-top: 1rem;
+}
+.site-footer .social-label {
+    color: inherit;
+    opacity: 0.75;
+}
+.site-footer .social-btn {
+    color: inherit;
+    border-color: color-mix(in oklab, currentColor 30%, transparent);
 }

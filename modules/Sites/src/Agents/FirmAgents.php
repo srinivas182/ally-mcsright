@@ -13,6 +13,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Sites\AgentSites;
+use Modules\Sites\Content\DemoView;
 use Modules\Sites\Models\Site;
 
 /**
@@ -26,9 +27,14 @@ final class FirmAgents
 {
     public function __construct(private readonly TenantContext $tenants) {}
 
-    /** @return list<array{slug: string, name: string, first_name: string, number: string, state: string}> */
+    /** @return list<array{slug: string, name: string, first_name: string, number: string, state: string, sample?: bool}> */
     public function all(): array
     {
+        // Design previews (the demo website) show the sample agents, so every design's "Our agents" page can be seen.
+        $demo = app(DemoView::class);
+        if ($demo->active()) {
+            return self::samples('TX', []);
+        }
         $rules = AgentSites::rules();
         if (! $rules['enabled'] || ! $rules['unjoined'] || ! class_exists(BrokerageLicences::class)) {
             return [];
@@ -37,7 +43,7 @@ final class FirmAgents
         return Cache::remember('firm-agents:'.$this->tenants->id(), 3600, fn (): array => $this->build());
     }
 
-    /** @return array{slug: string, name: string, first_name: string, number: string, state: string}|null */
+    /** @return array{slug: string, name: string, first_name: string, number: string, state: string, sample?: bool}|null */
     public function find(string $slug): ?array
     {
         foreach ($this->all() as $a) {
@@ -66,7 +72,7 @@ final class FirmAgents
         return mb_convert_case(mb_strtolower($full), MB_CASE_TITLE);
     }
 
-    /** @return list<array{slug: string, name: string, first_name: string, number: string, state: string}> */
+    /** @return list<array{slug: string, name: string, first_name: string, number: string, state: string, sample?: bool}> */
     private function build(): array
     {
         $own = app(BrokerageLicences::class)->all();
@@ -84,6 +90,11 @@ final class FirmAgents
         }
         $taken = Site::query()->where('kind', 'agent')->pluck('slug')->map(fn ($s): string => (string) $s)->all();
         $out = [];
+        // Owner's request (Dec 2026): a brokerage signed up with a test license sees ten sample agents, so the agent
+        // pages can be tried; a real license shows the agents the state lists under it.
+        if ($own !== [] && collect($own)->every(fn (array $l): bool => $l['status'] === 'test')) {
+            return self::samples((string) $own[0]['state'], $taken);
+        }
         foreach ($own as $l) {
             if (! $l['good']) {
                 continue;
@@ -106,6 +117,27 @@ final class FirmAgents
         usort($list, fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
         return $list;
+    }
+
+    /** Made-up agents for a brokerage on a test license (clearly marked: "Sample agent", license SAMPLE-n). */
+    public const SAMPLE_NAMES = ['Avery Brooks', 'Jordan Ellis', 'Priya Raman', 'Marcus Webb', 'Elena Torres', 'Daniel Kim', 'Grace Okafor', 'Liam Novak', 'Hannah Price', 'Omar Haddad'];
+
+    /**
+     * @param  array<string>  $taken
+     * @return list<array{slug: string, name: string, first_name: string, number: string, state: string, sample: bool}>
+     */
+    private static function samples(string $state, array $taken): array
+    {
+        $out = [];
+        foreach (self::SAMPLE_NAMES as $i => $name) {
+            $slug = Str::slug($name);
+            if (in_array($slug, $taken, true)) {
+                continue;
+            }
+            $out[] = ['slug' => $slug, 'name' => $name, 'first_name' => (string) strtok($name, ' '), 'number' => 'SAMPLE-'.($i + 1), 'state' => $state, 'sample' => true];
+        }
+
+        return $out;
     }
 
     /**

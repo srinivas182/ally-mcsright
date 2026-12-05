@@ -68,8 +68,8 @@ final class BillingServiceProvider extends ServiceProvider
 
         // B3: whether an agent has a RightAlly seat (the brokerage pays, or they have a paid or covered plan). Agents
         // without one don't get their website's enquiries yet: the broker does (Sites\Visitors\SiteLeads).
-        $this->app->bind('core.agent_has_seat', fn ($app) => fn (User $agent): bool => $app->make(Entitlements::class)->model() !== 'agent_pays'
-            || $app->make(Entitlements::class)->activePlan($agent) !== null);
+        // Grace period (Dec 2026): an agent without a seat keeps their enquiries for SeatGrace::days() first.
+        $this->app->bind('core.agent_has_seat', fn ($app) => fn (User $agent): bool => $app->make(SeatGrace::class)->hasSeat($agent));
 
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('Settings', 'Agent plans', '/settings/agent-plans', 'badge-dollar-sign', 70, kinds: [UserKind::Owner]));
@@ -95,7 +95,7 @@ final class BillingServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Overview', 'Plans', '/plans', 'gift', 90, ability: 'billing.plans.view'));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\ApplyPriceChanges::class, Console\EndGrace::class, Console\BillSubsidies::class, Console\PartnerPayouts::class, Console\GrantMonthlyCredits::class, Console\WatchCreditMargins::class, Console\ExpirePurchasedCredits::class, Console\RemindPausedMaps::class, Console\PruneHealthChecks::class, Console\GoLiveWeekly::class, Console\SettleAffiliates::class, Console\BillAddOns::class, Console\DemoCleanup::class, Console\StarterPrices::class, Console\RemindSignups::class]);
+            $this->commands([Console\ApplyPriceChanges::class, Console\EndGrace::class, Console\BillSubsidies::class, Console\PartnerPayouts::class, Console\GrantMonthlyCredits::class, Console\WatchCreditMargins::class, Console\ExpirePurchasedCredits::class, Console\RemindPausedMaps::class, Console\PruneHealthChecks::class, Console\GoLiveWeekly::class, Console\SettleAffiliates::class, Console\BillAddOns::class, Console\DemoCleanup::class, Console\StarterPrices::class, Console\RemindSignups::class, Console\RemindSeatGrace::class]);
         }
     }
 }

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DomainGuide } from '@/components/domain-guide';
 import { PageHeader } from '@/components/ui/page-header';
+import { SocialLinksFields } from '@/components/social-links-fields';
 import { Textarea } from '@/components/ui/textarea';
 import { postJson } from '@/lib/http';
 
@@ -176,6 +177,7 @@ function Manage({
         areas: str(site.info.areas),
         languages: str(site.info.languages),
         photo: (site.info.photo as string | null) ?? null,
+        social: (site.info.social ?? {}) as Record<string, string>,
         ailly_name: site.ailly.name,
         ailly_photo: site.ailly.photo,
         template: site.template,
@@ -329,6 +331,10 @@ function Manage({
                         }
                     />
                 </div>
+                <p className="text-muted-foreground">
+                    Leave phone or email empty and your page shows the office's
+                    instead.
+                </p>
                 <Textarea
                     aria-label="Your story"
                     rows={5}
@@ -443,6 +449,12 @@ function Manage({
                         {m}
                     </p>
                 ))}
+                <SocialLinksFields
+                    value={form.data.social}
+                    onChange={(social) => form.setData('social', social)}
+                    hint="Shown as icons on your page. Leave them all empty and your page shows the brokerage's instead."
+                    idPrefix="my-social"
+                />
                 <div>
                     <Button disabled={form.processing}>Save</Button>
                 </div>

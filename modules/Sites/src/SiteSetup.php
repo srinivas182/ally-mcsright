@@ -15,6 +15,7 @@ use Modules\Core\Tenancy\Enums\VerificationStatus;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Content\StarterSite;
 use Modules\Sites\Domains\DomainConnector;
 use Modules\Sites\Models\Site;
@@ -327,13 +328,7 @@ final class SiteSetup
     private static function cleanInfo(array $in): array
     {
         $t = static fn (string $k, int $max): string => mb_substr(trim(strip_tags((string) (is_scalar($in[$k] ?? null) ? $in[$k] : ''))), 0, $max);
-        $social = [];
-        foreach (['facebook', 'instagram', 'linkedin', 'youtube', 'x', 'tiktok', 'zillow', 'google'] as $k) {
-            $v = $in['social'][$k] ?? null;
-            if (is_string($v) && preg_match('#^https://[^\s"<>]{1,290}$#', $v) === 1) {
-                $social[$k] = $v;
-            }
-        }
+        $social = SocialLinks::clean($in['social'] ?? []);
         $email = $t('email', 150);
 
         return ['name' => $t('name', 120), 'tagline' => $t('tagline', 200), 'about' => $t('about', 3000), 'area' => $t('area', 120), 'phone' => $t('phone', 30),

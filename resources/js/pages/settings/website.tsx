@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { type DesignCard, DesignPicker } from '@/components/design-picker';
 import { DomainGuide } from '@/components/domain-guide';
 import { PageHeader } from '@/components/ui/page-header';
+import { SocialLinksFields } from '@/components/social-links-fields';
 import { Textarea } from '@/components/ui/textarea';
 import { postJson } from '@/lib/http';
 
@@ -528,6 +529,13 @@ function Manage({
                     rows={4}
                     value={form.data.info.about}
                     onChange={(e) => info('about', e.target.value)}
+                />
+                <SocialLinksFields
+                    value={form.data.info.social}
+                    onChange={(social) =>
+                        form.setData('info', { ...form.data.info, social })
+                    }
+                    hint="Shown as icons in your website's footer, and on the page of any agent who hasn't added their own."
                 />
                 <label className="grid gap-1 text-sm">
                     Privacy policy (optional). Your website has a standard

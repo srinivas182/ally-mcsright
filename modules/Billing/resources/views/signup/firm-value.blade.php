@@ -6,24 +6,37 @@
 --}}
 @if (! empty($firmValue))
     @php
-        $usd = fn (int $c) => '$'.number_format(intdiv($c, 100));
+        $usd = fn (int $c) => '$'.number_format((int) round($c / 100));
         $pkg = collect($packages ?? [])->firstWhere('ulid', $chosen ?? null) ?? collect($packages ?? [])->sortBy('monthly_cents')->first();
         $price = $pkg !== null ? (int) $pkg->monthly_cents : null;
         $net = $price !== null ? $firmValue['share_cents'] - $price : null;
     @endphp
-    <div class="card firm-value" role="status">
-        <p><strong>{{ number_format($firmValue['agents']) }} active {{ $firmValue['agents'] === 1 ? 'agent is' : 'agents are' }} licensed under your brokerage</strong> in the {{ $firmValue['state'] }} state records.</p>
-        <p>Each agent who joins pays RightAlly for their own seat (typically {{ $usd($firmValue['median_cents']) }} a month), and RightAlly pays your brokerage {{ $firmValue['percent'] }}% of it.
-            If all of them join, that is about <strong>{{ $usd($firmValue['share_cents']) }} a month to you</strong>.</p>
+    {{-- Owner's request (Dec 2026): the value at a glance: agents under the firm, what they bring in, against the package. --}}
+    <section class="card firm-value" role="status" aria-labelledby="fv-title">
+        <h3 class="fv-title" id="fv-title">Your agents can pay for RightAlly</h3>
+        <div class="fv-tiles">
+            <div class="fv-tile">
+                <p class="fv-num">{{ number_format($firmValue['agents']) }}</p>
+                <p class="fv-label">active {{ $firmValue['agents'] === 1 ? 'agent' : 'agents' }} licensed under your brokerage in the {{ $firmValue['state'] }} state records</p>
+            </div>
+            <div class="fv-tile">
+                <p class="fv-num">{{ $usd($firmValue['share_cents']) }}<span>/mo</span></p>
+                <p class="fv-label">to you if they all join: {{ $firmValue['percent'] }}% of each agent's seat (typically {{ $usd($firmValue['median_cents']) }} a month), paid by RightAlly</p>
+            </div>
+            @if ($price !== null)
+                <div class="fv-tile">
+                    <p class="fv-num">{{ $usd($price) }}<span>/mo</span></p>
+                    <p class="fv-label">your {{ $pkg->name }} package</p>
+                </div>
+            @endif
+        </div>
         @if ($price !== null)
-            <p>
-                @if ($net >= 0)
-                    That covers your {{ $usd($price) }} a month {{ $pkg->name }} package{{ $net > 0 ? ', with about '.$usd($net).' a month left over' : '' }}: <strong>RightAlly costs you nothing</strong>{{ $net > 0 ? ' and earns you money' : '' }}.
-                @else
-                    That covers about {{ $usd($firmValue['share_cents']) }} of your {{ $usd($price) }} a month {{ $pkg->name }} package.
-                @endif
-            </p>
+            @if ($net >= 0)
+                <p class="fv-result fv-good"><strong>RightAlly costs you nothing{{ $net > 0 ? ', and earns you about '.$usd($net).' a month' : '' }}.</strong> Your agents' seats cover your package.</p>
+            @else
+                <p class="fv-result">Your agents' seats cover <strong>{{ $usd($firmValue['share_cents']) }}</strong> of your {{ $usd($price) }} a month package. You pay about {{ $usd(-$net) }} a month.</p>
+            @endif
         @endif
-        <p class="muted small">An estimate from the state's public records and today's seat prices (from {{ $usd($firmValue['low_cents']) }} to {{ $usd($firmValue['high_cents']) }} a month across all seat levels). You owe nothing for agents who don't join: they keep a page on your website, but can't use the back office until they choose a seat. Your share is paid once their payments come in.</p>
-    </div>
+        <p class="muted small">An estimate from the state's public records and today's seat prices: depending on the seats your agents choose, your share is {{ $usd($firmValue['low_cents']) }} to {{ $usd($firmValue['high_cents']) }} a month. You owe nothing for agents who don't join: they keep a page on your website, and their enquiries come to you, but they can't use the back office until they choose a seat. Your share is paid once their payments come in.</p>
+    </section>
 @endif
