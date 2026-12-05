@@ -17,6 +17,7 @@ use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteMedia;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\Models\SitePost;
+use Modules\Sites\Sections;
 use Modules\Sites\SiteSetup;
 
 require_once __DIR__.'/../Contracts/contract-helpers.php';
@@ -157,6 +158,34 @@ it('builds blog posts from blocks, with a live preview, and opens older posts as
         ->where('post.blocks.0.type', 'text')->where('post.blocks.1.type', 'faq')->where('post.blocks.1.items.0.q', 'Is it hard?')->where('post.blocks.1.items.0.a', 'No.')
         ->where('post.blocks.2.type', 'list'));
     $this->actingAs($this->owner)->postJson('/settings/website/blog/blocks', ['body' => "## Hi\n\nThere."])->assertOk()->assertJsonPath('blocks.0.type', 'heading')->assertJsonPath('blocks.1.text', 'There.');
+});
+
+it('offers ready-made layouts for sections and lets short texts be edited on the page in the builder (owner, Dec 2026)', function (): void {
+    $this->actingAs($this->owner)->post('/settings/website/pages', ['path' => '/why-us', 'title' => 'Why us'])->assertRedirect();
+    $page = SitePage::query()->where('path', '/why-us')->sole();
+    $this->actingAs($this->owner)->get('/settings/website/pages/'.$page->ulid.'/edit')->assertInertia(fn (Assert $p) => $p
+        ->where('types', fn ($types) => collect($types)->firstWhere('type', 'features')['layouts']['two'] === 'Two across'));
+
+    $sections = [
+        ['type' => 'features', 'id' => 'why', 'layout' => 'two', 'props' => ['title' => 'Why choose us </script><b>', 'items' => [['title' => 'Local experts', 'body' => 'Twenty years here.']]]],
+        ['type' => 'text', 'id' => 'story', 'layout' => 'sideways', 'props' => ['title' => 'Our story', 'body' => "Line one.\n\nLine two."]],
+    ];
+    $res = $this->actingAs($this->owner)->putJson('/settings/website/pages/'.$page->ulid.'/draft', ['sections' => $sections])->assertOk()->json();
+    expect($res['sections'][0]['layout'])->toBe('two')->and($res['sections'][1])->not->toHaveKey('layout'); // unknown layouts are dropped
+
+    // The builder's preview: the layout's class, and the short texts it can edit in place (never raw markup).
+    $preview = (string) $this->get($this->web.parse_url($res['preview_url'], PHP_URL_PATH).'?'.parse_url($res['preview_url'], PHP_URL_QUERY))->assertOk()->getContent();
+    expect($preview)->toContain('class="ra-block lay-features-two" data-ra-block="why"')->toContain('id="ra-texts"')
+        ->toContain('["items.0.title","Local experts"]')->toContain('["title","Our story"]')->not->toContain('Line one.\n')
+        ->not->toContain('</script><b>","');
+    expect(Sections::editableTexts($res['sections'])['why'])->toContain(['items.0.body', 'Twenty years here.']);
+
+    // Live: the layout shows; nothing of the builder does.
+    $this->actingAs($this->owner)->post('/settings/website/pages/'.$page->ulid.'/publish')->assertRedirect();
+    $live = (string) $this->get($this->web.'/why-us')->assertOk()->getContent();
+    expect($live)->toContain('<div class="ra-block lay-features-two" style="display:contents">')->not->toContain('data-ra-block')->not->toContain('ra-texts');
+    // A section without a layout is not wrapped at all: pages made before look exactly as they did.
+    expect($live)->not->toContain('lay-text');
 });
 
 it('publishes blog posts safely with a table of contents, Article data, scheduling, categories, RSS, sitemap and llms.txt', function (): void {
