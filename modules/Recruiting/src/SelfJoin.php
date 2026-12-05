@@ -22,6 +22,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Identity\Events\UserActivated;
 use Modules\Core\Identity\Models\Invitation;
+use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
@@ -231,7 +232,17 @@ final class SelfJoin
     public function apply(array $data, ?User $sponsor, string $stateName, string $returnBase): string
     {
         $email = mb_strtolower(trim($data['email']));
-        if (User::query()->where('email', $email)->exists()) {
+        $existing = User::query()->where('email', $email)->first();
+        if ($existing instanceof User && in_array($existing->status, [UserStatus::Deactivated, UserStatus::Suspended], true)) {
+            // Dec 2026: an agent who left and wants to come back keeps their old account: the broker reopens it, with
+            // their website, contacts and history as they left them. The owners are told who is asking.
+            foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
+                app(Notices::class)->add($owner, 'rejoin_request', "{$existing->name} wants to come back",
+                    "{$existing->name} tried to join again. To bring them back with their website, contacts and history, open Users and choose Reactivate.", '/users', true);
+            }
+            throw ValidationException::withMessages(['email' => 'Welcome back! You already have an account here from before. We have asked your broker to reopen it, with your website, contacts and history as you left them. You will get an email when it is ready.']);
+        }
+        if ($existing instanceof User) {
             throw ValidationException::withMessages(['email' => 'There is already an account with this email here. Please sign in instead.']);
         }
         $name = trim($data['first_name'].' '.$data['last_name']);

@@ -15,6 +15,8 @@ use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
 use Modules\Billing\RefundMail;
+use Modules\Billing\SeatGrace;
+use Modules\Core\Tenancy\TenantContext;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-06-01 10:00'));
@@ -120,4 +122,27 @@ it('lets the owner reject and refund an agent who paid: plan stopped, payment re
         ->and(AgentSubscription::query()->where('user_id', $this->agent->id)->value('status'))->toBe('ended');
     Notification::assertSentTo($this->agent, RefundMail::class, fn ($m): bool => str_contains($m->line, '$150.00 has been refunded'));
     Notification::assertSentTo($this->owner, RefundMail::class);
+});
+
+it('stops an agent\'s plan and frees a covered seat when they leave, and gives a fresh grace period when they come back (Dec 2026)', function (): void {
+    Notification::fake();
+    $this->tenant->forceFill(['billing_model' => 'agent_pays'])->save();
+    app(TenantContext::class)->set($this->tenant->fresh());
+    $sub = AgentSubscription::query()->create(['user_id' => $this->agent->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 15_000, 'gateway_ref' => 'sub_leaving']);
+    $covered = User::factory()->create();
+    $seat = AgentSubscription::query()->create(['user_id' => $covered->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 0, 'gateway_ref' => 'covered', 'covered' => true]);
+    $confirm = ['auth.password_confirmed_at' => time()];
+
+    // Leaving: the paid plan stops renewing (no refund of this month) and the agent is told; the covered seat is free again.
+    $this->actingAs($this->owner)->withSession($confirm)->post("/users/{$this->agent->ulid}/deactivate")->assertRedirect();
+    expect($this->gateway->cancelled)->toBe(['sub_leaving'])->and($sub->fresh()->status)->toBe('ended')->and($this->gateway->refunds ?? [])->toBe([]);
+    Notification::assertSentTo($this->agent, RefundMail::class, fn (RefundMail $m): bool => str_contains($m->line, "you won't be charged again"));
+    $this->actingAs($this->owner)->withSession($confirm)->post("/users/{$covered->ulid}/deactivate")->assertRedirect();
+    expect($seat->fresh()->status)->toBe('ended')->and($this->gateway->cancelled)->toBe(['sub_leaving']); // nothing to cancel for a covered seat
+
+    // Coming back months later: the same account, and 14 days from today to choose a plan.
+    $this->travelTo(CarbonImmutable::parse('2026-12-20 10:00'));
+    $this->actingAs($this->owner)->withSession($confirm)->post("/users/{$this->agent->ulid}/reactivate")->assertRedirect();
+    expect(app(SeatGrace::class)->ends($this->agent->fresh())?->toDateString())->toBe('2027-01-03');
+    Notification::assertSentTo($this->agent, RefundMail::class, fn (RefundMail $m): bool => str_contains($m->subject, 'Welcome back') && str_contains($m->line, 'January 3'));
 });

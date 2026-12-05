@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\SeatGrace;
+use Modules\Core\Identity\Actions\ManageUserStatus;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\TenantDomain;
@@ -386,6 +387,13 @@ it('keeps visitors inside the agent\'s website when they search homes, open a ho
     $this->post($this->web.'/_valuation', ['address' => '1 Elm St', 'zip' => '78704', 'name' => 'Val Seller', 'email' => 'val@x.test', 'agent' => $site->ulid,
         't' => Crypt::encryptString((string) (time() - 30))])->assertRedirectContains('/agents/jane-doe/home-value?');
     expect(Lead::query()->latest('id')->firstOrFail()->assigned_user_id)->toBe($this->jane->id);
+
+    // Dec 2026: an agent who left the brokerage: their old links go to Our agents.
+    app(ManageUserStatus::class)->deactivate($this->jane, $this->owner);
+    $this->get($this->web.'/agents/jane-doe')->assertRedirect('/agents');
+    $this->get($this->web.'/agents/jane-doe/about')->assertRedirect('/agents');
+    $this->get($this->web.'/agents/jane-doe/homes?beds=3')->assertRedirect('/homes?beds=3');
+    app(ManageUserStatus::class)->reactivate($this->jane, $this->owner);
 
     // An agent whose website isn't live: the brokerage's own page.
     $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);

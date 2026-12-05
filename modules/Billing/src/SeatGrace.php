@@ -16,9 +16,9 @@ use Modules\Core\Tenancy\TenantContext;
 /**
  * Grace period for agents without a seat (owner's decision, Dec 2026). Where agents pay for their own seat, an agent
  * with no paid or covered plan keeps their website enquiries for a grace period (14 days by default) counted from
- * the latest of: when this rule started, when they joined, and when their last plan ended. After that, their page
- * shows what they are missing and enquiries go to the broker. They are told when the grace period starts and three
- * days before it ends.
+ * the latest of: when this rule started, when they joined, when their last plan ended, and when they came back after
+ * leaving. After that, their page shows what they are missing and enquiries go to the broker. They are told when the
+ * grace period starts and three days before it ends.
  */
 final class SeatGrace
 {
@@ -49,7 +49,7 @@ final class SeatGrace
         $start = CarbonImmutable::parse((string) config('billing.no_seat_from', '2026-12-05'));
         $joined = $agent->created_at !== null ? CarbonImmutable::parse($agent->created_at) : null;
         $ended = AgentSubscription::query()->where('user_id', $agent->id)->where('status', 'ended')->max('updated_at');
-        foreach ([$joined, $ended !== null ? CarbonImmutable::parse((string) $ended) : null] as $d) {
+        foreach ([$joined, $ended !== null ? CarbonImmutable::parse((string) $ended) : null, AgentLeft::rejoinedAt($this->tenants->id(), $agent->id)] as $d) {
             if ($d !== null && $d->gt($start)) {
                 $start = $d;
             }
