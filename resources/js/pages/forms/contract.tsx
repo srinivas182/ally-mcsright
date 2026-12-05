@@ -31,6 +31,7 @@ type Question = {
 type Props = {
     deal: { ulid: string; street: string; city: string | null; state: string };
     supported: boolean;
+    manages: boolean;
     interview: {
         questions: Question[];
         next: string | null;
@@ -69,6 +70,7 @@ export default function Contract({
     supported,
     interview,
     summary,
+    manages,
 }: Props) {
     const [current, setCurrent] = useState<string | null>(
         interview?.next ?? null,
@@ -119,9 +121,8 @@ export default function Contract({
                         deal={deal}
                         summary={summary}
                         onEdit={(key) => setCurrent(key)}
-                        unanswered={questions.filter(
-                            (x) => !x.answered && x.later,
-                        )}
+                        unanswered={questions.filter((x) => !x.answered)}
+                        manages={manages}
                     />
                 )}
                 <p className="text-xs text-muted-foreground">
@@ -318,7 +319,9 @@ function Summary({
     summary,
     onEdit,
     unanswered,
+    manages,
 }: {
+    manages: boolean;
     deal: Props['deal'];
     summary: NonNullable<Props['summary']>;
     onEdit: (key: string) => void;
@@ -372,7 +375,7 @@ function Summary({
                     </dl>
                 </div>
             ))}
-            {(summary.blanks.length > 0 || unanswered.length > 0) && (
+            {unanswered.length > 0 && (
                 <div className="grid gap-1 rounded-lg border p-3">
                     <h3 className="font-medium">Still to answer</h3>
                     <ul className="grid gap-1">
@@ -385,6 +388,9 @@ function Summary({
                                 >
                                     {q.ask}
                                 </button>
+                                {q.later
+                                    ? " (you chose: I don't know yet)"
+                                    : ''}
                             </li>
                         ))}
                     </ul>
@@ -416,15 +422,23 @@ function Summary({
                         </li>
                     ))}
                 </ul>
-                {missing.length > 0 && (
-                    <p className="text-sm">
-                        Add the missing forms under{' '}
-                        <Link href="/forms/libraries" className="underline">
-                            Forms → Libraries
-                        </Link>
-                        .
-                    </p>
-                )}
+                {missing.length > 0 &&
+                    (manages ? (
+                        <p className="text-sm">
+                            Add the missing TREC forms once for the whole
+                            brokerage: download them from trec.texas.gov and add
+                            them under{' '}
+                            <Link href="/forms/templates" className="underline">
+                                Forms → Templates
+                            </Link>
+                            .
+                        </p>
+                    ) : (
+                        <p className="text-sm">
+                            Ask your broker to add these TREC forms to the
+                            brokerage&apos;s forms. Your answers are saved.
+                        </p>
+                    ))}
             </div>
             {error && (
                 <p role="alert" className="text-destructive">
