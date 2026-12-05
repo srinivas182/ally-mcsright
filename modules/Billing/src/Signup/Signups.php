@@ -441,7 +441,6 @@ final class Signups
         return null;
     }
 
-    /** DM1: the brokerage's public website address (name.rightally.app), the one it tells clients. */
     /** QA (Lakshmi B033): whether the new brokerage's website is live yet (it waits for a good license). */
     public static function websiteLive(stdClass $signup): bool
     {
@@ -457,6 +456,7 @@ final class Signups
         });
     }
 
+    /** DM1: the brokerage's public website address (name + the websites' domain), the one it tells clients. */
     public static function websiteHost(string $slug): string
     {
         return Host::normalise($slug.'.'.(string) config('sites.platform_domain'));

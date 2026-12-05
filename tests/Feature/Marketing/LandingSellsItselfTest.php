@@ -79,7 +79,7 @@ it('shows agent seat prices live from billing: with a brokerage and on their own
 
     $html = (string) $this->get('http://rightally.io/pricing')->assertOk()->getContent();
     expect($html)->toContain('For agents')->toContain('$38')->toContain('$58')->toContain('$98')->toContain('$138')->toContain('$158')->toContain('$198')
-        ->toContain('per month with your brokerage')->toContain('month on your own');
+        ->toContain('a month with your brokerage')->toContain('month on your own');
 
     AgentPlan::query()->where('key', 'pro')->update(['floor_cents' => 9_900]);
     expect((string) $this->get('http://rightally.io/pricing')->getContent())->toContain('$99');

@@ -102,7 +102,7 @@
             @if ($home['price'])
                 <section class="block" data-mortgage data-price="{{ $mortgage['price'] }}" data-listing="{{ $home['ulid'] }}">
                     <h2>Monthly cost estimate</h2>
-                    <p class="monthly"><strong data-monthly>{{ $mortgage['monthly'] !== null ? '$'.number_format($mortgage['monthly']) : '' }}</strong> per month</p>
+                    <p class="monthly"><strong data-monthly>{{ $mortgage['monthly'] !== null ? '$'.number_format($mortgage['monthly']) : '' }}</strong> a month</p>
                     <div class="calc">
                         <label>Down payment (%) <input type="number" inputmode="decimal" min="0" max="100" step="1" value="{{ $mortgage['down_pct'] }}" data-down></label>
                         <label>Interest rate (%) <input type="number" inputmode="decimal" min="0" max="20" step="0.125" value="{{ $mortgage['rate'] }}" data-rate></label>
