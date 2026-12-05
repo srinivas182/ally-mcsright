@@ -282,6 +282,13 @@ final class SelfJoin
 
             return $user;
         });
+        // Name check: the state's list has no name for this license: the owners check it's theirs.
+        if ($licence['review'] && ! $hold) {
+            foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
+                $owner->notify(new JoinMail("Check a new agent's license: {$user->name}", "{$user->name} joined with {$stateName} license {$licence['number']}. The license is active, but the state's list "
+                    ."doesn't give a name for it, so please check it is theirs. If it isn't, you can refund them in Team › {$user->first_name}.", url('/users'), 'Open Team'));
+            }
+        }
         app(AuditLogger::class)->record('recruiting.join.applied', $user, metadata: ['sponsor' => $sponsor?->name, 'licence' => $licence['state'].' '.$licence['status'], 'plan' => $commission?->name], label: $user->name);
 
         if ($hold) {

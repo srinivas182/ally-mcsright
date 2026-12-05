@@ -28,6 +28,7 @@ const RS_PUBLIC = [
         '#^impersonate/accept$#', '#^security/secure-account/\{user\}$#'],
     'RightAlly website "Talk to us" form (CT1): trap field, time check, rate limit and bot check' => ['#^talk$#'],
     'signing up, partner and referral links' => ['#^start(/|$)#', '#^agents(/|$)#', '#^partners/#', '#^r/\{code\}$#', '#^affiliate/#', '#^health-check(/|$)#', '#^try$#', '#^try/enter/\{user\}$#', '#^join(/|$)#'],
+    'name on a license for the sign-up and join forms: public state records, name only, rate limited' => ['#^licence-name$#'],
     'links sent to clients by email or text (token or signature checked in the controller)' => ['#^my-deal(/|$)#', '#^sign/#', '#^verify-document$#', '#^offer/#',
         '#^cda/#', '#^appointment/#', '#^consent/#', '#^deal-upload/#', '#^take-my-people/#', '#^book/#', '#^l/#', '#^cma/#', '#^estimate/#', '#^calendar/#',
         '#^shared/doc/#', '#^privacy-copy/#', '#^my-home/#', '#^showing-feedback/#', '#^alerts/\{search\}/stop$#', '#^home-reports/\{report\}/stop$#',

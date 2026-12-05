@@ -53,6 +53,8 @@
                 <input type="text" name="licence_numbers[{{ $code }}]" value="{{ $numbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('licence_numbers.'.$code) aria-invalid="true" @enderror>
             </label>
             @error('licence_numbers.'.$code)<p class="error" role="alert">{{ $message }}</p>@enderror
+            {{-- Name check (Dec 2026): the name on this license, next to the name typed above. --}}
+            <div class="card small" data-name-check="{{ $code }}" hidden></div>
             @unless ($solo)
                 <label data-company-field>Your company's {{ $stateName }} brokerage license number
                     <input type="text" name="company_numbers[{{ $code }}]" value="{{ $companyNumbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('company_numbers.'.$code) aria-invalid="true" @enderror>
@@ -133,3 +135,79 @@
 })();
 </script>
 @endif
+
+<script nonce="{{ Vite::cspNonce() }}">
+    // Name check (Dec 2026): once a license number is typed, show the name the state's list gives for it. Matches:
+    // green. Doesn't: the typed name in red, the license's name in green, and a button that puts it in the name field.
+    (function () {
+        var nameInput = document.querySelector('input[name="name"]') || document.querySelector('input[name="owner_name"]');
+        if (!nameInput) return;
+        var norm = function (s) { return (s || '').normalize('NFD').toLowerCase().replace(/[^a-z]/g, ''); };
+        document.querySelectorAll('[data-name-check]').forEach(function (box) {
+            var code = box.getAttribute('data-name-check');
+            var input = document.querySelector('input[name="licence_numbers[' + code + ']"]');
+            var found = null;
+            var timer = null;
+            if (!input) return;
+            function render() {
+                box.textContent = '';
+                if (!found) { box.hidden = true; return; }
+                box.hidden = false;
+                var words = nameInput.value.trim().split(/\s+/);
+                var first = words[0] || '';
+                var last = words.length > 1 ? words[words.length - 1] : '';
+                var firstOk = norm(first) !== '' && norm(first) === norm(found.first);
+                var lastOk = norm(last) === norm(found.last);
+                var p = document.createElement('p');
+                if (firstOk && lastOk) {
+                    p.style.color = '#047857';
+                    p.style.fontWeight = '600';
+                    p.textContent = '\u2713 Your name matches this license: ' + found.display;
+                    box.appendChild(p);
+                    return;
+                }
+                p.appendChild(document.createTextNode('This license is issued to '));
+                var ok = document.createElement('strong');
+                ok.style.color = '#047857';
+                ok.textContent = found.display;
+                p.appendChild(ok);
+                p.appendChild(document.createTextNode('. '));
+                if (nameInput.value.trim() !== '') {
+                    p.appendChild(document.createTextNode('You typed '));
+                    [[first, firstOk], [last, lastOk]].forEach(function (w) {
+                        var s = document.createElement('span');
+                        s.style.color = w[1] ? '#047857' : '#b91c1c';
+                        if (!w[1]) s.style.textDecoration = 'line-through';
+                        s.textContent = w[0] || '(missing)';
+                        p.appendChild(s);
+                        p.appendChild(document.createTextNode(' '));
+                    });
+                    p.appendChild(document.createTextNode('. '));
+                }
+                p.appendChild(document.createTextNode('Your name must match your license.'));
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn small';
+                b.textContent = 'Use the name on my license: ' + found.display;
+                b.addEventListener('click', function () {
+                    nameInput.value = found.first + ' ' + found.last;
+                    render();
+                });
+                box.setAttribute('role', 'alert');
+                box.appendChild(p);
+                box.appendChild(b);
+            }
+            function check() {
+                var n = input.value.trim();
+                if (n.length < 4) { found = null; render(); return; }
+                fetch('/licence-name?state=' + encodeURIComponent(code) + '&number=' + encodeURIComponent(n), { headers: { Accept: 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (j) { found = j && j.found ? j : null; render(); })
+                    .catch(function () {});
+            }
+            input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
+            nameInput.addEventListener('input', render);
+            if (input.value.trim() !== '') check();
+        });
+    })();
+</script>
