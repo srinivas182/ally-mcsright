@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { RejectRefund } from '@/components/reject-refund';
 import { CopyText } from '@/components/setup-guide';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ type Signup = {
     no_reminders: boolean;
     resume_url: string | null;
     can_resend: boolean;
+    can_reject?: boolean;
     can_confirm_licence: boolean;
     licences: { label: string; status: string; review: boolean }[];
 };
@@ -75,6 +77,7 @@ export default function HqSignups({
 }: Props) {
     const [search, setSearch] = useState(q);
     const [open, setOpen] = useState<string | null>(null);
+    const [rejecting, setRejecting] = useState<string | null>(null);
     // EM1: correcting an owner's email.
     const [editing, setEditing] = useState<string | null>(null);
     const [newEmail, setNewEmail] = useState('');
@@ -354,6 +357,32 @@ export default function HqSignups({
                                                     </Button>
                                                 </div>
                                             )}
+                                            {s.can_reject &&
+                                                (rejecting === s.ulid ? (
+                                                    <RejectRefund
+                                                        url={`/hq/signups/${s.ulid}/reject-refund`}
+                                                        who={s.brokerage}
+                                                        what="Their subscription is cancelled, their latest payment refunded in full, the account closed and the owner emailed why."
+                                                        onDone={() =>
+                                                            setRejecting(null)
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <div className="grid justify-items-end">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            className="text-destructive"
+                                                            onClick={() =>
+                                                                setRejecting(
+                                                                    s.ulid,
+                                                                )
+                                                            }
+                                                        >
+                                                            Reject and refund…
+                                                        </Button>
+                                                    </div>
+                                                ))}
                                             {s.status === 'unfinished' && (
                                                 <div className="grid justify-items-end gap-2">
                                                     <Button

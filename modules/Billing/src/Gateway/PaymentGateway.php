@@ -78,6 +78,12 @@ interface PaymentGateway
     public function endUnpaid(string $subscriptionRef): void;
 
     /**
+     * Reject and refund (Dec 2026): refunds the subscription's latest paid payment in full. Returns the cents
+     * refunded (0 when nothing was paid).
+     */
+    public function refundLatest(string $subscriptionRef, string $idempotencyKey): int;
+
+    /**
      * Verifies an incoming event and returns it as an array; throws when the signature is wrong.
      *
      * @return array<string, mixed>

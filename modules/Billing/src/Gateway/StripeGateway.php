@@ -151,6 +151,21 @@ final class StripeGateway implements PaymentGateway
         }
     }
 
+    public function refundLatest(string $subscriptionRef, string $idempotencyKey): int
+    {
+        $paid = $this->get('invoices?'.http_build_query(['subscription' => $subscriptionRef, 'status' => 'paid', 'limit' => 1]));
+        $invoice = (array) ($paid['data'][0] ?? []);
+        $cents = (int) ($invoice['amount_paid'] ?? 0);
+        $intent = is_string($invoice['payment_intent'] ?? null) ? $invoice['payment_intent'] : null;
+        $charge = is_string($invoice['charge'] ?? null) ? $invoice['charge'] : null;
+        if ($cents <= 0 || ($intent === null && $charge === null)) {
+            return 0;
+        }
+        $this->post('refunds', $intent !== null ? ['payment_intent' => $intent] : ['charge' => $charge], $idempotencyKey);
+
+        return $cents;
+    }
+
     public function verifyEvent(string $payload, string $signature): array
     {
         $secret = $this->settings->keys()['webhook_secret'] ?? null;

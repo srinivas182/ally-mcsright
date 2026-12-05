@@ -22,6 +22,7 @@ use Modules\Billing\PartnerEarnings;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
 use Modules\Billing\ProductFeatures;
+use Modules\Billing\Refunds;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Tenancy\Enums\TenantType;
@@ -239,5 +240,18 @@ final class PaymentsController
     public function connect(Request $request, PartnerEarnings $earnings): HttpResponse
     {
         return Inertia::location($earnings->onboarding(self::user($request), $request->getSchemeAndHttpHost()));
+    }
+
+    /** Reject and refund: an owner rejects an agent whose license turned out not to be theirs. */
+    public function rejectAgent(Request $request, string $agent, Refunds $refunds): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:300']]);
+        $by = $request->user();
+        abort_unless($by instanceof User, 403);
+        $who = User::query()->where('ulid', $agent)->firstOrFail();
+        $cents = $refunds->rejectAgent($who, trim((string) $data['reason']), $by);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$who->name} rejected: account closed".($cents > 0 ? ', $'.number_format($cents / 100, 2).' refunded' : '').' and they were emailed.']);
+
+        return back();
     }
 }

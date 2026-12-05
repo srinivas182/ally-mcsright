@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Billing\Refunds;
 use Modules\Billing\Signup\SignupReminders;
 use Modules\Billing\Signup\Signups;
 use Modules\Core\Audit\AuditLogger;
@@ -66,6 +67,7 @@ final class HqSignupsController
                 'no_reminders' => (bool) ($s->no_reminders ?? false),
                 'resume_url' => in_array($s->status, ['draft', 'pending'], true) ? SignupReminders::resumeUrl($s) : null,
                 'can_resend' => $s->status === 'live',
+                'can_reject' => $s->status === 'live', // reject and refund
                 // LV1: each licence and what the state's records said ("check by hand" when the state's records are not loaded).
                 'licences' => collect((array) json_decode((string) ($s->licences ?? '[]'), true))->filter(fn ($l): bool => is_array($l))->map(fn (array $l): array => [
                     'label' => ($l['state'] ?? '').' '.($l['number'] ?? '').(($l['kind'] ?? '') === 'company' ? ' (company)' : ''),
@@ -88,6 +90,18 @@ final class HqSignupsController
         $signups->hqLicence($row, (bool) $data['active'], $user);
         app(AuditLogger::class)->record('billing.signup.licence', metadata: ['signup' => $signup, 'active' => (bool) $data['active']], severity: 'notice', label: (string) $row->brokerage);
         Inertia::flash('toast', ['type' => 'success', 'message' => $data['active'] ? 'License confirmed. We emailed '.$row->owner_email.' a link to finish.' : 'Sign-up closed: the owner was told the license is not active.']);
+
+        return back();
+    }
+
+    /** Reject and refund: a paid brokerage whose license turned out not to be theirs. */
+    public function reject(Request $request, string $signup, Refunds $refunds): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:300']]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $cents = $refunds->rejectBrokerage($signup, trim((string) $data['reason']), $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rejected: subscription cancelled, $'.number_format($cents / 100, 2).' refunded, account closed and the owner emailed.']);
 
         return back();
     }

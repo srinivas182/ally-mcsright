@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\BrokeragePayments;
@@ -13,6 +14,7 @@ use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
+use Modules\Billing\RefundMail;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-06-01 10:00'));
@@ -103,4 +105,19 @@ it('gives each brokerage a partner code and shows its prices from it', function 
 
     app(Pricing::class)->setPrice($this->pro, 15_000, false, $this->owner);
     $this->getJson('http://app.rightally.io/partners/'.$code)->assertJsonCount(0, 'plans');
+});
+
+it('lets the owner reject and refund an agent who paid: plan stopped, payment refunded, account closed, both told (reject and refund)', function (): void {
+    Notification::fake();
+    AgentSubscription::query()->create(['user_id' => $this->agent->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 15_000, 'gateway_ref' => 'sub_agent']);
+    $this->gateway->lastPaid['sub_agent'] = 15_000;
+    $other = User::factory()->create();
+    $this->actingAs($other)->withSession(['auth.password_confirmed_at' => time()])->post("/users/{$this->agent->ulid}/reject-refund", ['reason' => 'Not their license'])->assertForbidden();
+
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post("/users/{$this->agent->ulid}/reject-refund", ['reason' => 'Not their license'])->assertRedirect();
+    expect($this->gateway->refunds)->toBe([['subscription' => 'sub_agent', 'cents' => 15_000]])
+        ->and($this->agent->fresh()->status->value)->toBe('deactivated')
+        ->and(AgentSubscription::query()->where('user_id', $this->agent->id)->value('status'))->toBe('ended');
+    Notification::assertSentTo($this->agent, RefundMail::class, fn ($m): bool => str_contains($m->line, '$150.00 has been refunded'));
+    Notification::assertSentTo($this->owner, RefundMail::class);
 });
