@@ -74,6 +74,9 @@ export default function RosterIndex({
                     description="Every agent's licenses, E&O, memberships and documents — and what needs attention."
                     actions={
                         <span className="flex gap-3 text-sm">
+                            <Link className="underline" href="/roster/licenses">
+                                License expiry dates
+                            </Link>
                             <a className="underline" href="/roster/export.csv">
                                 Export (CSV)
                             </a>

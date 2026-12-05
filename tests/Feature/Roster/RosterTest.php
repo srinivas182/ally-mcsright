@@ -12,11 +12,14 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Compensation\Actions\ManagePlans;
 use Modules\Compensation\Enums\PlanType;
+use Modules\Core\Support\Connections;
+use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Roster\Compliance;
 use Modules\Roster\CredentialExpiring;
 use Modules\Roster\ExpiryReminders;
 use Modules\Roster\LicenceGuard;
 use Modules\Roster\Roster;
+use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Transactions\Models\Deal;
 
 beforeEach(function (): void {
@@ -135,4 +138,28 @@ it('reminds the agent and owners at 60, 30 and 7 days and on expiry, once each, 
     $reminders->run(CarbonImmutable::parse('2026-08-02'));
     Notification::assertSentToTimes($this->agent, CredentialExpiring::class, 5);
     $this->artisan('roster:reminders')->assertSuccessful();
+});
+
+it('lists every license at the brokerage with its expiry date, the soonest first (broker\'s request, Dec 2026)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
+        ."BLLC,9001234,Acme Realty LLC,Active,2027-01-31,0654321\n"
+        ."SALE,0700002,\"QUINN, QUINLAN\",Active,2026-09-30,9001234\n"
+        ."SALE,0700009,\"DOE, JAMIE R\",Active,2026-06-20,9001234\n");
+    app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2027-01-31');
+    $this->roster->add($this->agent, 'licence', ['state_code' => 'TX', 'number' => '0612345', 'expires_on' => '2026-05-20'], $this->owner); // expired
+    $this->roster->add($this->other, 'licence', ['state_code' => 'TX', 'number' => '0700002', 'expires_on' => '2028-01-01'], $this->owner);
+    DB::connection(Connections::cell())->table('roster_credentials')->where('number', '0700002')->update(['expires_on' => null]); // left empty: the state's date is used
+    $nolicence = User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Nobody']);
+
+    $this->actingAs($this->owner)->get('/roster/licenses')->assertOk()->assertInertia(fn (Assert $p) => $p->component('roster/licenses')
+        ->where('rows.0', fn ($r) => $r['who'] === $this->agent->name && $r['level'] === 'expired' && $r['days'] === -12 && $r['on_rightally'] === true)
+        ->where('rows.1', fn ($r) => $r['who'] === 'Jamie R Doe' && $r['days'] === 19 && $r['level'] === 'within_30' && $r['on_rightally'] === false && $r['source'] === 'state')
+        ->where('rows.2', fn ($r) => $r['who'] === $this->other->name && $r['expires_on'] === '2026-09-30' && $r['source'] === 'state' && $r['on_rightally'] === true)
+        ->where('rows.3', fn ($r) => $r['who'] === 'Acme Realty LLC' && $r['role'] === 'Brokerage' && $r['expires_on'] === '2027-01-31')
+        ->where('rows.4', fn ($r) => $r['who'] === $nolicence->name && $r['level'] === 'missing')
+        ->has('rows', 5)); // Quinn's number isn't listed twice (on RightAlly and in the state's list)
+
+    $csv = $this->actingAs($this->owner)->get('/roster/licenses.csv')->assertOk()->getContent();
+    expect((string) $csv)->toContain('"Jamie R Doe",Agent,TX,"0700009",2026-06-20,19,no,state');
+    $this->actingAs($this->agent)->get('/roster/licenses')->assertForbidden();
 });

@@ -22,6 +22,7 @@ use Modules\Roster\Agreements;
 use Modules\Roster\Compliance;
 use Modules\Roster\ContinuingEducation;
 use Modules\Roster\Flows;
+use Modules\Roster\LicenceExpiries;
 use Modules\Roster\LicenceGuard;
 use Modules\Roster\MlsIds;
 use Modules\Roster\Roster;
@@ -268,6 +269,30 @@ final class RosterController
         app(AuditLogger::class)->record('roster.exported', metadata: ['agents' => count($rows) - 1], severity: 'notice');
 
         return response(implode("\n", $rows)."\n", 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="roster.csv"']);
+    }
+
+    /** Broker's request (Dec 2026): every license at the brokerage with its expiry date, the soonest first. */
+    public function expiries(Request $request, LicenceExpiries $expiries): Response
+    {
+        $this->manager($request);
+
+        return Inertia::render('roster/licenses', ['rows' => $expiries->all()]);
+    }
+
+    /** The same list as a spreadsheet. */
+    public function expiriesCsv(Request $request, LicenceExpiries $expiries): \Symfony\Component\HttpFoundation\Response
+    {
+        $this->manager($request);
+        // Quoted, and a leading = + - @ neutralised, so a name can never run as a spreadsheet formula.
+        $q = fn (?string $v): string => '"'.str_replace('"', '""', (string) preg_replace('/^([=+\-@])/', "'$1", (string) $v)).'"';
+        $lines = ['name,role,state,license,expires,days_left,on_rightally,date_from'];
+        foreach ($expiries->all() as $r) {
+            $lines[] = implode(',', [$q($r['who']), $r['role'], (string) $r['state'], $q($r['number']), (string) $r['expires_on'], (string) ($r['days'] ?? ''),
+                $r['on_rightally'] ? 'yes' : 'no', $r['source']]);
+        }
+        app(AuditLogger::class)->record('roster.expiries_exported', metadata: ['rows' => count($lines) - 1], severity: 'notice');
+
+        return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="license-expiry-dates.csv"']);
     }
 
     /** Internal directory: everyone in the brokerage can find a colleague. */

@@ -39,7 +39,7 @@ final class NavigationRegistry
         'Marketing' => ['' => ['/studio', '/social', '/ads', '/postcards', '/funnels', '/reviews', '/marketing-check', '/settings/brand-voice']],
         'Website & IDX' => ['' => ['/settings/website', '/settings/my-website', '/settings/website/blog', '/settings/blog-writer', '/settings/website/media', '/settings/website/areas',
             '/settings/ailly', '/settings/mls']],
-        'Agents' => ['' => ['/users', '/roster', '/recruiting', '/recruiting/join-page', '/recruiting/agents', '/recruiting/retention', '/engage/activity', '/learn', '/directory']],
+        'Agents' => ['' => ['/users', '/roster', '/roster/licenses', '/recruiting', '/recruiting/join-page', '/recruiting/agents', '/recruiting/retention', '/engage/activity', '/learn', '/directory']],
         'Commissions' => ['' => ['/compensation/plans', '/compensation/ranks', '/compensation/network', '/compensation/recruiters', '/compensation/revenue-share', '/finance/payouts', '/compensation/fees', '/compensation/simulator', '/compensation/credits']],
         'My commissions' => ['' => ['/my-network', '/my-network/tree', '/my-money', '/my-plan', '/revenue-share', '/plans']], // AG1b: Overview first, each tab says what it holds
         'Accounting' => [
@@ -66,7 +66,7 @@ final class NavigationRegistry
     /** MN3: tab names in the words brokers use (the page itself is unchanged). */
     private const TENANT_TITLES = ['/deals' => 'All transactions', '/deals/review' => 'Compliance review', '/deals/compliance' => 'Checklists', '/forms/templates' => 'Forms and e-sign',
         '/outreach' => 'Campaigns', '/movewise' => 'Movewise leads', '/insights/database' => 'Database health', '/listings' => 'MLS search', '/deals/listings' => 'My listings',
-        '/roster' => 'Licenses and onboarding', '/recruiting/retention' => 'Retention', '/learn' => 'Training', '/compensation/plans' => 'Commission plans', '/settings/ailly' => 'Website assistant',
+        '/roster' => 'Licenses and onboarding', '/roster/licenses' => 'License expiry dates', '/recruiting/retention' => 'Retention', '/learn' => 'Training', '/compensation/plans' => 'Commission plans', '/settings/ailly' => 'Website assistant',
         '/settings/mls' => 'MLS / IDX', '/settings/network' => 'Referral network settings', '/plans' => 'Plans and fees'];
 
     /**
