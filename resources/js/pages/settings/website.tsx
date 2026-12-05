@@ -82,6 +82,7 @@ type AgentRules = {
     referrals: boolean;
     approval: boolean;
     unjoined: boolean;
+    post_approval: boolean;
 };
 type MenuItem = { label: string; url: string };
 
@@ -1254,6 +1255,10 @@ function AgentsPanel({
                 {box(
                     'approval',
                     'I approve agent websites before they go live',
+                )}
+                {box(
+                    'post_approval',
+                    "I approve agent blog posts before they go live (recommended: your brokerage answers for its agents' advertising)",
                 )}
                 {box(
                     'unjoined',

@@ -52,7 +52,7 @@ final class NavWords
         'Invoices' => 'Facturas', 'Journals' => 'Asientos', 'Keeping agents' => 'Retener agentes', 'Leads' => 'Prospectos', 'Learn' => 'Aprender', 'List-IQ' => 'List-IQ',
         'Licenses' => 'Licencias', 'Listings' => 'Propiedades', 'MLS' => 'MLS', 'Marketing check' => 'Revisión de marketing', 'Money received' => 'Dinero recibido', 'Month-end close' => 'Cierre de mes',
         'Movewise' => 'Movewise', 'My assistants' => 'Mis asistentes', 'My availability' => 'Mi disponibilidad', 'My licenses and onboarding' => 'Mis licencias e incorporación', 'My money' => 'Mi dinero',
-        'My numbers' => 'Mis números', 'My plan' => 'Mi plan', 'My website' => 'Mi sitio web', 'Numbers' => 'Números', 'Offices and teams' => 'Oficinas y equipos',
+        'My numbers' => 'Mis números', 'My plan' => 'Mi plan', 'My website' => 'Mi sitio web', 'My blog' => 'Mi blog', 'Numbers' => 'Números', 'Offices and teams' => 'Oficinas y equipos',
         'Outreach' => 'Contacto masivo', 'Outside services' => 'Servicios externos', 'Partner earnings' => 'Ganancias de socio', 'Payouts' => 'Pagos', 'People' => 'Personas',
         'Plans' => 'Planes', 'Policies' => 'Políticas', 'Privacy requests' => 'Solicitudes de privacidad', 'Postcards' => 'Postales', 'Profit and loss' => 'Pérdidas y ganancias', 'Profitability' => 'Rentabilidad',
         'Prospector' => 'Buscador de vendedores', 'Ready-made library' => 'Biblioteca lista', 'Recruiting' => 'Reclutamiento', 'Refer a brokerage' => 'Recomendar una correduría',

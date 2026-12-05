@@ -24,7 +24,8 @@ final class Posts
      */
     public function save(Site $site, ?SitePost $post, array $in, User $by): SitePost
     {
-        if (! SiteAccess::manager($by)) {
+        // Owners and staff write the brokerage's posts; an agent writes posts on their own website (Dec 2026, AgentPosts).
+        if (! SiteAccess::manager($by) && ! ($site->kind === 'agent' && $site->user_id === $by->id)) {
             throw ValidationException::withMessages(['post' => 'Only owners and staff can write blog posts.']);
         }
         $title = mb_substr(trim(strip_tags((string) ($in['title'] ?? ''))), 0, 160);

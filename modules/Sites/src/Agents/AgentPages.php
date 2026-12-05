@@ -28,6 +28,7 @@ final class AgentPages
         'neighborhoods' => ['/neighborhoods', 'Neighborhoods', 'My neighborhoods', 'Your areas as photo tiles, each opening its homes for sale.', 20],
         'sold' => ['/sold', 'Sold', "Homes I've sold", 'Your closed sales from the MLS, as your MLS allows on websites.', 30],
         'reviews' => ['/reviews', 'Reviews', 'Reviews', 'Your Google and client reviews.', 40],
+        'blog' => ['/blog', 'Blog', 'My blog', 'Your posts, written in My blog. Turns on by itself with your first live post.', 50],
         'contact' => ['/contact', 'Contact', 'Contact and booking', 'Your contact form, phone and email.', 90],
     ];
 

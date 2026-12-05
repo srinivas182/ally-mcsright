@@ -25,14 +25,15 @@ use Modules\Sites\Models\SitePage;
 final class AgentSites
 {
     public const DEFAULT_RULES = ['enabled' => true, 'template' => false, 'colours' => false, 'sections' => true, 'domain' => false, 'referrals' => true, 'approval' => false,
-        'unjoined' => true]; // B3: pages for agents the state lists under the brokerage who haven't joined yet
+        'unjoined' => true, // B3: pages for agents the state lists under the brokerage who haven't joined yet
+        'post_approval' => true]; // Dec 2026: the broker approves agents' blog posts before they go live (the brokerage answers for its agents' advertising)
 
     public function __construct(private readonly SiteSetup $sites) {}
 
     /**
      * The brand kit rules for agents (from the brokerage website's settings).
      *
-     * @return array{enabled: bool, template: bool, colours: bool, sections: bool, domain: bool, referrals: bool, approval: bool, unjoined: bool}
+     * @return array{enabled: bool, template: bool, colours: bool, sections: bool, domain: bool, referrals: bool, approval: bool, unjoined: bool, post_approval: bool}
      */
     public static function rules(): array
     {
@@ -54,9 +55,11 @@ final class AgentSites
             throw ValidationException::withMessages(['agents' => 'Only owners and staff can set the brand kit.']);
         }
         $site = $this->sites->brokerageSite() ?? throw ValidationException::withMessages(['agents' => 'Create the brokerage website first.']);
+        // A switch the form didn't send keeps what the brokerage chose before (not the default).
+        $current = self::rules();
         $rules = [];
         foreach (self::DEFAULT_RULES as $k => $v) {
-            $rules[$k] = (bool) ($in[$k] ?? $v);
+            $rules[$k] = (bool) ($in[$k] ?? $current[$k]);
         }
         $site->forceFill(['settings' => ['agents' => $rules] + ($site->settings ?? [])])->save();
         app(AuditLogger::class)->record('sites.agent_rules', $site, metadata: $rules, severity: 'notice');
