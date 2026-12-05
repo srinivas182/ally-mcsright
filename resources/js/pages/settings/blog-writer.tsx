@@ -583,7 +583,7 @@ function DraftCard({
                     <p className="text-sm font-medium">
                         {d.share_to.length > 0
                             ? `Social media post, shared to ${d.share_to.join(', ')}`
-                            : 'Social media post (not shared: choose your pages above)'}
+                            : 'Social media post (not shared yet: choose your pages under "Share new posts to" below)'}
                     </p>
                     <textarea
                         aria-label="Social media post"
