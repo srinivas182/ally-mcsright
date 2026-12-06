@@ -198,8 +198,12 @@ final class Sections
         if (is_string($block['layout'] ?? null) && $block['layout'] !== '') {
             $c[] = 'lay-'.$block['type'].'-'.$block['layout'];
         }
-        foreach (self::style($block['style'] ?? null) as $k => $v) {
-            $c[] = 'sty-'.$k.'-'.$v;
+        // In the fixed order of STYLES: MySQL may store the choices' keys in another order.
+        $style = self::style($block['style'] ?? null);
+        foreach (array_keys(self::STYLES) as $k) {
+            if (isset($style[$k])) {
+                $c[] = 'sty-'.$k.'-'.$style[$k];
+            }
         }
 
         return implode(' ', $c);

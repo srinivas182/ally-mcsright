@@ -207,7 +207,7 @@ it('gives sections style choices in the brand\'s colours, a Columns section and 
         ]]],
     ];
     $res = $this->actingAs($this->owner)->putJson('/settings/website/pages/'.$page->ulid.'/draft', ['sections' => $sections])->assertOk()->json();
-    expect($res['sections'][0]['style'])->toBe(['bg' => 'brand', 'space' => 'large', 'phone' => 'hide']) // only known choices: no free colours
+    expect($res['sections'][0]['style'])->toEqual(['bg' => 'brand', 'space' => 'large', 'phone' => 'hide']) // only known choices: no free colours
         ->and($res['sections'][0]['props']['items'])->toHaveCount(4)->and($res['sections'][0]['props']['items'][1]['link'])->toBe('/contact');
     $this->actingAs($this->owner)->post('/settings/website/pages/'.$page->ulid.'/publish')->assertRedirect();
 
