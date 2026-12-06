@@ -254,7 +254,6 @@ function QuestionCard({
                             )}
                             <Input
                                 aria-label={q.ask}
-                                autoFocus
                                 className="h-12 text-lg"
                                 type={q.type === 'date' ? 'date' : 'text'}
                                 inputMode={
