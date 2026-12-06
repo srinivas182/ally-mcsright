@@ -30,18 +30,51 @@ final class ContractInterview
     /** Texas only for now (owner's decision); Florida, California, Illinois, Mississippi and Alabama follow. */
     public const STATES = ['TX' => TexasResale::class];
 
+    /**
+     * The question sets by kind of deal (Dec 2026): a buyer's offer on TREC forms; a listing agreement and a lease on
+     * the brokerage's own forms (TREC publishes neither).
+     */
+    public const SETS = ['buyer' => TexasResale::class, 'listing' => OwnListing::class, 'lease' => OwnLease::class];
+
     private const HOLIDAYS = ['01-01', '06-19', '07-04', '11-11', '12-25'];
 
     public static function supports(Deal $deal): bool
     {
-        return isset(self::STATES[strtoupper((string) $deal->state_code)]) && $deal->type === 'buyer';
+        return isset(self::STATES[strtoupper((string) $deal->state_code)]) && isset(self::SETS[$deal->type]);
+    }
+
+    /**
+     * The question set for a deal.
+     *
+     * @return class-string<TexasResale|OwnListing|OwnLease>
+     */
+    public static function set(Deal $deal): string
+    {
+        return self::SETS[$deal->type] ?? TexasResale::class;
+    }
+
+    /**
+     * Every question of every set (for the assistant's skills), each key once.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function allQuestions(): array
+    {
+        $out = [];
+        foreach (self::SETS as $set) {
+            foreach ($set::questions() as $q) {
+                $out[$q['key']] ??= $q;
+            }
+        }
+
+        return array_values($out);
     }
 
     /**
      * Where the interview stands: each question with its answer and a suggestion, the next one to ask, and whether
      * all are answered (or left for later).
      *
-     * @return array{questions: list<array<string, mixed>>, next: string|null, done: bool, groups: array<string, string>}
+     * @return array{questions: list<array<string, mixed>>, next: string|null, done: bool, groups: array<string, string>, name: string}
      */
     public function state(Deal $deal): array
     {
@@ -50,7 +83,7 @@ final class ContractInterview
         $suggest = $this->suggestions($deal);
         $out = [];
         $next = null;
-        foreach (self::asked($answers) as $q) {
+        foreach (self::asked($deal, $answers) as $q) {
             $has = array_key_exists($q['key'], $answers);
             $out[] = $q + ['answer' => $answers[$q['key']] ?? null, 'answered' => $has, 'later' => in_array($q['key'], $later, true),
                 'suggestion' => $suggest[$q['key']] ?? null];
@@ -59,14 +92,16 @@ final class ContractInterview
             }
         }
 
-        return ['questions' => $out, 'next' => $next, 'done' => $next === null, 'groups' => TexasResale::GROUPS];
+        $set = self::set($deal);
+
+        return ['questions' => $out, 'next' => $next, 'done' => $next === null, 'groups' => $set::GROUPS, 'name' => $set::NAME];
     }
 
     /** Saves one answer (null with $later: "I don't know yet"). */
     public function answer(Deal $deal, string $key, mixed $value, bool $later, User $by): void
     {
         self::guard($deal, $by);
-        $q = collect(TexasResale::questions())->firstWhere('key', $key) ?? throw ValidationException::withMessages(['key' => 'Unknown question.']);
+        $q = collect(self::set($deal)::questions())->firstWhere('key', $key) ?? throw ValidationException::withMessages(['key' => 'Unknown question.']);
         $stored = (array) ($deal->contract_answers ?? []);
         $answers = (array) ($stored['answers'] ?? []);
         $laterKeys = array_values(array_diff((array) ($stored['later'] ?? []), [$key]));
@@ -76,7 +111,7 @@ final class ContractInterview
         } else {
             $answers[$key] = self::clean($q, $value);
         }
-        $deal->forceFill(['contract_answers' => ['state' => TexasResale::STATE, 'answers' => $answers, 'later' => $laterKeys]])->save();
+        $deal->forceFill(['contract_answers' => ['state' => strtoupper((string) $deal->state_code), 'kind' => $deal->type, 'answers' => $answers, 'later' => $laterKeys]])->save();
     }
 
     /**
@@ -90,7 +125,8 @@ final class ContractInterview
         $a = self::answers($deal);
         $lines = [];
         $blanks = [];
-        foreach (self::asked($a) as $q) {
+        $set = self::set($deal);
+        foreach (self::asked($deal, $a) as $q) {
             if (! array_key_exists($q['key'], $a)) {
                 if (! ($q['optional'] ?? false)) {
                     $blanks[] = $q['ask'];
@@ -98,14 +134,14 @@ final class ContractInterview
 
                 continue;
             }
-            $lines[] = ['group' => TexasResale::GROUPS[$q['group']], 'label' => $q['ask'], 'value' => self::show($q, $a[$q['key']]), 'key' => $q['key']];
+            $lines[] = ['group' => $set::GROUPS[$q['group']] ?? '', 'label' => $q['ask'], 'value' => self::show($q, $a[$q['key']]), 'key' => $q['key']];
         }
         if (isset($a['price'], $a['down_payment']) && ($a['financing'] ?? 'cash') !== 'cash') {
             $loan = (int) $a['price'] - (int) $a['down_payment'];
             $lines[] = ['group' => 'Price and money', 'label' => 'Loan amount (worked out)', 'value' => $loan > 0 ? self::money($loan) : '—', 'key' => 'down_payment'];
         }
 
-        return ['lines' => $lines, 'warnings' => [...self::dealChecks($deal), ...self::warnings($a)], 'blanks' => $blanks, 'forms' => self::templatesFor($a)];
+        return ['lines' => $lines, 'warnings' => [...self::dealChecks($deal), ...self::warnings($a)], 'blanks' => $blanks, 'forms' => self::templatesFor($set::forms($a))];
     }
 
     /**
@@ -129,9 +165,9 @@ final class ContractInterview
             }
         }
         if ($missing !== []) {
-            throw ValidationException::withMessages(['forms' => 'These TREC forms are not in the brokerage\'s forms yet (your broker adds them once under Forms → Templates): '.implode('; ', $missing).'.']);
+            throw ValidationException::withMessages(['forms' => 'These forms are not in the brokerage\'s forms yet (your broker adds them once under Forms → Templates): '.implode('; ', $missing).'.']);
         }
-        $ulid = app(Packets::class)->create($deal, 'Contract for '.$deal->street, $templates, $by);
+        $ulid = app(Packets::class)->create($deal, self::set($deal)::NAME.' for '.$deal->street, $templates, $by);
         // CA3: marked as a contract, so it goes to the broker before the client (when the brokerage has that on).
         DB::connection(Connections::cell())->table('form_packets')->where('ulid', $ulid)->update(['contract' => true]);
         app(AuditLogger::class)->record('forms.contract.prepared', $deal, metadata: ['packet' => $ulid, 'forms' => count($summary['forms'])], label: $deal->street);
@@ -151,7 +187,7 @@ final class ContractInterview
             return [];
         }
         $out = [];
-        foreach (TexasResale::questions() as $q) {
+        foreach (self::set($deal)::questions() as $q) {
             if (array_key_exists($q['key'], $a)) {
                 $out['contract.'.$q['key']] = self::form($q, $a[$q['key']]);
             }
@@ -168,7 +204,7 @@ final class ContractInterview
     /** @return list<string> the "contract.…" bindings form fields can use */
     public static function bindings(): array
     {
-        return [...array_map(fn (array $q): string => 'contract.'.$q['key'], TexasResale::questions()), 'contract.loan_amount', 'contract.cash_portion'];
+        return [...array_map(fn (array $q): string => 'contract.'.$q['key'], self::allQuestions()), 'contract.loan_amount', 'contract.cash_portion'];
     }
 
     /** @return array<string, mixed> */
@@ -183,9 +219,9 @@ final class ContractInterview
      * @param  array<string, mixed>  $a
      * @return list<array<string, mixed>>
      */
-    private static function asked(array $a): array
+    private static function asked(Deal $deal, array $a): array
     {
-        return array_values(array_filter(TexasResale::questions(), function (array $q) use ($a): bool {
+        return array_values(array_filter(self::set($deal)::questions(), function (array $q) use ($a): bool {
             if (! isset($q['when'])) {
                 return true;
             }
@@ -205,7 +241,9 @@ final class ContractInterview
     {
         $db = DB::connection(Connections::cell());
         $people = fn (string $role): string => $db->table('tx_parties')->where('deal_id', $deal->id)->where('role', $role)->orderBy('id')->pluck('name')->implode(' and ');
-        $out = array_filter(['buyers' => $people('buyer'), 'sellers' => $people('seller'), 'price' => $deal->price_cents > 0 ? $deal->price_cents : null,
+        $price = $deal->price_cents > 0 ? $deal->price_cents : null;
+        $out = array_filter(['buyers' => $people('buyer'), 'sellers' => $people('seller'), 'tenants' => $people('tenant'), 'landlords' => $people('landlord'),
+            'price' => $deal->type === 'buyer' ? $price : null, 'list_price' => $deal->type === 'listing' ? $price : null, 'rent' => null,
             'closing_date' => $deal->closing_date?->toDateString()], fn ($v): bool => $v !== null && $v !== '');
         try {
             $listing = $deal->mls_number !== null && $deal->mls_number !== '' ? Listing::query()->where('listing_id', $deal->mls_number)->first() : null;
@@ -309,6 +347,15 @@ final class ContractInterview
                 $w[] = $label.' is a public holiday.';
             }
         }
+        if (isset($a['start_date'], $a['end_date']) && $a['end_date'] <= $a['start_date']) {
+            $w[] = 'The end date is not after the start date.';
+        }
+        if (isset($a['start_date']) && CarbonImmutable::parse((string) $a['start_date'])->lessThan($today)) {
+            $w[] = 'The start date is in the past.';
+        }
+        if (isset($a['rent_due_day']) && ((int) $a['rent_due_day'] < 1 || (int) $a['rent_due_day'] > 28)) {
+            $w[] = 'Rent should be due on a day from 1 to 28, so every month has it.';
+        }
         if (isset($a['closing_date'], $a['offer_expires']) && $a['offer_expires'] > $a['closing_date']) {
             $w[] = 'The offer expires after the closing date.';
         }
@@ -363,16 +410,21 @@ final class ContractInterview
     /**
      * The forms the answers call for, each matched to an active template in the brokerage's library by its name.
      *
-     * @param  array<string, mixed>  $a
+     * @param  list<array{name: string, why: string, match: list<string>, exclude?: list<string>}>  $wanted
      * @return list<array{name: string, why: string, template: string|null}>
      */
-    private static function templatesFor(array $a): array
+    private static function templatesFor(array $wanted): array
     {
         $templates = DB::connection(Connections::cell())->table('form_templates')->where('active', true)->orderByDesc('id')->get(['ulid', 'name']);
         $out = [];
-        foreach (TexasResale::forms($a) as $f) {
+        foreach ($wanted as $f) {
             $hit = $templates->first(function (object $t) use ($f): bool {
                 $name = mb_strtolower(str_replace('’', "'", (string) $t->name));
+                foreach ($f['exclude'] ?? [] as $x) {
+                    if (str_contains($name, $x)) {
+                        return false;
+                    }
+                }
                 foreach ($f['match'] as $m) {
                     if (str_contains($name, $m)) {
                         return true;
@@ -393,7 +445,7 @@ final class ContractInterview
             throw ValidationException::withMessages(['deal' => 'Only the deal\'s agent (or the office) can write its contract.']);
         }
         if (! self::supports($deal)) {
-            throw ValidationException::withMessages(['deal' => 'The contract assistant writes Texas buyer contracts for now.']);
+            throw ValidationException::withMessages(['deal' => 'The contract assistant writes Texas buyer offers, listing agreements and leases for now.']);
         }
     }
 }

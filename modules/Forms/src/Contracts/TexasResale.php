@@ -15,6 +15,11 @@ final class TexasResale
 {
     public const STATE = 'TX';
 
+    public const NAME = 'Buyer contract (TREC)';
+
+    /** Every question can be answered by chat or voice. */
+    public const PAGE_ONLY = [];
+
     public const GROUPS = ['people' => 'People', 'money' => 'Price and money', 'dates' => 'Dates', 'home' => 'The home', 'terms' => 'Special terms'];
 
     /**

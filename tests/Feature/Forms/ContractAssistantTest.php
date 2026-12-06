@@ -259,3 +259,42 @@ it('uses TREC\'s condominium contract for a condo, without the HOA addendum', fu
     expect(array_column(TexasResale::forms(['property_kind' => 'condo', 'hoa' => true, 'financing' => 'cash']), 'name'))
         ->toBe(['Residential Condominium Contract (Resale)']);
 });
+
+it('writes listing agreements and leases on the brokerage\'s own forms; the fee is typed on the page only (owner, Dec 2026)', function (): void {
+    $skill = fn (string $name) => collect(app(McpToolbox::class)->all())->map(fn ($c) => app($c))->first(fn ($t) => $t->name() === $name);
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'listing', 'street' => '22 Elm St', 'city' => 'Austin', 'state_code' => 'TX', 'price' => '525000']);
+    $listing = Deal::query()->latest('id')->firstOrFail();
+    $this->actingAs($this->agent)->get('/forms/deals/'.$listing->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', true)
+        ->where('interview.name', 'Listing agreement')->where('interview.next', 'sellers')
+        ->where('interview.questions', fn ($q) => collect($q)->firstWhere('key', 'list_price')['suggestion'] === 52_500_000));
+
+    // By voice: everything but the fee, which the assistant never fills.
+    $done = $skill('contract_answers')->forAssistant($this->agent, ['deal_id' => $listing->ulid, 'sellers' => 'Ana Ruiz', 'property_kind' => 'house', 'year_built' => '1965',
+        'hoa' => 'no', 'list_price' => '525000', 'fee' => '6%', 'start_date' => '2026-12-08', 'end_date' => '2027-06-08', 'mls' => 'yes', 'lockbox' => 'yes'], true)['data'];
+    expect($done['next_question'])->toBe(['ask' => 'Your brokerage\'s fee, as agreed with the seller', 'note' => 'The agent types this on the contract page; do not ask for it here.'])
+        ->and(ContractInterview::answers($listing->fresh()))->not->toHaveKey('fee');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$listing->ulid.'/contract/answer', ['key' => 'fee', 'value' => '6% of the sales price'])->assertSessionHasNoErrors();
+    $summary = app(ContractInterview::class)->summary($listing->fresh());
+    expect(array_column($summary['forms'], 'name'))->toBe(['Your listing agreement', 'Addendum for Seller\'s Disclosure of Information on Lead-Based Paint'])
+        ->and($summary['forms'][0]['template'])->toBeNull();
+    caTemplate($this, 'Acme Exclusive Right to Sell Listing Agreement', ['contract.list_price', 'contract.fee', 'contract.end_date']);
+    caTemplate($this, 'Listing Agreement Amendment');
+    caTemplate($this, 'TREC OP-L Addendum for Seller’s Disclosure of Information on Lead-Based Paint');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$listing->ulid.'/contract/prepare')->assertRedirect();
+    $packet = DB::table('form_packets')->where('deal_id', $listing->id)->sole();
+    expect($packet->title)->toBe('Listing agreement for 22 Elm St')->and((bool) $packet->contract)->toBeTrue();
+    $values = json_decode((string) DB::table('form_packet_forms')->where('packet_id', $packet->id)->orderBy('sort')->first()->values, true);
+    expect($values)->toMatchArray(['f0' => '525,000.00', 'f1' => '6% of the sales price', 'f2' => '06/08/2027']);
+
+    // A lease: the brokerage's own lease, never TREC's temporary leases; checks that dates make sense.
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'lease', 'street' => '9 Oak Ave', 'city' => 'Austin', 'state_code' => 'TX', 'price' => '2400']);
+    $lease = Deal::query()->latest('id')->firstOrFail();
+    $done = $skill('contract_answers')->forAssistant($this->agent, ['deal_id' => $lease->ulid, 'landlords' => 'Oak Holdings LLC', 'tenants' => 'Sam Lee', 'rent' => '2400',
+        'deposit' => '2400', 'rent_due_day' => '1', 'start_date' => '2027-01-01', 'end_date' => '2026-12-31', 'year_built' => '2010', 'pets' => 'yes', 'pet_deposit' => '500',
+        'utilities' => 'tenant', 'later' => ['occupants', 'special']], true)['data'];
+    expect($done['done'])->toBeTrue()->and($done['warnings'])->toContain('The end date is not after the start date.');
+    caTemplate($this, "TREC 15-6 Buyer's Temporary Residential Lease");
+    expect(app(ContractInterview::class)->summary($lease->fresh())['forms'][0]['template'])->toBeNull(); // a temporary lease is not a lease
+    caTemplate($this, 'Acme Residential Lease');
+    expect(app(ContractInterview::class)->summary($lease->fresh())['forms'][0]['template'])->not->toBeNull();
+});

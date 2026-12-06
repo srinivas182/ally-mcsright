@@ -56,9 +56,10 @@ export default function DealForms({ deal, packets, templates }: Props) {
                         Write the contract with the assistant
                     </span>
                     <span className="text-sm text-muted-foreground">
-                        Answer plain questions one at a time; it fills the TREC
-                        contract and the addenda your answers need. You check
-                        everything before anything is sent.
+                        A buyer&apos;s offer on TREC forms, a listing agreement
+                        or a lease: answer plain questions one at a time and it
+                        fills the forms your answers need. You check everything
+                        before anything is sent.
                     </span>
                 </Link>
                 <ul className="divide-y rounded-lg border text-sm">

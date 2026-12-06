@@ -37,6 +37,7 @@ type Props = {
         next: string | null;
         done: boolean;
         groups: Record<string, string>;
+        name: string;
     } | null;
     summary: {
         lines: { group: string; label: string; value: string; key: string }[];
@@ -86,7 +87,7 @@ export default function Contract({
             <Head title={`Contract — ${deal.street}`} />
             <div className="flex max-w-3xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="Write the contract"
+                    title={interview?.name ?? 'Write the contract'}
                     description={`${deal.street}${deal.city ? `, ${deal.city}` : ''}`}
                     actions={
                         <Link className="text-sm underline" href={back}>
@@ -96,9 +97,10 @@ export default function Contract({
                 />
                 {!supported || !interview || !summary ? (
                     <p className="rounded-lg border p-4 text-lg">
-                        The contract assistant writes Texas buyer contracts on
-                        TREC forms for now. Florida comes next. For this deal,
-                        choose the forms yourself on the forms page.
+                        The contract assistant writes Texas buyer offers (TREC
+                        forms), listing agreements and leases for now. Florida
+                        comes next. For this deal, choose the forms yourself on
+                        the forms page.
                     </p>
                 ) : q ? (
                     <QuestionCard
@@ -126,9 +128,9 @@ export default function Contract({
                     />
                 )}
                 <p className="text-xs text-muted-foreground">
-                    The assistant fills in TREC&apos;s forms with your answers.
-                    It does not give legal advice or write legal wording. Your
-                    broker approves the contract before it goes to your client.
+                    The assistant fills in the forms with your answers. It does
+                    not give legal advice or write legal wording. Your broker
+                    approves the contract before it goes to your client.
                 </p>
             </div>
         </>
@@ -335,7 +337,7 @@ function Summary({
     return (
         <section className="grid gap-4" aria-labelledby="summary-title">
             <h2 id="summary-title" className="text-2xl font-semibold">
-                Check the offer
+                Check the answers
             </h2>
             {summary.warnings.length > 0 && (
                 <ul className="grid gap-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
@@ -398,7 +400,7 @@ function Summary({
             )}
             <div className="grid gap-1">
                 <h3 className="text-sm font-medium text-muted-foreground">
-                    TREC forms this offer needs
+                    Forms this needs
                 </h3>
                 <ul className="divide-y rounded-lg border">
                     {summary.forms.map((f) => (
@@ -425,9 +427,8 @@ function Summary({
                 {missing.length > 0 &&
                     (manages ? (
                         <p className="text-sm">
-                            Add the missing TREC forms once for the whole
-                            brokerage: download them from trec.texas.gov and add
-                            them under{' '}
+                            Add the missing forms once for the whole brokerage
+                            under{' '}
                             <Link href="/forms/templates" className="underline">
                                 Forms → Templates
                             </Link>
@@ -435,7 +436,7 @@ function Summary({
                         </p>
                     ) : (
                         <p className="text-sm">
-                            Ask your broker to add these TREC forms to the
+                            Ask your broker to add these forms to the
                             brokerage&apos;s forms. Your answers are saved.
                         </p>
                     ))}
