@@ -33,7 +33,7 @@ final class FormsServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\SigningReminders::class, Console\SealKey::class, Console\SyncLibraries::class]);
+            $this->commands([Console\SigningReminders::class, Console\SealKey::class, Console\SyncLibraries::class, Console\TrecSetup::class]);
         }
         $this->app->make(PermissionRegistry::class)->register('Transactions', [
             'forms.manage' => ['Manage forms: templates, fields and clauses'],
@@ -47,6 +47,11 @@ final class FormsServiceProvider extends ServiceProvider
         // Assistant skills: find the brokerage's forms and prepare a deal's packet (never sends for signing).
         $this->app->make(McpToolbox::class)->add(Mcp\ListForms::class);
         $this->app->make(McpToolbox::class)->add(Mcp\PrepareForms::class);
+        // CA2 (Dec 2026): the contract assistant by chat or voice.
+        $this->app->make(McpToolbox::class)->add(Mcp\ContractQuestions::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\ContractAnswers::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\PrepareContract::class);
+        $this->app->make(McpToolbox::class)->add(Mcp\CounterContract::class); // CA4
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Forms', '/forms/templates', 'file-text', 77, ability: 'forms.templates'));
     }
 }

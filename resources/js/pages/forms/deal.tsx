@@ -48,6 +48,20 @@ export default function DealForms({ deal, packets, templates }: Props) {
                         </Link>
                     }
                 />
+                <Link
+                    href={`/forms/deals/${deal.ulid}/contract`}
+                    className="grid gap-1 rounded-lg border-2 border-primary/40 p-4 hover:bg-primary/5"
+                >
+                    <span className="text-lg font-semibold">
+                        Write the contract with the assistant
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                        A buyer&apos;s offer on TREC forms, a listing agreement
+                        or a lease: answer plain questions one at a time and it
+                        fills the forms your answers need. You check everything
+                        before anything is sent.
+                    </span>
+                </Link>
                 <ul className="divide-y rounded-lg border text-sm">
                     {packets.length === 0 && (
                         <li className="p-3 text-muted-foreground">

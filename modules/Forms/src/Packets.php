@@ -14,6 +14,8 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Contracts\BrokerReview;
+use Modules\Forms\Contracts\ContractInterview;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -153,6 +155,10 @@ final class Packets
         if ($packet->status === 'draft' && ($clauses = ClauseCheck::sendProblem($packet)) !== null) {
             $problems[] = $clauses;
         }
+        // CA3: a contract from the contract assistant goes to the broker before the client.
+        if ($packet->status === 'draft' && ($broker = BrokerReview::sendProblem($packet)) !== null) {
+            $problems[] = $broker;
+        }
 
         return array_values(array_unique($problems));
     }
@@ -198,6 +204,8 @@ final class Packets
             'agent.name' => (string) ($agent->name ?? ''), 'agent.email' => (string) ($agent->email ?? ''), 'agent.phone' => (string) ($agent->phone ?? ''),
             'brokerage.name' => (string) $this->tenants->current()->name, 'today' => CarbonImmutable::today()->format('m/d/Y'),
         ];
+        // CA1: the contract assistant's answers (earnest money, option fee, dates…) for fields bound to "contract.…".
+        $data += ContractInterview::fieldValues($deal);
         foreach (['buyer', 'seller'] as $role) {
             $people = $parties->where('role', $role)->values();
             $data["{$role}.names"] = $people->pluck('name')->implode(' and ');
@@ -270,7 +278,7 @@ final class Packets
     {
         return ['deal.street', 'deal.city', 'deal.state', 'deal.postal_code', 'deal.address', 'deal.mls', 'deal.price', 'deal.contract_date', 'deal.closing_date',
             'agent.name', 'agent.email', 'agent.phone', 'brokerage.name', 'today', 'buyer.names', 'buyer.1.name', 'buyer.1.email', 'buyer.2.name',
-            'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name'];
+            'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name', ...ContractInterview::bindings()];
     }
 
     /**
