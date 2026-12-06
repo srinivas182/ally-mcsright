@@ -31,10 +31,13 @@ import {
     UserPlus,
     Users,
     Video,
+    Columns3,
+    Newspaper,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
+import { BlockEditor, type Block } from '@/components/sites/block-editor';
 import { MediaPicker, type MediaItem } from '@/components/sites/media-picker';
 import { SeoScore, type SeoChecks } from '@/components/sites/seo-score';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +63,8 @@ type Section = {
     id: string;
     hidden: boolean;
     props: Record<string, unknown>;
+    layout?: string;
+    style?: Record<string, string>;
 };
 type Props = {
     page: {
@@ -75,7 +80,12 @@ type Props = {
     sections: Section[];
     site: { ulid: string; kind: string };
     back: string;
-    types: { type: string; label: string }[];
+    styles: Record<string, Record<string, string>>;
+    types: {
+        type: string;
+        label: string;
+        layouts: Record<string, string> | unknown[];
+    }[];
     versions: { id: number; at: string; by: string | null; sections: number }[];
     check: SeoChecks;
     preview_url: string | null;
@@ -102,7 +112,8 @@ type Field =
               | 'checkbox'
               | 'image'
               | 'places'
-              | 'images';
+              | 'images'
+              | 'blocks';
       }
     | {
           key: string;
@@ -301,6 +312,31 @@ const SCHEMA: Record<string, Field[]> = {
         { key: 'title', label: 'Heading', kind: 'text' },
         { key: 'images', label: 'Photos', kind: 'images' },
     ],
+    columns: [
+        { key: 'title', label: 'Heading (optional)', kind: 'text' },
+        {
+            key: 'items',
+            label: 'Columns (2 to 4)',
+            kind: 'items',
+            max: 4,
+            fields: [
+                { key: 'image', label: 'Photo (optional)', kind: 'image' },
+                { key: 'title', label: 'Heading', kind: 'text' },
+                { key: 'body', label: 'Text', kind: 'textarea' },
+                {
+                    key: 'button',
+                    label: 'Button (leave empty for none)',
+                    kind: 'text',
+                },
+                {
+                    key: 'link',
+                    label: 'Button link (/page or https)',
+                    kind: 'text',
+                },
+            ],
+        },
+    ],
+    rich: [{ key: 'blocks', label: 'Article', kind: 'blocks' }],
     video: [
         { key: 'title', label: 'Heading', kind: 'text' },
         { key: 'url', label: 'YouTube or Vimeo link', kind: 'text' },
@@ -469,10 +505,14 @@ export default function WebsiteEditor(props: Props) {
         change(next);
     };
     const [gallery, setGallery] = useState(false);
-    const add = async (type: string) => {
+    const styles = props.styles;
+    const add = async (type: string, layout?: string) => {
         const res = await getJson<{ section: Section }>(
             `/settings/website/pages/blank?type=${type}`,
         );
+        if (layout) {
+            res.section.layout = layout;
+        }
         const at = sections.findIndex((x) => x.id === open);
         const next = [...sections];
         next.splice(at === -1 ? next.length : at + 1, 0, res.section);
@@ -482,19 +522,86 @@ export default function WebsiteEditor(props: Props) {
     };
     const label = (type: string) =>
         types.find((t) => t.type === type)?.label ?? type;
+    const layoutsOf = (type: string): Record<string, string> => {
+        const l = types.find((t) => t.type === type)?.layouts;
+        return l && !Array.isArray(l) ? l : {};
+    };
     const opts = { preserveScroll: true };
+
+    // Dec 2026: a text changed on the page ("headline", "items.1.title") goes into that section's props.
+    const editOnPage = (block: string, path: string, value: string) => {
+        const i = sections.findIndex((x) => x.id === block);
+        if (i === -1) {
+            return;
+        }
+        const keys = path.split('.');
+        const setIn = (obj: unknown, at: number): unknown => {
+            const key = keys[at];
+            if (Array.isArray(obj)) {
+                const n = Number(key);
+                if (!Number.isInteger(n) || n < 0 || n >= obj.length) {
+                    return obj;
+                }
+                return obj.map((x, j) =>
+                    j === n
+                        ? at === keys.length - 1
+                            ? value
+                            : setIn(x, at + 1)
+                        : x,
+                );
+            }
+            if (obj && typeof obj === 'object') {
+                const o = obj as Record<string, unknown>;
+                if (!(key in o)) {
+                    return obj;
+                }
+                return {
+                    ...o,
+                    [key]:
+                        at === keys.length - 1 ? value : setIn(o[key], at + 1),
+                };
+            }
+            return obj;
+        };
+        update(i, {
+            ...sections[i],
+            props: setIn(sections[i].props, 0) as Record<string, unknown>,
+        });
+    };
+    const editRef = useRef(editOnPage);
+    editRef.current = editOnPage;
 
     // WB1: clicking a section in the preview opens it here, and opening one here outlines it there.
     const frame = useRef<HTMLIFrameElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const onMessage = (e: MessageEvent) => {
-            const data = e.data as { source?: string; block?: string };
+            const data = e.data as {
+                source?: string;
+                block?: string;
+                edit?: { block: string; path: string; value: string };
+            };
             if (
                 e.source !== frame.current?.contentWindow ||
-                data?.source !== 'rightally-builder' ||
-                typeof data.block !== 'string'
+                data?.source !== 'rightally-builder'
             ) {
+                return;
+            }
+            // Dec 2026: text typed over on the page comes back here and is saved like any other change.
+            if (
+                data.edit &&
+                typeof data.edit.block === 'string' &&
+                typeof data.edit.path === 'string' &&
+                typeof data.edit.value === 'string'
+            ) {
+                editRef.current(
+                    data.edit.block,
+                    data.edit.path,
+                    data.edit.value,
+                );
+                return;
+            }
+            if (typeof data.block !== 'string') {
                 return;
             }
             setTab('sections');
@@ -789,6 +896,32 @@ export default function WebsiteEditor(props: Props) {
                                         </div>
                                         {open === s.id && (
                                             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">
+                                                <StylePicker
+                                                    styles={styles}
+                                                    value={s.style ?? {}}
+                                                    onChange={(st) =>
+                                                        update(i, {
+                                                            ...s,
+                                                            style:
+                                                                Object.keys(st)
+                                                                    .length > 0
+                                                                    ? st
+                                                                    : undefined,
+                                                        })
+                                                    }
+                                                />
+                                                <LayoutPicker
+                                                    type={s.type}
+                                                    layouts={layoutsOf(s.type)}
+                                                    value={s.layout ?? ''}
+                                                    onChange={(l) =>
+                                                        update(i, {
+                                                            ...s,
+                                                            layout:
+                                                                l || undefined,
+                                                        })
+                                                    }
+                                                />
                                                 <Fields
                                                     site={props.site.ulid}
                                                     fields={
@@ -1080,29 +1213,59 @@ export default function WebsiteEditor(props: Props) {
                             , in your design's style. You can move it after.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid max-h-[70svh] gap-3 overflow-y-auto sm:grid-cols-3">
                         {types.map((t) => {
-                            const Icon =
-                                SECTION_ICONS[t.type] ?? LayoutTemplate;
+                            const layouts = layoutsOf(t.type);
+                            const choices: [string, string][] = [
+                                ['', 'Standard'],
+                                ...Object.entries(layouts),
+                            ];
 
                             return (
-                                <button
+                                <div
                                     key={t.type}
-                                    type="button"
-                                    onClick={() => add(t.type)}
-                                    className="grid gap-1 rounded-lg border p-3 text-left text-sm transition hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="grid content-start gap-1.5 rounded-lg border p-2 text-sm"
                                 >
-                                    <Icon
-                                        aria-hidden="true"
-                                        className="size-5 text-primary"
-                                    />
-                                    <span className="font-medium">
-                                        {t.label}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {SECTION_HINTS[t.type] ?? ''}
-                                    </span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => add(t.type)}
+                                        className="grid gap-1 rounded-md text-left focus-visible:ring-2 focus-visible:ring-primary"
+                                    >
+                                        <SectionThumb type={t.type} />
+                                        <span className="flex items-center gap-1.5 font-medium">
+                                            <SectionIcon type={t.type} />
+                                            {t.label}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            {SECTION_HINTS[t.type] ?? ''}
+                                        </span>
+                                    </button>
+                                    {choices.length > 1 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {choices.map(([key, name]) => (
+                                                <button
+                                                    key={key || 'standard'}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        add(
+                                                            t.type,
+                                                            key || undefined,
+                                                        )
+                                                    }
+                                                    className="grid w-[4.5rem] gap-0.5 rounded-md border p-1 text-left text-[11px] leading-tight hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+                                                    title={`Add ${t.label}: ${name}`}
+                                                >
+                                                    <SectionThumb
+                                                        type={t.type}
+                                                        layout={key}
+                                                        small
+                                                    />
+                                                    {name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                             );
                         })}
                     </div>
@@ -1114,6 +1277,8 @@ export default function WebsiteEditor(props: Props) {
 
 /** What each kind of section is for, in the "Add a section" gallery. */
 const SECTION_HINTS: Record<string, string> = {
+    columns: 'Two to four columns side by side: photo, heading, text, button.',
+    rich: 'An article: headings, text, photos, lists, tips, questions, video.',
     hero: 'A big opening with your headline and the home search.',
     listings: 'Homes for sale from your MLS, filtered by place or price.',
     features: 'Up to six reasons to choose you, side by side.',
@@ -1133,6 +1298,8 @@ const SECTION_HINTS: Record<string, string> = {
 };
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
+    columns: Columns3,
+    rich: Newspaper,
     hero: LayoutTemplate,
     listings: Home,
     features: Sparkles,
@@ -1380,6 +1547,22 @@ function Fields({
                                 onUploaded={onUploaded}
                             />
                         );
+                    case 'blocks':
+                        // Dec 2026: the blog's block editor inside a page section.
+                        return (
+                            <div key={f.key} className="grid gap-1">
+                                <span className="text-xs font-medium">
+                                    {f.label}
+                                </span>
+                                <BlockEditor
+                                    blocks={(v as Block[] | undefined) ?? []}
+                                    onChange={(b) => set(f.key, b)}
+                                    media={media}
+                                    onUploaded={onUploaded}
+                                    site={site}
+                                />
+                            </div>
+                        );
                     case 'images': {
                         const list = (v as string[] | undefined) ?? [];
                         return (
@@ -1559,5 +1742,423 @@ function Fields({
                 }
             })}
         </>
+    );
+}
+
+/** Dec 2026: pick how a section is laid out, from small pictures. "Standard" is the design's own look. */
+function LayoutPicker({
+    type,
+    layouts,
+    value,
+    onChange,
+}: {
+    type: string;
+    layouts: Record<string, string>;
+    value: string;
+    onChange: (layout: string) => void;
+}) {
+    const choices: [string, string][] = [
+        ['', 'Standard'],
+        ...Object.entries(layouts),
+    ];
+    if (choices.length < 2) {
+        return null;
+    }
+
+    return (
+        <fieldset className="grid gap-1">
+            <legend className="mb-1 text-xs font-medium">Layout</legend>
+            <div className="flex flex-wrap gap-1.5">
+                {choices.map(([key, name]) => (
+                    <button
+                        key={key || 'standard'}
+                        type="button"
+                        aria-pressed={value === key}
+                        onClick={() => onChange(key)}
+                        className={`grid w-24 gap-1 rounded-md border p-1 text-left text-xs ${value === key ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary'}`}
+                    >
+                        <SectionThumb type={type} layout={key} small />
+                        {name}
+                    </button>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+/**
+ * A small drawing of a section (Dec 2026), so people pick by picture: grey bars are text, the coloured block is a
+ * photo or button. Drawn here, so it always matches the layouts on offer.
+ */
+function SectionThumb({
+    type,
+    layout = '',
+    small = false,
+}: {
+    type: string;
+    layout?: string;
+    small?: boolean;
+}) {
+    const line = (x: number, y: number, w: number, h = 4, k = 'l') => (
+        <rect
+            key={`${k}${x}-${y}-${w}`}
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            rx={2}
+            className="fill-muted-foreground/35"
+        />
+    );
+    const box = (x: number, y: number, w: number, h: number, k = 'b') => (
+        <rect
+            key={`${k}${x}-${y}-${w}-${h}`}
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            rx={3}
+            className="fill-primary/25"
+        />
+    );
+    const across = (n: number, y: number, h: number, kind: 'box' | 'card') =>
+        Array.from({ length: n }, (_, i) => {
+            const w = (104 - (n - 1) * 6) / n;
+            const x = 8 + i * (w + 6);
+            return kind === 'box' ? (
+                box(x, y, w, h, `a${i}`)
+            ) : (
+                <g key={`c${i}`}>
+                    <rect
+                        x={x}
+                        y={y}
+                        width={w}
+                        height={h}
+                        rx={3}
+                        className="fill-muted"
+                    />
+                    {line(x + 4, y + 6, w - 8, 3, `c${i}a`)}
+                    {line(x + 4, y + 12, w - 14, 3, `c${i}b`)}
+                </g>
+            );
+        });
+    const center = layout === 'center';
+    let body: React.ReactNode;
+    switch (type) {
+        case 'hero':
+            body = (
+                <>
+                    {box(0, 0, 120, layout === 'short' ? 52 : 72)}
+                    {line(
+                        center ? 30 : 10,
+                        layout === 'short' ? 22 : 36,
+                        60,
+                        6,
+                    )}
+                    {line(center ? 38 : 10, layout === 'short' ? 32 : 47, 44)}
+                    {line(
+                        center ? 34 : 10,
+                        layout === 'short' ? 40 : 56,
+                        52,
+                        7,
+                    )}
+                </>
+            );
+            break;
+        case 'features':
+            body =
+                layout === 'list' ? (
+                    <>
+                        {line(10, 8, 50, 6)}
+                        {[22, 36, 50].map((y) => (
+                            <g key={y}>
+                                {box(10, y, 10, 10, `f${y}`)}
+                                {line(26, y + 1, 60, 3, `g${y}`)}
+                                {line(26, y + 7, 40, 3, `h${y}`)}
+                            </g>
+                        ))}
+                    </>
+                ) : (
+                    <>
+                        {line(10, 8, 50, 6)}
+                        {across(layout === 'two' ? 2 : 3, 24, 34, 'card')}
+                    </>
+                );
+            break;
+        case 'testimonials':
+            body =
+                layout === 'one' ? (
+                    <>
+                        {line(30, 14, 60, 6)}
+                        {line(20, 28, 80)}
+                        {line(26, 36, 68)}
+                        {line(44, 48, 32)}
+                    </>
+                ) : (
+                    <>
+                        {line(10, 8, 50, 6)}
+                        {across(3, 22, 36, 'card')}
+                    </>
+                );
+            break;
+        case 'team':
+            body = (
+                <>
+                    {line(10, 8, 40, 6)}
+                    {Array.from(
+                        { length: layout === 'four' ? 4 : 3 },
+                        (_, i) => {
+                            const n = layout === 'four' ? 4 : 3;
+                            const w = (104 - (n - 1) * 6) / n;
+                            const x = 8 + i * (w + 6);
+                            return layout === 'round' ? (
+                                <circle
+                                    key={i}
+                                    cx={x + w / 2}
+                                    cy={38}
+                                    r={Math.min(w / 2, 13)}
+                                    className="fill-primary/25"
+                                />
+                            ) : (
+                                box(x, 22, w, 32, `t${i}`)
+                            );
+                        },
+                    )}
+                </>
+            );
+            break;
+        case 'stats':
+            body = (
+                <>
+                    {[0, 1, 2].map((i) => (
+                        <g key={i}>
+                            {layout === 'boxes' && (
+                                <rect
+                                    x={8 + i * 36}
+                                    y={18}
+                                    width={32}
+                                    height={34}
+                                    rx={3}
+                                    className="fill-muted"
+                                />
+                            )}
+                            {line(14 + i * 36, 26, 20, 8, `s${i}`)}
+                            {line(14 + i * 36, 40, 20, 3, `t${i}`)}
+                        </g>
+                    ))}
+                </>
+            );
+            break;
+        case 'gallery':
+            body = across(
+                layout === 'two' ? 2 : layout === 'four' ? 4 : 3,
+                14,
+                44,
+                'box',
+            );
+            break;
+        case 'cta':
+            body =
+                layout === 'center' ? (
+                    <>
+                        {line(30, 20, 60, 6)}
+                        {line(36, 32, 48)}
+                        {box(46, 42, 28, 9)}
+                    </>
+                ) : (
+                    <>
+                        {layout === 'card' && (
+                            <rect
+                                x={6}
+                                y={14}
+                                width={108}
+                                height={44}
+                                rx={4}
+                                className="fill-muted"
+                            />
+                        )}
+                        {line(14, 26, 50, 6)}
+                        {line(14, 37, 40)}
+                        {box(80, 28, 28, 10)}
+                    </>
+                );
+            break;
+        case 'faq':
+            body = (
+                <>
+                    {line(10, 8, 50, 6)}
+                    {(layout === 'two' ? [0, 1] : [0]).map((c) =>
+                        [22, 32, 42, 52].map((y) => (
+                            <rect
+                                key={`${c}-${y}`}
+                                x={layout === 'two' ? 8 + c * 54 : 8}
+                                y={y}
+                                width={layout === 'two' ? 50 : 104}
+                                height={7}
+                                rx={2}
+                                className="fill-muted"
+                            />
+                        )),
+                    )}
+                </>
+            );
+            break;
+        case 'text':
+            body = (
+                <>
+                    {line(center ? 35 : 10, 10, 50, 6)}
+                    {[24, 32, 40, 48].map((y, n) =>
+                        line(
+                            center ? 15 + (n % 2) * 6 : 10,
+                            y,
+                            layout === 'wide'
+                                ? 100
+                                : center
+                                  ? 90 - (n % 2) * 12
+                                  : 76 - (n % 2) * 14,
+                            4,
+                            `x${n}`,
+                        ),
+                    )}
+                </>
+            );
+            break;
+        case 'split':
+            body = (
+                <>
+                    {box(8, 10, 50, 50)}
+                    {line(66, 18, 44, 6)}
+                    {line(66, 30, 40)}
+                    {line(66, 38, 34)}
+                </>
+            );
+            break;
+        case 'columns':
+            body =
+                layout === 'cards' || layout === 'photos' ? (
+                    <>
+                        {across(3, 8, layout === 'photos' ? 30 : 20, 'box')}
+                        {across(3, layout === 'photos' ? 44 : 34, 22, 'card')}
+                    </>
+                ) : (
+                    across(3, 14, 44, 'card')
+                );
+            break;
+        case 'rich':
+            body = (
+                <>
+                    {line(10, 8, 60, 6)}
+                    {line(10, 20, 96)}
+                    {box(10, 30, 50, 22)}
+                    {line(66, 32, 44)}
+                    {line(66, 40, 36)}
+                    {line(10, 58, 80)}
+                </>
+            );
+            break;
+        case 'banner':
+            body = (
+                <>
+                    {box(0, 6, 120, 60)}
+                    {line(20, 28, 80, 6)}
+                    {line(40, 40, 40)}
+                </>
+            );
+            break;
+        case 'listings':
+            body = (
+                <>
+                    {line(10, 8, 50, 6)}
+                    {across(3, 22, 22, 'box')}
+                    {[0, 1, 2].map((i) => line(8 + i * 36, 48, 24, 3, `p${i}`))}
+                </>
+            );
+            break;
+        default:
+            body = (
+                <>
+                    {line(10, 12, 60, 6)}
+                    {line(10, 26, 90)}
+                    {line(10, 34, 80)}
+                    {box(10, 46, 30, 10)}
+                </>
+            );
+    }
+
+    return (
+        <svg
+            viewBox="0 0 120 72"
+            aria-hidden="true"
+            className={`w-full rounded border bg-background ${small ? '' : 'mb-1'}`}
+        >
+            {body}
+        </svg>
+    );
+}
+
+function SectionIcon({ type }: { type: string }) {
+    const Icon = SECTION_ICONS[type] ?? LayoutTemplate;
+
+    return <Icon aria-hidden="true" className="size-4 text-primary" />;
+}
+
+/**
+ * Dec 2026: style choices for a section: background (the design's own colours, so agents stay on brand), space
+ * around it, centred text, and hiding it on phones. "Standard" is the design's own look.
+ */
+function StylePicker({
+    styles,
+    value,
+    onChange,
+}: {
+    styles: Record<string, Record<string, string>>;
+    value: Record<string, string>;
+    onChange: (style: Record<string, string>) => void;
+}) {
+    const names: Record<string, string> = {
+        bg: 'Background',
+        space: 'Space',
+        align: 'Text',
+        phone: 'On phones',
+    };
+    const set = (key: string, v: string) => {
+        const next = { ...value };
+        if (v === '') {
+            delete next[key];
+        } else {
+            next[key] = v;
+        }
+        onChange(next);
+    };
+
+    return (
+        <fieldset className="grid gap-1.5 rounded-md border p-2">
+            <legend className="px-1 text-xs font-medium">Style</legend>
+            {Object.entries(styles).map(([key, options]) => (
+                <div key={key} className="flex flex-wrap items-center gap-1">
+                    <span className="w-20 text-xs text-muted-foreground">
+                        {names[key] ?? key}
+                    </span>
+                    {[
+                        ['', key === 'phone' ? 'Shown' : 'Standard'],
+                        ...Object.entries(options),
+                    ].map(([v, label]) => (
+                        <Button
+                            key={v || 'standard'}
+                            type="button"
+                            size="sm"
+                            variant={
+                                (value[key] ?? '') === v ? 'secondary' : 'ghost'
+                            }
+                            aria-pressed={(value[key] ?? '') === v}
+                            className="h-7 px-2 text-xs"
+                            onClick={() => set(key, v)}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </div>
+            ))}
+        </fieldset>
     );
 }
