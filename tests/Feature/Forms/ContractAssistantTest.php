@@ -216,7 +216,9 @@ it('makes a counter-offer from the agent\'s words, and answers a "contract" text
 /** A TREC form page as TREC's website shows it: title, Form ID, effective date, the form's PDF and its redline. */
 function trecPage(string $title, string $id, string $date, string $file): string
 {
-    return '<html><body><h1 class="page-title">'.$title.'</h1><div>Form ID: '.$id.'</div><div>Effective Date: '.$date.'</div>'
+    // As TREC's live pages are: the site's name is the page's first heading; the form's name is under "Form Name".
+    return '<html><head><title>'.strtolower($title).' | Texas Real Estate Commission</title></head><body><h1 class="site-name">Texas Real Estate Commission</h1>'
+        .'<div class="label">Form Name:</div><div>'.$title.' (Form ID: '.$id.')</div><div class="label">Effective Date:</div><div>'.$date.'</div>'
         .'<a href="/sites/default/files/pdf-forms/'.$id.' draft 11.2022.pdf">'.$id.' Redline</a>'
         .'<a href="https://www.trec.texas.gov/sites/default/files/pdf-forms/'.$file.'">'.$title.' Download Form</a>'
         .'<a href="https://evil.example/x.pdf">Elsewhere</a></body></html>';
