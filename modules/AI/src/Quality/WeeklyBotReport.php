@@ -43,7 +43,7 @@ final class WeeklyBotReport
     public function build(CarbonImmutable $to): array
     {
         $from = $to->subDays(7);
-        $calls = CrossTenant::query(AiRequest::class, $this)->where('created_at', '>=', $from)->where('created_at', '<', $to)
+        $calls = CrossTenant::query(AiRequest::class, $this)->where('created_at', '>=', $from)->where('created_at', '<', $to)->where(fn ($q) => AiRequest::realUse($q))
             ->selectRaw("feature_key, count(*) as n, sum(case when status in ('ok', 'cached') then 0 else 1 end) as bad, sum(cost_microcents) as cost, avg(latency_ms) as ms,
                 max(case when status in ('ok', 'cached') then null else failure_reason end) as reason")
             ->groupBy('feature_key')->get()->keyBy('feature_key');
