@@ -57,7 +57,7 @@ final class TrecLibrary implements FormLibrary
     public function catalog(): array
     {
         /** @var list<array{id: string, name: string, edition: string, category: ?string}> */
-        return Cache::remember('forms:trec:catalog', now()->addHours(12), function (): array {
+        return Cache::remember('forms:trec:catalog:v2', now()->addHours(12), function (): array {
             $slugs = self::CORE_PAGES;
             foreach ((array) config('forms.trec.index', []) as $index) {
                 $slugs = [...$slugs, ...self::formLinks(self::fetch((string) $index))];
@@ -107,7 +107,26 @@ final class TrecLibrary implements FormLibrary
         $text = html_entity_decode((string) preg_replace('/<[^>]+>/', ' ', (string) preg_replace('#<(script|style)\b.*?</\1>#is', '', $html)), ENT_QUOTES | ENT_HTML5);
         $number = preg_match('/Form\s*ID:\s*([A-Z0-9][A-Z0-9.\-]{0,15})/i', $text, $m) === 1 ? strtoupper($m[1]) : '';
         $date = preg_match('/Effective\s*Date:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i', $text, $d) === 1 ? $d[1] : '';
-        $title = preg_match('#<h1[^>]*>(.*?)</h1>#is', $html, $t) === 1 ? trim(html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5)) : '';
+        // The form's name: "Form Name: … (Form ID: 20-19)" on TREC's page; else the page title before "|"; else a heading
+        // that isn't the site's own name (the live server showed every form as "Texas Real Estate Commission").
+        $title = '';
+        if (preg_match('/Form\s*Name:\s*(.+?)\s*(?:\(Form\s*ID:|Effective\s*Date:|Description:|$)/is', $text, $n) === 1) {
+            $title = trim($n[1]);
+        }
+        if ($title === '' && preg_match('#<title[^>]*>(.*?)</title>#is', $html, $t) === 1) {
+            $title = trim(explode('|', html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5))[0]);
+        }
+        if ($title === '' || self::isSiteName($title)) {
+            $title = '';
+            preg_match_all('#<h1[^>]*>(.*?)</h1>#is', $html, $hs);
+            foreach ($hs[1] as $h) {
+                $h = trim(html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5));
+                if ($h !== '' && ! self::isSiteName($h)) {
+                    $title = $h;
+                    break;
+                }
+            }
+        }
         $pdf = null;
         if (preg_match_all('#href="([^"]+\.pdf)"#i', $html, $links) > 0) {
             foreach ($links[1] as $href) {
@@ -137,6 +156,11 @@ final class TrecLibrary implements FormLibrary
         preg_match_all('#href="(?:https?://(?:www\.)?trec\.texas\.gov)?/forms/([a-z0-9-]{3,120})"#i', $html, $m);
 
         return array_values(array_unique(array_map('strtolower', $m[1])));
+    }
+
+    private static function isSiteName(string $text): bool
+    {
+        return mb_strtolower(trim($text)) === 'texas real estate commission';
     }
 
     private static function category(string $title): string
