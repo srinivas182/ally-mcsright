@@ -22,7 +22,7 @@
 @endphp
 
 @section('content')
-<main id="main">
+<main id="main" class="agent-page">
     @if ($claim)
         {{-- What the agent gets by joining (or choosing a plan): shown only on the claim link, never to visitors. --}}
         <section class="section claim-panel" aria-labelledby="claim-title">

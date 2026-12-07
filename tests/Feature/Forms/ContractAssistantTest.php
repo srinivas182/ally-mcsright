@@ -108,8 +108,11 @@ it('reads the offer back, flags what looks wrong, picks the TREC addenda and fil
     caTemplate($this, 'TREC 40-11 Third Party Financing Addendum');
     caTemplate($this, 'TREC 36-10 Addendum for Property Subject to Mandatory Membership in a Property Owners Association');
     caTemplate($this, 'TREC OP-L Addendum for Seller’s Disclosure of Information on Lead-Based Paint');
+    // TREC's subdivision information form also mentions owners' associations: never mistaken for the HOA addendum.
+    caTemplate($this, 'TREC 37-5 Subdivision Information, Including Resale Certificate for Property Subject to Mandatory Membership in a Property Owners Association');
 
     $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertRedirect();
+    expect(DB::table('form_packet_forms')->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')->pluck('form_templates.name')->implode('|'))->not->toContain('37-5');
     $packet = DB::table('form_packets')->sole();
     expect($packet->status)->toBe('draft')->and(DB::table('form_packet_forms')->where('packet_id', $packet->id)->count())->toBe(4);
     $values = json_decode((string) DB::table('form_packet_forms')->where('packet_id', $packet->id)->orderBy('sort')->first()->values, true);

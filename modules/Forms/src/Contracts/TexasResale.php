@@ -79,7 +79,7 @@ final class TexasResale
         }
         if (($a['hoa'] ?? null) === true && ($a['property_kind'] ?? 'house') !== 'condo') {
             $forms[] = ['name' => 'Addendum for Property Subject to Mandatory Membership in a Property Owners Association', 'why' => 'The home has an HOA.',
-                'match' => ['owners association', 'mandatory membership']];
+                'match' => ['trec 36-', 'addendum for property subject to mandatory membership']]; // not 37-x, the subdivision information form
         }
         if (is_int($a['year_built'] ?? null) && $a['year_built'] < 1978) {
             $forms[] = ['name' => 'Addendum for Seller\'s Disclosure of Information on Lead-Based Paint', 'why' => 'Built before 1978 (required by federal law).',

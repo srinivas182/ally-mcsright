@@ -2,7 +2,7 @@
 
 @section('content')
 @php($builder = request()->is('_preview/*') && ! request()->is('_preview/post/*'))
-<main id="main">
+<main id="main" @class(['agent-page' => app(\Modules\Sites\Rendering\SiteContext::class)->agent() !== null])>
     @foreach ($blocks as $block)
         @php($lay = \Modules\Sites\Sections::classes($block) ?: null)
         @if ($builder || $lay)<div class="ra-block{{ $lay ? ' '.$lay : '' }}"@if ($builder) data-ra-block="{{ $block['id'] }}"@endif style="display:contents">@endif
