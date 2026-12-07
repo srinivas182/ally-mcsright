@@ -5661,3 +5661,12 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         display: none !important;
     }
 }
+
+/* Agent pages (owner, Dec 2026): less empty space between sections, so a short profile reads as one page. The
+   brokerage's own pages keep their design's spacing (each section can choose "Less space" in the builder). */
+.agent-page .section {
+    padding-block: clamp(2rem, 4vw, 3.25rem);
+}
+.agent-page .section-title {
+    margin-bottom: 1.1rem;
+}

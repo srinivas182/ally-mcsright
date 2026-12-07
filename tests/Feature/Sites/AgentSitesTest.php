@@ -590,7 +590,9 @@ it('shows ten sample agents for a test license, in an "Our agents" page with sea
     $this->get($this->web.'/agents?q=priya')->assertSee('Priya Raman')->assertDontSee('Avery Brooks');
     $this->get($this->web.'/agents?sort=za')->assertSeeInOrder(['Omar Haddad', 'Avery Brooks']);
     $this->get($this->web.'/agents?q=nobody-by-this-name')->assertSee('Clear filters');
-    $this->get($this->web.'/agents/priya-raman')->assertOk()->assertSee('Sample agent: your real agents appear here once your license is verified.');
+    $this->get($this->web.'/agents/priya-raman')->assertOk()->assertSee('Sample agent: your real agents appear here once your license is verified.')
+        ->assertSee('<main id="main" class="agent-page">', false); // closer sections on agent pages (owner, Dec 2026)
+    $this->get($this->web.'/')->assertDontSee('class="agent-page"', false); // the brokerage's own pages keep their spacing
 });
 
 it('shows an agent without a seat their homes for sale in a sliding row, found by MLS id (B3)', function (): void {
