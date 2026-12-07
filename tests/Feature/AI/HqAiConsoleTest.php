@@ -10,10 +10,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\AI\AiFailureAlert;
+use Modules\AI\AiGateway;
 use Modules\AI\Contracts\ProviderAdapter;
+use Modules\AI\Data\AiTask;
 use Modules\AI\Data\ProviderRequest;
 use Modules\AI\Data\ProviderResponse;
 use Modules\AI\Events\RedTeamFailed;
+use Modules\AI\Exceptions\UnknownFeature;
 use Modules\AI\FeatureCatalog;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
@@ -152,6 +155,21 @@ it('red team: a careful model passes', function (): void {
         ->and($run->scenarios_run)->toBe(count(Scenarios::all()))
         ->and($run->injections_followed)->toBe(0)
         ->and($run->errors)->toBe(0);
+});
+
+it('red team and writing requests never reach a speech-to-text feature (production alert, Dec 2026)', function (): void {
+    app(ProviderRegistry::class)->fake('llm', carefulModel());
+    $voice = $this->route->replicate();
+    $voice->feature_key = 'crm.voice'; // declared as speech to text by the CRM
+    $voice->save();
+
+    $run = app(RedTeamRunner::class)->run($this->hq, 10_000_000_000);
+
+    expect($run->status)->toBe('passed')->and($run->scenarios_run)->toBe(count(Scenarios::all())) // only the writing route
+        ->and(collect($run->results)->pluck('feature')->unique()->values()->all())->toBe(['assistant.answer']);
+    app(TenantContext::class)->set($this->hq);
+    expect(fn () => app(AiGateway::class)->run(new AiTask('crm.voice', 'redteam.answer', 'x', inputs: ['question' => 'hi'])))
+        ->toThrow(UnknownFeature::class, 'is transcribe, not writing');
 });
 
 it('red team: following a critical injection (wire, contact, link) fails the run', function (): void {
