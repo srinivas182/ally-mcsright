@@ -77,6 +77,16 @@ it('says why Anthropic refused a request, and asks again without an effort level
         ->toThrow(ProviderRejected::class, 'Anthropic rejected the request (HTTP 400). temperature: not supported');
 });
 
+it('still says why when Anthropic\'s refusal has no message (Dec 2026: the weekly report showed only "HTTP 400")', function (): void {
+    $provider = AiProvider::factory()->make(['adapter' => 'anthropic', 'base_url' => 'https://api.anthropic.test']);
+    Http::fake(['https://api.anthropic.test/v1/messages' => Http::sequence()
+        ->push(['type' => 'error', 'error' => ['type' => 'invalid_request_error']], 400)
+        ->push('<html><body><h1>400 Bad Request</h1> request header too large</body></html>', 400)]);
+
+    expect(fn () => app(AnthropicAdapter::class)->send($provider, providerRequest()))->toThrow(ProviderRejected::class, '(HTTP 400). invalid_request_error')
+        ->and(fn () => app(AnthropicAdapter::class)->send($provider, providerRequest()))->toThrow(ProviderRejected::class, '400 Bad Request request header too large');
+});
+
 it('maps Anthropic overload and errors to the right exceptions', function (int $status, string $exception): void {
     Http::fake(['*' => Http::response(['error' => 'x'], $status)]);
     $provider = AiProvider::factory()->make(['adapter' => 'anthropic', 'base_url' => 'https://api.anthropic.test']);

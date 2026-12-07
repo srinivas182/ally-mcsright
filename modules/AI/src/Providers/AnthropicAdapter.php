@@ -200,6 +200,11 @@ final class AnthropicAdapter implements BatchProviderAdapter, ProviderAdapter, S
     private static function why(Response $response): string
     {
         $message = trim((string) $response->json('error.message', ''));
+        if ($message === '') {
+            // No JSON explanation (a proxy page, or a stream): the error type, else the start of the body, so the
+            // reason still reaches HQ's alerts.
+            $message = trim((string) ($response->json('error.type') ?? strip_tags(mb_substr($response->body(), 0, 400))));
+        }
 
         return $message === '' ? '' : ' '.mb_substr(preg_replace('/\s+/', ' ', $message) ?? '', 0, 160);
     }

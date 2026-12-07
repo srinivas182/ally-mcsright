@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\AI\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Concerns\BelongsToTenant;
@@ -56,5 +57,24 @@ final class AiRequest extends Model
     protected function casts(): array
     {
         return ['source_record_ids' => 'array', 'created_at' => 'immutable_datetime'];
+    }
+
+    /** Keys of HQ's own test traffic: the weekly red-team run and the AI test sets. */
+    public const TEST_KEYS = ['redteam:%', 'eval:%'];
+
+    /**
+     * Only calls made for brokerages and their visitors (Dec 2026): HQ's red-team and test-set requests are left out
+     * of the hourly alert and the weekly report (they have their own results), so a failing test can't look like
+     * every feature failing for customers.
+     *
+     * @param  Builder<self>|\Illuminate\Database\Query\Builder  $query
+     */
+    public static function realUse(mixed $query): mixed
+    {
+        foreach (self::TEST_KEYS as $pattern) {
+            $query->where('idempotency_key', 'not like', $pattern);
+        }
+
+        return $query;
     }
 }

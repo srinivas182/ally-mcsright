@@ -33,6 +33,7 @@ final class WatchAiFailures extends Command
     public function handle(): int
     {
         $rows = CrossTenant::query(AiRequest::class, $this)->where('created_at', '>=', now()->subHour())
+            ->where(fn ($q) => AiRequest::realUse($q))
             ->selectRaw("feature_key, count(*) as n, sum(case when status in ('ok', 'cached') then 0 else 1 end) as bad, max(failure_reason) as reason")
             ->groupBy('feature_key')->get();
         $failing = [];

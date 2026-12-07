@@ -15,11 +15,11 @@ use Modules\Core\Tenancy\TenantContext;
 /* AI-7: HQ sees last week bot by bot (calls, failures, cost, thumbs down) and what the website chat brought in, and
    gets it by email every Monday. Counts only, across brokerages. */
 
-function weeklyCall(int $tenant, string $feature, string $status, ?string $reason = null): void
+function weeklyCall(int $tenant, string $feature, string $status, ?string $reason = null, ?string $key = null): void
 {
     DB::table('ai_requests')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $tenant, 'feature_key' => $feature, 'prompt_key' => $feature, 'prompt_version' => '1',
         'attempt' => 1, 'status' => $status, 'failure_reason' => $reason, 'cost_microcents' => 50_000_000, 'latency_ms' => 1500, 'source_record_ids' => '[]',
-        'idempotency_key' => (string) Str::ulid(), 'created_at' => now()->subDays(2)]);
+        'idempotency_key' => $key ?? (string) Str::ulid(), 'created_at' => now()->subDays(2)]);
 }
 
 it('reports every bot for the last 7 days to HQ, on the page and by email', function (): void {
@@ -35,6 +35,11 @@ it('reports every bot for the last 7 days to HQ, on the page and by email', func
     }
     weeklyCall($b->id, 'sites.ailly', 'failed', 'Anthropic rejected the request (HTTP 400).');
     weeklyCall($b->id, 'crm.ask', 'ok');
+    // HQ's own red-team run and test sets are not customers' calls: left out (Dec 2026).
+    foreach (range(1, 13) as $i) {
+        weeklyCall($a->id, 'sites.ailly', 'failed', 'Anthropic rejected the request (HTTP 400).', 'redteam:run1:sites.ailly:'.$i);
+        weeklyCall($a->id, 'crm.ask', 'failed', 'Anthropic rejected the request (HTTP 400).', 'eval:run1:crm.ask:'.$i);
+    }
     DB::table('ai_answer_feedback')->insert(['tenant_id' => $a->id, 'feature_key' => 'sites.ailly', 'ref' => 'c:1', 'helpful' => false, 'created_at' => now()->subDay()]);
     DB::table('ailly_conversations')->insert([
         ['ulid' => (string) Str::ulid(), 'tenant_id' => $a->id, 'site_id' => 1, 'outcome' => 'lead', 'visitor_messages' => 6, 'created_at' => now()->subDays(3), 'updated_at' => now()],

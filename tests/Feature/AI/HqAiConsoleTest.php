@@ -339,8 +339,16 @@ it('emails HQ when an AI feature fails more than a fifth of its calls in an hour
                 'source_record_ids' => [], 'idempotency_key' => uniqid(), 'created_at' => now()]);
         }
     });
+    // The weekly red-team run's failures are not customers' calls (Dec 2026).
+    app(TenantContext::class)->runAs($this->hq, function (): void {
+        foreach (range(1, 13) as $i) {
+            AiRequest::query()->create(['feature_key' => 'crm.voice', 'prompt_key' => 'redteam.answer', 'prompt_version' => '1', 'attempt' => 1, 'status' => 'failed',
+                'failure_reason' => 'ProviderRejected: OpenAI rejected the request (HTTP 404).', 'source_record_ids' => [], 'idempotency_key' => 'redteam:r:crm.voice:'.$i, 'created_at' => now()]);
+        }
+    });
     $this->artisan('ai:failure-watch')->assertSuccessful();
-    Notification::assertSentTo($this->staff, AiFailureAlert::class, fn (AiFailureAlert $n) => $n->failing[0]['feature'] === 'sites.ailly' && $n->failing[0]['failed'] === 3);
+    Notification::assertSentTo($this->staff, AiFailureAlert::class, fn (AiFailureAlert $n) => $n->failing[0]['feature'] === 'sites.ailly' && $n->failing[0]['failed'] === 3
+        && collect($n->failing)->pluck('feature')->doesntContain('crm.voice'));
     $this->artisan('ai:failure-watch')->assertSuccessful();
     Notification::assertSentToTimes($this->staff, AiFailureAlert::class, 1);
     expect(collect(app(Schedule::class)->events())->contains(fn ($e) => str_contains((string) $e->command, 'ai:failure-watch')))->toBeTrue();
