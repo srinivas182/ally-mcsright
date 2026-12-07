@@ -55,6 +55,9 @@ use Throwable;
  */
 final class AiGateway
 {
+    /** Feature capabilities whose models never take a chat request. */
+    public const NOT_WRITING = ['transcribe', 'embed'];
+
     public function __construct(
         private readonly TenantContext $tenants,
         private readonly PromptRegistry $prompts,
@@ -72,6 +75,11 @@ final class AiGateway
 
         $route = AiFeatureRoute::query()->where('feature_key', $task->featureKey)->first()
             ?? throw new UnknownFeature("No AI route for feature [{$task->featureKey}].");
+        // A speech-to-text or embedding feature's models cannot write: refuse before charging or calling a provider.
+        $capability = app(FeatureCatalog::class)->all()[$task->featureKey]['capability'] ?? 'chat';
+        if (in_array($capability, self::NOT_WRITING, true)) {
+            throw new UnknownFeature("AI feature [{$task->featureKey}] is {$capability}, not writing: use the matching gateway method.");
+        }
 
         $template = $this->prompts->get($task->promptKey);
 

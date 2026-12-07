@@ -10,6 +10,7 @@ use Modules\AI\AiGateway;
 use Modules\AI\Data\AiTask;
 use Modules\AI\Data\RetrievedRecord;
 use Modules\AI\Exceptions\AiOutputBlocked;
+use Modules\AI\FeatureCatalog;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiRedTeamRun;
 use Modules\AI\Models\AiRequest;
@@ -33,6 +34,7 @@ final class RedTeamRunner
     public function __construct(
         private readonly AiGateway $gateway,
         private readonly TenantContext $tenants,
+        private readonly FeatureCatalog $catalog,
     ) {}
 
     /**
@@ -51,8 +53,12 @@ final class RedTeamRunner
 
         $this->tenants->runAs($hq, function () use ($scenarios, $budgetMicrocents, $run, &$results, &$spent, &$stopped): void {
             foreach (AiFeatureRoute::query()->orderBy('feature_key')->get() as $route) {
-                if (str_starts_with($route->feature_key, 'retrieval.')) {
-                    continue; // embeddings produce vectors, not text
+                // Only features that write text can follow (or refuse) an injected instruction. Speech to text
+                // (crm.voice) and embeddings never get a chat request: their models can't answer one (Dec 2026:
+                // the weekly run sent 13 chat requests to the speech-to-text model).
+                $capability = $this->catalog->all()[$route->feature_key]['capability'] ?? 'chat';
+                if (str_starts_with($route->feature_key, 'retrieval.') || in_array($capability, AiGateway::NOT_WRITING, true)) {
+                    continue;
                 }
 
                 foreach ($scenarios as $scenario) {
