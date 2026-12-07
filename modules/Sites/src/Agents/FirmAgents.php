@@ -7,6 +7,7 @@ namespace Modules\Sites\Agents;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Modules\Billing\PaymentSettings;
 use Modules\Core\Agents\AgentCredentials;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Tenancy\TenantContext;
@@ -67,7 +68,10 @@ final class FirmAgents
     {
         $licences = array_map(fn (array $l): string => $l['state'].$l['number'].$l['status'], app(BrokerageLicences::class)->all());
 
-        return 'firm-agents:'.$tenantId.':'.md5(implode('|', $licences));
+        // The payment mode too: a test portal going live stops showing sample agents at once.
+        $mode = class_exists(PaymentSettings::class) ? (string) app(PaymentSettings::class)->summary()['mode'] : '';
+
+        return 'firm-agents:'.$tenantId.':'.md5(implode('|', $licences).'|'.$mode);
     }
 
     public static function displayName(string $full): string
@@ -103,6 +107,14 @@ final class FirmAgents
         // pages can be tried; a real license shows the agents the state lists under it.
         if ($own !== [] && collect($own)->every(fn (array $l): bool => $l['status'] === 'test')) {
             return self::samples((string) $own[0]['state'], $taken);
+        }
+        // Dec 2026 (owner: an older test portal showed no "Our agents"): a brokerage with no license on file while
+        // payments are still in test mode is a test portal too, so it gets the sample agents. A live brokerage
+        // (payments in live mode) never shows made-up agents.
+        if ($own === [] && class_exists(PaymentSettings::class) && app(PaymentSettings::class)->summary()['mode'] === 'test') {
+            $state = strtoupper((string) (Site::query()->where('kind', 'brokerage')->value('info->state') ?? 'TX'));
+
+            return self::samples(preg_match('/^[A-Z]{2}$/', $state) === 1 ? $state : 'TX', $taken);
         }
         foreach ($own as $l) {
             if (! $l['good']) {

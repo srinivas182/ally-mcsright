@@ -421,7 +421,12 @@ it('brings existing portals up to date: booking hours for people without any, an
 it('shows the agents of a license as soon as the brokerage adds it (Dec 2026)', function (): void {
     ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
         ."BLLC,9001234,Acme Realty LLC,Active,2028-01-31,0654321\nSALE,0700001,\"AGENT, ANN MARIE\",Active,2028-01-31,9001234\n");
+    // No license on file while payments are in test mode: a test portal, so the sample agents (owner, Dec 2026)…
+    expect(collect(app(FirmAgents::class)->all())->every(fn (array $a): bool => ($a['sample'] ?? false) === true))->toBeTrue();
+    // …never once payments are live.
+    DB::connection(Connections::control())->table('billing_settings')->update(['mode' => 'live']);
     expect(app(FirmAgents::class)->all())->toBe([]);
+    DB::connection(Connections::control())->table('billing_settings')->update(['mode' => 'test']);
     app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2028-01-31');
     expect(collect(app(FirmAgents::class)->all())->pluck('slug')->all())->toBe(['ann-marie-agent']);
 });
