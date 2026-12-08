@@ -92,6 +92,44 @@ final class ServiceVerifier implements LicenceVerifier
     }
 
     /**
+     * Firm check (Dec 2026): a company license as the state's list gives it: the firm's name and, where the list says,
+     * its designated (responsible) broker's license number (Texas: a firm's "Related License Number"). Null when the
+     * number isn't in the list.
+     *
+     * @return array{name: string|null, designated: string|null}|null
+     */
+    public static function firmOnFile(string $state, string $number): ?array
+    {
+        $row = DB::connection(Connections::control())->table('licence_records')->where('state', strtoupper($state))->where('number', self::norm($number))
+            ->first(['full_name', 'sponsor']);
+        if ($row === null) {
+            return null;
+        }
+        $name = trim((string) ($row->full_name ?? ''));
+
+        return ['name' => $name !== '' ? $name : null, 'designated' => $row->sponsor !== null && (string) $row->sponsor !== '' ? (string) $row->sponsor : null];
+    }
+
+    /**
+     * Whether a brokerage name is the firm's name on its license, ignoring case, punctuation, "The" and company endings
+     * (LLC, Inc, Corp …); one containing the other counts ("Oak Realty" and "Oak Realty Group LLC").
+     */
+    public static function sameFirm(string $typed, string $onFile): bool
+    {
+        $n = static function (string $s): string {
+            $s = mb_strtolower((string) iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s));
+            $s = (string) preg_replace('/[^a-z0-9 ]/', ' ', str_replace(['l.l.c', '&'], ['llc', ' and '], $s));
+            $words = array_filter(preg_split('/\s+/', $s) ?: [], fn (string $w): bool => $w !== '' && ! in_array($w, ['the', 'llc', 'pllc', 'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'dba'], true));
+
+            return implode('', $words);
+        };
+        $a = $n($typed);
+        $b = $n($onFile);
+
+        return $a !== '' && $b !== '' && ($a === $b || str_contains($a, $b) || str_contains($b, $a));
+    }
+
+    /**
      * Whether a typed name is the license's name: first and last name, ignoring case, accents, punctuation and middle names.
      *
      * @param  array{first: string, last: string, display: string}  $onFile

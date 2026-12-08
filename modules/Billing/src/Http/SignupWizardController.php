@@ -19,6 +19,7 @@ use Modules\Billing\Signup\LicenceCheck;
 use Modules\Billing\Signup\Signups;
 use Modules\Core\Security\BotProtection;
 use Modules\Core\Support\Connections;
+use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Sites\Content\DemoPhotos;
 use Modules\Sites\Content\StarterSite;
 use Modules\Sites\Support\Designs;
@@ -123,6 +124,7 @@ final class SignupWizardController
         $licences = [];
         $errors = [];
         $notes = [];
+        $firmNames = [];
         foreach (array_values(array_unique((array) $request->input('licence_states'))) as $st) {
             $number = trim((string) ($request->input('licence_numbers.'.$st) ?? ''));
             if ($number === '') {
@@ -148,13 +150,21 @@ final class SignupWizardController
 
                     continue;
                 }
-                $company = app(LicenceCheck::class)->check($st, $states[$st], $companyNumber, '');
+                // Dec 2026: the firm must be this broker's (its designated broker), and its name is compared with the brokerage's.
+                $company = app(LicenceCheck::class)->checkFirm($st, $states[$st], $companyNumber, (string) $data['brokerage'], $number);
                 if ($company['error'] !== null) {
-                    $errors['company_numbers.'.$st] = str_replace('license '.$companyNumber, 'company license '.$companyNumber, $company['error']);
+                    $errors['company_numbers.'.$st] = str_contains((string) $company['error'], 'company license') ? (string) $company['error']
+                        : str_replace('license '.$companyNumber, 'company license '.$companyNumber, (string) $company['error']);
 
                     continue;
                 }
-                unset($company['error'], $company['notice'], $company['confirm']);
+                if ($company['notice'] !== null) {
+                    $notes[] = $company['notice'];
+                }
+                if (is_string($company['firm_name_on_file'])) {
+                    $firmNames[] = $company['firm_name_on_file'];
+                }
+                unset($company['error'], $company['notice'], $company['confirm'], $company['firm_name_on_file']);
                 $licences[] = $company + ['kind' => 'company'];
             }
         }
@@ -178,6 +188,7 @@ final class SignupWizardController
             $notes[] = 'We check licenses in your state by hand. You can finish the form now; nothing is charged until we have confirmed your license with the state (usually within one business day), and we will email you a link to finish.';
         }
         $request->session()->flash('licence_notes', array_values(array_unique($notes)));
+        $request->session()->flash('firm_names', array_values(array_unique($firmNames)));
         $name = $solo ? trim((string) $data['name']) : trim((string) $data['owner_name']);
         $check = ! $solo && isset($data['check']) ? HealthChecks::byToken($data['check']) : null;
         $draft = $signups->saveAbout(self::current($request, $type)?->ulid, [
@@ -189,6 +200,34 @@ final class SignupWizardController
         $request->session()->put(self::key($type), $draft);
 
         return redirect(($solo ? '/agents' : '/start').'?step=2#signup');
+    }
+
+    /** Dec 2026: the owner chose the firm's name as its company license gives it, instead of the one they typed. */
+    public function firmName(Request $request, string $type): RedirectResponse
+    {
+        $draft = self::current($request, $type);
+        $name = trim((string) $request->input('name'));
+        if ($draft === null || $type === 'solo') {
+            throw ValidationException::withMessages(['signup' => 'Please start with step 1.']);
+        }
+        // Only a name the state's records gave for one of this sign-up's company licenses.
+        $allowed = collect((array) json_decode((string) ($draft->licences ?? '[]'), true))->filter(fn ($l): bool => is_array($l) && ($l['kind'] ?? '') === 'company')
+            ->map(fn (array $l): ?string => ServiceVerifier::firmOnFile((string) $l['state'], (string) $l['number'])['name'] ?? null)->filter()
+            ->contains(fn (string $n): bool => mb_strtolower($n) === mb_strtolower($name));
+        if (! $allowed) {
+            throw ValidationException::withMessages(['name' => 'Use the name on your company license.']);
+        }
+        $licences = (array) json_decode((string) ($draft->licences ?? '[]'), true);
+        foreach ($licences as $i => $l) {
+            if (is_array($l) && ($l['kind'] ?? '') === 'company') {
+                $licences[$i]['review'] = false;
+                $licences[$i]['name_differs'] = false;
+            }
+        }
+        DB::connection(Connections::control())->table('signups')->where('id', $draft->id)->update(['brokerage' => mb_substr($name, 0, 150), 'licences' => json_encode($licences), 'updated_at' => now()]);
+        $request->session()->flash('status', 'Your brokerage name is now '.$name.'.');
+
+        return redirect('/start?step=2#signup');
     }
 
     /** Step 2: package. */

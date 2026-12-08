@@ -598,3 +598,23 @@ it('lets HQ reject and refund a paid brokerage: subscription stopped, payment re
     Notification::assertSentOnDemand(RefundMail::class, fn ($m, $c, $n): bool => $n->routes['mail'] === 'pat@fake.test' && str_contains($m->line, 'refunded $299.00')
         && str_contains($m->line, 'The license belongs to someone else'));
 });
+
+it('signs a firm up only by its designated broker, and offers the firm\'s name on its license when it differs (Dec 2026)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Type,Related License Number\n"
+        ."BRK,0654321,\"SMITH, DANA\",Active,2028-01-31,BLLC,9001234\nBLLC,9001234,LONE STAR HOME GROUP LLC,Active,2028-01-31,BRK,0654321\n"
+        ."BRK,0555555,\"JONES, JOHN\",Active,2028-01-31,,\nBLLC,9005555,PINE HOMES LLC,Active,2028-01-31,BRK,0555555\n");
+    $over = ['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes'];
+    $this->post(RA.'/start/step/about', array_replace(['brokerage' => 'Oak Realty', 'slug' => 'oak-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@oak.test',
+        'state' => 'TX', 'agents' => 12, 'phone' => '(713) 555-0142', 'licence_states' => ['TX']], $over + ['company_numbers' => ['TX' => '9005555']]))
+        ->assertSessionHasErrors(['company_numbers.TX' => 'Texas company license 9005555 lists a different designated broker in the state\'s records (license 555555), not your license 0654321. Only the firm\'s designated broker can sign the firm up. If you became its designated broker recently, contact us.']);
+
+    signupStep1($over + ['company_numbers' => ['TX' => '9001234']]);
+    $this->get(RA.'/start?step=2')->assertSee('Your Texas company license is issued to Lone Star Home Group LLC. Your brokerage name is Oak Realty.', false)
+        ->assertSee('Use “Lone Star Home Group LLC” as my brokerage name', false);
+    $this->actingAs($this->staff)->get(RA.'/hq/signups')->assertInertia(fn (Assert $p) => $p->where('signups.0.licences.1.status', 'Active, firm name differs from the brokerage name: check'));
+    auth()->logout();
+
+    $this->post(RA.'/start/step/firm-name', ['name' => 'Someone Else LLC'])->assertSessionHasErrors('name');
+    $this->post(RA.'/start/step/firm-name', ['name' => 'LONE STAR HOME GROUP LLC'])->assertRedirect('/start?step=2#signup');
+    expect(control()->table('signups')->value('brokerage'))->toBe('LONE STAR HOME GROUP LLC');
+});

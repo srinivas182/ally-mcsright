@@ -80,6 +80,7 @@ Route::domain((string) config('core.hq_host'))->middleware('web')->group(functio
     Route::get('start', [SignupWizardController::class, 'brokerage'])->name('signup.start');
     Route::post('start/step/about', [SignupWizardController::class, 'about'])->defaults('type', 'brokerage')->middleware('throttle:30,10')->name('signup.about');
     Route::post('start/step/package', [SignupWizardController::class, 'package'])->defaults('type', 'brokerage')->middleware('throttle:60,10')->name('signup.package');
+    Route::post('start/step/firm-name', [SignupWizardController::class, 'firmName'])->defaults('type', 'brokerage')->middleware('throttle:30,10')->name('signup.firm-name');
     Route::post('start/step/design', [SignupWizardController::class, 'design'])->defaults('type', 'brokerage')->middleware('throttle:60,10')->name('signup.design.save');
     Route::post('start', [SignupWizardController::class, 'pay'])->defaults('type', 'brokerage')->middleware('throttle:10,60')->name('signup.store');
     Route::get('agents', [SignupWizardController::class, 'agent'])->name('signup.agents');

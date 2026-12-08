@@ -73,3 +73,19 @@ it('lets HQ mark a license as checked by hand, so boards can be added in that st
     $this->actingAs($admin)->post('http://app.rightally.io/hq/tenants/'.$this->tenant->ulid.'/licences/'.$id.'/checked')->assertRedirect();
     expect(app(TenantContext::class)->runAs($this->tenant, fn () => app(BrokerageLicences::class)->goodStates()))->toBe(['LA']);
 });
+
+it('adds only the owner\'s own license or a firm they are the designated broker of, and lists existing ones that are not (Dec 2026)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Type,Related License Number\n"
+        ."BRK,0654321,\"BROOKS, DANA\",Active,2028-01-31,BLLC,9001234\nBLLC,9001234,OAK REALTY LLC,Active,2028-01-31,BRK,0654321\n"
+        ."BRK,0555555,\"SMITH, JOHN\",Active,2028-01-31,,\nBLLC,9005555,PINE HOMES LLC,Active,2028-01-31,BRK,0555555\nSALE,0700001,\"AGENT, ANN\",Active,2028-01-31,BLLC,9001234\n");
+    $add = fn (string $n) => $this->actingAs($this->owner)->post('/settings/licences', ['state' => 'TX', 'number' => $n]);
+    $add('0555555')->assertSessionHasErrors(['number' => 'Texas license 0555555 is issued to John Smith, not to you. Add your own license, or your firm\'s.']);
+    $add('0700001')->assertSessionHasErrors('number');
+    $add('9001234')->assertSessionHasErrors('number'); // the firm before the owner's own license
+    $add('0654321')->assertSessionHasNoErrors();
+    $add('9001234')->assertSessionHasNoErrors();
+    $add('9005555')->assertSessionHasErrors('number'); // someone else's firm
+
+    app(BrokerageLicences::class)->save('TX', '9005555', null, 'active', null); // saved before this check existed
+    $this->artisan('roster:licence-ownership')->expectsOutputToContain('TX 9005555')->assertSuccessful();
+});

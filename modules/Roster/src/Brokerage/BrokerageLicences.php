@@ -153,6 +153,12 @@ final class BrokerageLicences
         if ($found['blocking']) {
             throw ValidationException::withMessages(['number' => (string) $found['message']]);
         }
+        // Dec 2026: only the owner's own license or a firm they are the designated broker of.
+        $own = $this->q()->where('state', strtoupper($state))->pluck('number')->map(fn ($n): string => (string) $n)->all();
+        $whose = self::ownership($state, $stateName, $number, $holder, $own);
+        if ($whose['block'] !== null) {
+            throw ValidationException::withMessages(['number' => $whose['block']]);
+        }
         $this->save(strtoupper($state), trim($number), $holder, $found['status'], $found['expires_on']);
         app(AuditLogger::class)->record('roster.brokerage_licence.added', metadata: ['state' => strtoupper($state), 'status' => $found['status'], 'by' => $by?->id], severity: 'notice');
 
@@ -256,6 +262,44 @@ final class BrokerageLicences
     }
 
     /** This brokerage's licences only. */
+    /**
+     * Dec 2026: whether a license is the owner's to add, from the state's list: a person's license must be in the owner's
+     * name; a firm's license must name one of the brokerage's own licenses as its designated broker (where the list says);
+     * a sales agent's license is never the brokerage's. States without names or designated brokers are let through.
+     *
+     * @param  array<int, string>  $ownNumbers  the brokerage's other licenses in that state
+     * @return array{block: string|null, kind: string, issue: string|null}
+     */
+    public static function ownership(string $state, string $stateName, string $number, string $ownerName, array $ownNumbers): array
+    {
+        $firm = ServiceVerifier::firmOnFile($state, $number);
+        if ($firm === null || $firm['name'] === null) {
+            return ['block' => null, 'kind' => 'unknown', 'issue' => null];
+        }
+        $type = strtoupper((string) DB::connection(Connections::control())->table('licence_records')->where('state', strtoupper($state))->where('number', ServiceVerifier::norm($number))->value('type'));
+        $display = mb_convert_case(mb_strtolower($firm['name']), MB_CASE_TITLE);
+        if (preg_match('/SALE|^SA$|^SL$/', $type) === 1) {
+            return ['block' => "{$stateName} license {$number} is a sales agent's license ({$display}). Add your own broker license or your firm's license here; agents join through your \"Join us\" page.", 'kind' => 'agent', 'issue' => 'agent'];
+        }
+        $isFirm = preg_match('/\b(llc|pllc|inc|corp|corporation|company|realty|realtors|properties|group|real estate|homes|brokerage|partners|associates|team|ltd|lp)\b/i', $firm['name']) === 1
+            || in_array($type, ['BLLC', 'BC', 'BP', 'BLP', 'BLLP', 'CORP'], true);
+        if ($isFirm) {
+            $mine = array_map([ServiceVerifier::class, 'norm'], $ownNumbers);
+            if ($firm['designated'] !== null && ! in_array(ServiceVerifier::norm($firm['designated']), $mine, true)) {
+                return ['block' => "{$stateName} company license {$number} ({$display}) lists another broker (license {$firm['designated']}) as its designated broker in the state's records. Add your own broker license first; only the firm's designated broker can add the firm.", 'kind' => 'firm', 'issue' => 'not_designated'];
+            }
+
+            return ['block' => null, 'kind' => 'firm', 'issue' => null];
+        }
+        $person = ServiceVerifier::nameOnFile($state, $number);
+        $words = preg_split('/\s+/', trim($ownerName)) ?: [];
+        if ($person !== null && count($words) > 1 && ! ServiceVerifier::sameName((string) $words[0], (string) end($words), $person)) {
+            return ['block' => "{$stateName} license {$number} is issued to {$person['display']}, not to you. Add your own license, or your firm's.", 'kind' => 'person', 'issue' => 'name'];
+        }
+
+        return ['block' => null, 'kind' => 'person', 'issue' => null];
+    }
+
     private function q(): Builder
     {
         return DB::connection(Connections::cell())->table('brokerage_licences')->where('tenant_id', $this->tenants->id());

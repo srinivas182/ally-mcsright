@@ -64,6 +64,42 @@ final class LicenceCheck
     }
 
     /**
+     * A company license (Dec 2026): checked like any license, then against the firm on file in the state's list:
+     * - its designated broker must be the owner's license, where the list says (else sign-up stops: only the firm's
+     *   designated broker can sign it up);
+     * - a different firm name is shown, not blocked (many firms trade under another name), and marked for HQ;
+     *   firm_name_on_file lets the owner switch to the license's name.
+     *
+     * @return array<string, mixed> as check(), plus firm_name_on_file
+     */
+    public function checkFirm(string $state, string $stateName, string $number, string $brokerage, string $brokerNumber): array
+    {
+        $r = $this->check($state, $stateName, $number, '') + ['firm_name_on_file' => null];
+        if ($r['error'] !== null || $r['status'] !== 'active') {
+            return $r;
+        }
+        $firm = ServiceVerifier::firmOnFile($state, $number);
+        if ($firm === null) {
+            return $r;
+        }
+        if ($firm['designated'] !== null && trim($brokerNumber) !== '' && ServiceVerifier::norm($firm['designated']) !== ServiceVerifier::norm($brokerNumber)) {
+            $r['error'] = "{$stateName} company license {$number} lists a different designated broker in the state's records (license {$firm['designated']}), not your license {$brokerNumber}. Only the firm's designated broker can sign the firm up. If you became its designated broker recently, contact us.";
+
+            return $r;
+        }
+        if ($firm['name'] !== null && trim($brokerage) !== '' && ! ServiceVerifier::sameFirm($brokerage, $firm['name'])) {
+            $nice = mb_convert_case(mb_strtolower($firm['name']), MB_CASE_TITLE);
+            $nice = (string) preg_replace_callback('/\b(Llc|Pllc|Inc|Lp|Llp)\b/', fn (array $m): string => strtoupper($m[1]) === 'INC' ? 'Inc' : strtoupper($m[1]), $nice);
+            $r['review'] = true;
+            $r['name_differs'] = true;
+            $r['firm_name_on_file'] = $nice;
+            $r['notice'] = "Your {$stateName} company license is issued to {$nice}. Your brokerage name is {$brokerage}. Keep yours if it's the name your clients know, or use the license name.";
+        }
+
+        return $r;
+    }
+
+    /**
      * Whether boards in the licence's state can be chosen.
      *
      * @param  array<string, mixed>  $licence
