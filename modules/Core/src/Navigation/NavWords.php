@@ -48,7 +48,7 @@ final class NavWords
         'Business planner' => 'Plan de negocio', 'Buyer demand' => 'Demanda de compradores', 'CMA and estimates' => 'CMA y estimaciones', 'Chart of accounts' => 'Plan de cuentas',
         'Contacts' => 'Contactos', 'Credits' => 'Créditos', 'Custom fields' => 'Campos personalizados', 'Dashboard' => 'Panel', 'Database' => 'Base de datos', 'Deals' => 'Operaciones',
         'Directory' => 'Directorio', 'Fair Housing' => 'Vivienda justa', 'Features and seats' => 'Funciones y licencias', 'Fees' => 'Cargos', 'Forms' => 'Formularios',
-        'Funnels' => 'Embudos', 'Game plan' => 'Plan de juego', 'Guided setup' => 'Configuración guiada', 'Help' => 'Ayuda', 'Inbox' => 'Bandeja de entrada',
+        'Funnels' => 'Embudos', 'Game plan' => 'Plan de juego', 'Guided setup' => 'Configuración guiada', 'Help' => 'Ayuda', 'Suggest an idea' => 'Sugerir una idea', 'Inbox' => 'Bandeja de entrada',
         'Invoices' => 'Facturas', 'Journals' => 'Asientos', 'Keeping agents' => 'Retener agentes', 'Leads' => 'Prospectos', 'Learn' => 'Aprender', 'List-IQ' => 'List-IQ',
         'Licenses' => 'Licencias', 'Listings' => 'Propiedades', 'MLS' => 'MLS', 'Marketing check' => 'Revisión de marketing', 'Money received' => 'Dinero recibido', 'Month-end close' => 'Cierre de mes',
         'Movewise' => 'Movewise', 'My assistants' => 'Mis asistentes', 'My availability' => 'Mi disponibilidad', 'My licenses and onboarding' => 'Mis licencias e incorporación', 'My money' => 'Mi dinero',

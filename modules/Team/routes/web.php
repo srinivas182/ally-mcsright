@@ -9,6 +9,7 @@ use Modules\Team\Http\ChatController;
 use Modules\Team\Http\HelpController;
 use Modules\Team\Http\HqGuidesController;
 use Modules\Team\Http\HqSupportController;
+use Modules\Team\Http\IdeasController;
 
 // Team chat (CH1, specs/team/01).
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('chat')->name('team.chat.')->group(function (): void {
@@ -50,4 +51,18 @@ Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage
 Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage'])->prefix('hq/guides')->name('hq.guides.')->group(function (): void {
     Route::get('videos', [HqGuidesController::class, 'videos'])->name('videos');
     Route::post('seen', [HqGuidesController::class, 'seen'])->middleware('throttle:60,1')->name('seen');
+});
+
+// Owner's request (Dec 2026): ideas from brokers, staff and agents; HQ groups, plans and releases them.
+Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('ideas')->name('team.ideas.')->group(function (): void {
+    Route::get('/', [IdeasController::class, 'index'])->name('index');
+    Route::post('/', [IdeasController::class, 'store'])->middleware('throttle:10,60')->name('store');
+    Route::post('{idea}/vote', [IdeasController::class, 'vote'])->where('idea', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware('throttle:60,1')->name('vote');
+});
+Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage'])->prefix('hq/ideas')->name('hq.ideas.')->group(function (): void {
+    Route::get('/', [IdeasController::class, 'hq'])->name('index');
+    Route::get('export.csv', [IdeasController::class, 'hqExport'])->middleware('throttle:20,1')->name('export');
+    Route::post('settings', [IdeasController::class, 'hqSettings'])->name('settings');
+    Route::post('{idea}', [IdeasController::class, 'hqUpdate'])->where('idea', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('update');
+    Route::post('{idea}/group', [IdeasController::class, 'hqGroup'])->where('idea', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('group');
 });
