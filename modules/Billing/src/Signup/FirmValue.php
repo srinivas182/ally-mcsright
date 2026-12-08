@@ -16,7 +16,26 @@ use Modules\Roster\Verification\ServiceVerifier;
  */
 final class FirmValue
 {
+    /**
+     * Owner's request (Dec 2026): with only a few agents, "your agents can pay for RightAlly" isn't true and the card
+     * only adds a screen to read. It shows only when the agents' share would cover at least this part of the package.
+     */
+    public const MIN_COVER = 0.5;
+
     public function __construct(private readonly Catalogue $catalogue) {}
+
+    /**
+     * @param  array{share_cents: int}|null  $value  from estimate()
+     * @param  int|null  $packageCents  the package's monthly price (null before packages exist)
+     */
+    public static function worthShowing(?array $value, ?int $packageCents): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        return $packageCents === null || $packageCents <= 0 || $value['share_cents'] >= $packageCents * self::MIN_COVER;
+    }
 
     /**
      * @param  list<array<string, mixed>>  $licences  the sign-up's (or brokerage's) licenses: state, number, kind
