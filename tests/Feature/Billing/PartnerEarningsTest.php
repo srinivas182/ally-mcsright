@@ -13,6 +13,7 @@ use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\PartnerEarnings;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
+use Modules\Core\Support\Connections;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-06-10 10:00'));
@@ -116,4 +117,38 @@ it('shows owners their partner earnings', function (): void {
         ->component('settings/partner')->where('thisMonth.commission_cents', 2_000)->where('thisMonth.markup_cents', 5_000)
         ->where('byPlan.0.agents', 2)->where('connect.ready', false));
     $this->actingAs($this->pat)->get('/settings/partner')->assertForbidden();
+});
+
+it('takes the agents\' share off the brokerage\'s next bill first, a line per plan, and carries only what is above the fee (owner, Dec 2026)', function (): void {
+    DB::connection(Connections::control())->table('billing_tenant_subscriptions')->insert(['tenant_id' => $this->tenant->id, 'package_id' => 1, 'interval' => 'month',
+        'status' => 'active', 'price_cents' => 49_900, 'customer_ref' => 'cus_acme', 'created_at' => now(), 'updated_at' => now()]);
+    paidInvoice($this->pat, 'in_1');
+    paidInvoice($this->kim, 'in_2');
+    $this->travelTo(CarbonImmutable::parse('2026-07-02 06:00'));
+    $this->artisan('billing:partner-payouts')->assertSuccessful();
+    $this->artisan('billing:partner-payouts')->assertSuccessful();
+
+    // $140 share against a $499 fee: all of it off the bill; no payout.
+    $june = DB::table('billing_partner_statements')->where('month', '2026-06')->sole();
+    expect($june->status)->toBe('offset')->and((int) $june->offset_cents)->toBe(14_000)->and($this->gateway->transfers)->toBe([])
+        ->and($this->gateway->invoiceItems)->toBe([['customer' => 'cus_acme', 'cents' => -14_000, 'description' => 'Your agents\' share, June 2026: 2 agents on Pro (20% share plus your markup)']]);
+
+    // A $100 fee: $100 off the bill, the other $40 carried (no payout account yet) and taken off next month's bill.
+    DB::connection(Connections::control())->table('billing_tenant_subscriptions')->update(['price_cents' => 10_000]);
+    $this->gateway->invoiceItems = [];
+    $this->travelTo(CarbonImmutable::parse('2026-07-10 10:00'));
+    paidInvoice($this->pat, 'in_3');
+    paidInvoice($this->kim, 'in_4');
+    $this->travelTo(CarbonImmutable::parse('2026-08-02 06:00'));
+    $this->artisan('billing:partner-payouts')->assertSuccessful();
+    $july = DB::table('billing_partner_statements')->where('month', '2026-07')->sole();
+    expect($july->status)->toBe('carried')->and((int) $july->offset_cents)->toBe(10_000)->and(array_sum(array_column($this->gateway->invoiceItems, 'cents')))->toBe(-10_000)
+        ->and($this->gateway->invoiceItems[1])->toMatchArray(['cents' => 4_000]);
+
+    $this->gateway->invoiceItems = [];
+    $this->travelTo(CarbonImmutable::parse('2026-09-02 06:00'));
+    $this->artisan('billing:partner-payouts')->assertSuccessful();
+    $aug = DB::table('billing_partner_statements')->where('month', '2026-08')->sole();
+    expect((int) $aug->carried_in_cents)->toBe(4_000)->and($aug->status)->toBe('offset')
+        ->and($this->gateway->invoiceItems)->toBe([['customer' => 'cus_acme', 'cents' => -4_000, 'description' => 'Your share from earlier months']]);
 });
