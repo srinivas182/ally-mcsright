@@ -548,9 +548,18 @@ it('shows how many agents the state lists under the brokerage, and what their se
     signupStep1(['licence_numbers' => ['TX' => '0654321'], 'company' => 'yes', 'company_numbers' => ['TX' => '9001234']]);
     // 2 agents (not the broker themselves) at the typical seat ($98, the middle price) × 20% = $39 a month.
     AgentPlan::query()->create(['key' => 'pro', 'name' => 'Pro', 'list_cents' => 13_800, 'floor_cents' => 9_800, 'features' => [], 'sort' => 2, 'active' => true]);
+    // Only $39 of a $299 package: too little to say "your agents can pay for RightAlly", so no card (owner, Dec 2026).
+    $this->get(RA.'/start?step=2')->assertOk()->assertDontSee('Your agents can pay for RightAlly', false);
+
+    // 18 agents: $353 a month, more than half the package; shown, with what's left over.
+    $rows = "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Type,Related License Number\nBRK,0654321,Dana Smith,Active,2028-01-31,BLLC,9001234\n";
+    foreach (range(1, 18) as $i) {
+        $rows .= 'SALE,07'.str_pad((string) $i, 5, '0', STR_PAD_LEFT).',Agent '.$i.",Active,2028-01-31,BLLC,9001234\n";
+    }
+    ServiceVerifier::load('TX', $rows);
     $this->get(RA.'/start?step=2')->assertSee('Your agents can pay for RightAlly', false)->assertSee('active agents licensed under your brokerage', false)
-        ->assertSee('typically $98 a month', false)->assertSee('$39<span>/mo</span>', false)
-        ->assertSee('of your $299 a month package. You pay about $260 a month.', false)
+        ->assertSee('typically $98 a month', false)->assertSee('$353<span>/mo</span>', false)
+        ->assertSee('RightAlly costs you nothing, and earns you about $54 a month.', false)
         ->assertSee('You owe nothing for agents who don', false);
 });
 

@@ -1,7 +1,8 @@
 {{--
     B3: what the brokerage's own agents could bring in. The agents the state's records list under the brokerage, at
     the typical RightAlly seat (the middle seat price on the pricing page) and the share HQ sets, against the package
-    price (the chosen package, or the lowest one before choosing). An estimate, said so. Params: $firmValue, $packages,
+    price (the chosen package, or the lowest one before choosing). An estimate, said so. Shown only when the share covers
+    at least half the package. Params: $firmValue, $packages,
     $chosen (package ulid or null).
 --}}
 @if (! empty($firmValue))
@@ -11,6 +12,8 @@
         $price = $pkg !== null ? (int) $pkg->monthly_cents : null;
         $net = $price !== null ? $firmValue['share_cents'] - $price : null;
     @endphp
+    {{-- Dec 2026: hidden when a few agents' share would cover less than half the package (FirmValue::MIN_COVER). --}}
+    @if (\Modules\Billing\Signup\FirmValue::worthShowing($firmValue, $price))
     {{-- Owner's request (Dec 2026): the value at a glance: agents under the firm, what they bring in, against the package. --}}
     <section class="card firm-value" role="status" aria-labelledby="fv-title">
         <h3 class="fv-title" id="fv-title">Your agents can pay for RightAlly</h3>
@@ -39,4 +42,5 @@
         @endif
         <p class="muted small">An estimate from the state's public records and today's seat prices: depending on the seats your agents choose, your share is {{ $usd($firmValue['low_cents']) }} to {{ $usd($firmValue['high_cents']) }} a month. You owe nothing for agents who don't join: they keep a page on your website, and their enquiries come to you, but they can't use the back office until they choose a seat. Your share is paid once their payments come in.</p>
     </section>
+    @endif
 @endif
