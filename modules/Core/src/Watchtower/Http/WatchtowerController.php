@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Core\Watchtower\Http;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,7 @@ use Modules\Core\Watchtower\Settings;
 use Modules\Core\Watchtower\SlowPages;
 use Modules\Core\Watchtower\SystemChecks;
 use Modules\Core\Watchtower\Uptime;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * HQ › Watchtower (OB1): every problem on RightAlly, the state of each system, and the switches — who gets emails,
@@ -36,12 +38,7 @@ final class WatchtowerController
     public function index(Request $request, OutsideServices $services): Response
     {
         $f = $this->filters($request);
-        $rows = Incident::query()
-            ->when($f['view'] === 'open', fn ($q) => $q->whereIn('status', Incident::OPEN), fn ($q) => $f['view'] === 'all' ? $q : $q->where('status', $f['view']))
-            ->when($f['severity'] !== '', fn ($q) => $q->where('severity', $f['severity']))
-            ->when($f['kind'] !== '', fn ($q) => $q->where('kind', $f['kind']))
-            ->orderByRaw("case severity when 'critical' then 0 when 'high' then 1 else 2 end")->orderByDesc('last_seen_at')
-            ->paginate(50)->withQueryString();
+        $rows = $this->query($f)->paginate(50)->withQueryString();
         $open = Incident::query()->whereIn('status', Incident::OPEN)->toBase()->selectRaw('severity, count(*) as n')->groupBy('severity')->pluck('n', 'severity')->all();
         $tracking = $services->active(ErrorTracking::SERVICE);
         $token = Settings::uptimeToken();
@@ -149,6 +146,74 @@ final class WatchtowerController
         return back();
     }
 
+    /**
+     * Owner's request (Dec 2026): the problems shown (same filters as the page) as a spreadsheet, with a link to each.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->query($this->filters($request));
+
+        return response()->streamDownload(function () use ($query): void {
+            $out = fopen('php://output', 'wb');
+            if ($out === false) {
+                return;
+            }
+            fputcsv($out, ['Reference', 'Severity', 'Status', 'Kind', 'Problem', 'Where', 'Times', 'Brokerages', 'First seen', 'Last seen', 'Last release', 'Fixed in', 'Link'], escape: '');
+            $query->chunk(500, function ($chunk) use ($out): void {
+                foreach ($chunk as $i) {
+                    /** @var Incident $i */
+                    fputcsv($out, [$i->reference(), Incident::SEVERITIES[$i->severity] ?? $i->severity, Incident::STATUSES[$i->status] ?? $i->status, Incident::KINDS[$i->kind] ?? $i->kind,
+                        self::cell((string) $i->title), self::cell((string) $i->location), $i->occurrences, $i->brokerages, $i->first_seen_at->toDateTimeString(), $i->last_seen_at->toDateTimeString(),
+                        $i->last_release, $i->fixed_in, 'https://'.config('core.hq_host').'/hq/watchtower/'.$i->id], escape: '');
+                }
+            });
+            fclose($out);
+        }, 'watchtower-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Owner's request (Dec 2026): several problems at once: mark fixed, ignore, acknowledge or reopen. */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['action' => ['required', Rule::in(['acknowledge', 'fixed', 'ignore', 'reopen'])], 'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['string', 'regex:/^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$/']]);
+        $action = (string) $d['action'];
+        $values = match ($action) {
+            'acknowledge' => ['status' => 'acknowledged'],
+            'fixed' => ['status' => 'fixed', 'fixed_in' => Release::current(), 'fixed_at' => now(), 'regressed_at' => null, 'ongoing' => false],
+            'ignore' => ['status' => 'ignored'],
+            default => ['status' => 'new', 'resolved_at' => null],
+        };
+        $id = $request->user()?->getAuthIdentifier();
+        $n = Incident::query()->whereIn('id', (array) $d['ids'])->update([...$values, 'updated_by' => is_numeric($id) ? (int) $id : null, 'updated_at' => now()]);
+        app(AuditLogger::class)->record('watchtower.problem.bulk_'.$action, metadata: ['count' => $n]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ($action) {
+            'acknowledge' => "{$n} acknowledged.", 'fixed' => "{$n} marked fixed in ".Release::current().'. Any that happen again come back.',
+            'ignore' => "{$n} ignored.", default => "{$n} reopened.",
+        }]);
+
+        return back();
+    }
+
+    /** A spreadsheet cell that can't run as a formula. */
+    private static function cell(string $v): string
+    {
+        return $v !== '' && in_array($v[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$v : $v;
+    }
+
+    /**
+     * @param  array{view: string, severity: string, kind: string, since: string}  $f
+     * @return Builder<Incident>
+     */
+    private function query(array $f): Builder
+    {
+        return Incident::query()
+            ->when($f['view'] === 'open', fn ($q) => $q->whereIn('status', Incident::OPEN), fn ($q) => $f['view'] === 'all' ? $q : $q->where('status', $f['view']))
+            ->when($f['severity'] !== '', fn ($q) => $q->where('severity', $f['severity']))
+            ->when($f['kind'] !== '', fn ($q) => $q->where('kind', $f['kind']))
+            ->when($f['since'] === 'today', fn ($q) => $q->where('first_seen_at', '>=', now()->startOfDay()))
+            ->orderByRaw("case severity when 'critical' then 0 when 'high' then 1 else 2 end")->orderByDesc('last_seen_at');
+    }
+
     /** @return array<string, mixed> */
     private function row(Incident $i): array
     {
@@ -159,7 +224,7 @@ final class WatchtowerController
             'first_seen_at' => $i->first_seen_at->toIso8601String(), 'last_seen_at' => $i->last_seen_at->toIso8601String()];
     }
 
-    /** @return array{view: string, severity: string, kind: string} */
+    /** @return array{view: string, severity: string, kind: string, since: string} */
     private function filters(Request $request): array
     {
         $view = (string) $request->query('view', 'open');
@@ -167,6 +232,6 @@ final class WatchtowerController
         $kind = (string) $request->query('kind', '');
 
         return ['view' => array_key_exists($view, self::VIEWS) ? $view : 'open', 'severity' => array_key_exists($severity, Incident::SEVERITIES) ? $severity : '',
-            'kind' => array_key_exists($kind, Incident::KINDS) ? $kind : ''];
+            'kind' => array_key_exists($kind, Incident::KINDS) ? $kind : '', 'since' => $request->query('since') === 'today' ? 'today' : ''];
     }
 }

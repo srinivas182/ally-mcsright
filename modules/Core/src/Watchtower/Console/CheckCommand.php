@@ -6,6 +6,7 @@ namespace Modules\Core\Watchtower\Console;
 
 use Illuminate\Console\Command;
 use Modules\Core\Watchtower\Alerts;
+use Modules\Core\Watchtower\FixedByRelease;
 use Modules\Core\Watchtower\Recorder;
 use Modules\Core\Watchtower\SlowPages;
 use Modules\Core\Watchtower\SystemChecks;
@@ -19,12 +20,14 @@ final class CheckCommand extends Command
 
     public function handle(SystemChecks $checks, Alerts $alerts, SlowPages $slow, Recorder $recorder): int
     {
+        FixedByRelease::noteRelease();
+        $fixed = FixedByRelease::sweep();
         $results = $checks->run();
         $failing = array_keys(array_filter($results, fn (array $r): bool => ! $r['ok']));
         $slow->evaluate($recorder);
         $alerts->requestAnalyses();
         $sent = $alerts->sendDue();
-        $this->info(($failing === [] ? 'All '.count($results).' checks passing.' : 'Failing: '.implode(', ', $failing).'.')." {$sent} email(s) sent.");
+        $this->info(($failing === [] ? 'All '.count($results).' checks passing.' : 'Failing: '.implode(', ', $failing).'.')." {$sent} email(s) sent.".($fixed > 0 ? " {$fixed} problem(s) marked fixed by this release." : ''));
 
         return self::SUCCESS;
     }

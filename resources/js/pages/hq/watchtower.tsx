@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,7 @@ type Settings = {
     slow_pages: boolean;
 };
 type Props = {
-    filters: { view: string; severity: string; kind: string };
+    filters: { view: string; severity: string; kind: string; since: string };
     views: Record<string, string>;
     severities: Record<string, string>;
     kinds: Record<string, string>;
@@ -105,6 +106,36 @@ export default function Watchtower(props: Props) {
             { ...filters, [key]: value },
             { preserveScroll: true, preserveState: true },
         );
+    // Owner's request (Dec 2026): each number opens its problems.
+    const cardHref = (over: Record<string, string>) =>
+        '/hq/watchtower?' +
+        new URLSearchParams({
+            view: 'open',
+            severity: '',
+            kind: '',
+            since: '',
+            ...over,
+        }).toString() +
+        '#problems';
+    const [picked, setPicked] = useState<string[]>([]);
+    const toggle = (id: string) =>
+        setPicked((p) =>
+            p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
+        );
+    const bulk = (action: string) =>
+        router.post(
+            '/hq/watchtower/bulk',
+            { action, ids: picked },
+            { preserveScroll: true, onSuccess: () => setPicked([]) },
+        );
+    const exportHref =
+        '/hq/watchtower/export?' +
+        new URLSearchParams({
+            view: filters.view,
+            severity: filters.severity,
+            kind: filters.kind,
+            since: filters.since,
+        }).toString();
 
     return (
         <>
@@ -116,10 +147,40 @@ export default function Watchtower(props: Props) {
                 />
 
                 <div className="grid gap-3 sm:grid-cols-4">
-                    <StatCard label="Critical, open" value={summary.critical} />
-                    <StatCard label="High, open" value={summary.high} />
-                    <StatCard label="Normal, open" value={summary.normal} />
-                    <StatCard label="New today" value={summary.today} />
+                    {(
+                        [
+                            [
+                                'Critical, open',
+                                summary.critical,
+                                { severity: 'critical' },
+                            ],
+                            ['High, open', summary.high, { severity: 'high' }],
+                            [
+                                'Normal, open',
+                                summary.normal,
+                                { severity: 'normal' },
+                            ],
+                            [
+                                'New today',
+                                summary.today,
+                                { view: 'all', since: 'today' },
+                            ],
+                        ] as const
+                    ).map(([label, value, over]) => (
+                        <Link
+                            key={label}
+                            href={cardHref(over)}
+                            preserveScroll
+                            className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            aria-label={`${label}: ${value}. Show them`}
+                        >
+                            <StatCard
+                                label={label}
+                                value={value}
+                                className="transition-colors hover:bg-muted/50"
+                            />
+                        </Link>
+                    ))}
                 </div>
 
                 <section className="grid gap-2">
@@ -163,11 +224,15 @@ export default function Watchtower(props: Props) {
                     </p>
                 </section>
 
-                <section className="grid gap-3">
+                <section id="problems" className="grid gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="mr-auto text-lg font-medium">
                             Problems ({rows.total})
+                            {filters.since === 'today' && ' new today'}
                         </h2>
+                        <Button variant="outline" asChild>
+                            <a href={exportHref}>Export</a>
+                        </Button>
                         <select
                             aria-label="Show"
                             className="h-9 rounded-md border bg-background px-2"
@@ -207,6 +272,42 @@ export default function Watchtower(props: Props) {
                             ))}
                         </select>
                     </div>
+                    <p className="text-sm text-muted-foreground">
+                        Problems not seen for a day after a new release are
+                        marked fixed by that release on their own. If one
+                        happens again it comes back and you are emailed.
+                    </p>
+                    {picked.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+                            <span className="mr-auto text-sm">
+                                {picked.length} chosen
+                            </span>
+                            <Button size="sm" onClick={() => bulk('fixed')}>
+                                Mark fixed
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => bulk('acknowledge')}
+                            >
+                                Acknowledge
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => bulk('ignore')}
+                            >
+                                Ignore
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setPicked([])}
+                            >
+                                Clear
+                            </Button>
+                        </div>
+                    )}
                     {rows.data.length === 0 && (
                         <p className="text-muted-foreground">
                             Nothing here. Good news.
@@ -214,10 +315,17 @@ export default function Watchtower(props: Props) {
                     )}
                     <ul className="grid gap-2">
                         {rows.data.map((r) => (
-                            <li key={r.id}>
+                            <li key={r.id} className="flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    className="mt-4 size-4"
+                                    aria-label={`Choose ${r.reference}`}
+                                    checked={picked.includes(r.id)}
+                                    onChange={() => toggle(r.id)}
+                                />
                                 <Link
                                     href={`/hq/watchtower/${r.id}`}
-                                    className="grid gap-1 rounded-md border p-3 hover:bg-muted/50"
+                                    className="grid flex-1 gap-1 rounded-md border p-3 hover:bg-muted/50"
                                 >
                                     <span className="flex flex-wrap items-center gap-2">
                                         <Badge variant={TONE[r.severity]}>

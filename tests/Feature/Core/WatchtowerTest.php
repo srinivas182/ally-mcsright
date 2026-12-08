@@ -175,3 +175,30 @@ it('resolves problems that have gone quiet for a week', function (): void {
     $this->artisan('watchtower:sweep')->assertSuccessful();
     expect(Incident::query()->sole()->status)->toBe('resolved');
 });
+
+it('opens each number\'s problems, exports them, and marks several fixed at once (owner, Dec 2026)', function (): void {
+    $a = wtHigh();
+    $b = wtHigh('Mail bounced', 'POST mail/send');
+    $this->actingAs($this->staff)->get(WT.'/hq/watchtower?view=all&since=today')->assertInertia(fn (Assert $p) => $p->where('filters.since', 'today')->has('rows.data', 2));
+    $this->actingAs($this->staff)->get(WT.'/hq/watchtower?severity=critical')->assertInertia(fn (Assert $p) => $p->has('rows.data', 0));
+
+    $csv = $this->actingAs($this->staff)->get(WT.'/hq/watchtower/export?view=open')->assertOk()->streamedContent();
+    expect($csv)->toContain('Reference,Severity,Status')->toContain((string) $a?->reference())->toContain('https://app.rightally.io/hq/watchtower/'.$a?->id);
+
+    $this->actingAs($this->staff)->post(WT.'/hq/watchtower/bulk', ['action' => 'fixed', 'ids' => [$a?->id, $b?->id]])->assertRedirect();
+    expect(Incident::query()->pluck('status')->unique()->all())->toBe(['fixed'])->and(Incident::query()->first()?->fixed_in)->toBe('v1.4.0');
+});
+
+it('marks problems fixed by a new release once it has run a day without them (owner, Dec 2026)', function (): void {
+    $old = wtHigh();
+    $this->artisan('watchtower:check')->assertSuccessful(); // notes v1.4.0
+    $this->travel(2)->hours();
+    config(['core.release' => 'v1.5.0']);
+    $this->artisan('watchtower:check')->assertSuccessful(); // v1.5.0 starts
+    $this->travel(1)->hours();
+    $still = wtHigh('Still broken', 'GET still');
+    $this->travel(24)->hours();
+    $this->artisan('watchtower:check')->assertSuccessful();
+    expect($old?->fresh()?->status)->toBe('fixed')->and($old?->fresh()?->fixed_in)->toBe('v1.5.0')
+        ->and($still?->fresh()?->status)->toBe('new');
+});
