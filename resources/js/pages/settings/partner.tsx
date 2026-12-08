@@ -25,6 +25,7 @@ type Statement = {
     adjustments_cents: number;
     carried_in_cents: number;
     payable_cents: number;
+    offset_cents: number;
     status: string;
     lines: Line[];
 };
@@ -45,6 +46,7 @@ const statusLabel: Record<string, string> = {
     open: 'Ready',
     paid: 'Paid',
     carried: 'Carried to next month',
+    offset: 'Taken off your RightAlly bill',
     rolled: 'Included in a later month',
 };
 
@@ -264,6 +266,16 @@ export default function Partner({
                                             : ''}
                                         = {usd(s.payable_cents)}
                                     </p>
+                                    {s.offset_cents > 0 && (
+                                        <p className="mt-1">
+                                            {usd(s.offset_cents)} taken off your
+                                            RightAlly bill
+                                            {s.payable_cents > s.offset_cents
+                                                ? `; the other ${usd(s.payable_cents - s.offset_cents)} ${s.status === 'paid' ? 'paid to your bank account' : 'carried to next month'}`
+                                                : ''}
+                                            .
+                                        </p>
+                                    )}
                                 </div>
                             )}
                         </div>

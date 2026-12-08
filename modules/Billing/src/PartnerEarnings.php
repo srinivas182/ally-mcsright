@@ -23,6 +23,10 @@ use Modules\Core\Tenancy\TenantContext;
  * commission on the floor price plus 100% of its markup; refunds reverse the matching part on the
  * next statement; sales tax never counts. Monthly statements, then payouts by Stripe Connect when the
  * amount reaches the minimum (smaller or negative amounts carry forward).
+ *
+ * Owner's decision (Dec 2026): the share is taken off the brokerage's next RightAlly bill first (monthly packages),
+ * one line per plan so the owner sees where it came from; only what is left above the fee is paid out (or carried).
+ * The bill can go to $0, never below: nothing is collected and then paid back.
  */
 final class PartnerEarnings
 {
@@ -96,7 +100,7 @@ final class PartnerEarnings
             $db->table('billing_collections')->where('id', $r->id)->update(['refund_settled_cents' => (int) $r->refunded_cents]);
         }
 
-        $carried = (int) $db->table('billing_partner_statements')->where('tenant_id', $tenant->id)->where('status', 'carried')->where('month', '<', $month)->sum('payable_cents');
+        $carried = (int) $db->table('billing_partner_statements')->where('tenant_id', $tenant->id)->where('status', 'carried')->where('month', '<', $month)->sum(DB::raw('payable_cents - offset_cents'));
         $db->table('billing_partner_statements')->where('tenant_id', $tenant->id)->where('status', 'carried')->where('month', '<', $month)->update(['status' => 'rolled', 'updated_at' => now()]);
 
         $row = [
@@ -121,17 +125,100 @@ final class PartnerEarnings
         if ($s === null) {
             return 'none';
         }
+        $offset = $this->takeOffBill($tenant, (int) $s->id);
+        $left = (int) $s->payable_cents - $offset;
+        if ($offset > 0 && $left === 0) {
+            $db->table('billing_partner_statements')->where('id', $s->id)->update(['status' => 'offset', 'updated_at' => now()]);
+
+            return 'offset';
+        }
         $account = $tenant->getAttribute('connect_account');
-        if ((int) $s->payable_cents < self::MINIMUM_PAYOUT_CENTS || ! $tenant->getAttribute('connect_ready') || ! is_string($account)) {
+        if ($left < self::MINIMUM_PAYOUT_CENTS || ! $tenant->getAttribute('connect_ready') || ! is_string($account)) {
             $db->table('billing_partner_statements')->where('id', $s->id)->update(['status' => 'carried', 'updated_at' => now()]);
 
             return 'carried';
         }
-        $ref = $this->gateway->transfer($account, (int) $s->payable_cents, "RightAlly partner earnings {$month}", 'payout:'.$s->ulid);
+        $ref = $this->gateway->transfer($account, $left, "RightAlly partner earnings {$month}", 'payout:'.$s->ulid);
         $db->table('billing_partner_statements')->where('id', $s->id)->update(['status' => 'paid', 'payout_ref' => $ref, 'updated_at' => now()]);
-        app(AuditLogger::class)->record('billing.payout.sent', metadata: ['month' => $month, 'cents' => (int) $s->payable_cents, 'transfer' => $ref], severity: 'notice', tenantId: $tenant->id);
+        app(AuditLogger::class)->record('billing.payout.sent', metadata: ['month' => $month, 'cents' => $left, 'transfer' => $ref], severity: 'notice', tenantId: $tenant->id);
 
         return 'paid';
+    }
+
+    /**
+     * Takes the statement's share off the brokerage's next bill, up to its monthly package price: a credit line per plan
+     * (with refunds and earlier months on their own lines) and, when the share is more than the fee, one line saying
+     * what is left over goes to the brokerage separately. Only for a monthly package with a card on file; once per
+     * statement. Returns the amount taken off.
+     */
+    private function takeOffBill(Tenant $tenant, int $statementId): int
+    {
+        $db = DB::connection(Connections::control());
+        $s = $db->table('billing_partner_statements')->where('id', $statementId)->first();
+        if ($s === null) {
+            return 0;
+        }
+        if ((int) $s->offset_cents > 0) {
+            return (int) $s->offset_cents;
+        }
+        $sub = $db->table('billing_tenant_subscriptions')->where('tenant_id', $tenant->id)->whereIn('status', ['active', 'grace'])->orderByDesc('id')->first();
+        $key = 'offset:'.$s->ulid;
+        if ($sub === null || $sub->interval !== 'month' || (string) $sub->customer_ref === '' || (int) $s->payable_cents <= 0
+            || $db->table('billing_gateway_events')->where('id', $key)->exists()) {
+            return 0;
+        }
+        $offset = min((int) $s->payable_cents, (int) $sub->price_cents);
+        $label = CarbonImmutable::parse($s->month.'-01')->format('F Y');
+        foreach (self::billLines(json_decode((string) $s->lines, true) ?: [], (string) $s->percent, (int) $s->carried_in_cents, $label) as [$cents, $text]) {
+            $this->gateway->addInvoiceItem((string) $sub->customer_ref, $cents, $text);
+        }
+        if ((int) $s->payable_cents > $offset) {
+            $this->gateway->addInvoiceItem((string) $sub->customer_ref, (int) $s->payable_cents - $offset, 'More than your fee: paid to you separately (or carried to next month), '.$label);
+        }
+        $db->table('billing_gateway_events')->insert(['id' => $key, 'type' => 'partner_offset', 'processed_at' => now()]);
+        $db->table('billing_partner_statements')->where('id', $s->id)->update(['offset_cents' => $offset, 'updated_at' => now()]);
+        app(AuditLogger::class)->record('billing.partner.offset', metadata: ['month' => (string) $s->month, 'cents' => $offset], severity: 'notice', tenantId: $tenant->id);
+
+        return $offset;
+    }
+
+    /**
+     * The bill lines for a statement: one credit per plan ("3 agents on Pro: your 20% share"), refunds and earlier
+     * months on their own lines. Credits are negative.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array{0: int, 1: string}>
+     */
+    public static function billLines(array $lines, string $percent, int $carriedIn, string $label): array
+    {
+        $plans = [];
+        $refunds = 0;
+        foreach ($lines as $l) {
+            if (array_key_exists('adjustment_cents', $l)) {
+                $refunds += (int) $l['adjustment_cents'];
+
+                continue;
+            }
+            $plan = (string) ($l['plan'] ?? 'Plan');
+            $plans[$plan] ??= ['agents' => 0, 'commission' => 0, 'markup' => 0];
+            $plans[$plan]['agents']++;
+            $plans[$plan]['commission'] += (int) ($l['commission_cents'] ?? 0);
+            $plans[$plan]['markup'] += (int) ($l['markup_cents'] ?? 0);
+        }
+        $pct = (string) (float) $percent; // "20.00" → "20", "12.50" → "12.5"
+        $out = [];
+        foreach ($plans as $plan => $p) {
+            $who = $p['agents'].' '.($p['agents'] === 1 ? 'agent' : 'agents').' on '.$plan;
+            $out[] = [-($p['commission'] + $p['markup']), "Your agents' share, {$label}: {$who} ({$pct}% share".($p['markup'] > 0 ? ' plus your markup' : '').')'];
+        }
+        if ($refunds !== 0) {
+            $out[] = [-$refunds, "Refunds to agents, {$label}: your share given back"];
+        }
+        if ($carriedIn !== 0) {
+            $out[] = [-$carriedIn, 'Your share from earlier months'];
+        }
+
+        return array_values(array_filter($out, fn (array $l): bool => $l[0] !== 0));
     }
 
     /** Owner: set up (or continue) Stripe Connect to receive payouts. */
@@ -186,7 +273,7 @@ final class PartnerEarnings
             'statements' => $db->table('billing_partner_statements')->where('tenant_id', $tenant->id)->orderByDesc('month')->limit(24)->get()
                 ->map(fn ($s): array => ['ulid' => $s->ulid, 'month' => $s->month, 'paying_agents' => (int) $s->paying_agents, 'commission_cents' => (int) $s->commission_cents,
                     'markup_cents' => (int) $s->markup_cents, 'adjustments_cents' => (int) $s->adjustments_cents, 'carried_in_cents' => (int) $s->carried_in_cents,
-                    'payable_cents' => (int) $s->payable_cents, 'status' => $s->status, 'lines' => json_decode((string) $s->lines, true)]),
+                    'payable_cents' => (int) $s->payable_cents, 'offset_cents' => (int) $s->offset_cents, 'status' => $s->status, 'lines' => json_decode((string) $s->lines, true)]),
             'minimum_cents' => self::MINIMUM_PAYOUT_CENTS,
         ];
     }
