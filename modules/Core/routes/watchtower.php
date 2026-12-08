@@ -12,7 +12,7 @@ Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage
     $ulid = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}';
     Route::get('/', [WatchtowerController::class, 'index'])->name('index');
     Route::post('settings', [WatchtowerController::class, 'settings'])->name('settings');
-    Route::get('export', [WatchtowerController::class, 'export'])->middleware('throttle:20,1')->name('export');
+    Route::get('export.csv', [WatchtowerController::class, 'export'])->middleware('throttle:20,1')->name('export');
     Route::post('bulk', [WatchtowerController::class, 'bulk'])->name('bulk');
     Route::post('uptime-address', [WatchtowerController::class, 'uptimeAddress'])->middleware('password.confirm')->name('uptime');
     Route::get('{incident}', [WatchtowerController::class, 'show'])->where('incident', $ulid)->name('show');

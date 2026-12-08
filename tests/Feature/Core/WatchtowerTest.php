@@ -182,7 +182,7 @@ it('opens each number\'s problems, exports them, and marks several fixed at once
     $this->actingAs($this->staff)->get(WT.'/hq/watchtower?view=all&since=today')->assertInertia(fn (Assert $p) => $p->where('filters.since', 'today')->has('rows.data', 2));
     $this->actingAs($this->staff)->get(WT.'/hq/watchtower?severity=critical')->assertInertia(fn (Assert $p) => $p->has('rows.data', 0));
 
-    $csv = $this->actingAs($this->staff)->get(WT.'/hq/watchtower/export?view=open')->assertOk()->streamedContent();
+    $csv = $this->actingAs($this->staff)->get(WT.'/hq/watchtower/export.csv?view=open')->assertOk()->streamedContent();
     expect($csv)->toContain('Reference,Severity,Status')->toContain((string) $a?->reference())->toContain('https://app.rightally.io/hq/watchtower/'.$a?->id);
 
     $this->actingAs($this->staff)->post(WT.'/hq/watchtower/bulk', ['action' => 'fixed', 'ids' => [$a?->id, $b?->id]])->assertRedirect();

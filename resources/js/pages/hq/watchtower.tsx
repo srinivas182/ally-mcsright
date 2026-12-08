@@ -129,7 +129,7 @@ export default function Watchtower(props: Props) {
             { preserveScroll: true, onSuccess: () => setPicked([]) },
         );
     const exportHref =
-        '/hq/watchtower/export?' +
+        '/hq/watchtower/export.csv?' +
         new URLSearchParams({
             view: filters.view,
             severity: filters.severity,
