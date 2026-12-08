@@ -25,6 +25,15 @@ declare module '@inertiajs/core' {
             reading: Reading;
             paymentsTestMode: boolean;
             /** LV3: licences the owner should renew, and what the website shows meanwhile. */
+            milestone?: {
+                id: number;
+                milestone: number;
+                share_cents: number;
+                fee_cents: number;
+                agents: number;
+                month: string;
+                headline: string;
+            } | null;
             licenceAlert: {
                 licences: { state: string; number: string; status: string }[];
                 mode: 'full' | 'landing' | 'closed';

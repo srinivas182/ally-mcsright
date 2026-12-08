@@ -43,6 +43,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::get('settings/billing/portal', [PaymentsController::class, 'brokeragePortal'])->middleware('throttle:10,1')->name('billing.brokerage.portal');
     Route::post('settings/agent-plans-subsidy', [PaymentsController::class, 'subsidy'])->name('billing.subsidy');
     Route::get('settings/partner', [PaymentsController::class, 'partner'])->name('billing.partner-earnings');
+    Route::post('settings/partner/milestones/{milestone}/seen', [PaymentsController::class, 'milestoneSeen'])->whereNumber('milestone')->name('billing.milestone.seen');
     Route::get('settings/credits', [CreditsController::class, 'index'])->name('credits.index');
     Route::get('credits/quote', [CreditsController::class, 'quote'])->middleware('throttle:120,1')->name('credits.quote');
     Route::post('settings/credits/allot', [CreditsController::class, 'allot'])->name('credits.allot');
