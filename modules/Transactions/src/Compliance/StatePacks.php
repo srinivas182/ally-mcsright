@@ -38,8 +38,12 @@ final class StatePacks
             'words' => ['spds', 'seller\'s property disclosure', 'sellers property disclosure'], 'why' => 'Arizona practice and the AAR contract expect the SPDS.'],
         'state.co_brokerage_disclosure' => ['states' => ['CO'], 'label' => 'Brokerage Disclosure to Buyer or Seller', 'types' => ['listing', 'buyer', 'dual'], 'from' => 'pre_contract',
             'words' => ['brokerage disclosure'], 'why' => 'Colorado Real Estate Commission rules require the brokerage disclosure.'],
-        'state.ms_working_relationships' => ['states' => ['MS'], 'label' => 'Working Relationships Disclosure', 'types' => ['listing', 'buyer', 'dual'], 'from' => 'pre_contract',
-            'words' => ['working relationship'], 'why' => 'The Mississippi Real Estate Commission requires the working relationships disclosure.'],
+        // Dec 2026: named after the commission's real form (MREC Agency Disclosure Form A); the key stays so brokerages'
+        // settings for it are kept.
+        'state.ms_working_relationships' => ['states' => ['MS'], 'label' => 'Working With a Real Estate Broker (agency disclosure)', 'types' => ['listing', 'buyer', 'dual', 'lease'], 'from' => 'pre_contract',
+            'words' => ['working with a real estate broker', 'wwreb', 'working relationship', 'agency disclosure'], 'why' => 'The Mississippi Real Estate Commission requires its agency disclosure form at the first substantive meeting (Rule 4.3).'],
+        'state.ms_pcds' => ['states' => ['MS'], 'label' => 'Property Condition Disclosure Statement (PCDS)', 'types' => ['listing', 'dual'], 'from' => 'under_contract',
+            'words' => ['property condition disclosure', 'pcds'], 'why' => 'Mississippi Code §89-1-501 and following require the seller\'s disclosure for homes of 1 to 4 units sold through a licensee.'],
     ];
 
     /**

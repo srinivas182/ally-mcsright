@@ -7,7 +7,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Transactions\Compliance\Checks;
 use Modules\Transactions\Compliance\ComplianceScan;
+use Modules\Transactions\Compliance\StatePacks;
 use Modules\Transactions\Documents;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Risk\DealRisk;
@@ -76,4 +78,11 @@ it('downloads an audit pack for a period, behind a password', function (): void 
         ->and((string) $zip->getFromName('README.txt'))->toContain('Deals closed: 1')
         ->and((string) $zip->getFromName('compliance-checks.csv'))->toContain('state.tx_iabs');
     $this->actingAs($this->agent)->withSession(['auth.password_confirmed_at' => time()])->get('/deals/risk/audit-pack?from=2026-01-01&to=2026-05-31')->assertForbidden();
+});
+
+it('knows Mississippi\'s two commission forms by their real names (beta, Dec 2026)', function (): void {
+    $rules = StatePacks::RULES;
+    expect($rules['state.ms_working_relationships']['words'])->toContain('working with a real estate broker')
+        ->and($rules['state.ms_pcds']['states'])->toBe(['MS'])
+        ->and(Checks::CATALOG)->toHaveKeys(['state.ms_working_relationships', 'state.ms_pcds']);
 });

@@ -16,7 +16,7 @@ use Modules\Forms\Contracts\ContractInterview;
  * CA2 (Dec 2026): when the questions are answered, makes the contract packet from the brokerage's TREC forms, filled
  * from the answers. A draft only: the agent checks it, and it goes to the broker before the client.
  */
-#[Description('Make the contract (TREC forms filled from the contract answers) for a Texas buyer deal once contract_questions says it is done. Only a draft: nothing is sent; the agent checks it and the broker approves it before it goes to the client.')]
+#[Description('Make the contract (filled from the contract answers: TREC forms for a Texas buyer offer, the brokerage\'s own forms for a Texas or Mississippi listing or lease) once contract_questions says it is done. Only a draft: nothing is sent; the agent checks it and the broker approves it before it goes to the client.')]
 final class PrepareContract extends RightAllyTool
 {
     protected string $name = 'prepare_contract';

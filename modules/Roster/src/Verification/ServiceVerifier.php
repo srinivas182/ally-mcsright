@@ -14,7 +14,7 @@ use RuntimeException;
  * Licence look-up through the provider HQ chose in Outside services → Agent licence look-up (LN4, B5):
  *
  * - State public licence data (recommended, free): the licence lists states publish (Texas and Florida download
- *   daily; HQ uploads others in HQ › License data). A state without a list answers "unknown", so HQ checks by hand.
+ *   daily; HQ uploads others, such as Mississippi, which has no download in HQ › License data). A state without a list answers "unknown", so HQ checks by hand.
  * - ARELLO: the state's own list first, then ARELLO (paid) for states without one.
  * - Typed in by hand: no automatic checks; staff verify.
  */

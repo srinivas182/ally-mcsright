@@ -18,7 +18,7 @@ use Modules\Forms\Contracts\ContractInterview;
  * Smith, 470 thousand, conventional, 20% down, 5,000 earnest, close January 30"). The preview reads back exactly what
  * was understood, in plain words, before anything is saved; then the next question is returned.
  */
-#[Description('Save the agent\'s answers to a Texas deal\'s contract questions (buyer offer, listing agreement or lease), from what they typed or said (one answer, or many from a voice note). Only facts the agent said: never guess or suggest amounts. Money in dollars (e.g. 5000), dates as YYYY-MM-DD, days as a number, yes/no as yes or no, choices as their key. Use "later" for questions the agent doesn\'t know yet. Shows what was understood first; then returns the next question to ask.')]
+#[Description('Save the agent\'s answers to a deal\'s contract questions (Texas buyer offer; Texas or Mississippi listing agreement or lease), from what they typed or said (one answer, or many from a voice note). Only facts the agent said: never guess or suggest amounts. Money in dollars (e.g. 5000), dates as YYYY-MM-DD, days as a number, yes/no as yes or no, choices as their key. Use "later" for questions the agent doesn\'t know yet. Shows what was understood first; then returns the next question to ask.')]
 final class ContractAnswers extends RightAllyTool
 {
     protected string $name = 'contract_answers';

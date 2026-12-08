@@ -98,9 +98,9 @@ export default function Contract({
                 {!supported || !interview || !summary ? (
                     <p className="rounded-lg border p-4 text-lg">
                         The contract assistant writes Texas buyer offers (TREC
-                        forms), listing agreements and leases for now. Florida
-                        comes next. For this deal, choose the forms yourself on
-                        the forms page.
+                        forms), and listing agreements and leases in Texas and
+                        Mississippi, for now. For this deal, choose the forms
+                        yourself on the forms page.
                     </p>
                 ) : q ? (
                     <QuestionCard

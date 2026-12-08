@@ -303,3 +303,23 @@ it('writes listing agreements and leases on the brokerage\'s own forms; the fee 
     caTemplate($this, 'Acme Residential Lease');
     expect(app(ContractInterview::class)->summary($lease->fresh())['forms'][0]['template'])->not->toBeNull();
 });
+
+it('writes Mississippi listing agreements and leases with the commission\'s forms, but not Mississippi buyer offers yet (beta, Dec 2026)', function (): void {
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'listing', 'street' => '5 Magnolia Dr', 'city' => 'Ridgeland', 'state_code' => 'MS', 'price' => '310000']);
+    $listing = Deal::query()->latest('id')->firstOrFail();
+    $this->actingAs($this->agent)->get('/forms/deals/'.$listing->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', true)->where('interview.name', 'Listing agreement'));
+    $summary = app(ContractInterview::class)->summary($listing->fresh());
+    expect(array_column($summary['forms'], 'name'))->toBe(['Your listing agreement', 'Working With a Real Estate Broker (MREC agency disclosure)', 'Property Condition Disclosure Statement (PCDS)'])
+        ->and($summary['warnings'])->not->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
+    caTemplate($this, 'MREC Working With a Real Estate Broker');
+    caTemplate($this, 'MREC Property Condition Disclosure Statement (PCDS)');
+    expect(collect(app(ContractInterview::class)->summary($listing->fresh())['forms'])->pluck('template')->filter()->count())->toBe(2);
+
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'lease', 'street' => '8 Pine St', 'city' => 'Jackson', 'state_code' => 'MS', 'price' => '1500']);
+    $lease = Deal::query()->latest('id')->firstOrFail();
+    expect(array_column(app(ContractInterview::class)->summary($lease)['forms'], 'name'))->toBe(['Your residential lease', 'Working With a Real Estate Broker (MREC agency disclosure)']);
+
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '3 Oak Ct', 'city' => 'Madison', 'state_code' => 'MS', 'price' => '290000']);
+    $buyer = Deal::query()->latest('id')->firstOrFail();
+    $this->actingAs($this->agent)->get('/forms/deals/'.$buyer->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false));
+});

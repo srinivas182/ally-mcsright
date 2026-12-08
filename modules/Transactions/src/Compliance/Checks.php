@@ -48,7 +48,8 @@ final class Checks
         'state.ny_fair_housing' => ['New York: Housing and Anti-Discrimination Disclosure is in the file', 'warning'],
         'state.az_spds' => ['Arizona: Seller\'s Property Disclosure Statement is in the file', 'warning'],
         'state.co_brokerage_disclosure' => ['Colorado: Brokerage Disclosure to Buyer or Seller is in the file', 'warning'],
-        'state.ms_working_relationships' => ['Mississippi: Working Relationships Disclosure is in the file', 'warning'],
+        'state.ms_working_relationships' => ['Mississippi: Working With a Real Estate Broker (agency disclosure) is in the file', 'warning'],
+        'state.ms_pcds' => ['Mississippi: Property Condition Disclosure Statement (PCDS) is in the file', 'warning'],
     ];
 
     public const SEVERITIES = ['blocker', 'warning', 'info'];

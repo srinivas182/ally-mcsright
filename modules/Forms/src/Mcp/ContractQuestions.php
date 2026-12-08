@@ -20,7 +20,7 @@ use Modules\Transactions\Models\Deal;
  * its choices), what is answered, what looks wrong, and which TREC forms are needed. The assistant asks the agent one
  * question at a time and saves the answers with contract_answers.
  */
-#[Description('The contract assistant for a Texas deal (a buyer\'s offer on TREC forms, or a listing agreement or lease on the brokerage\'s own forms): the next question to ask the agent (ask it in these plain words, one at a time), the answers so far, warnings and the TREC forms needed. Use with contract_answers. Never suggest amounts to offer or pay, and never write legal wording.')]
+#[Description('The contract assistant for a Texas or Mississippi deal (a Texas buyer\'s offer on TREC forms, or a listing agreement or lease on the brokerage\'s own forms): the next question to ask the agent (ask it in these plain words, one at a time), the answers so far, warnings and the TREC forms needed. Use with contract_answers. Never suggest amounts to offer or pay, and never write legal wording.')]
 final class ContractQuestions extends RightAllyTool
 {
     protected string $name = 'contract_questions';
@@ -74,7 +74,7 @@ final class ContractQuestions extends RightAllyTool
             throw ValidationException::withMessages(['deal_id' => 'No deal with that id that you can see.']);
         }
         if (! ContractInterview::supports($deal)) {
-            throw ValidationException::withMessages(['deal_id' => 'The contract assistant writes Texas buyer offers, listing agreements and leases for now.']);
+            throw ValidationException::withMessages(['deal_id' => 'The contract assistant writes Texas buyer offers, listing agreements and leases, and Mississippi listing agreements and leases, for now.']);
         }
 
         return $deal;

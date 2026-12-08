@@ -14,9 +14,14 @@ type State = {
     daily: boolean;
 };
 
+/** Where to get a state's list when it has no public download (Dec 2026). */
+const STATE_HINTS: Record<string, string> = {
+    MS: 'the Real Estate Commission has no download, only a one-by-one search on its website. Ask the commission for its licensee list as a spreadsheet (info@mrec.state.ms.us, 601-321-6970) and upload it here, or turn on ARELLO.',
+};
+
 /**
  * B3: HQ › License data. Each state's list of licensees: it checks licenses at sign-up and shows a brokerage the
- * agents licensed under it. Texas and Florida download by themselves; other states are uploaded here.
+ * agents licensed under it. Texas and Florida download by themselves; other states (Mississippi has no download) are uploaded here.
  */
 export default function LicenceData({
     states,
@@ -60,6 +65,13 @@ export default function LicenceData({
                             </a>
                             .
                         </p>
+                        {byHand
+                            .filter((s) => STATE_HINTS[s.code] !== undefined)
+                            .map((s) => (
+                                <p key={s.code} className="mt-2">
+                                    {s.name}: {STATE_HINTS[s.code]}
+                                </p>
+                            ))}
                     </div>
                 )}
 
