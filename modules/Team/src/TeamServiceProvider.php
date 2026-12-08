@@ -58,10 +58,13 @@ final class TeamServiceProvider extends ServiceProvider
             $this->commands([Console\CleanupConcierge::class]); // SX6
         }
         $this->app->make(NoticeTypes::class)->register(MentionMail::class, 'Unread @mentions in team chat', 'Team');
+        $this->app->make(NoticeTypes::class)->register(Ideas\IdeaMail::class, 'Updates on ideas you suggested', 'Team');
         self::handoffs($this->app->make(Handoffs::class)); // AS1
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('Overview', 'Team chat', '/chat', 'message-circle', 27, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Settings', 'Help', '/help', 'life-buoy', 99, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
+        $nav->add(new NavItem('Settings', 'Suggest an idea', '/ideas', 'lightbulb', 100, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant])); // Dec 2026
+        $nav->add(new NavItem('Products', 'Ideas', '/hq/ideas', 'lightbulb', 12, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff]));
         $nav->add(new NavItem('Customers', 'Support', '/hq/support', 'life-buoy', 13, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff]));
         $nav->add(new NavItem('Customers', 'Help videos', '/hq/support/videos', 'video', 14, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff])); // SX5
     }

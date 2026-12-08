@@ -55,7 +55,7 @@ final class NavigationRegistry
             'Compliance' => ['/settings/fair-housing', '/settings/privacy', '/settings/approvals', '/settings/access-review', '/audit', '/settings/support-access'],
             'Apps' => ['/apps', '/settings/services'],
             'Getting started' => ['/setup/guide', '/switch', '/setup/import', '/setup/library'],
-            'My account' => ['/settings/availability', '/my-assistants', '/help'],
+            'My account' => ['/settings/availability', '/my-assistants', '/help', '/ideas'],
         ],
     ];
 
@@ -82,7 +82,7 @@ final class NavigationRegistry
         'Billing' => ['/hq/packages', '/hq/billing', '/hq/credits', '/hq/affiliates', '/hq/payments', '/hq/payout-rails'],
         'Websites and MLS' => ['/hq/website', '/hq/content', '/hq/sites', '/hq/mls', '/hq/mls/search', '/hq/mls/photos-places', '/hq/idx'],
         'Movewise' => ['/hq/movewise', '/hq/movewise/program', '/hq/movewise/money', '/hq/movewise/launch'],
-        'Products' => ['/hq/network', '/hq/studio'],
+        'Products' => ['/hq/network', '/hq/studio', '/hq/ideas'],
         'AI' => ['/hq/ai', '/hq/ai/quality', '/hq/ai/cost'],
         'Connections' => ['/hq/services', '/hq/messaging', '/hq/connect', '/hq/apps', '/hq/partners'],
         'System' => ['/hq/watchtower', '/hq/cells'],
