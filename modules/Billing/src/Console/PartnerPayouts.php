@@ -7,6 +7,7 @@ namespace Modules\Billing\Console;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Modules\Billing\PartnerEarnings;
+use Modules\Billing\PartnerMilestones;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 
@@ -27,8 +28,10 @@ final class PartnerPayouts extends Command
             $result = $tenants->runAs($tenant, function () use ($tenant, $month): string {
                 $earnings = app(PartnerEarnings::class);
                 $earnings->statement($tenant, $month);
+                $result = $earnings->payout($tenant->fresh() ?? $tenant, $month);
+                app(PartnerMilestones::class)->check($tenant, $month); // Dec 2026: half, all, twice the fee
 
-                return $earnings->payout($tenant->fresh() ?? $tenant, $month);
+                return $result;
             });
             $paid += $result === 'paid' ? 1 : 0;
         }

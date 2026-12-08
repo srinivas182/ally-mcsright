@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\Catalogue;
 use Modules\Billing\Gateway\FakeGateway;
 use Modules\Billing\Gateway\PaymentGateway;
+use Modules\Billing\MilestoneMail;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\PartnerEarnings;
 use Modules\Billing\PaymentSettings;
@@ -151,4 +153,36 @@ it('takes the agents\' share off the brokerage\'s next bill first, a line per pl
     $aug = DB::table('billing_partner_statements')->where('month', '2026-08')->sole();
     expect((int) $aug->carried_in_cents)->toBe(4_000)->and($aug->status)->toBe('offset')
         ->and($this->gateway->invoiceItems)->toBe([['customer' => 'cus_acme', 'cents' => -4_000, 'description' => 'Your share from earlier months']]);
+});
+
+it('congratulates the owner once when the agents\' share reaches half, all, then twice the fee (owner, Dec 2026)', function (): void {
+    Notification::fake();
+    $control = DB::connection(Connections::control());
+    $control->table('billing_tenant_subscriptions')->insert(['tenant_id' => $this->tenant->id, 'package_id' => 1, 'interval' => 'month',
+        'status' => 'active', 'price_cents' => 25_000, 'customer_ref' => 'cus_acme', 'created_at' => now(), 'updated_at' => now()]);
+    $month = function (string $paidOn, string $runOn, string $a, string $b): void {
+        $this->travelTo(CarbonImmutable::parse($paidOn));
+        paidInvoice($this->pat, $a);
+        paidInvoice($this->kim, $b);
+        $this->travelTo(CarbonImmutable::parse($runOn));
+        $this->artisan('billing:partner-payouts')->assertSuccessful();
+    };
+
+    // $140 of a $250 fee: half.
+    $month('2026-06-10 10:00', '2026-07-02 06:00', 'in_1', 'in_2');
+    Notification::assertSentTo($this->owner, MilestoneMail::class, fn ($n): bool => $n->milestone === 50);
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('milestone.milestone', 50)->where('milestone.headline', 'Your agents now cover half your RightAlly bill'));
+    $id = $control->table('billing_partner_milestones')->value('id');
+    $this->actingAs($this->owner)->post('/settings/partner/milestones/'.$id.'/seen')->assertRedirect();
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('milestone', null));
+
+    // Same again: nothing new. Then a $100 fee: all of it.
+    $month('2026-07-10 10:00', '2026-08-02 06:00', 'in_3', 'in_4');
+    Notification::assertSentToTimes($this->owner, MilestoneMail::class, 1);
+    $control->table('billing_tenant_subscriptions')->update(['price_cents' => 6_000]);
+    // $140 against $60: past all and twice at once; only "twice" is announced.
+    $month('2026-08-10 10:00', '2026-09-02 06:00', 'in_5', 'in_6');
+    Notification::assertSentToTimes($this->owner, MilestoneMail::class, 2);
+    expect($control->table('billing_partner_milestones')->orderBy('milestone')->pluck('milestone')->all())->toBe([50, 100, 200]);
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('milestone.milestone', 200)->where('milestone.headline', 'Your agents now pay you about $80 a month'));
 });

@@ -19,6 +19,7 @@ use Modules\Billing\Gateway\StripeSetupCheck;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
 use Modules\Billing\PartnerEarnings;
+use Modules\Billing\PartnerMilestones;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Pricing;
 use Modules\Billing\ProductFeatures;
@@ -235,6 +236,15 @@ final class PaymentsController
         abort_unless(self::user($request)->isKind(UserKind::Owner), 403);
 
         return Inertia::render('settings/partner', $earnings->dashboard());
+    }
+
+    /** Dec 2026: the owner closed the milestone pop-up. */
+    public function milestoneSeen(Request $request, int $milestone, TenantContext $tenants): RedirectResponse
+    {
+        abort_unless(self::user($request)->isKind(UserKind::Owner), 403);
+        PartnerMilestones::seen((int) $tenants->id(), $milestone);
+
+        return back();
     }
 
     public function connect(Request $request, PartnerEarnings $earnings): HttpResponse

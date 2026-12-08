@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Laravel\Fortify\Features;
 use Modules\Billing\Credits\CreditLedger;
+use Modules\Billing\PartnerMilestones;
 use Modules\Billing\PaymentSettings;
 use Modules\Billing\Usage\UsageMeter;
 use Modules\Core\Branding\OfficeBrandSource;
@@ -141,6 +142,17 @@ class HandleInertiaRequests extends Middleware
                     : $meter;
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // Dec 2026: the owner's pop-up when the agents' share reaches half, all or twice the fee.
+            'milestone' => function () use ($request): ?array {
+                $user = $request->user();
+                $context = app(TenantContext::class);
+                if (! $user instanceof User || $user->kind !== UserKind::Owner || ! $context->check() || $context->current()->isHq() || ! class_exists(PartnerMilestones::class)) {
+                    return null;
+                }
+                $m = PartnerMilestones::pending((int) $context->id());
+
+                return $m === null ? null : $m + ['headline' => PartnerMilestones::headline($m['milestone'], $m['share_cents'], $m['fee_cents'])];
+            },
             // LV3: the brokerage owner is asked to renew a licence that is expired, inactive, suspended or not found.
             'licenceAlert' => function () use ($request): ?array {
                 $user = $request->user();
