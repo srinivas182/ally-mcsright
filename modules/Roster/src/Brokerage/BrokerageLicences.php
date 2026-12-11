@@ -282,7 +282,7 @@ final class BrokerageLicences
             return ['block' => "{$stateName} license {$number} is a sales agent's license ({$display}). Add your own broker license or your firm's license here; agents join through your \"Join us\" page.", 'kind' => 'agent', 'issue' => 'agent'];
         }
         $isFirm = preg_match('/\b(llc|pllc|inc|corp|corporation|company|realty|realtors|properties|group|real estate|homes|brokerage|partners|associates|team|ltd|lp)\b/i', $firm['name']) === 1
-            || in_array($type, ['BLLC', 'BC', 'BP', 'BLP', 'BLLP', 'CORP'], true);
+            || in_array($type, ['BLLC', 'BC', 'BP', 'BLP', 'BLLP', 'CORP', 'CQ'], true);
         if ($isFirm) {
             $mine = array_map([ServiceVerifier::class, 'norm'], $ownNumbers);
             if ($firm['designated'] !== null && ! in_array(ServiceVerifier::norm($firm['designated']), $mine, true)) {

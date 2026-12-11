@@ -67,3 +67,18 @@ it('downloads the Texas and Florida license lists every day and keeps the last l
     $this->artisan('roster:licence-sync --state=TX')->assertFailed();
     expect($verifier->lookup('TX', '0654321', 'Smith')['status'])->toBe('active'); // last list kept
 });
+
+it('knows Florida numbers typed with their letters, and Florida company licenses (owner, Dec 2026)', function (): void {
+    Http::fake([
+        'data.texas.gov/*' => Http::response("License Type,License Number,Full Name,Last Name,License Status,License Expiration Date\nSAL,0654321,Dana Smith,Smith,Active,01/31/2028\n"),
+        'www2.myfloridalicense.com/*/REALESTATE2501LICENSE_1.csv' => Http::response("2501,\"BROOKS, DANA\",,BK,1 Main St,,,Miami,FL,33101,Dade,3655645,Current,Active,01/01/2020,01/01/2024,03/31/2027,BK3655645,,,\n"),
+        'www2.myfloridalicense.com/*/RealEstateCorpLicense.csv' => Http::response("\"2502 Real Estate Corporation\",\"SUNSHINE REALTY LLC\",\"\",\"CQ RE Corp.\",\"1 Bay St\",\"\",\"\",\"MIAMI\",\"FL\",\"33101\",\"Dade\",\"1034561\",\"Current\",\"Active\",\"\",\"29-SEP-06\",\"31-MAR-28\",\"CQ1034561\",\"\",\"\",\"\"\n"),
+    ]);
+    $this->artisan('roster:licence-sync --state=FL')->assertSuccessful();
+    $verifier = app(ServiceVerifier::class);
+    expect($verifier->lookup('FL', 'BK3655645', 'Brooks')['status'])->toBe('active')
+        ->and($verifier->lookup('FL', '3655645', 'Brooks')['status'])->toBe('active')
+        ->and(ServiceVerifier::firmOnFile('FL', 'CQ1034561'))->toBe(['name' => 'SUNSHINE REALTY LLC', 'designated' => null])
+        ->and(ServiceVerifier::firmOnFile('FL', 'CQ 1034561'))->not->toBeNull()
+        ->and(ServiceVerifier::firmOnFile('FL', '1034561'))->not->toBeNull();
+});
