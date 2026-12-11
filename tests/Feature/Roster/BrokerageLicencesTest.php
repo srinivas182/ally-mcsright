@@ -83,6 +83,9 @@ it('adds only the owner\'s own license or a firm they are the designated broker 
     $add('0700001')->assertSessionHasErrors('number');
     $add('9001234')->assertSessionHasErrors('number'); // the firm before the owner's own license
     $add('0654321')->assertSessionHasNoErrors();
+    // Before adding the firm: whose it is and how many agents get pages (owner, 11 Dec 2026).
+    $this->actingAs($this->owner)->getJson('/settings/licences/check?state=TX&number=9001234')->assertExactJson(['block' => null, 'kind' => 'firm', 'name' => 'Oak Realty LLC', 'agents' => 1]);
+    $this->actingAs($this->owner)->getJson('/settings/licences/check?state=TX&number=9005555')->assertJsonPath('kind', 'firm')->assertJsonPath('agents', null);
     $add('9001234')->assertSessionHasNoErrors();
     $add('9005555')->assertSessionHasErrors('number'); // someone else's firm
 

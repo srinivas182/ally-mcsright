@@ -60,6 +60,8 @@
                     <input type="text" name="company_numbers[{{ $code }}]" value="{{ $companyNumbers[$code] ?? '' }}" maxlength="40" autocomplete="off" spellcheck="false" style="max-width:280px" @error('company_numbers.'.$code) aria-invalid="true" @enderror>
                 </label>
                 @error('company_numbers.'.$code)<p class="error" role="alert">{{ $message }}</p>@enderror
+                {{-- Dec 2026: the name on this company license, next to the brokerage name typed above. --}}
+                <div class="card small" data-firm-check="{{ $code }}" hidden></div>
             @endunless
         </div>
     @endforeach
@@ -207,6 +209,61 @@
             }
             input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
             nameInput.addEventListener('input', render);
+            if (input.value.trim() !== '') check();
+        });
+
+        // Dec 2026 (owner): the same for the company license and the brokerage name.
+        var firmInput = document.querySelector('input[name="brokerage"]');
+        var stop = ['the', 'llc', 'pllc', 'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'dba'];
+        var firmNorm = function (s) {
+            return (s || '').normalize('NFD').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+                .filter(function (w) { return w !== '' && stop.indexOf(w) === -1; }).join('');
+        };
+        if (!firmInput) return;
+        document.querySelectorAll('[data-firm-check]').forEach(function (box) {
+            var code = box.getAttribute('data-firm-check');
+            var input = document.querySelector('input[name="company_numbers[' + code + ']"]');
+            var found = null, timer = null;
+            if (!input) return;
+            function render() {
+                box.textContent = '';
+                box.removeAttribute('role');
+                if (!found) { box.hidden = true; return; }
+                box.hidden = false;
+                var a = firmNorm(firmInput.value), b = firmNorm(found.name);
+                var p = document.createElement('p');
+                if (a !== '' && (a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1)) {
+                    p.style.color = '#047857';
+                    p.style.fontWeight = '600';
+                    p.textContent = '\u2713 Your brokerage name matches this company license: ' + found.name;
+                    box.appendChild(p);
+                    return;
+                }
+                p.appendChild(document.createTextNode('This company license is issued to '));
+                var ok = document.createElement('strong');
+                ok.style.color = '#047857';
+                ok.textContent = found.name;
+                p.appendChild(ok);
+                p.appendChild(document.createTextNode('. Your brokerage name must match your company license.'));
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn small';
+                btn.textContent = 'Use the name on my company license: ' + found.name;
+                btn.addEventListener('click', function () { firmInput.value = found.name; firmInput.dispatchEvent(new Event('input')); render(); });
+                box.setAttribute('role', 'alert');
+                box.appendChild(p);
+                box.appendChild(btn);
+            }
+            function check() {
+                var n = input.value.trim();
+                if (n.length < 4) { found = null; render(); return; }
+                fetch('/licence-name?kind=firm&state=' + encodeURIComponent(code) + '&number=' + encodeURIComponent(n), { headers: { Accept: 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (j) { found = j && j.found ? j : null; render(); })
+                    .catch(function () {});
+            }
+            input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
+            firmInput.addEventListener('input', render);
             if (input.value.trim() !== '') check();
         });
     })();

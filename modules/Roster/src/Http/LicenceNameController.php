@@ -17,7 +17,14 @@ final class LicenceNameController
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $data = $request->validate(['state' => ['required', 'string', 'size:2', 'alpha'], 'number' => ['required', 'string', 'max:40']]);
+        $data = $request->validate(['state' => ['required', 'string', 'size:2', 'alpha'], 'number' => ['required', 'string', 'max:40'], 'kind' => ['nullable', 'in:person,firm']]);
+        if (($data['kind'] ?? 'person') === 'firm') {
+            // Dec 2026: a company license's name, for "your brokerage name must match your company license".
+            $firm = ServiceVerifier::firmOnFile((string) $data['state'], (string) $data['number']);
+
+            return response()->json($firm === null || $firm['name'] === null ? ['found' => false] : ['found' => true, 'name' => ServiceVerifier::firmDisplay($firm['name'])])
+                ->header('Cache-Control', 'no-store');
+        }
         $name = ServiceVerifier::nameOnFile((string) $data['state'], (string) $data['number']);
 
         return response()->json($name === null ? ['found' => false] : ['found' => true] + $name)->header('Cache-Control', 'no-store');

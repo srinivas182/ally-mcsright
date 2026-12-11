@@ -300,6 +300,24 @@ final class BrokerageLicences
         return ['block' => null, 'kind' => 'person', 'issue' => null];
     }
 
+    /**
+     * Owner's request (11 Dec 2026): before a license is added in Settings › Licenses, what the state's records say about
+     * it: whose it is (or why it can't be added) and how many active agents are licensed under it, each of whom gets a
+     * page on the brokerage's website once it is added.
+     *
+     * @return array{block: string|null, kind: string, name: string|null, agents: int|null}
+     */
+    public function preview(string $state, string $stateName, string $number, string $ownerName): array
+    {
+        $own = $this->q()->where('state', strtoupper($state))->pluck('number')->map(fn ($n): string => (string) $n)->all();
+        $whose = self::ownership($state, $stateName, $number, $ownerName, $own);
+        $firm = ServiceVerifier::firmOnFile($state, $number);
+        $agents = $whose['block'] === null ? ServiceVerifier::sponsored($state, $number) : null;
+
+        return ['block' => $whose['block'], 'kind' => $whose['kind'], 'name' => $firm !== null && $firm['name'] !== null ? ServiceVerifier::firmDisplay($firm['name']) : null,
+            'agents' => $agents === null ? null : count(array_filter($agents, fn (array $a): bool => ! in_array(ServiceVerifier::norm($a['number']), array_map([ServiceVerifier::class, 'norm'], [...$own, $number]), true)))];
+    }
+
     private function q(): Builder
     {
         return DB::connection(Connections::cell())->table('brokerage_licences')->where('tenant_id', $this->tenants->id());

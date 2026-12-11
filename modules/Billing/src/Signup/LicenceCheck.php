@@ -67,8 +67,7 @@ final class LicenceCheck
      * A company license (Dec 2026): checked like any license, then against the firm on file in the state's list:
      * - its designated broker must be the owner's license, where the list says (else sign-up stops: only the firm's
      *   designated broker can sign it up);
-     * - a different firm name is shown, not blocked (many firms trade under another name), and marked for HQ;
-     *   firm_name_on_file lets the owner switch to the license's name.
+     * - the brokerage name must be the firm's name on the license (owner, 11 Dec 2026); firm_name_on_file has it.
      *
      * @return array<string, mixed> as check(), plus firm_name_on_file
      */
@@ -88,12 +87,13 @@ final class LicenceCheck
             return $r;
         }
         if ($firm['name'] !== null && trim($brokerage) !== '' && ! ServiceVerifier::sameFirm($brokerage, $firm['name'])) {
-            $nice = mb_convert_case(mb_strtolower($firm['name']), MB_CASE_TITLE);
-            $nice = (string) preg_replace_callback('/\b(Llc|Pllc|Inc|Lp|Llp)\b/', fn (array $m): string => strtoupper($m[1]) === 'INC' ? 'Inc' : strtoupper($m[1]), $nice);
-            $r['review'] = true;
-            $r['name_differs'] = true;
+            // Owner's decision (11 Dec 2026): like the owner's own name, the brokerage name must be the one on its company
+            // license. A trade name can still be shown on the website later (Settings › Website).
+            $nice = ServiceVerifier::firmDisplay($firm['name']);
             $r['firm_name_on_file'] = $nice;
-            $r['notice'] = "Your {$stateName} company license is issued to {$nice}. Your brokerage name is {$brokerage}. Keep yours if it's the name your clients know, or use the license name.";
+            $r['error'] = "{$stateName} company license {$number} is issued to {$nice}. Your brokerage name must be the name on your company license. You can show a different name on your website later.";
+
+            return $r;
         }
 
         return $r;
