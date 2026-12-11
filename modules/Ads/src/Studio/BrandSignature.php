@@ -22,8 +22,17 @@ final class BrandSignature implements EmailSignature
         $d = $k['details'];
 
         return implode("\n", array_filter([$d['display_name'] ?? $user->name, $d['title'] ?? null, $k['brokerage'],
-            implode(' · ', array_filter([$d['phone'] ?? null, $d['email'] ?? null])), $d['website'] ?? null, $d['licence_line'] ?? null],
+            implode(' · ', array_filter([$d['phone'] ?? null, $d['email'] ?? null])), $d['website'] ?? null, $d['licence_line'] ?? null,
+            self::booking($d) !== null ? 'Book a time with me: '.self::booking($d) : null],
             fn (?string $l): bool => $l !== null && trim($l) !== ''));
+    }
+
+    /** @param  array<string, string>  $d */
+    private static function booking(array $d): ?string
+    {
+        $url = trim((string) ($d['booking_url'] ?? ''));
+
+        return preg_match('#^https://[^\s"<>]+$#i', $url) === 1 ? $url : null;
     }
 
     public function html(User $user): string
@@ -46,6 +55,8 @@ final class BrandSignature implements EmailSignature
             .(($d['email'] ?? '') !== '' ? '<div><a href="mailto:'.e((string) $d['email']).'" style="color:'.$color.'">'.e((string) $d['email']).'</a></div>' : '')
             .(preg_match('#^https?://#i', (string) ($d['website'] ?? '')) === 1 ? '<div><a href="'.e((string) $d['website']).'" style="color:'.$color.'">'.e(preg_replace('#^https?://#', '', (string) $d['website']) ?? '').'</a></div>' : '')
             .$line($d['licence_line'] ?? null, 'font-size:12px;color:#666')
+            // Dec 2026: a "Book a time" button when a meeting link is set.
+            .(self::booking($d) !== null ? '<div style="margin-top:8px"><a href="'.e((string) self::booking($d)).'" style="display:inline-block;background:'.$color.';color:#ffffff;text-decoration:none;padding:7px 14px;border-radius:4px;font-weight:bold;font-size:13px">Book a time with '.e(strtok((string) ($d['display_name'] ?? $user->first_name), ' ') ?: 'me').'</a></div>' : '')
             .($k['logo'] !== null ? '<div style="margin-top:8px">'.$img($k['logo'], $k['brokerage'], 120, 'display:block;max-width:120px;height:auto').'</div>' : '')
             .'</td></tr></table>';
     }

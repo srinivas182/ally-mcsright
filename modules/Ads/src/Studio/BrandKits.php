@@ -45,7 +45,7 @@ final class BrandKits
     public const DEFAULT_COLORS = ['primary' => '#111111', 'accent' => '#C9A227', 'ink' => '#111111', 'paper' => '#FFFFFF'];
 
     public const DETAILS = ['display_name' => 60, 'title' => 60, 'licence_line' => 120, 'phone' => 30, 'email' => 120, 'tagline' => 120, 'instagram' => 60, 'facebook' => 120,
-        'linkedin' => 120, 'disclaimer' => 300, 'video_bumpers' => 3]; // MK3: "yes" = brand intro and outro on videos
+        'linkedin' => 120, 'disclaimer' => 300, 'video_bumpers' => 3, 'booking_url' => 300]; // MK3: "yes" = brand intro and outro on videos; Dec 2026: a meeting link for "Book a time"
 
     public function __construct(private readonly TenantContext $tenants) {}
 
@@ -88,6 +88,12 @@ final class BrandKits
             'brokerage' => (string) $this->tenants->current()->name,
             'locked' => $locked,
         ];
+    }
+
+    /** A title that suggests running the brokerage (not allowed for sales agents in advertising). */
+    public static function titleImpliesBrokerage(string $title): bool
+    {
+        return preg_match('/\b(owner|co-?owner|ceo|coo|cfo|president|vice president|founder|principal|managing broker|designated broker|broker of record|broker\/owner|partner)\b/i', $title) === 1;
     }
 
     /**
@@ -153,6 +159,15 @@ final class BrandKits
             abort_unless($by->kind === UserKind::Owner, 403);
         } else {
             abort_unless($for->id === $by->id, 403);
+        }
+        // Advertising rules (Dec 2026; Texas Rule 535.155(d)(4) and similar elsewhere): a sales agent's title can't suggest
+        // they run the brokerage. Their designs and email signature are advertising.
+        if ($for !== null && $for->isKind(UserKind::Agent) && self::titleImpliesBrokerage((string) ($in['details']['title'] ?? ''))) {
+            throw ValidationException::withMessages(['details.title' => 'An agent\'s title can\'t suggest they run the brokerage (owner, CEO, president, managing broker and the like). State advertising rules count your designs and email signature as ads.']);
+        }
+        $booking = trim((string) ($in['details']['booking_url'] ?? ''));
+        if ($booking !== '' && preg_match('#^https://[^\s]+$#i', $booking) !== 1) {
+            throw ValidationException::withMessages(['details.booking_url' => 'Paste the full meeting link, starting with https://']);
         }
         $row = $this->row($for?->id);
         $locked = $for !== null && (bool) ($this->row(null)->brand_lock ?? false);

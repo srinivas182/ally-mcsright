@@ -100,10 +100,10 @@ final class Inbox
                 $providerId = app(SmsSender::class)->deliver($from, (string) $contact->primary_phone, $body);
                 $this->messaging->remember((string) $contact->primary_phone, $from, $this->tenants->id());
             } else {
-                // MK2: the sender's signature from their brand kit (once).
-                $signature = trim(app(EmailSignature::class)->text($by));
-                $signed = $signature !== '' && ! str_contains($body, $signature) ? $body."\n\n--\n".$signature : $body;
-                $mail = new MessageMail((string) $subject, $signed, $by->name.' · '.$this->tenants->current()->name, self::replyAddress($conversation));
+                // MK2: the sender's signature from their brand kit (once); Dec 2026: as the full signature in HTML too.
+                $signatures = app(EmailSignature::class);
+                $mail = new MessageMail((string) $subject, $body, $by->name.' · '.$this->tenants->current()->name, self::replyAddress($conversation),
+                    rescue(fn (): string => $signatures->html($by), '', false), rescue(fn (): string => $signatures->text($by), '', false));
                 Mail::to((string) $contact->primary_email, $contact->name)->send($mail);
             }
         } catch (\Throwable $e) {
@@ -158,7 +158,11 @@ final class Inbox
                 $providerId = app(SmsSender::class)->deliver($from, (string) $contact->primary_phone, $body);
                 $this->messaging->remember((string) $contact->primary_phone, $from, $this->tenants->id());
             } else {
-                Mail::to((string) $contact->primary_email, $contact->name)->send(new MessageMail((string) $subject, $body, $fromName, self::replyAddress($conversation)));
+                // Dec 2026: automated emails carry the signature of the agent the contact belongs to.
+                $agent = $contact->owner_user_id !== null ? User::query()->whereKey($contact->owner_user_id)->first() : null;
+                $signatures = app(EmailSignature::class);
+                Mail::to((string) $contact->primary_email, $contact->name)->send(new MessageMail((string) $subject, $body, $fromName, self::replyAddress($conversation),
+                    $agent !== null ? rescue(fn (): string => $signatures->html($agent), '', false) : null, $agent !== null ? rescue(fn (): string => $signatures->text($agent), '', false) : null));
             }
         } catch (\Throwable $e) {
             report($e);

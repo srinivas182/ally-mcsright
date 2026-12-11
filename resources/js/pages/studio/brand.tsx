@@ -48,6 +48,7 @@ export default function StudioBrand({
     is_owner,
     brokerage,
     cutout,
+    signature,
 }: {
     kit: Kit;
     collections: Record<string, string>;
@@ -56,6 +57,7 @@ export default function StudioBrand({
     is_owner: boolean;
     brokerage: Brokerage | null;
     cutout: boolean;
+    signature: string;
 }) {
     const mine = useForm({
         for: 'me',
@@ -71,6 +73,7 @@ export default function StudioBrand({
             phone: kit.details.phone ?? '',
             email: kit.details.email ?? '',
             tagline: kit.details.tagline ?? '',
+            booking_url: kit.details.booking_url ?? '',
             instagram: kit.details.instagram ?? '',
             video_bumpers: kit.details.video_bumpers ?? '',
         },
@@ -254,6 +257,11 @@ export default function StudioBrand({
                                     'Instagram name (for example, @janesells)',
                                     'We add it to your Instagram posts so people can find and tag you.',
                                 ],
+                                [
+                                    'booking_url',
+                                    'Meeting link (optional, for example your Calendly or Google booking page)',
+                                    'Adds a "Book a time" button to your email signature, so clients can pick a time with you in one tap.',
+                                ],
                             ] as const
                         ).map(([k, label, help]) => (
                             <label key={k} className="grid gap-1">
@@ -360,6 +368,37 @@ export default function StudioBrand({
                                 mine.setData((d) => ({ ...d, [k]: value })),
                             false,
                         )
+                    )}
+                    {Object.entries(mine.errors)
+                        .filter(([k]) => k.startsWith('details.'))
+                        .map(([k, m]) => (
+                            <p
+                                key={k}
+                                className="text-sm text-destructive"
+                                role="alert"
+                            >
+                                {m}
+                            </p>
+                        ))}
+                    {signature !== '' && (
+                        <section className="grid gap-2 rounded-md border p-3">
+                            <h3 className="flex items-center gap-1 font-medium">
+                                Your email signature
+                                <HelpTip label="Your email signature">
+                                    Made from the details above and added to
+                                    every email you send from RightAlly (inbox,
+                                    replies, campaigns and automatic
+                                    follow-ups). It always shows your
+                                    brokerage&apos;s name, as state advertising
+                                    rules require. Save to update it.
+                                </HelpTip>
+                            </h3>
+                            <div
+                                className="overflow-x-auto rounded bg-white p-3"
+                                // Built on the server from the brand kit, with every value escaped.
+                                dangerouslySetInnerHTML={{ __html: signature }}
+                            />
+                        </section>
                     )}
                     <div>
                         <Button type="submit" disabled={mine.processing}>
