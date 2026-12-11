@@ -1,0 +1,49 @@
+# Automatic production deploys (Dec 2026, owner's request; docs/ops/02-auto-deploy.md).
+#
+# Every merge to main is deployed: code on main has already passed CI in its pull request (the merge rule). GitHub
+# connects to the server with a key that can only run scripts/ops/deploy-from-github.sh, which backs up, deploys,
+# checks, rolls back on failure and purges Cloudflare. Merges deploy one at a time, in order.
+#
+# Needs these repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (and DEPLOY_PORT if not 22).
+# Turned on by the repository variable AUTO_DEPLOY = on, so nothing runs until the server is ready.
+name: Deploy to production
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to production
+    if: vars.AUTO_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - name: Deploy on the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The key's own "command=" on the server decides what runs; nothing is sent from here.
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$USER_NAME@$HOST" deploy
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -1,0 +1,47 @@
+# Automatic deploys from GitHub
+
+Every merge to `main` is deployed to production on its own (`.github/workflows/deploy-production.yml`). Code on `main`
+has already passed CI in its pull request, so the deploy does not wait for another test run.
+
+How it works: GitHub connects to the server with an SSH key that can run **only** `scripts/ops/deploy-from-github.sh`
+(the `command=` in `authorized_keys`). That script takes the deploy lock, runs `scripts/ops/deploy.sh main` (backup,
+build, database updates, health check, automatic rollback), writes the full output to `/var/log/rightally-deploy.log`,
+and purges Cloudflare's cache when `CF_PURGE_TOKEN` and `CF_ZONE_ID` are in `.env`. GitHub's log only shows a short
+summary.
+
+## One-time set-up
+
+On the server, as root:
+
+```bash
+cd /opt/rightally && bash scripts/ops/deploy.sh            # brings deploy-from-github.sh onto the server
+ssh-keygen -t ed25519 -N "" -C "github-deploy-rightally" -f /root/.ssh/rightally_deploy
+echo "command=\"/opt/rightally/scripts/ops/deploy-from-github.sh\",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty $(cat /root/.ssh/rightally_deploy.pub)" >> /root/.ssh/authorized_keys
+sshd -T | grep -iE '^(port|permitrootlogin) '              # note the port; root must be "yes", "without-password" or "forced-commands-only"
+ssh-keyscan -p <port> 69.49.228.140 2>/dev/null           # copy the output for DEPLOY_KNOWN_HOSTS
+cat /root/.ssh/rightally_deploy                            # copy it for DEPLOY_SSH_KEY, then:
+shred -u /root/.ssh/rightally_deploy                       # the server doesn't need the private half
+```
+
+In GitHub, repository **Settings › Secrets and variables › Actions**:
+
+| Secrets              | Value                                              |
+| -------------------- | -------------------------------------------------- |
+| `DEPLOY_HOST`        | `69.49.228.140`                                    |
+| `DEPLOY_USER`        | `root`                                             |
+| `DEPLOY_PORT`        | the SSH port (leave out if 22)                     |
+| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` output                           |
+| `DEPLOY_SSH_KEY`     | the private key, including the BEGIN and END lines |
+
+Then, on the **Variables** tab, add `AUTO_DEPLOY` = `on`. Until it is `on`, nothing deploys.
+
+Optional, to purge Cloudflare automatically: a Cloudflare API token with **Zone › Cache Purge › Purge** on rightally.app,
+put in the server's `.env` as `CF_PURGE_TOKEN=…` and `CF_ZONE_ID=…`.
+
+## Day to day
+
+- **Watch a deploy:** GitHub › Actions › _Deploy to production_. Full details: `tail -n 200 /var/log/rightally-deploy.log`.
+- **Deploy again without a merge:** Actions › Deploy to production › _Run workflow_.
+- **Pause:** set the GitHub variable `AUTO_DEPLOY` to `off`, or put `AUTO_DEPLOY=off` in the server's `.env`.
+- **Manual deploys still work:** `cd /opt/rightally && bash scripts/ops/deploy.sh`.
+- **Turn it off for good:** remove the `command="…deploy-from-github.sh"` line from `/root/.ssh/authorized_keys`.
