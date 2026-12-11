@@ -92,7 +92,7 @@ export default function AcceptInvitation(props: Props) {
                         }
                     />
                     <p className="text-xs text-muted-foreground">
-                        At least 12 characters.
+                        At least 8 characters.
                     </p>
                     <InputError message={form.errors.password} />
                 </div>

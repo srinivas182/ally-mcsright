@@ -179,3 +179,10 @@ it('invites the first HQ staff member from the bootstrap command', function (): 
     expect($invitation->kind)->toBe(UserKind::HqStaff)->and($invitation->email)->toBe('founder@rightally.io');
     expect(ManageInvitations::VALID_DAYS)->toBe(7);
 });
+
+it('accepts passwords of 8 characters, not 7 (owner, 11 Dec 2026)', function (): void {
+    $token = inviteAndGetToken();
+    $base = ['first_name' => 'Nia', 'last_name' => 'Agent'];
+    $this->post('/invitations/'.$token, $base + ['password' => 'Seven77', 'password_confirmation' => 'Seven77'])->assertSessionHasErrors('password');
+    $this->post('/invitations/'.$token, $base + ['password' => 'Eight888', 'password_confirmation' => 'Eight888'])->assertSessionHasNoErrors();
+});

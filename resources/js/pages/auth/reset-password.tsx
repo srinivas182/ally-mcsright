@@ -91,5 +91,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
 ResetPassword.layout = {
     title: 'Choose a new password',
-    description: 'Use at least 12 characters. A short sentence works well.',
+    description:
+        'Use at least 8 characters. A short sentence is easy to remember.',
 };
