@@ -20,6 +20,7 @@ use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Roster\Brokerage\BrokerageLicences;
 
 /* Sprint SA1a: Ally Studio packages (HQ-priced monthly add-ons with allowances, extra items paid with credits, HQ
    cost and margin) and brand kits (headshot cut out, brokerage brand lock). */
@@ -128,4 +129,10 @@ it('builds the brand kit: headshot re-encoded and cut out, brokerage logo and br
         ->and($kit['details']['disclaimer'])->toBe('Each office independently owned.')->and($kit['details']['title'])->toBe('Luxury Home Specialist') // details stay hers
         ->and($kit['logo'])->not->toBeNull()->and(app(BrandKits::class)->missing($this->ann))->toBe([]);
     $this->actingAs($this->ann)->get('/studio/brand')->assertInertia(fn (Assert $p) => $p->component('studio/brand')->where('kit.locked', true)->where('brokerage', null));
+});
+
+it('fills in the license line from the license we already have (owner, Dec 2026)', function (): void {
+    expect(BrandKits::licenceLine($this->ann))->toBe('');
+    app(BrokerageLicences::class)->save('TX', '0654321', null, 'active', null);
+    expect(BrandKits::licenceLine($this->owner))->toBe('TX License #0654321');
 });

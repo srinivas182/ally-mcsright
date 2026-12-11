@@ -138,6 +138,11 @@ export function MenuTabs() {
         shown = [...row.slice(0, Math.max(0, fit - 1)), item];
         more = row.filter((i) => !shown.includes(i));
     }
+    // Owner (Dec 2026): a "More" with one tab in it hides a page for nothing; show that tab instead.
+    if (more.length === 1) {
+        shown = row;
+        more = [];
+    }
     // QA3: the help panel no longer opens by itself; a dot on its button shows there is a guide not read yet.
     const panelOpen = open ?? false;
     const hint = item

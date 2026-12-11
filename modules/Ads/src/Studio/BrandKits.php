@@ -13,12 +13,14 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Connect\AppRegistry;
 use Modules\Core\Access\Can;
+use Modules\Core\Agents\AgentCredentials;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Branding\BrandGuideApproved;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Sites\Models\Site;
 use Throwable;
 
@@ -61,7 +63,7 @@ final class BrandKits
         $locked = (bool) ($b->brand_lock ?? false);
         $pick = fn (string $col) => $this->json($locked ? null : ($a->{$col} ?? null)) ?? $this->json($b->{$col} ?? null);
         $details = array_merge(['display_name' => trim($user->first_name.' '.$user->last_name), 'phone' => (string) ($user->getAttribute('phone') ?? ''),
-            'email' => (string) $user->email], array_filter($this->json($b->details ?? null) ?? []), array_filter($this->json($a->details ?? null) ?? []));
+            'email' => (string) $user->email, 'licence_line' => self::licenceLine($user)], array_filter($this->json($b->details ?? null) ?? []), array_filter($this->json($a->details ?? null) ?? []));
 
         // Locked: agents use the brokerage's style, or one of the styles the brokerage allows.
         $allowed = $locked ? array_values(array_filter(array_unique(array_map(fn (string $k): string => Styles::key($k), array_filter(array_map('strval', (array) ($this->json($b->styles ?? null) ?? [])), fn (string $k): bool => Styles::known($k)))))) : array_keys(Styles::ALL);
@@ -86,6 +88,25 @@ final class BrandKits
             'brokerage' => (string) $this->tenants->current()->name,
             'locked' => $locked,
         ];
+    }
+
+    /**
+     * Owner feedback (Dec 2026, "why ask again?"): the license line filled in from the license we already have: the
+     * agent's own, or for the owner the brokerage's broker license. "TX License #0654321".
+     */
+    public static function licenceLine(User $user): string
+    {
+        try {
+            $lic = app(AgentCredentials::class)->licence((int) $user->id);
+            if ($lic === null && $user->isKind(UserKind::Owner) && class_exists(BrokerageLicences::class)) {
+                $all = app(BrokerageLicences::class)->all();
+                $lic = $all === [] ? null : ['state' => (string) $all[0]['state'], 'number' => (string) $all[0]['number']];
+            }
+        } catch (Throwable) {
+            return '';
+        }
+
+        return $lic === null ? '' : trim(($lic['state'] ?? '').' License #'.$lic['number']);
     }
 
     /**
