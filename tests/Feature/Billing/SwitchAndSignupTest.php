@@ -28,9 +28,11 @@ use Modules\Billing\Signup\LicenceCheckedMail;
 use Modules\Billing\Signup\LicenceToCheckMail;
 use Modules\Billing\Signup\SignupProblemMail;
 use Modules\Billing\Signup\SignupReminderMail;
+use Modules\Billing\Signup\Signups;
 use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Identity\Notifications\InvitationNotification;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Enums\TenantStatus;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
@@ -612,4 +614,17 @@ it('signs a firm up only by its designated broker, and only under the name on it
 
     // The live check on the form.
     $this->getJson(RA.'/licence-name?kind=firm&state=TX&number=9001234')->assertExactJson(['found' => true, 'name' => 'Lone Star Home Group LLC']);
+});
+
+it('says why an address can\'t be used (owner, Dec 2026)', function (): void {
+    config(['billing.signup_dns_check' => false]);
+    control()->table('signups')->insert(['ulid' => (string) Str::ulid(), 'type' => 'brokerage', 'status' => 'draft', 'brokerage' => 'Elm', 'slug' => 'elm-realty',
+        'owner_name' => 'Al Elm', 'owner_email' => 'al@elm.test', 'created_at' => now(), 'updated_at' => now()]);
+    expect(Signups::slugProblem('elm-realty', 'someone@else.test'))->toStartWith('Someone started signing up with this address in the last hour.')
+        ->and(Signups::slugProblem('elm-realty', 'al@elm.test'))->toBeNull();
+    $this->travel(61)->minutes();
+    expect(Signups::slugProblem('elm-realty', 'someone@else.test'))->toBeNull();
+
+    Tenant::factory()->create(['slug' => 'gone-realty', 'status' => TenantStatus::Closed]);
+    expect(Signups::slugProblem('gone-realty'))->toBe('A closed brokerage still holds this address. Choose another, or ask us to free it.');
 });
