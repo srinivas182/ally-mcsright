@@ -65,7 +65,8 @@ it('signs every RightAlly email with the brand kit signature and offers it for G
     $jane = app(ManageContacts::class)->create(['first_name' => 'Jane', 'last_name' => 'Doe', 'email' => 'jane@x.test'], $this->agent);
     $c = app(Inbox::class)->conversationFor($jane);
     $this->actingAs($this->agent)->post("/inbox/{$c->ulid}/send", ['channel' => 'email', 'subject' => 'Hello', 'body' => 'Hi Jane.'])->assertSessionHasNoErrors();
-    Mail::assertSent(MessageMail::class, fn (MessageMail $m): bool => str_contains($m->text, "Hi Jane.\n\n--\nPat Agent"));
+    Mail::assertSent(MessageMail::class, fn (MessageMail $m): bool => $m->text === 'Hi Jane.' && str_contains((string) $m->signatureText, 'Pat Agent')
+        && str_contains($m->render(), 'Pat Agent'));
 });
 
 it('writes a monthly content pack from real market numbers, in English and Spanish', function (): void {
