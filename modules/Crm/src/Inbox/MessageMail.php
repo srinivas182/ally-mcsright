@@ -15,7 +15,12 @@ final class MessageMail extends Mailable
 {
     use Queueable;
 
-    public function __construct(public readonly string $subjectLine, public readonly string $text, public readonly string $fromName, public readonly string $replyAddress) {}
+    /**
+     * @param  string|null  $signatureHtml  Dec 2026: the sender's signature (photo, name, license, brokerage, "Book a time"), shown
+     *                                      under the message in mail apps that show HTML; the text version carries it as text.
+     */
+    public function __construct(public readonly string $subjectLine, public readonly string $text, public readonly string $fromName, public readonly string $replyAddress,
+        public readonly ?string $signatureHtml = null, public readonly ?string $signatureText = null) {}
 
     public function envelope(): Envelope
     {
@@ -28,6 +33,12 @@ final class MessageMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'crm::inbox.message-text', with: ['text' => $this->text]);
+        $text = $this->signatureText !== null && trim($this->signatureText) !== '' && ! str_contains($this->text, trim($this->signatureText))
+            ? $this->text."\n\n--\n".trim($this->signatureText) : $this->text;
+        if ($this->signatureHtml === null || trim($this->signatureHtml) === '') {
+            return new Content(text: 'crm::inbox.message-text', with: ['text' => $text]);
+        }
+
+        return new Content(html: 'crm::inbox.message-html', text: 'crm::inbox.message-text', with: ['text' => $text, 'body' => $this->text, 'signature' => $this->signatureHtml]);
     }
 }

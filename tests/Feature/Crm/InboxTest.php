@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Ads\Studio\BrandKits;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
@@ -237,4 +239,22 @@ it('shows agents only conversations with contacts they can see', function (): vo
 
 it('sends the inbox page the data it needs', function (): void {
     assertPageContract($this->actingAs($this->ann)->get('/inbox'), 'crm/inbox/index');
+});
+
+it('signs every email with the sender\'s full signature, with "Book a time" when a meeting link is set (owner, Dec 2026)', function (): void {
+    Mail::fake();
+    app(BrandKits::class)->save($this->ann, $this->ann, ['details' => ['display_name' => 'Ann Agent', 'title' => 'Buyer Specialist', 'phone' => '512-555-0111',
+        'booking_url' => 'https://calendly.com/ann-agent']], []);
+    $c = app(Inbox::class)->conversationFor($this->jane);
+    $this->actingAs($this->ann)->post("/inbox/{$c->ulid}/send", ['channel' => 'email', 'subject' => '12 Oak St', 'body' => 'Hi Jane, here are the details.'])->assertSessionHasNoErrors();
+    Mail::assertSent(MessageMail::class, function (MessageMail $m): bool {
+        $html = $m->render();
+
+        return str_contains($html, 'Hi Jane, here are the details.') && str_contains($html, 'Buyer Specialist') && str_contains($html, $this->tenant->name)
+            && str_contains($html, 'href="https://calendly.com/ann-agent"') && str_contains($html, 'Book a time with Ann');
+    });
+
+    // An agent's title can't suggest they run the brokerage.
+    expect(fn () => app(BrandKits::class)->save($this->ann, $this->ann, ['details' => ['title' => 'CEO & Founder']], []))
+        ->toThrow(ValidationException::class);
 });

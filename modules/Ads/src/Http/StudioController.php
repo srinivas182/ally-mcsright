@@ -19,6 +19,7 @@ use Modules\Ads\Studio\Designer;
 use Modules\Ads\Studio\StudioPlans;
 use Modules\Ads\Studio\Styles;
 use Modules\Connect\AppRegistry;
+use Modules\Core\Branding\EmailSignature;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Identity\Enums\UserKind;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -68,6 +69,8 @@ final class StudioController
             'is_owner' => $user->kind === UserKind::Owner,
             'brokerage' => $user->kind === UserKind::Owner ? $this->kits->brokerage() : null,
             'cutout' => $this->kits->cutoutReady(),
+            // Dec 2026: the email signature made from this kit, as clients see it (added to every email sent from RightAlly).
+            'signature' => rescue(fn (): string => app(EmailSignature::class)->html($user), '', false),
         ]);
     }
 
