@@ -110,6 +110,14 @@ final class ServiceVerifier implements LicenceVerifier
         return ['name' => $name !== '' ? $name : null, 'designated' => $row->sponsor !== null && (string) $row->sponsor !== '' ? (string) $row->sponsor : null];
     }
 
+    /** A firm's name as people write it: "OAK REALTY GROUP LLC" → "Oak Realty Group LLC". */
+    public static function firmDisplay(string $name): string
+    {
+        $nice = mb_convert_case(mb_strtolower(trim($name)), MB_CASE_TITLE);
+
+        return (string) preg_replace_callback('/\b(Llc|Pllc|Lp|Llp)\b/', fn (array $m): string => strtoupper($m[1]), $nice);
+    }
+
     /**
      * Whether a brokerage name is the firm's name on its license, ignoring case, punctuation, "The" and company endings
      * (LLC, Inc, Corp …); one containing the other counts ("Oak Realty" and "Oak Realty Group LLC").

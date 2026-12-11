@@ -52,6 +52,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->get('directory
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('settings/licences')->name('settings.licences')->group(function (): void {
     Route::get('/', [BrokerageLicencesController::class, 'index']);
     Route::post('/', [BrokerageLicencesController::class, 'add'])->middleware('throttle:20,1')->name('.add');
+    Route::get('check', [BrokerageLicencesController::class, 'check'])->middleware('throttle:30,1')->name('.check');
     Route::post('{licence}/remove', [BrokerageLicencesController::class, 'remove'])->whereNumber('licence')->middleware('password.confirm')->name('.remove');
 });
 

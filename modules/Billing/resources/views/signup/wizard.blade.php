@@ -78,14 +78,6 @@
     @foreach ((array) session('licence_notes', []) as $note)
         <p class="card small" role="status">{{ $note }}</p>
     @endforeach
-    @foreach ((array) session('firm_names', []) as $firmName)
-        {{-- Dec 2026: one tap to use the firm's name as its company license gives it. --}}
-        <form method="post" action="{{ $base }}/step/firm-name" class="card small">
-            @csrf
-            <input type="hidden" name="name" value="{{ $firmName }}">
-            <button class="btn ghost" type="submit">Use “{{ $firmName }}” as my brokerage name</button>
-        </form>
-    @endforeach
     @if (session('status'))
         <p class="card small" role="status">{{ session('status') }}</p>
     @endif

@@ -1,4 +1,14 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -70,6 +80,56 @@ export default function Licences({
         number: '',
         new: false,
     });
+    // Owner's request (11 Dec 2026): before adding, show whose license it is and how many agents are under it.
+    const [preview, setPreview] = useState<{
+        name: string | null;
+        agents: number;
+    } | null>(null);
+    const [checking, setChecking] = useState(false);
+    const add = () =>
+        form.post('/settings/licences', {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset('number', 'new');
+                setPreview(null);
+            },
+        });
+    const checkThenAdd = async () => {
+        if (form.data.new || form.data.number.trim() === '') {
+            add();
+
+            return;
+        }
+        setChecking(true);
+        try {
+            const r = await fetch(
+                '/settings/licences/check?' +
+                    new URLSearchParams({
+                        state: form.data.state,
+                        number: form.data.number,
+                    }).toString(),
+                { headers: { Accept: 'application/json' } },
+            );
+            const j = r.ok
+                ? ((await r.json()) as {
+                      block: string | null;
+                      name: string | null;
+                      agents: number | null;
+                  })
+                : null;
+            if (j?.block) {
+                form.setError('number', j.block);
+            } else if (j && (j.agents ?? 0) > 0) {
+                setPreview({ name: j.name, agents: j.agents ?? 0 });
+            } else {
+                add();
+            }
+        } catch {
+            add();
+        } finally {
+            setChecking(false);
+        }
+    };
 
     return (
         <>
@@ -154,10 +214,7 @@ export default function Licences({
                     className="grid gap-3 rounded-lg border p-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.post('/settings/licences', {
-                            preserveScroll: true,
-                            onSuccess: () => form.reset('number', 'new'),
-                        });
+                        void checkThenAdd();
                     }}
                 >
                     <h2 className="font-medium">Add a license</h2>
@@ -189,7 +246,10 @@ export default function Licences({
                                 }
                             />
                         </label>
-                        <Button type="submit" disabled={form.processing}>
+                        <Button
+                            type="submit"
+                            disabled={form.processing || checking}
+                        >
                             Check and add
                         </Button>
                     </div>
@@ -210,6 +270,39 @@ export default function Licences({
                     )}
                 </form>
             </div>
+            <Dialog
+                open={preview !== null}
+                onOpenChange={(o) => (o ? undefined : setPreview(null))}
+            >
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {preview?.name ?? 'This license'}: {preview?.agents}{' '}
+                            agents
+                        </DialogTitle>
+                        <DialogDescription className="text-base">
+                            The state&apos;s records list {preview?.agents}{' '}
+                            active agents licensed under{' '}
+                            {preview?.name ?? 'this license'}. When you add it,
+                            each one gets a page on your website under Our
+                            agents, and they can join you on RightAlly from
+                            there. You can turn these pages off under Website ›
+                            Agents.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => setPreview(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button onClick={add} disabled={form.processing}>
+                            Add the license
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

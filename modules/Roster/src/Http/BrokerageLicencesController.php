@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Roster\Http;
 
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -51,14 +52,27 @@ final class BrokerageLicencesController
         }
         $testMode = class_exists(PaymentSettings::class) && app(PaymentSettings::class)->summary()['mode'] === 'test';
         $status = $licences->add($state, $states[$state], (string) $data['number'], $user->name, (bool) ($data['new'] ?? false), $testMode, $user);
+        $agents = in_array($status, ['active', 'test'], true) ? (int) ($licences->preview($state, $states[$state], (string) $data['number'], (string) $user->name)['agents'] ?? 0) : 0;
         Inertia::flash('toast', ['type' => in_array($status, ['active', 'test'], true) ? 'success' : 'info', 'message' => match ($status) {
-            'active', 'test' => "Your {$states[$state]} license is active. You can now add MLS boards in {$states[$state]}.",
+            'active', 'test' => "Your {$states[$state]} license is active. You can now add MLS boards in {$states[$state]}.".($agents > 0 ? " {$agents} agents licensed under it now have pages on your website (Our agents)." : ''),
             'expired', 'inactive' => "Saved. The state's records show this license as {$status}: renew it to add MLS boards in {$states[$state]}.",
             'new' => 'Saved. We will check this new license with the state and let you know.',
             default => 'Saved. We will check this license with the state by hand.',
         }]);
 
         return back();
+    }
+
+    /** Owner's request (11 Dec 2026): what adding this license would do, shown before it is added. */
+    public function check(Request $request, BrokerageLicences $licences): JsonResponse
+    {
+        $user = self::owner($request->user());
+        $states = self::states();
+        $data = $request->validate(['state' => ['required', 'string', 'size:2'], 'number' => ['required', 'string', 'max:40']]);
+        $state = strtoupper((string) $data['state']);
+        abort_unless(isset($states[$state]), 422);
+
+        return response()->json($licences->preview($state, $states[$state], (string) $data['number'], (string) $user->name))->header('Cache-Control', 'no-store');
     }
 
     public function remove(Request $request, int $licence, BrokerageLicences $licences): RedirectResponse
