@@ -6,6 +6,7 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { CreditConsentHost } from '@/components/credit-consent';
 import { CreditsBanner } from '@/components/credits-banner';
 import { HelpMe } from '@/components/help-me';
+import { ProfileReminder } from '@/components/profile-reminder';
 import { SecondFactorReminder } from '@/components/second-factor-reminder';
 import { MenuTabs } from '@/components/menu/menu-tabs';
 import { SectionLayout } from '@/components/menu/section-nav';
@@ -52,6 +53,7 @@ export default function AppSidebarLayout({
                 <ImpersonationBanner />
                 <CreditsBanner />
                 <SecondFactorReminder />
+                <ProfileReminder />
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
                 <MenuTabs />
                 <ChooseView />

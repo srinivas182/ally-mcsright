@@ -25,6 +25,7 @@ declare module '@inertiajs/core' {
             reading: Reading;
             paymentsTestMode: boolean;
             /** LV3: licences the owner should renew, and what the website shows meanwhile. */
+            profileProgress?: number | null;
             milestone?: {
                 id: number;
                 milestone: number;

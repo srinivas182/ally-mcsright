@@ -23,6 +23,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Support\Designs;
+use Modules\Team\Profile\ProfileFinish;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -143,6 +144,17 @@ class HandleInertiaRequests extends Middleware
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Dec 2026: the owner's pop-up when the agents' share reaches half, all or twice the fee.
+            // Dec 2026: how complete the owner's or agent's profile is, for the "Finish your profile" banner (null at 100%).
+            'profileProgress' => function () use ($request): ?int {
+                $user = $request->user();
+                $context = app(TenantContext::class);
+                if (! $user instanceof User || ! class_exists(ProfileFinish::class) || ! ProfileFinish::for($user) || ! $context->check() || $context->current()->isHq()) {
+                    return null;
+                }
+                $p = rescue(fn (): int => app(ProfileFinish::class)->percent($user), 100, false);
+
+                return $p >= 100 ? null : $p;
+            },
             'milestone' => function () use ($request): ?array {
                 $user = $request->user();
                 $context = app(TenantContext::class);

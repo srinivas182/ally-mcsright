@@ -10,6 +10,7 @@ use Modules\Team\Http\HelpController;
 use Modules\Team\Http\HqGuidesController;
 use Modules\Team\Http\HqSupportController;
 use Modules\Team\Http\IdeasController;
+use Modules\Team\Http\ProfileFinishController;
 
 // Team chat (CH1, specs/team/01).
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('chat')->name('team.chat.')->group(function (): void {
@@ -65,4 +66,11 @@ Route::middleware(['web', EnsureHqConsole::class, 'auth', 'can:hq.tenants.manage
     Route::post('settings', [IdeasController::class, 'hqSettings'])->name('settings');
     Route::post('{idea}', [IdeasController::class, 'hqUpdate'])->where('idea', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('update');
     Route::post('{idea}/group', [IdeasController::class, 'hqGroup'])->where('idea', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('group');
+});
+
+// Broker feedback (Dec 2026): "Finish your profile" in under five minutes.
+Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('profile/finish')->name('team.profile.')->group(function (): void {
+    Route::get('/', [ProfileFinishController::class, 'show'])->name('finish');
+    Route::post('/', [ProfileFinishController::class, 'save'])->middleware('throttle:60,1')->name('save');
+    Route::post('bio', [ProfileFinishController::class, 'bio'])->middleware('throttle:10,1')->name('bio');
 });
