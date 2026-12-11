@@ -25,13 +25,13 @@ shred -u /root/.ssh/rightally_deploy                       # the server doesn't 
 
 In GitHub, repository **Settings › Secrets and variables › Actions**:
 
-| Secrets | Value |
-|---|---|
-| `DEPLOY_HOST` | `69.49.228.140` |
-| `DEPLOY_USER` | `root` |
-| `DEPLOY_PORT` | the SSH port (leave out if 22) |
-| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` output |
-| `DEPLOY_SSH_KEY` | the private key, including the BEGIN and END lines |
+| Secrets              | Value                                              |
+| -------------------- | -------------------------------------------------- |
+| `DEPLOY_HOST`        | `69.49.228.140`                                    |
+| `DEPLOY_USER`        | `root`                                             |
+| `DEPLOY_PORT`        | the SSH port (leave out if 22)                     |
+| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` output                           |
+| `DEPLOY_SSH_KEY`     | the private key, including the BEGIN and END lines |
 
 Then, on the **Variables** tab, add `AUTO_DEPLOY` = `on`. Until it is `on`, nothing deploys.
 
@@ -40,8 +40,8 @@ put in the server's `.env` as `CF_PURGE_TOKEN=…` and `CF_ZONE_ID=…`.
 
 ## Day to day
 
-- **Watch a deploy:** GitHub › Actions › *Deploy to production*. Full details: `tail -n 200 /var/log/rightally-deploy.log`.
-- **Deploy again without a merge:** Actions › Deploy to production › *Run workflow*.
+- **Watch a deploy:** GitHub › Actions › _Deploy to production_. Full details: `tail -n 200 /var/log/rightally-deploy.log`.
+- **Deploy again without a merge:** Actions › Deploy to production › _Run workflow_.
 - **Pause:** set the GitHub variable `AUTO_DEPLOY` to `off`, or put `AUTO_DEPLOY=off` in the server's `.env`.
 - **Manual deploys still work:** `cd /opt/rightally && bash scripts/ops/deploy.sh`.
 - **Turn it off for good:** remove the `command="…deploy-from-github.sh"` line from `/root/.ssh/authorized_keys`.
