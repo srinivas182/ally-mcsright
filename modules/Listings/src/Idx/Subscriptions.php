@@ -524,14 +524,50 @@ final class Subscriptions
         return $out;
     }
 
+    /**
+     * Owner feedback (Dec 2026: "why ask again what we collected at onboarding?"): empty board details are filled in
+     * from what RightAlly already knows, for the broker to review: the license in the board's state, the MLS member and
+     * office IDs given for another board or the MLS access request, and the owner as managing broker. Nothing is saved
+     * until the broker sends the form.
+     *
+     * @return array{member_id: string|null, office_id: string|null, license_number: string|null, managing_broker_name: string|null, managing_broker_email: string|null}
+     */
+    private function prefilled(stdClass $s, ?stdClass $board): array
+    {
+        $out = ['member_id' => $s->member_id, 'office_id' => $s->office_id, 'license_number' => $s->license_number,
+            'managing_broker_name' => $s->managing_broker_name, 'managing_broker_email' => $s->managing_broker_email];
+        if (! in_array(null, $out, true) && ! in_array('', $out, true)) {
+            return $out;
+        }
+        try {
+            $other = $this->db()->table('idx_subscriptions')->where('tenant_id', $s->tenant_id)->where('id', '!=', $s->id)->whereNotNull('member_id')->orderByDesc('id')->first();
+            $auth = MlsAuthorization::query()->where('tenant_id', $s->tenant_id)->orderByDesc('id')->first();
+            $state = strtoupper((string) ($board->state ?? ''));
+            $licence = collect(class_exists(BrokerageLicences::class) ? app(BrokerageLicences::class)->all() : [])->first(fn (array $l): bool => $state === '' || $l['state'] === $state);
+            $owner = User::query()->where('kind', UserKind::Owner)->orderBy('id')->first();
+            $fill = ['member_id' => $other->member_id ?? $auth?->broker_mls_id, 'office_id' => $other->office_id ?? ($auth?->office_mls_ids[0] ?? null),
+                'license_number' => $licence['number'] ?? null, 'managing_broker_name' => $other->managing_broker_name ?? ($owner !== null ? trim($owner->first_name.' '.$owner->last_name) : null),
+                'managing_broker_email' => $other->managing_broker_email ?? $owner?->email];
+            foreach ($out as $k => $v) {
+                if (($v === null || $v === '') && isset($fill[$k]) && $fill[$k] !== '') {
+                    $out[$k] = (string) $fill[$k];
+                }
+            }
+        } catch (Throwable) {
+            // best effort: the broker can still type them
+        }
+
+        return $out;
+    }
+
     /** @return array<string, mixed> */
     private function describe(stdClass $s, ?stdClass $board, bool $hq): array
     {
         $out = ['ulid' => (string) $s->ulid, 'board' => (string) ($board->name ?? 'Unknown board'), 'board_code' => (string) ($board->code ?? ''),
             'state' => (string) ($board->state ?? ''), 'status' => (string) $s->status, 'status_label' => self::STATUSES[$s->status] ?? $s->status,
             'since' => $s->status_at !== null ? CarbonImmutable::parse((string) $s->status_at)->toIso8601String() : null, 'note' => $s->client_note,
-            'member_id' => $s->member_id, 'office_id' => $s->office_id, 'license_number' => $s->license_number, 'managing_broker_name' => $s->managing_broker_name,
-            'managing_broker_email' => $s->managing_broker_email, 'has_own_key' => $s->own_key !== null, 'fee_cents' => $s->fee_cents !== null ? (int) $s->fee_cents : null,
+            ...($hq ? ['member_id' => $s->member_id, 'office_id' => $s->office_id, 'license_number' => $s->license_number, 'managing_broker_name' => $s->managing_broker_name,
+                'managing_broker_email' => $s->managing_broker_email] : $this->prefilled($s, $board)), 'has_own_key' => $s->own_key !== null, 'fee_cents' => $s->fee_cents !== null ? (int) $s->fee_cents : null,
             'approval' => $board !== null ? $board->approval_days_min.'–'.$board->approval_days_max.' business days' : null,
             // IDX6: the agreement and the nightly website check.
             'agreement' => match (true) {

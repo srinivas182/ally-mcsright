@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { HelpTip } from '@/components/ui/help-tip';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -101,7 +102,14 @@ export default function StudioBrand({
     ) => (
         <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1">
-                Style
+                <span className="flex items-center gap-1">
+                    Design style
+                    <HelpTip label="Design style">
+                        The overall look of your posts, flyers and videos (for
+                        example, classic or modern). You can see each style in
+                        Ally Studio before you choose.
+                    </HelpTip>
+                </span>
                 <select
                     className={select}
                     disabled={locked}
@@ -117,7 +125,9 @@ export default function StudioBrand({
             </label>
             {(['heading', 'body'] as const).map((which) => (
                 <label key={which} className="grid gap-1">
-                    {which === 'heading' ? 'Heading font' : 'Text font'}
+                    {which === 'heading'
+                        ? 'Font for titles'
+                        : 'Font for the rest of the text'}
                     <select
                         className={select}
                         disabled={locked}
@@ -214,22 +224,43 @@ export default function StudioBrand({
                     <div className="grid gap-3 sm:grid-cols-2">
                         {(
                             [
-                                ['display_name', 'Name on designs'],
+                                [
+                                    'display_name',
+                                    'Your name on designs',
+                                    'The name people know you by. It shows on your posts, flyers, videos and email signature.',
+                                ],
                                 [
                                     'title',
-                                    'Title (e.g. Luxury Home Specialist)',
+                                    'Your title (for example, Luxury Home Specialist)',
+                                    'A few words under your name on designs. Leave it empty if you prefer.',
                                 ],
                                 [
                                     'licence_line',
-                                    'License line (e.g. TX #0123456)',
+                                    'License number line (for example, TX License #0123456)',
+                                    'Your license number, shown in small print on designs and emails. Some states require it in advertising. We filled it in from your license.',
                                 ],
-                                ['phone', 'Phone'],
-                                ['email', 'Email'],
-                                ['instagram', 'Instagram handle'],
+                                [
+                                    'phone',
+                                    'Phone',
+                                    'The number clients should call. Shows on designs and your email signature.',
+                                ],
+                                [
+                                    'email',
+                                    'Email',
+                                    'Shows on designs and your email signature.',
+                                ],
+                                [
+                                    'instagram',
+                                    'Instagram name (for example, @janesells)',
+                                    'We add it to your Instagram posts so people can find and tag you.',
+                                ],
                             ] as const
-                        ).map(([k, label]) => (
+                        ).map(([k, label, help]) => (
                             <label key={k} className="grid gap-1">
-                                {label}
+                                <span className="flex items-center gap-1">
+                                    {label}
+                                    <HelpTip label={label}>{help}</HelpTip>
+                                </span>
                                 <Input
                                     value={mine.data.details[k]}
                                     onChange={(e) =>
@@ -242,7 +273,15 @@ export default function StudioBrand({
                             </label>
                         ))}
                         <label className="grid gap-1 sm:col-span-2">
-                            Tagline
+                            <span className="flex items-center gap-1">
+                                Short line about you (tagline)
+                                <HelpTip label="Tagline">
+                                    One short sentence, for example
+                                    &quot;Helping families find home in Houston
+                                    since 2010&quot;. It shows on some designs
+                                    and under your signature.
+                                </HelpTip>
+                            </span>
                             <Input
                                 maxLength={120}
                                 value={mine.data.details.tagline}
@@ -270,12 +309,25 @@ export default function StudioBrand({
                                     })
                                 }
                             />
-                            Start and end my videos with my brand (logo, name,
-                            phone and license line)
+                            Show my logo, name, phone and license number at the
+                            start and end of every video we make for me
+                            <HelpTip label="Videos with my brand">
+                                Every listing or social video Ally Studio makes
+                                for you gets a short opening and closing card
+                                with your logo, name, phone and license number,
+                                so viewers know whose video it is.
+                            </HelpTip>
                         </label>
                     </div>
                     <fieldset className="flex gap-4">
-                        <legend className="mb-1">Caption languages</legend>
+                        <legend className="mb-1 flex items-center gap-1">
+                            Languages for my post captions
+                            <HelpTip label="Languages for my post captions">
+                                The words under your social posts. Tick Spanish
+                                too and we write each caption in English and
+                                Spanish, so you reach more buyers and sellers.
+                            </HelpTip>
+                        </legend>
                         {Object.entries(languages).map(([k, l]) => (
                             <label key={k} className="flex items-center gap-2">
                                 <input
@@ -373,7 +425,16 @@ export default function StudioBrand({
                             false,
                         )}
                         <label className="grid gap-1">
-                            Disclaimer on every design (optional)
+                            <span className="flex items-center gap-1">
+                                Small print on every design (optional)
+                                <HelpTip label="Small print on every design">
+                                    A short legal line your brokerage wants on
+                                    every flyer, post and video, for example
+                                    &quot;Each office independently owned and
+                                    operated.&quot; Leave it empty if you
+                                    don&apos;t need one.
+                                </HelpTip>
+                            </span>
                             <Input
                                 maxLength={300}
                                 value={firm.data.details.disclaimer}
@@ -393,8 +454,14 @@ export default function StudioBrand({
                                     firm.setData('brand_lock', e.target.checked)
                                 }
                             />
-                            Agents use the brokerage's styles, colors and fonts
-                            (brand lock)
+                            Agents must use the brokerage&apos;s look (colors,
+                            fonts and design style)
+                            <HelpTip label="Agents must use the brokerage's look">
+                                When ticked, every design your agents make uses
+                                your brokerage&apos;s colors, fonts and style,
+                                so everything looks like one brand. They can
+                                still add their own photo, name and phone.
+                            </HelpTip>
                         </label>
                         {firm.data.brand_lock && (
                             <fieldset className="grid gap-2 sm:grid-cols-3">
