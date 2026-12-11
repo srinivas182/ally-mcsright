@@ -210,7 +210,7 @@ function PhotoStep({ photo }: { photo: string | null }) {
                     ) : preview || photo ? (
                         <img
                             src={preview ?? photo ?? ''}
-                            alt="Your photo"
+                            alt="You, as clients will see you"
                             className="size-full object-cover"
                         />
                     ) : (
