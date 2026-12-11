@@ -204,8 +204,8 @@ export default function Join({
         password:
             touched.password &&
             form.data.password &&
-            form.data.password.length < 12
-                ? 'Use 12 or more characters.'
+            form.data.password.length < 8
+                ? 'Use 8 or more characters.'
                 : undefined,
         password_confirmation:
             touched.password_confirmation &&
@@ -221,7 +221,7 @@ export default function Join({
     const ready =
         EMAIL.test(form.data.email) &&
         form.data.phone !== '' &&
-        form.data.password.length >= 12 &&
+        form.data.password.length >= 8 &&
         form.data.password === form.data.password_confirmation &&
         (plans.length === 0 || form.data.plan !== '') &&
         form.data.agree;

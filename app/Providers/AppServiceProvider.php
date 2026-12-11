@@ -38,9 +38,9 @@ class AppServiceProvider extends ServiceProvider
         );
 
         Password::defaults(function (): Password {
-            // Minimum 12 characters everywhere (specs/core/02); breached-password check against
+            // Minimum 8 characters everywhere (owner, 11 Dec 2026: easier to create and remember; was 12); breached-password check against
             // Have I Been Pwned (k-anonymity) unless switched off (tests).
-            $rule = Password::min(12);
+            $rule = Password::min(8);
 
             return config('core.breached_password_check', true) === true ? $rule->uncompromised() : $rule;
         });

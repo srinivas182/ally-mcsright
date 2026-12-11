@@ -58,7 +58,7 @@ final class JoinController
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:60'], 'last_name' => ['required', 'string', 'max:60'],
             'email' => ['required', 'email:rfc,filter', 'max:160'], 'phone' => ['required', 'regex:/^\+1[2-9]\d{9}$/'],
-            'password' => ['required', 'confirmed', Password::min(12)],
+            'password' => ['required', 'confirmed', Password::defaults()],
             'licence_state' => ['required', 'string', 'size:2', 'in:'.implode(',', array_keys($states))], 'licence_number' => ['required', 'string', 'max:40'],
             'pack' => ['nullable', 'string', 'size:26'], 'plan' => ['nullable', 'string', 'size:26'], 'agree' => ['accepted'],
             'referral' => ['nullable', 'string', 'max:200'],
