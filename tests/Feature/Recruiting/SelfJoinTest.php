@@ -22,6 +22,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Recruiting\Http\MyNetworkController;
 use Modules\Recruiting\JoinMail;
 use Modules\Recruiting\SelfJoin;
+use Modules\Roster\Verification\ServiceVerifier;
 
 /*
 | CM4: every agent has a join link. A new agent with a valid licence picks a pack, pays, and is placed under the
@@ -260,4 +261,11 @@ it('tells the agent when the owner can\'t confirm their license, and closes the 
         ->and(DB::table('recruiting_join_applications')->where('ulid', $ulid)->value('status'))->toBe('refused');
     Notification::assertSentTo($nina, JoinMail::class, fn ($m): bool => str_contains($m->line, 'could not confirm an active TX real estate license'));
     $this->actingAs($this->owner)->post("/recruiting/licences/{$ulid}", ['active' => true])->assertSessionHasErrors('licence');
+});
+
+it('lets an agent who goes by another name join, keeping the license name as the legal name (broker feedback, Dec 2026)', function (): void {
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date\nSALE,0712345,\"ORTIZ, CATALINA\",Active,2028-01-31\n");
+    $this->post("/join/{$this->code}", joinForm(['licence_number' => '0712345']))->assertSessionHasErrors('licence_number');
+    $this->post("/join/{$this->code}", joinForm(['licence_number' => '0712345', 'other_name' => true]))->assertSessionHasNoErrors();
+    expect(User::query()->where('email', 'nina@example.test')->sole())->first_name->toBe('Nina')->legal_name->toBe('Catalina Ortiz');
 });

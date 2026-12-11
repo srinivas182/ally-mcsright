@@ -227,7 +227,7 @@ final class SelfJoin
      * Applies: checks the licence, creates the (not yet active) account and returns where to go next: the payment
      * page, or the done page when the brokerage pays.
      *
-     * @param  array{first_name: string, last_name: string, email: string, phone: string, password: string, licence_state: string, licence_number: string, pack?: string|null, plan?: string|null}  $data
+     * @param  array{first_name: string, last_name: string, email: string, phone: string, password: string, licence_state: string, licence_number: string, other_name?: bool|null, pack?: string|null, plan?: string|null}  $data
      */
     public function apply(array $data, ?User $sponsor, string $stateName, string $returnBase): string
     {
@@ -246,7 +246,7 @@ final class SelfJoin
             throw ValidationException::withMessages(['email' => 'There is already an account with this email here. Please sign in instead.']);
         }
         $name = trim($data['first_name'].' '.$data['last_name']);
-        $licence = app(LicenceCheck::class)->check($data['licence_state'], $stateName, $data['licence_number'], $name);
+        $licence = app(LicenceCheck::class)->check($data['licence_state'], $stateName, $data['licence_number'], $name, goesByOtherName: (bool) ($data['other_name'] ?? false));
         if ($licence['error'] !== null) {
             throw ValidationException::withMessages(['licence_number' => $licence['error']]);
         }
@@ -280,7 +280,7 @@ final class SelfJoin
         $hold = $licence['status'] === 'unchecked';
         $user = DB::transaction(function () use ($data, $email, $sponsor, $licence, $plan, $commission, $hold): User {
             $user = new User(['kind' => UserKind::Agent, 'first_name' => trim($data['first_name']), 'last_name' => trim($data['last_name']), 'email' => $email,
-                'phone' => trim($data['phone']), 'password' => $data['password'], 'status' => UserStatus::Invited]);
+                'phone' => trim($data['phone']), 'password' => $data['password'], 'status' => UserStatus::Invited, 'legal_name' => $licence['legal_name']]);
             $user->save();
             $db = DB::connection(Connections::cell());
             $db->table('recruiting_join_applications')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->tenants->id(), 'user_id' => $user->id,

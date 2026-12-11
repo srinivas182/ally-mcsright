@@ -324,6 +324,11 @@ final class Signups
             return;
         }
         app(BrokeragePayments::class)->apply('checkout.session.completed', $object, ['tenant_id' => (string) $tenant->id] + $meta);
+        // Dec 2026: an owner who goes by another name keeps the name on their license as their legal name.
+        $legal = collect((array) json_decode((string) ($signup->licences ?? '[]'), true))->first(fn ($l): bool => is_array($l) && ! empty($l['legal_name']));
+        if (is_array($legal)) {
+            $this->tenants->runAs($tenant, fn () => User::query()->where('email', mb_strtolower((string) $signup->owner_email))->update(['legal_name' => mb_substr((string) $legal['legal_name'], 0, 150)]));
+        }
         app(GoLive::class)->start($tenant);
         // QA3: the package's credits for this month straight away (not at the next nightly grant), so Ally works on day one.
         $included = (int) (Package::query()->whereKey((int) $signup->package_id)->value('included_credits') ?? 0);

@@ -134,6 +134,7 @@ export default function Join({
         licence_state:
             Object.keys(states).length === 1 ? Object.keys(states)[0] : '',
         licence_number: '',
+        other_name: false,
         pack: packs[0]?.ulid ?? '',
         plan: plans.length === 1 ? plans[0].ulid : '',
         agree: false,
@@ -727,6 +728,7 @@ export default function Join({
                                         number={form.data.licence_number}
                                         first={form.data.first_name}
                                         last={form.data.last_name}
+                                        goesBy={form.data.other_name}
                                         onUse={(first, last) =>
                                             form.setData((d) => ({
                                                 ...d,
@@ -735,6 +737,27 @@ export default function Join({
                                             }))
                                         }
                                     />
+                                    {/* Broker feedback (Dec 2026): people who go by another name. */}
+                                    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                                        <input
+                                            type="checkbox"
+                                            className="mt-0.5 size-4"
+                                            checked={form.data.other_name}
+                                            onChange={(x) =>
+                                                form.setData(
+                                                    'other_name',
+                                                    x.target.checked,
+                                                )
+                                            }
+                                        />
+                                        <span>
+                                            I go by a different name than the
+                                            one on my license. We use the name
+                                            above on your website and emails,
+                                            and keep your license name as your
+                                            legal name for taxes and records.
+                                        </span>
+                                    </label>
                                     <p className="flex items-start gap-2 text-sm text-slate-500 sm:col-span-2">
                                         <ShieldCheck
                                             className="mt-0.5 size-4 shrink-0 text-emerald-600"
