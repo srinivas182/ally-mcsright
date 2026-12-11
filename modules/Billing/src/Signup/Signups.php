@@ -24,6 +24,7 @@ use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Actions\ProvisionTenant;
 use Modules\Core\Tenancy\Data\ProvisionTenantData;
+use Modules\Core\Tenancy\Enums\TenantStatus;
 use Modules\Core\Tenancy\Enums\TenantType;
 use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\Tenant;
@@ -427,10 +428,16 @@ final class Signups
         if ($email !== null && trim($email) !== '') {
             $held->where('owner_email', '!=', mb_strtolower(trim($email)));
         }
-        $taken = Tenant::withTrashed()->where('slug', $slug)->exists() || TenantDomain::query()->whereIn('host', [Host::platformHostFor($slug), self::websiteHost($slug)])->exists() || $held->exists();
-
-        if ($taken) {
-            return 'This address is already in use. Please choose another.';
+        // Dec 2026 (owner: "addresses are taken after one or two steps"): say why, so people know what to do.
+        if ($held->exists()) {
+            return 'Someone started signing up with this address in the last hour. If it was you, use the same email to carry on; otherwise choose another.';
+        }
+        $tenant = Tenant::withTrashed()->where('slug', $slug)->first();
+        if ($tenant !== null && ($tenant->trashed() || in_array($tenant->status, [TenantStatus::Closing, TenantStatus::Closed], true))) {
+            return 'A closed brokerage still holds this address. Choose another, or ask us to free it.';
+        }
+        if ($tenant !== null || TenantDomain::query()->whereIn('host', [Host::platformHostFor($slug), self::websiteHost($slug)])->exists()) {
+            return 'A brokerage on RightAlly already uses this address. Please choose another.';
         }
         // A name with its own DNS record elsewhere (an old site, another project) would not reach the new website.
         $dns = app(AddressDns::class);
