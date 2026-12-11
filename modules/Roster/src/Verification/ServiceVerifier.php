@@ -178,7 +178,11 @@ final class ServiceVerifier implements LicenceVerifier
     /** A license number as the lists keep it: letters and digits only, upper case, no leading zeros. */
     public static function norm(string $number): string
     {
-        return ltrim(strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $number)), '0');
+        // Dec 2026 (owner): Florida prints a type before the number (BK broker, SL sales associate, BL broker associate);
+        // the state's list has the digits only. Company licenses (CQ) keep their letters: they are loaded both ways.
+        $n = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $number));
+
+        return ltrim((string) preg_replace('/^(BK|SL|BL)(?=\d)/', '', $n), '0');
     }
 
     /**
@@ -221,8 +225,11 @@ final class ServiceVerifier implements LicenceVerifier
      * list is replaced only when the new one loads. Returns how many licences were loaded.
      *
      * @param  array{number: int, name: int, status: int, expires: int|null}|null  $columns
+     * @param  string|null  $extraPrefix  a second file for the same state (Florida's company licenses, "CQ"): added to the
+     *                                    state's list (not replacing it), each license stored as "CQ1034561" and as
+     *                                    "1034561" (when that number is free), with type CQ
      */
-    public static function loadFile(string $state, string $path, ?array $columns = null): int
+    public static function loadFile(string $state, string $path, ?array $columns = null, ?string $extraPrefix = null): int
     {
         $fh = fopen($path, 'r');
         if ($fh === false) {
@@ -281,13 +288,23 @@ final class ServiceVerifier implements LicenceVerifier
         $now = now();
         $db = DB::connection(Connections::control());
         try {
-            $db->transaction(function () use ($db, $fh, $d, $first, $header, $num, $last, $name, $status, $exp, $type, $sponsor, $state, $now): void {
-                $db->table('licence_records')->where('state', $state)->delete();
+            $db->transaction(function () use ($db, $fh, $d, $first, $header, $num, $last, $name, $status, $exp, $type, $sponsor, $state, $now, $extraPrefix): void {
+                if ($extraPrefix === null) {
+                    $db->table('licence_records')->where('state', $state)->delete();
+                } else {
+                    $db->table('licence_records')->where('state', $state)->where('type', $extraPrefix)->delete();
+                }
                 $batch = [];
                 $total = 0;
                 $row = $header ? fgetcsv($fh, 0, $d, '"', '') : $first;
                 while (is_array($row)) {
                     $record = self::record($row, $num, $last, $name, $status, $exp, $state, $now, $type, $sponsor);
+                    if ($record !== null && $extraPrefix !== null) {
+                        $record['type'] = $extraPrefix;
+                        $digits = $record['number'];
+                        $record['number'] = mb_substr($extraPrefix.$digits, 0, 40);
+                        $db->table('licence_records')->insertOrIgnore([['number' => $digits] + $record]); // "1034561" too, when free
+                    }
                     if ($record !== null) {
                         $batch[$record['number']] = $record;
                     }
