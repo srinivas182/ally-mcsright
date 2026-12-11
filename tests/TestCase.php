@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Core\Watchtower\Settings;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,6 +19,10 @@ abstract class TestCase extends BaseTestCase
 
         // Tests never depend on built front-end assets.
         $this->withoutVite();
+
+        // Watchtower's settings are cached for a minute per process; a test that saved its own recipients must not
+        // leak them into the next test (seen as a flaky "IdxUpdateMail was not queued" on CI, Dec 2026).
+        Settings::forget();
     }
 
     /**
