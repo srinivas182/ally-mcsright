@@ -130,7 +130,7 @@ final class SignupWizardController
 
                 continue;
             }
-            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner);
+            $result = app(LicenceCheck::class)->check($st, $states[$st], $number, $owner, goesByOtherName: $request->boolean('other_name'));
             if ($result['error'] !== null) {
                 $errors['licence_numbers.'.$st] = $result['error'];
 

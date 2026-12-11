@@ -21,9 +21,9 @@ final class LicenceCheck
     public function __construct(private readonly PaymentSettings $payments) {}
 
     /**
-     * @return array{state: string, number: string, status: string, method: string, review: bool, error: string|null, notice: string|null, confirm: string|null, expires_on: string|null, checked_at: string, name_on_file: array{first: string, last: string, display: string}|null}
+     * @return array{state: string, number: string, status: string, method: string, review: bool, error: string|null, notice: string|null, confirm: string|null, expires_on: string|null, checked_at: string, name_on_file: array{first: string, last: string, display: string}|null, legal_name: string|null}
      */
-    public function check(string $state, string $stateName, string $number, string $ownerName, bool $isNew = false, bool $withoutLicence = false): array
+    public function check(string $state, string $stateName, string $number, string $ownerName, bool $isNew = false, bool $withoutLicence = false, bool $goesByOtherName = false): array
     {
         $state = strtoupper($state);
         $number = mb_substr(trim($number), 0, 40);
@@ -43,6 +43,7 @@ final class LicenceCheck
         // Name check (Dec 2026): where the state's list gives the licensee's name, the person signs up in that name.
         // No name on file: let through and marked for HQ (or the broker, for agents) to check.
         $nameOnFile = null;
+        $legalName = null;
         if ($found['status'] === 'active' && trim($ownerName) !== '') {
             $nameOnFile = ServiceVerifier::nameOnFile($state, $number);
             $words = preg_split('/\s+/', trim($ownerName)) ?: [];
@@ -51,8 +52,17 @@ final class LicenceCheck
             if ($nameOnFile === null) {
                 $review = true;
             } elseif (! ServiceVerifier::sameName($typedFirst, $typedLast, $nameOnFile)) {
-                $found['blocking'] = true;
-                $found['message'] = "{$stateName} license {$number} is issued to {$nameOnFile['display']}. Your name must match your license: use {$nameOnFile['display']}, or check the license number.";
+                if ($goesByOtherName) {
+                    // Broker feedback (Dec 2026): many people go by another name (Bob for Robert, a married name). The name
+                    // typed is used on the website and in emails; the license's name is kept as the legal name. When the
+                    // last names differ too, HQ (or the broker, for agents) checks it.
+                    $legal = $legalName = $nameOnFile['display'];
+                    $review = $review || ! ServiceVerifier::sameName((string) $nameOnFile['first'], $typedLast, $nameOnFile);
+                    $found['message'] = "We'll show {$ownerName} on your website and in your emails, and keep {$legal} (the name on your license) as your legal name for taxes and records.";
+                } else {
+                    $found['blocking'] = true;
+                    $found['message'] = "{$stateName} license {$number} is issued to {$nameOnFile['display']}. Your name must match your license: use {$nameOnFile['display']}, or tick \"I go by a different name\" if people know you by another name.";
+                }
             }
         }
 
@@ -60,7 +70,8 @@ final class LicenceCheck
             'test' => 'test', 'unchecked' => 'none', default => ServiceVerifier::coverage($state) === 'arello' ? 'arello' : 'state_data'
         },
             'review' => $review, 'error' => $found['blocking'] ? $found['message'] : null, 'notice' => $found['blocking'] ? null : $found['message'], 'confirm' => $confirm,
-            'expires_on' => $found['expires_on'], 'checked_at' => now()->toIso8601String(), 'name_on_file' => $nameOnFile];
+            'expires_on' => $found['expires_on'], 'checked_at' => now()->toIso8601String(), 'name_on_file' => $nameOnFile,
+            'legal_name' => $legalName];
     }
 
     /**

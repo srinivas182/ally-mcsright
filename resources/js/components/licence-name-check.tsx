@@ -21,12 +21,15 @@ export function LicenceNameCheck({
     first,
     last,
     onUse,
+    goesBy = false,
 }: {
     state: string;
     number: string;
     first: string;
     last: string;
     onUse: (first: string, last: string) => void;
+    /** Dec 2026: the person ticked "I go by a different name". */
+    goesBy?: boolean;
 }) {
     const [found, setFound] = useState<Found | null>(null);
 
@@ -69,6 +72,16 @@ export function LicenceNameCheck({
                 className="text-sm font-medium text-emerald-700 sm:col-span-2"
             >
                 ✓ Your name matches license {number.trim()}: {found.display}
+            </p>
+        );
+    }
+
+    if (goesBy) {
+        return (
+            <p role="status" className="text-sm text-slate-700 sm:col-span-2">
+                Your license is issued to <strong>{found.display}</strong>. We
+                keep that as your legal name, and show the name you typed on
+                your website and in your emails.
             </p>
         );
     }

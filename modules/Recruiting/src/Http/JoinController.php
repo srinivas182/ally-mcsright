@@ -59,7 +59,7 @@ final class JoinController
             'first_name' => ['required', 'string', 'max:60'], 'last_name' => ['required', 'string', 'max:60'],
             'email' => ['required', 'email:rfc,filter', 'max:160'], 'phone' => ['required', 'regex:/^\+1[2-9]\d{9}$/'],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'licence_state' => ['required', 'string', 'size:2', 'in:'.implode(',', array_keys($states))], 'licence_number' => ['required', 'string', 'max:40'],
+            'licence_state' => ['required', 'string', 'size:2', 'in:'.implode(',', array_keys($states))], 'licence_number' => ['required', 'string', 'max:40'], 'other_name' => ['nullable', 'boolean'],
             'pack' => ['nullable', 'string', 'size:26'], 'plan' => ['nullable', 'string', 'size:26'], 'agree' => ['accepted'],
             'referral' => ['nullable', 'string', 'max:200'],
         ], ['agree.accepted' => 'Please agree to the terms to join.', 'phone.regex' => 'Enter a 10-digit US phone number.', 'email.email' => 'Enter a full email address, like name@example.com.', 'licence_state.in' => 'Choose the state that issued your license.']);

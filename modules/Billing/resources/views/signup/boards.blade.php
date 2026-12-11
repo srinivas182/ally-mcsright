@@ -168,6 +168,12 @@
                     box.appendChild(p);
                     return;
                 }
+                var goesBy = document.querySelector('input[name="other_name"]');
+                if (goesBy && goesBy.checked) {
+                    p.appendChild(document.createTextNode('Your license is issued to ' + found.display + '. We keep that as your legal name, and show the name you typed on your website and in your emails.'));
+                    box.appendChild(p);
+                    return;
+                }
                 p.appendChild(document.createTextNode('This license is issued to '));
                 var ok = document.createElement('strong');
                 ok.style.color = '#047857';
@@ -209,6 +215,8 @@
             }
             input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
             nameInput.addEventListener('input', render);
+            var other = document.querySelector('input[name="other_name"]');
+            if (other) other.addEventListener('change', render);
             if (input.value.trim() !== '') check();
         });
 

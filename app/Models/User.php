@@ -84,7 +84,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
     use TwoFactorAuthenticatable;
 
     protected $fillable = [
-        'kind', 'first_name', 'last_name', 'email', 'phone', 'password', 'status', 'locale', 'timezone',
+        'kind', 'first_name', 'last_name', 'legal_name', 'email', 'phone', 'password', 'status', 'locale', 'timezone',
         'assisted_user_id', 'created_by',
     ];
 
