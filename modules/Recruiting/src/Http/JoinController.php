@@ -18,6 +18,7 @@ use Modules\Listings\Idx\Coverage;
 use Modules\Recruiting\MyNetwork;
 use Modules\Recruiting\SelfJoin;
 use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Sites\Agents\ClaimProof;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
@@ -46,10 +47,26 @@ final class JoinController
             'plans' => $join->plans(),
             'states' => $join->states(self::states()),
             'cancelled' => $request->boolean('cancelled'),
+            // Dec 2026: an agent who claimed their page (license and emailed code checked) finds the form filled in.
+            'prefill' => is_string($request->query('claim')) ? self::claimed((string) $request->query('claim')) : null,
         ])->toResponse($request);
         $response->headers->add(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'private, no-store']);
 
         return $response;
+    }
+
+    /**
+     * @return array{first_name: string, last_name: string, email: string, licence_state: string, licence_number: string}|null
+     */
+    private static function claimed(string $token): ?array
+    {
+        $p = ClaimProof::read($token);
+        if ($p === null) {
+            return null;
+        }
+        $parts = preg_split('/\s+/', trim($p['name']), 2) ?: [''];
+
+        return ['first_name' => $parts[0], 'last_name' => $parts[1] ?? '', 'email' => $p['email'], 'licence_state' => mb_strtoupper($p['state']), 'licence_number' => $p['licence']];
     }
 
     public function store(Request $request, SelfJoin $join, ?string $code = null): RedirectResponse|HttpResponse

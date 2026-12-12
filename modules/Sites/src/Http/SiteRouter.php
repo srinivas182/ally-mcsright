@@ -49,6 +49,8 @@ final class SiteRouter
         $r->get('indexnow-key.txt', fn (Request $request) => response(Publisher::indexNowKey($request->getHost()), 200, ['Content-Type' => 'text/plain']));
         $r->post('_lead', [SiteController::class, 'lead']);
         $r->post('_refer', [ReferAFriendController::class, 'send']); // Dec 2026: refer a friend to an agent
+        $r->post('_claim/start', [AgentSiteController::class, 'claimStart']); // Dec 2026: Claim this page
+        $r->post('_claim/verify', [AgentSiteController::class, 'claimVerify']);
         $r->get('_preview/{page}', [SiteController::class, 'preview'])->where('page', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}');
         $r->get('homes', [IdxController::class, 'search']);
         $r->get('homes/compare', [IdxController::class, 'compare']);
@@ -95,6 +97,7 @@ final class SiteRouter
         $r->get('agents/{slug}/home-value', [AgentSiteController::class, 'homeValue'])->where($agentSlug);
         $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
         $r->get('agents/{slug}/refer-a-friend', [AgentSiteController::class, 'referFriend'])->where($agentSlug);
+        $r->get('agents/{slug}/claim', [AgentSiteController::class, 'claim'])->where($agentSlug);
         $r->get('agents/{slug}/blog', [AgentSiteController::class, 'blog'])->where($agentSlug);
         $r->get('agents/{slug}/blog/category/{category}', [AgentSiteController::class, 'blogCategory'])->where($agentSlug + ['category' => '[a-z0-9-]{1,60}']);
         $r->get('agents/{slug}/blog/{post}', [AgentSiteController::class, 'blogPost'])->where($agentSlug + ['post' => '[a-z0-9-]{1,120}']);

@@ -7,13 +7,16 @@ namespace Modules\Sites\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Modules\Core\Agents\AgentCredentials;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\Agents\AgentLeads;
+use Modules\Sites\Agents\ClaimProof;
 use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\MediaLibrary;
@@ -23,6 +26,7 @@ use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\PageRenderer;
 use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Rendering\SiteContext;
+use Modules\Sites\Visitors\SignIn;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -250,12 +254,15 @@ final class AgentSiteController
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
         $path = '/agents/'.$firm['slug'];
         $claim = $request->query('claim') === '1';
+        // Dec 2026: proved by license number and an emailed code (Claim this page): "Join" opens the join form filled in.
+        $proof = $claim && ! $lapsed && is_string($request->query('v')) ? ClaimProof::read((string) $request->query('v'), $firm['slug']) : null;
         $person = ['@type' => 'RealEstateAgent', 'name' => $firm['name'], 'url' => $base.$path, 'parentOrganization' => ['@id' => $base.'/#organization']];
 
         return response()->view('sites::agents.unjoined', [
             'site' => $brokerage, 'current' => $path, 'agent' => $firm, 'claim' => $claim, 'lapsed' => $lapsed, 'listings' => $listings,
             // Joined but without a seat: "make this page yours" is choosing a plan in their back office.
-            'claimUrl' => $lapsed ? 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/plans' : '/join-us',
+            'claimUrl' => $lapsed ? 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/plans'
+                : ($proof !== null ? 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/join?claim='.urlencode((string) $request->query('v')) : '/join-us'),
             'asked' => $claim ? AgentLeads::since($path, now()->subDays(30)) : 0,
             'area' => (string) ($brokerage->info['area'] ?? ''), 'brokerageName' => $brokerage->displayName(),
             'phone' => (string) ($brokerage->info['phone'] ?? ''),
@@ -264,6 +271,92 @@ final class AgentSiteController
                 null, ! $claim, [['Agents', '/agents'], [$firm['name'], $path]], [], [$person]),
             'chrome' => Chrome::for($brokerage, $this->tenants->id()),
         ] + SiteController::form($request))->header('Cache-Control', $claim ? 'no-store' : 'public, max-age=60, s-maxage=300');
+    }
+
+    /**
+     * Dec 2026: "Are you {name}? Claim this page". An agent who hasn't joined proves it is them with the license number on
+     * the state's record and a code emailed to them; then they see what they're missing and join with the form filled in.
+     * A joined agent without a plan just signs in and chooses one.
+     */
+    public function claim(Request $request, string $slug): Response
+    {
+        [$brokerage, $firm, $lapsed] = $this->claimTarget($slug);
+        $email = null;
+        if (is_string($request->query('e'))) {
+            try {
+                $email = Crypt::decryptString((string) $request->query('e'));
+            } catch (\Throwable) {
+                $email = null;
+            }
+        }
+
+        return response()->view('sites::agents.claim', ['site' => $brokerage, 'current' => '/agents/'.$slug.'/claim', 'agent' => $firm, 'lapsed' => $lapsed,
+            'email' => $email, 'e' => $request->query('e'), 'plansUrl' => 'https://'.Host::platformHostFor((string) $this->tenants->current()->slug).'/plans',
+            'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), '/agents/'.$slug.'/claim', 'Claim your page | '.$brokerage->displayName(), 'Claim your agent page.', null, false),
+            'chrome' => Chrome::for($brokerage, $this->tenants->id())] + SiteController::form($request))->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
+    }
+
+    /** Step 1: the license number must match the state's record; then a code goes to the email they give. */
+    public function claimStart(Request $request, SignIn $signIn): RedirectResponse
+    {
+        $slug = (string) $request->input('slug', '');
+        abort_unless(preg_match('/^[a-z0-9-]{1,80}$/', $slug) === 1, 404);
+        [$brokerage, $firm, $lapsed] = $this->claimTarget($slug);
+        $back = $request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim';
+        if ($lapsed || trim((string) $request->input('website', '')) !== '' || ! RateLimiter::attempt('site-claim:'.$request->ip(), 10, fn (): bool => true, 3600)) {
+            return redirect($back, 303);
+        }
+        $digits = fn (string $v): string => (string) preg_replace('/\D/', '', $v);
+        $typed = $digits((string) $request->input('licence', ''));
+        if ($firm['number'] === '' || $typed === '' || ltrim($typed, '0') !== ltrim($digits($firm['number']), '0')) {
+            return redirect($back.'?error='.urlencode("That license number doesn't match {$firm['name']}'s license on the state's record."), 303);
+        }
+        $email = mb_strtolower(trim((string) $request->input('email', '')));
+        if (! $signIn->start($brokerage, $email, (string) $request->ip())) {
+            return redirect($back.'?error='.urlencode('Enter your email address. If you asked for several codes, wait 15 minutes.'), 303);
+        }
+
+        return redirect($back.'?e='.urlencode(Crypt::encryptString($email)), 303);
+    }
+
+    /** Step 2: the emailed code. Then the claim view, with a proof the join form trusts for 24 hours. */
+    public function claimVerify(Request $request, SignIn $signIn): RedirectResponse
+    {
+        $slug = (string) $request->input('slug', '');
+        abort_unless(preg_match('/^[a-z0-9-]{1,80}$/', $slug) === 1, 404);
+        [, $firm] = $this->claimTarget($slug);
+        try {
+            $email = Crypt::decryptString((string) $request->input('e', ''));
+        } catch (\Throwable) {
+            return redirect($request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim', 303);
+        }
+        if (! $signIn->verify($email, (string) $request->input('code', ''))) {
+            return redirect($request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim?e='.urlencode((string) $request->input('e')).'&error='.urlencode('That code is not right or has expired. Ask for a new one.'), 303);
+        }
+        $proof = ClaimProof::make($firm, $email);
+
+        return redirect($request->getSchemeAndHttpHost().'/agents/'.$slug.'?claim=1&v='.urlencode($proof), 303);
+    }
+
+    /**
+     * The page being claimed: an agent the state lists who hasn't joined, or a joined agent without a seat.
+     *
+     * @return array{0: Site, 1: array{slug: string, name: string, first_name: string, number: string, state: string}, 2: bool}
+     */
+    private function claimTarget(string $slug): array
+    {
+        $brokerage = Site::query()->where('kind', 'brokerage')->where('status', 'live')->first() ?? abort(404);
+        $agent = Site::query()->where('kind', 'agent')->where('slug', $slug)->where('status', 'live')->first();
+        if ($agent === null) {
+            $firm = app(FirmAgents::class)->find($slug) ?? abort(404);
+            abort_if((bool) ($firm['sample'] ?? false), 404);
+
+            return [$brokerage, $firm, false];
+        }
+        $owner = User::query()->find($agent->user_id);
+        abort_unless($owner instanceof User && app()->bound('core.agent_has_seat') && ! (app('core.agent_has_seat'))($owner), 404);
+
+        return [$brokerage, ['slug' => $slug, 'name' => $owner->name, 'first_name' => (string) $owner->first_name, 'number' => '', 'state' => ''], true];
     }
 
     /**

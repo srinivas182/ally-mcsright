@@ -72,6 +72,9 @@
                 @elseif ($agent['number'] !== '')
                     <p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>
                 @endif
+                @unless ($claim || ($agent['sample'] ?? false))
+                    <p class="agent-claim"><a href="/agents/{{ $agent['slug'] }}/claim" rel="nofollow">Are you {{ $first }}? Claim this page</a></p>
+                @endunless
             </div>
         </div>
         @if ($tel !== '' || $officeEmail !== '')
@@ -118,7 +121,7 @@
         <div class="wrap">
             @include('sites::partials.lead-form', ['return' => $current, 'heading' => 'Work with '.$first, 'message' => '', 'button' => 'Send to '.$first."'s team"])
             @unless ($claim)
-                <p class="fine">Are you {{ $first }}? <a href="{{ $current }}?claim=1" rel="nofollow">Make this page yours</a>.</p>
+                <p class="fine">Are you {{ $first }}? <a href="/agents/{{ $agent['slug'] }}/claim" rel="nofollow">Make this page yours</a>.</p>
             @endunless
         </div>
     </section>
