@@ -190,10 +190,12 @@ export default function Today({
                                             variant="outline"
                                             asChild
                                         >
-                                            <a href={`sms:${p.phone}`}>
+                                            <Link
+                                                href={`/inbox/start/${p.ulid}`}
+                                            >
                                                 <MessageSquareIcon aria-hidden="true" />{' '}
                                                 Text
-                                            </a>
+                                            </Link>
                                         </Button>
                                     )}
                                     {p.email && (
