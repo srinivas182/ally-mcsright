@@ -13,7 +13,8 @@ function crmBadge(User $user): ?int
 {
     $crm = collect(app(NavigationRegistry::class)->for($user))->firstWhere('key', 'CRM');
 
-    return $crm['items'][0]['href'] === '/leads' ? ($crm['items'][0]['badge'] ?? null) : null;
+    // The CRM menu shows the Leads tab's number (Dec 2026: Contacts is the first tab; the number is still the leads').
+    return collect($crm['items'])->firstWhere('href', '/leads')['badge'] ?? null;
 }
 
 it('shows the broker how many new leads are waiting for a reply, and an agent their own', function (): void {

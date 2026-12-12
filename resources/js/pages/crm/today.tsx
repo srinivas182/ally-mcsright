@@ -121,11 +121,11 @@ export default function Today({
 }) {
     return (
         <>
-            <Head title="Today's 10" />
+            <Head title="Call list" />
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="Today's 10"
-                    description="The people most worth your time today, and why. Talk to someone and they come off the list."
+                    title="Call list"
+                    description="Today's 10: the people most worth your time today, and why. Talk to someone and they come off the list."
                     actions={
                         picks.length > 0 && (
                             <Button asChild>
@@ -218,4 +218,4 @@ export default function Today({
     );
 }
 
-Today.layout = { breadcrumbs: [{ title: "Today's 10", href: '/today' }] };
+Today.layout = { breadcrumbs: [{ title: 'Call list', href: '/today' }] };

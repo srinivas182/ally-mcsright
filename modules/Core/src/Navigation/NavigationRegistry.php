@@ -32,7 +32,8 @@ final class NavigationRegistry
      */
     private const TENANT_MENUS = [
         'Dashboard' => ['' => ['/dashboard', '/agent', '/today', '/engage', '/tasks', '/chat']],
-        'CRM' => ['' => ['/leads', '/contacts', '/opportunities', '/inbox', '/appointments', '/outreach', '/movewise', '/automations', '/prospector', '/insights/database', '/network']],
+        // Owner's request (Dec 2026): the four used every day first (Contacts, Messages, Pipeline, Leads); the rest under More.
+        'CRM' => ['' => ['/contacts', '/inbox', '/opportunities', '/leads', '/appointments', '/outreach', '/movewise', '/automations', '/prospector', '/insights/database', '/network']],
         'Listings' => ['' => ['/listings', '/deals/listings', '/pricing', '/listings/demand', '/list-iq']],
         'Transactions' => ['' => ['/deals', '/deals/review', '/deals/risk', '/deals/compliance', '/forms/templates', '/deals/vendors', '/deals/money', '/deals/playbooks',
             '/deals/bring-over-files', '/policies', '/settings/transactions']],
@@ -64,7 +65,7 @@ final class NavigationRegistry
         '/settings/my-website' => 'Marketing', '/my-blog' => 'Marketing', '/settings/blog-writer' => 'Marketing'];
 
     /** MN3: tab names in the words brokers use (the page itself is unchanged). */
-    private const TENANT_TITLES = ['/deals' => 'All transactions', '/deals/review' => 'Compliance review', '/deals/compliance' => 'Checklists', '/forms/templates' => 'Forms and e-sign',
+    private const TENANT_TITLES = ['/inbox' => 'Messages', '/opportunities' => 'Pipeline', '/today' => 'Call list', '/deals' => 'All transactions', '/deals/review' => 'Compliance review', '/deals/compliance' => 'Checklists', '/forms/templates' => 'Forms and e-sign',
         '/outreach' => 'Campaigns', '/movewise' => 'Movewise leads', '/insights/database' => 'Database health', '/listings' => 'MLS search', '/deals/listings' => 'My listings',
         '/roster' => 'Licenses and onboarding', '/roster/licenses' => 'License expiry dates', '/recruiting/retention' => 'Retention', '/learn' => 'Training', '/compensation/plans' => 'Commission plans', '/settings/ailly' => 'Website assistant',
         '/settings/mls' => 'MLS / IDX', '/settings/network' => 'Referral network settings', '/plans' => 'Plans and fees'];
