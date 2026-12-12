@@ -20,6 +20,7 @@ use Modules\Sites\Http\Controllers\CalculatorController;
 use Modules\Sites\Http\Controllers\FunnelController;
 use Modules\Sites\Http\Controllers\IdxController;
 use Modules\Sites\Http\Controllers\PrivacyController;
+use Modules\Sites\Http\Controllers\ReferAFriendController;
 use Modules\Sites\Http\Controllers\ReferralController;
 use Modules\Sites\Http\Controllers\ShareCardController;
 use Modules\Sites\Http\Controllers\SiteController;
@@ -47,6 +48,7 @@ final class SiteRouter
         // MK4: this website's IndexNow key, so a new AI-written post can be announced to search engines at once.
         $r->get('indexnow-key.txt', fn (Request $request) => response(Publisher::indexNowKey($request->getHost()), 200, ['Content-Type' => 'text/plain']));
         $r->post('_lead', [SiteController::class, 'lead']);
+        $r->post('_refer', [ReferAFriendController::class, 'send']); // Dec 2026: refer a friend to an agent
         $r->get('_preview/{page}', [SiteController::class, 'preview'])->where('page', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}');
         $r->get('homes', [IdxController::class, 'search']);
         $r->get('homes/compare', [IdxController::class, 'compare']);
@@ -92,6 +94,7 @@ final class SiteRouter
         $r->get('agents/{slug}/homes/{listing}/{words?}', [AgentSiteController::class, 'home'])->where($agentSlug + ['listing' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}', 'words' => '[a-z0-9-]{0,140}']);
         $r->get('agents/{slug}/home-value', [AgentSiteController::class, 'homeValue'])->where($agentSlug);
         $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
+        $r->get('agents/{slug}/refer-a-friend', [AgentSiteController::class, 'referFriend'])->where($agentSlug);
         $r->get('agents/{slug}/blog', [AgentSiteController::class, 'blog'])->where($agentSlug);
         $r->get('agents/{slug}/blog/category/{category}', [AgentSiteController::class, 'blogCategory'])->where($agentSlug + ['category' => '[a-z0-9-]{1,60}']);
         $r->get('agents/{slug}/blog/{post}', [AgentSiteController::class, 'blogPost'])->where($agentSlug + ['post' => '[a-z0-9-]{1,120}']);

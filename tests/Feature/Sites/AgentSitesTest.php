@@ -18,13 +18,17 @@ use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Consent;
 use Modules\Crm\Inbox\MessageMail;
 use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\LeadRouting;
+use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
 use Modules\Crm\Models\Message;
+use Modules\Crm\Models\Referral;
+use Modules\Crm\Models\Task;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
@@ -639,4 +643,35 @@ it('tells the agent when a contact is given to them, and their open lead follows
     app(ManageContacts::class)->assignOwner($bella, $this->jane, $this->owner);
     expect($lead->fresh()->assigned_user_id)->toBe($this->jane->id);
     Notification::assertSentTo($this->jane, LeadAlert::class, fn ($n): bool => $n->subject === 'Bella Buyer is now yours');
+});
+
+it('lets a past client refer a friend from the agent\'s page: the friend is her lead, the referral is recorded, no texts without consent (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($page)->toContain('href="/agents/jane-doe/refer-a-friend"')->toContain('Refer a friend to Jane');
+    $form = (string) $this->get($this->web.'/agents/jane-doe/refer-a-friend')->assertOk()->getContent();
+    expect($form)->toContain('Refer a friend to Jane')->toContain('name="agent" value="'.$site->ulid.'"')->toContain('action="/_refer"');
+
+    $t = Crypt::encryptString((string) (time() - 30));
+    $base = ['agent' => $site->ulid, 't' => $t, 'friend_name' => 'Fran Friend', 'friend_phone' => '(512) 555-0188', 'note' => 'Moving in spring',
+        'you_name' => 'Pat Past', 'you_email' => 'pat@x.test'];
+    // The friend must have agreed to be contacted.
+    $this->post($this->web.'/_refer', $base)->assertRedirectContains('error=');
+    expect(Lead::query()->count())->toBe(0);
+
+    $this->post($this->web.'/_refer', $base + ['friend_ok' => '1'])->assertRedirect($this->web.'/agents/jane-doe/refer-a-friend?sent=1#refer');
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    expect($lead->assigned_user_id)->toBe($this->jane->id)->and($lead->message)->toContain('Referred by Pat Past');
+    $friend = Contact::query()->findOrFail($lead->contact_id);
+    expect($friend->first_name)->toBe('Fran');
+    expect(collect($friend->phones)->every(fn (array $p): bool => ($p['can_text'] ?? false) === false || ! app(Consent::class)->canText($friend)))->toBeTrue();
+    $referral = Referral::query()->sole();
+    expect($referral->referred_contact_id)->toBe($friend->id);
+    $pat = Contact::query()->findOrFail($referral->referrer_contact_id);
+    expect($pat->first_name)->toBe('Pat')->and($pat->owner_user_id)->toBe($this->jane->id);
+    expect(Task::query()->where('contact_id', $pat->id)->where('title', 'like', 'Thank Pat%')->exists())->toBeTrue();
+
+    // An agent whose website isn't live: the brokerage's own agents page, nothing to refer through.
+    $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
+    $this->get($this->web.'/agents/jane-doe/refer-a-friend')->assertRedirect('/agents/jane-doe');
 });
