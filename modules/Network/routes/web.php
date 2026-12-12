@@ -7,6 +7,7 @@ use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Network\Http\HqNetworkController;
 use Modules\Network\Http\NetworkController;
+use Modules\Network\Http\OutsideReferralController;
 use Modules\Network\Http\PublicProfileController;
 
 // AR1 (specs/network/01): the agent referral network.
@@ -24,6 +25,14 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->name('network.
     Route::post('network/referrals/{referral}/rate', [NetworkController::class, 'rate'])->where('referral', '[0-9A-HJKMNP-TV-Z]{26}')->name('rate');
     Route::post('network/referrals/{referral}/dispute', [NetworkController::class, 'dispute'])->where('referral', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:10,1')->name('dispute');
     Route::post('network/referrals/{referral}/dispute-reply', [NetworkController::class, 'disputeReply'])->where('referral', '[0-9A-HJKMNP-TV-Z]{26}')->name('dispute.reply');
+    // Owner's request (Dec 2026): referrals to agents outside RightAlly, approved by the broker first.
+    $u = '[0-9A-HJKMNP-TV-Z]{26}';
+    Route::get('network/outside', [OutsideReferralController::class, 'index'])->name('outside');
+    Route::post('network/outside', [OutsideReferralController::class, 'store'])->middleware('throttle:20,1')->name('outside.store');
+    Route::post('network/outside/{referral}/decide', [OutsideReferralController::class, 'decide'])->where('referral', $u)->name('outside.decide');
+    Route::post('network/outside/{referral}/update', [OutsideReferralController::class, 'update'])->where('referral', $u)->name('outside.update');
+    Route::post('network/outside/{referral}/fee', [OutsideReferralController::class, 'fee'])->where('referral', $u)->name('outside.fee');
+    Route::get('network/outside/{referral}/agreement', [OutsideReferralController::class, 'agreement'])->where('referral', $u)->name('outside.agreement');
     Route::get('settings/network', [NetworkController::class, 'settings'])->name('settings');
     Route::post('settings/network', [NetworkController::class, 'saveSettings'])->name('settings.save');
     Route::post('settings/network/{profile}/verify', [NetworkController::class, 'verify'])->where('profile', '[0-9A-HJKMNP-TV-Z]{26}')->name('verify');

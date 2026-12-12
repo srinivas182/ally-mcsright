@@ -671,6 +671,13 @@ export default function ContactShow({
                                         Start a deal
                                     </Link>
                                 </Button>
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link
+                                        href={`/network/outside?contact=${contact.ulid}`}
+                                    >
+                                        Send a referral
+                                    </Link>
+                                </Button>
                                 <Select
                                     value={contact.lifecycle}
                                     onValueChange={(lifecycle) =>
