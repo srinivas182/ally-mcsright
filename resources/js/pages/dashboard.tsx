@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import { type BriefItem, DailyBrief } from '@/components/brief/daily-brief';
 import { PushAlerts } from '@/components/push-alerts';
 import { WelcomeHero } from '@/components/welcome-hero';
+import { TeamWeek, type WeekData } from '@/components/your-week';
 import { dashboard } from '@/routes';
 
 /** Owners' and staff's home: the brokerage's daily brief (specs/core/09). */
@@ -11,11 +12,13 @@ export default function Dashboard({
     brief,
     briefEmail,
     setup = null,
+    team = [],
 }: {
     firstName: string;
     brief: BriefItem[];
     briefEmail: boolean;
     setup?: { done: number; total: number } | null;
+    team?: (WeekData & { name: string })[];
 }) {
     return (
         <>
@@ -55,6 +58,7 @@ export default function Dashboard({
                 </WelcomeHero>
                 <PushAlerts />
                 <DailyBrief items={brief} email={briefEmail} />
+                <TeamWeek team={team} />
             </div>
         </>
     );
