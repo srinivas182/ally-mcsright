@@ -72,7 +72,7 @@ it('gives brokers the brokerage view: slow agents, payouts to approve, credits r
 it('keeps the brief when a source fails', function (): void {
     briefSetup($this);
     app(DailyBriefs::class)->add('broken', fn (User $u): array => throw new RuntimeException('down'));
-    expect(app(DailyBriefs::class)->for($this->ann))->toHaveCount(6); // incl. database health
+    expect(app(DailyBriefs::class)->for($this->ann))->toHaveCount(7); // incl. database health and a page tip
 });
 
 it('emails the brief at 7am on weekdays, once, unless turned off', function (): void {
@@ -116,4 +116,9 @@ it('asks a new agent to bring their contacts in first, until they have some (own
     $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->where('bringContacts', true));
     app(ManageContacts::class)->create(['first_name' => 'Jane', 'email' => 'jane-first@x.test'], $this->ann);
     $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->where('bringContacts', false));
+});
+
+it('suggests the next thing that would bring more enquiries from the agent\'s page, two at a time (owner, Dec 2026)', function (): void {
+    $tips = fn (): array => collect(app(DailyBriefs::class)->for($this->ann))->where('source', 'page')->pluck('title')->all();
+    expect($tips())->toBe(['Turn on your own page']);
 });

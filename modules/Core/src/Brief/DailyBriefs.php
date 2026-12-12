@@ -95,7 +95,9 @@ final class DailyBriefs
             if ($row !== null && (string) ($row->last_sent_on ?? '') === $local->toDateString()) {
                 continue;
             }
-            $items = $this->for($user, 10);
+            // Dec 2026: page tips (good to know) stay on Today; the morning email is what needs them.
+            $items = array_values(array_filter($this->for($user, 12), fn (array $i): bool => $i['source'] !== 'page'));
+            $items = array_slice($items, 0, 10);
             // SX6: today's people to call, and a link to work from the list without signing in.
             $people = [];
             $link = null;
