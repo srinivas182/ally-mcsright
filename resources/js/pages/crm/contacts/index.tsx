@@ -1,6 +1,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { PlusIcon, SparklesIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+
+import { useShortcuts } from '@/hooks/use-shortcuts';
 
 import { VoiceButton } from '@/components/crm/voice-button';
 import { postJson } from '@/lib/http';
@@ -360,6 +362,34 @@ export default function ContactsIndex({
             new URLSearchParams(window.location.search).has('add'),
     );
     const [search, setSearch] = useState(filters.search);
+    // Dec 2026: J / K move through the list, Enter opens, / searches (not while typing).
+    const [focus, setFocus] = useState(-1);
+    const keys = useMemo(() => {
+        const move = (by: number) =>
+            setFocus((i) => {
+                const n = Math.max(
+                    0,
+                    Math.min(contacts.data.length - 1, i + by),
+                );
+                document
+                    .querySelector<HTMLElement>(`[data-row="${n}"]`)
+                    ?.focus();
+
+                return n;
+            });
+
+        return {
+            j: () => move(1),
+            k: () => move(-1),
+            '/': () =>
+                document
+                    .querySelector<HTMLInputElement>(
+                        'input[aria-label="Search contacts"]',
+                    )
+                    ?.focus(),
+        };
+    }, [contacts.data.length]);
+    useShortcuts(keys);
 
     const apply = (next: Partial<Props['filters']>) => {
         const query = { ...filters, search, ...next };
@@ -555,11 +585,15 @@ export default function ContactsIndex({
                     />
                 ) : (
                     <ul className="divide-y rounded-lg border">
-                        {contacts.data.map((c) => (
+                        {contacts.data.map((c, i) => (
                             <li key={c.ulid}>
                                 <Link
+                                    data-row={i}
+                                    aria-current={
+                                        focus === i ? 'true' : undefined
+                                    }
                                     href={`/contacts/${c.ulid}`}
-                                    className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/40"
+                                    className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <span className="grid gap-0.5">
                                         <span className="font-medium">

@@ -1,4 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useMemo } from 'react';
+
+import { useShortcuts } from '@/hooks/use-shortcuts';
 import {
     SavedSearches,
     type SavedSearchRow,
@@ -623,6 +626,37 @@ export default function ContactShow({
     calls,
     checks,
 }: Props) {
+    // Dec 2026: C call, T text, E email, N note (not while typing).
+    const shortcuts = useMemo(
+        () => ({
+            c: () => {
+                const p = contact.phones[0];
+                if (p && !contact.consent.do_not_call) {
+                    window.location.href = `tel:${p.e164}`;
+                }
+            },
+            t: () => {
+                if (
+                    contact.consent.sms &&
+                    contact.phones.some((p) => p.can_text)
+                ) {
+                    router.visit(`/inbox/start/${contact.ulid}`);
+                }
+            },
+            e: () => {
+                if (contact.emails.length > 0) {
+                    router.visit(`/inbox/start/${contact.ulid}`);
+                }
+            },
+            n: () => {
+                const box = document.getElementById('log-update');
+                box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                box?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+            },
+        }),
+        [contact],
+    );
+    useShortcuts(shortcuts);
     const base = `/contacts/${contact.ulid}`;
     const form = useForm({
         first_name: contact.first_name,
