@@ -76,6 +76,7 @@ type Props = {
     };
     lists: ListItem[];
     stageCounts?: Record<string, number>;
+    plans?: { ulid: string; name: string }[];
     tags: string[];
     lifecycles: string[];
     sources: string[];
@@ -355,6 +356,7 @@ export default function ContactsIndex({
     filters,
     lists,
     stageCounts = {},
+    plans = [],
     tags,
     lifecycles,
     sources,
@@ -481,6 +483,12 @@ export default function ContactsIndex({
 
                 <StageTabs counts={stageCounts} current={filters.lifecycle} />
                 <ListTiles lists={lists} current={filters.list} />
+                {filters.list !== '' && (
+                    <ListActions
+                        list={lists.find((l) => l.key === filters.list) ?? null}
+                        plans={plans}
+                    />
+                )}
 
                 <FilterBar
                     active={active}
@@ -782,5 +790,70 @@ function StageTabs({
                 </Button>
             </span>
         </nav>
+    );
+}
+
+/** Dec 2026: work the chosen list in one tap: call them one by one, or put them all on a follow-up plan. */
+function ListActions({
+    list,
+    plans,
+}: {
+    list: ListItem | null;
+    plans: { ulid: string; name: string }[];
+}) {
+    const [plan, setPlan] = useState(plans[0]?.ulid ?? '');
+    if (list === null || list.count === 0) {
+        return null;
+    }
+
+    return (
+        <section
+            aria-label={`Work "${list.name}"`}
+            className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3"
+        >
+            <span className="font-medium">
+                {list.count} {list.count === 1 ? 'person' : 'people'}:
+            </span>
+            <Button size="lg" asChild>
+                <Link href={`/outreach/calls?list=${list.key}`}>
+                    Call them one by one
+                </Link>
+            </Button>
+            {plans.length > 0 && (
+                <span className="flex flex-wrap items-center gap-2">
+                    <select
+                        aria-label="Follow-up plan"
+                        className="min-h-11 rounded-md border bg-background px-2"
+                        value={plan}
+                        onChange={(e) => setPlan(e.target.value)}
+                    >
+                        {plans.map((p) => (
+                            <option key={p.ulid} value={p.ulid}>
+                                {p.name}
+                            </option>
+                        ))}
+                    </select>
+                    <Button
+                        size="lg"
+                        variant="outline"
+                        disabled={plan === ''}
+                        onClick={() =>
+                            router.post(
+                                `/smart-lists/${list.key}/enroll`,
+                                { plan },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        Put {list.count > 500 ? 'the first 500' : 'them all'} on
+                        this plan
+                    </Button>
+                </span>
+            )}
+            <span className="text-sm text-muted-foreground">
+                A plan only texts or emails people who agreed to it, in allowed
+                hours.
+            </span>
+        </section>
     );
 }

@@ -111,6 +111,8 @@ final class ContactController
             'lifecycles' => array_map(fn (Lifecycle $l): string => $l->value, Lifecycle::cases()),
             'sources' => array_map(fn (Source $s): string => $s->value, Source::cases()),
             'isManager' => CrmAccess::manager($user),
+            // Dec 2026: plans a whole list can go onto, from the list's tile.
+            'plans' => app(FollowUpPlans::class)->plansFor($user)->where('active', true)->map(fn ($p): array => ['ulid' => $p->ulid, 'name' => $p->name])->values(),
         ]);
     }
 
