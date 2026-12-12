@@ -47,6 +47,8 @@ use Modules\Crm\Models\PlanEnrollment;
 use Modules\Crm\Models\Stage;
 use Modules\Crm\Pipelines\StageEntry;
 use Modules\Crm\Webhooks\CrmEvents;
+use Modules\Transactions\Events\DealStatusChanged;
+use Modules\Transactions\Models\Deal;
 
 final class CrmServiceProvider extends ServiceProvider
 {
@@ -195,8 +197,19 @@ final class CrmServiceProvider extends ServiceProvider
         Event::listen(ActivityLogged::class, function (ActivityLogged $e): void {
             if ($e->type === 'note') {
                 Connect\FollowUpBossOutbox::noteLogged($e->contactId, $e->activityId);
+                Connect\GoHighLevelOutbox::noteLogged($e->contactId, $e->activityId);
             }
         });
+        // Owner's request (Dec 2026): GoHighLevel both ways: stage and deal status as "RightAlly: …" tags.
+        Event::listen(ContactUpdated::class, fn (ContactUpdated $e) => Connect\GoHighLevelOutbox::stageChanged($e->contactId));
+        if (class_exists(DealStatusChanged::class)) {
+            Event::listen(DealStatusChanged::class, function (DealStatusChanged $e): void {
+                $contact = Deal::query()->whereKey($e->dealId)->value('contact_id');
+                if (is_numeric($contact)) {
+                    Connect\GoHighLevelOutbox::dealChanged((int) $contact, $e->dealId);
+                }
+            });
+        }
 
         // Follow-up plans: automatic enrolment by source or stage; stop when the person engages.
         Event::listen(ContactCreated::class, function (ContactCreated $e): void {
