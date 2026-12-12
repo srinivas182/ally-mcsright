@@ -108,7 +108,8 @@ final class LeadIntake
                 throw $e;
             }
 
-            $what = ucfirst(str_replace('_', ' ', $sourceValue)).' lead'.($intent !== null ? " ({$intent})" : '').($property !== '' ? ": {$property}" : '');
+            $what = ucfirst(str_replace('_', ' ', $sourceValue)).' lead'.($intent !== null ? " ({$intent})" : '').($property !== '' ? ": {$property}" : '')
+                .(($from = PageOrigin::label($landing)) !== null ? ", from {$from}" : ''); // Dec 2026: which page they came from
             $this->timeline->system($contact, $isNew ? "New {$what}".($message !== '' ? " — \"{$message}\"" : '') : "New inquiry from this contact. {$what}".($message !== '' ? " — \"{$message}\"" : ''));
 
             $wording = trim((string) ($in['consent_text'] ?? ''));
