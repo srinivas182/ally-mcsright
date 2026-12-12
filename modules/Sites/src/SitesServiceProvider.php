@@ -66,6 +66,7 @@ final class SitesServiceProvider extends ServiceProvider
         // Dec 2026: "write a blog post about…" by chat or voice in the assistant (drafts only).
         $this->app->make(McpToolbox::class)->add(Mcp\WriteBlogPost::class);
         Brief\ChatBriefItems::register($this->app->make(DailyBriefs::class));
+        Brief\PageTipsBriefItems::register($this->app->make(DailyBriefs::class)); // Dec 2026: what would bring more enquiries next
         // TP4: on the demo website, the site shows in the design the visitor is looking at.
         Site::retrieved(fn (Site $site) => $this->app->make(Content\DemoView::class)->apply($site));
         // LV3: while a licence is being checked, the public website shows as a landing page.
