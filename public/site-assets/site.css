@@ -5689,6 +5689,8 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 .refer legend {
     font-weight: 700;
     margin-bottom: 0.5rem;
+}
+
 /* Claim this page (Dec 2026): a quiet link on the page of an agent who hasn't joined. */
 .agent-claim {
     margin: 0.5rem 0 0;
