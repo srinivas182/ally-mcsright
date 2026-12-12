@@ -16,6 +16,7 @@ use Modules\Connect\Models\SyncRun;
 use Modules\Connect\SyncRunner;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Connect\SyncRules;
 use Modules\Crm\Consent;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\ConsentEvent;
@@ -111,6 +112,7 @@ it('brings people over with their agent, tags and stage, and their notes, withou
 });
 
 it('brings an agent\'s own Follow Up Boss people in as their personal contacts', function (): void {
+    app(SyncRules::class)->save(true, 'everything', $this->owner); // the broker lets everything come over
     fubConnect($this->agent, ['api.followupboss.com/v1/people*' => Http::response(['people' => [fubPerson(1, 'Ana', 'ana@x.test')], '_metadata' => []])]);
     $ana = Contact::query()->sole();
     expect($ana->owner_user_id)->toBe($this->agent->id)->and($ana->origin->value)->toBe('personal')

@@ -22,6 +22,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections as Databases;
 use Modules\Core\Support\SafeUrl;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Connect\SyncRules;
 
 /**
  * Connecting and disconnecting apps (specs/connect/01).
@@ -51,12 +52,24 @@ final class Connections
     public function ownerFor(App $app, User $user): int|false|null
     {
         $manager = self::manager($user);
+        // Owner's request (Dec 2026): the broker may not let agents link their own CRM.
+        if (! $manager && $app->category === 'crm' && class_exists(SyncRules::class)
+            && ! app(SyncRules::class)->get()['agents_may_connect']) {
+            return false;
+        }
 
         return match ($app->scope) {
             'brokerage' => $manager ? null : false,
             'agent' => in_array($user->kind, [...self::MANAGERS, UserKind::Agent], true) ? $user->id : false,
             default => $manager ? null : ($user->kind === UserKind::Agent ? $user->id : false),
         };
+    }
+
+    /** Why this person can't connect the app themselves. */
+    public static function whyNot(App $app, User $user): string
+    {
+        return $app->category === 'crm' && ! self::manager($user)
+            ? 'Your broker hasn\'t allowed linking your own CRM. Ask them to switch it on in Apps.' : 'Your brokerage connects '.$app->name.' for everyone.';
     }
 
     public function canManage(User $user, Connection $c): bool
@@ -93,7 +106,7 @@ final class Connections
     {
         $owner = $this->ownerFor($app, $by);
         if ($owner === false) {
-            throw ValidationException::withMessages(['app' => 'Your brokerage connects '.$app->name.' for everyone.']);
+            throw ValidationException::withMessages(['app' => self::whyNot($app, $by)]);
         }
         if (! app(AppRegistry::class)->ready($app) || ! in_array($app->auth, ['api_key', 'webhook'], true)) {
             throw ValidationException::withMessages(['app' => $app->name.' can\'t be connected here yet.']);

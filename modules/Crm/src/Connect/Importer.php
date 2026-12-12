@@ -28,6 +28,8 @@ use Modules\Crm\Models\Contact;
  * - Acts as the person who connected the app, through the same services as the screens. A brokerage connection
  *   brings company contacts with their agent; an agent's own connection brings personal contacts.
  * - No texting consent comes across (TCPA): imported people are never texted until they opt in here.
+ * - From an agent's own CRM, new people come over only as the broker's rule allows (SyncRules): everything, clients
+ *   under contract and later, or closed deals only.
  * - Opt-outs do come across (specs/grow/11): a "do not text / email / call" flag from the app, or a tag such as
  *   "DNC", "Do not text", "Opted out" or "Unsubscribed", stops those messages here too.
  */
@@ -55,6 +57,10 @@ final class Importer
                 return 'skipped'; // someone else's contact in the brokerage: left alone
             }
             $result = $contact !== null ? 'skipped' : 'created';
+        }
+        // Owner's request (Dec 2026): from an agent's own CRM, only the people the broker's rule lets through are added.
+        if ($contact === null && $connection->ownerUserId !== null && ! app(SyncRules::class)->allows($p['stage'])) {
+            return 'skipped';
         }
         if ($contact === null) {
             $agent = $p['agent_id'] !== null ? $this->kit->localId($connection, 'user', $p['agent_id']) : null;

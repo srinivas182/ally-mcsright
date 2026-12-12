@@ -17,6 +17,7 @@ use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Connect\ConnectorKit;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Timeline;
+use Modules\Crm\Connect\SyncRules;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 
@@ -145,6 +146,7 @@ it('keeps an agent\'s personal contacts out of the brokerage\'s Follow Up Boss',
 });
 
 it('checks recently changed people when live updates are not allowed', function (): void {
+    app(SyncRules::class)->save(true, 'everything', $this->owner); // an existing brokerage: everything comes over
     $c = fubLive($this->agent, fn () => Http::response([], 403));
     $c->forceFill(['cursor' => json_encode(['phase' => 'done', 'since' => '2026-11-14T10:00:00+00:00'])])->save();
     Http::swap(new Factory);

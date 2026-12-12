@@ -20,6 +20,7 @@ use Modules\Core\Connect\App;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Connect\Outbox;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Crm\Connect\SyncRules;
 use Modules\Crm\Leads\LeadSources;
 use Modules\Crm\Models\LeadSource;
 
@@ -42,6 +43,9 @@ final class AppsController
                 'problem' => (bool) $mine->get($a->key)?->contains(fn (Connection $c): bool => in_array($c->status, ['error', 'needs_reconnect'], true)),
                 'can_connect' => $this->connections->ownerFor($a, $user) !== false, 'requested' => isset($requested[$a->key]), 'ready' => self::ready($a), 'status' => self::ready($a) ? 'available' : 'soon',
                 'price_cents' => app(AppRegistry::class)->price($a)['cents'] ?? null], $this->catalog->all()),
+            // Owner's request (Dec 2026): the broker's rule for agents' own CRMs.
+            'crmRules' => Connections::manager($user) && class_exists(SyncRules::class)
+                ? app(SyncRules::class)->get() + ['choices' => SyncRules::CHOICES] : null,
         ]);
     }
 

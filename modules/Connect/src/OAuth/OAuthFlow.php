@@ -49,7 +49,7 @@ final class OAuthFlow
         }
         $owner = $this->connections->ownerFor($app, $user);
         if ($owner === false) {
-            throw ValidationException::withMessages(['app' => 'Your brokerage connects '.$app->name.' for everyone.']);
+            throw ValidationException::withMessages(['app' => Connections::whyNot($app, $user)]);
         }
         app(PaidApps::class)->require($app, $owner); // a paid app needs its add-on first (specs/connect/14)
         $p = Providers::forApp($app);
@@ -132,7 +132,7 @@ final class OAuthFlow
         }
         $owner = $this->connections->ownerFor($app, $user);
         if ($owner === false) {
-            throw ValidationException::withMessages(['app' => 'Your brokerage connects '.$app->name.' for everyone.']);
+            throw ValidationException::withMessages(['app' => Connections::whyNot($app, $user)]);
         }
         $c = Connection::query()->where('app_key', $app->key)->where('owner_user_id', $owner)->first() ?? new Connection(['app_key' => $app->key, 'owner_user_id' => $owner]);
         $c->fill(['label' => (string) ($data['account'] ?: $app->name), 'status' => 'connected', 'credentials' => (array) $data['tokens'], 'settings' => $c->settings ?? [],

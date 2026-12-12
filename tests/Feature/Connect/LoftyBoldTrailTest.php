@@ -13,6 +13,7 @@ use Modules\Connect\AppRegistry;
 use Modules\Connect\Models\Connection;
 use Modules\Connect\SyncRunner;
 use Modules\Core\Connect\AppCatalog;
+use Modules\Crm\Connect\SyncRules;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 
@@ -76,6 +77,7 @@ it('refuses a Lofty key that does not work', function (): void {
 });
 
 it('brings BoldTrail contacts over page by page, as the agent\'s own contacts', function (): void {
+    app(SyncRules::class)->save(true, 'everything', $this->owner); // the broker lets everything come over
     Http::fake([
         'api.kvcore.com/v2/public/users*' => Http::response([], 403),
         'api.kvcore.com/v2/public/contacts*' => function (HttpRequest $r) {
@@ -103,4 +105,38 @@ it('brings BoldTrail contacts over page by page, as the agent\'s own contacts', 
     Http::fake();
     app(SyncRunner::class)->run(Connection::query()->sole());
     Http::assertNothingSent();
+});
+
+it('lets the broker choose whether agents link their own CRM and which clients come over (owner, Dec 2026)', function (): void {
+    $this->actingAs($this->owner)->get('/apps')->assertInertia(fn (Assert $p) => $p->where('crmRules.agents_may_connect', true)->where('crmRules.what_syncs', 'under_contract'));
+    $this->actingAs($this->agent)->get('/apps')->assertInertia(fn (Assert $p) => $p->where('crmRules', null));
+    $this->actingAs($this->agent)->post('/settings/crm-sync', ['agents_may_connect' => false, 'what_syncs' => 'everything'])->assertForbidden();
+
+    $people = ['leads' => [
+        ['leadId' => 1, 'firstName' => 'Ana', 'lastName' => 'Lead', 'emails' => ['ana@x.test'], 'stage' => 'Nurture'],
+        ['leadId' => 2, 'firstName' => 'Uma', 'lastName' => 'Under', 'emails' => ['uma@x.test'], 'stage' => 'Under Contract'],
+        ['leadId' => 3, 'firstName' => 'Pam', 'lastName' => 'Pending', 'emails' => ['pam@x.test'], 'stage' => 'Pending'],
+        ['leadId' => 4, 'firstName' => 'Cal', 'lastName' => 'Closed', 'emails' => ['cal@x.test'], 'stage' => 'Past Client'],
+    ], 'get_metadata' => ['total' => 4]];
+    Http::fake(['api.lofty.com/v1.0/members*' => Http::response(['members' => []]), 'api.lofty.com/v1.0/leads*' => Http::response($people),
+        'api.lofty.com/v1.0/notes*' => Http::response(['notes' => []])]);
+
+    // New brokerages: from an agent's own CRM, clients under contract and later.
+    crmKeyConnect($this->agent, 'lofty')->assertSessionHasNoErrors();
+    expect(Contact::query()->orderBy('primary_email')->pluck('primary_email')->all())->toBe(['cal@x.test', 'pam@x.test', 'uma@x.test']);
+
+    // Closed only: nobody new under contract comes over (and nobody already here is removed).
+    $this->actingAs($this->owner)->post('/settings/crm-sync', ['agents_may_connect' => true, 'what_syncs' => 'closed'])->assertSessionHasNoErrors();
+    expect(app(SyncRules::class)->allows('Under Contract'))->toBeFalse()->and(app(SyncRules::class)->allows('Sold'))->toBeTrue();
+
+    // Everything: the rest come over too.
+    $this->actingAs($this->owner)->post('/settings/crm-sync', ['agents_may_connect' => true, 'what_syncs' => 'everything'])->assertSessionHasNoErrors();
+    Connection::query()->sole()->forceFill(['cursor' => null])->save();
+    app(SyncRunner::class)->run(Connection::query()->sole());
+    expect(Contact::query()->count())->toBe(4);
+
+    // Agents may not link their own CRM: BoldTrail can't be linked; the broker still can.
+    $this->actingAs($this->owner)->post('/settings/crm-sync', ['agents_may_connect' => false, 'what_syncs' => 'everything'])->assertSessionHasNoErrors();
+    $this->actingAs($this->agent)->get('/apps')->assertInertia(fn (Assert $p) => $p->where('apps', fn ($apps) => collect($apps)->firstWhere('key', 'boldtrail')['can_connect'] === false));
+    crmKeyConnect($this->agent, 'boldtrail')->assertSessionHasErrors(['app' => "Your broker hasn't allowed linking your own CRM. Ask them to switch it on in Apps."]);
 });
