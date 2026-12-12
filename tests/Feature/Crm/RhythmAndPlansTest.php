@@ -124,3 +124,18 @@ it('checks templates for Fair Housing wording and keeps plan editing to its owne
     $hidden = $this->contacts->create(['first_name' => 'Hid', 'email' => 'hid@x.test'], $this->other);
     $this->actingAs($this->agent)->post("/contacts/{$hidden->ulid}/plans", ['plan' => $shared->ulid])->assertNotFound();
 });
+
+it('puts a whole list onto a follow-up plan in one tap, nobody twice (Dec 2026)', function (): void {
+    $plan = $this->plans->save(null, ['name' => 'Check in', 'steps' => [['day' => 0, 'type' => 'call', 'title' => 'Call to check in'], ['day' => 7, 'type' => 'call', 'title' => 'Call again']]], $this->agent);
+    foreach (['a', 'b', 'c'] as $n) {
+        app(ManageContacts::class)->create(['first_name' => 'New'.$n, 'email' => "new-{$n}@x.test"], $this->agent);
+    }
+    $this->actingAs($this->agent)->get('/contacts?list=new-leads')->assertInertia(fn ($p) => $p->where('plans', fn ($plans) => collect($plans)->contains('ulid', $plan->ulid)));
+    $before = PlanEnrollment::query()->where('plan_id', $plan->id)->count();
+    $this->actingAs($this->agent)->post('/smart-lists/new-leads/enroll', ['plan' => $plan->ulid])->assertSessionHasNoErrors();
+    $after = PlanEnrollment::query()->where('plan_id', $plan->id)->count();
+    expect($after - $before)->toBeGreaterThanOrEqual(3);
+    $this->actingAs($this->agent)->post('/smart-lists/new-leads/enroll', ['plan' => $plan->ulid])->assertSessionHasNoErrors();
+    expect(PlanEnrollment::query()->where('plan_id', $plan->id)->count())->toBe($after);
+    $this->actingAs($this->agent)->post('/smart-lists/no-such-list/enroll', ['plan' => $plan->ulid])->assertNotFound();
+});

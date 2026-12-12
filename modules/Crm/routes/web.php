@@ -23,6 +23,7 @@ use Modules\Crm\Http\Controllers\Leads\LeadApiController;
 use Modules\Crm\Http\Controllers\Leads\LeadConnectController;
 use Modules\Crm\Http\Controllers\Leads\LeadController;
 use Modules\Crm\Http\Controllers\Leads\LeadFormController;
+use Modules\Crm\Http\Controllers\ListActionsController;
 use Modules\Crm\Http\Controllers\MorningListController;
 use Modules\Crm\Http\Controllers\OpportunityController;
 use Modules\Crm\Http\Controllers\PipelineController;
@@ -134,6 +135,8 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('contact-imports/{import}/run', [DataController::class, 'run'])->name('crm.imports.run');
     Route::post('smart-lists', [PipelineController::class, 'saveList'])->name('crm.lists.store');
     Route::delete('smart-lists/{list}', [PipelineController::class, 'deleteList'])->name('crm.lists.destroy');
+    Route::post('smart-lists/{list}/enroll', [ListActionsController::class, 'enroll'])->where('list', '[a-z0-9-]{2,40}|[0-9A-HJKMNP-TV-Z]{26}')
+        ->middleware('throttle:10,1')->name('crm.lists.enroll'); // Dec 2026: a whole list onto a plan
     // OP2: CRM › Opportunities (board and list, saved views, bulk changes).
     Route::get('opportunities', [OpportunityController::class, 'index'])->name('crm.opportunities.index');
     Route::post('opportunities/bulk', [OpportunityController::class, 'bulk'])->middleware('throttle:30,1')->name('crm.opportunities.bulk');
