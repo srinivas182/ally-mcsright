@@ -44,6 +44,9 @@ type Row = {
     source: string;
     lifecycle: string;
     owner: string | null;
+    /** Dec 2026: waiting for a reply (a new lead or a message), and where their deal stands. */
+    waiting?: boolean;
+    deal?: string | null;
 };
 
 type ListItem = {
@@ -70,6 +73,7 @@ type Props = {
         tag: string;
     };
     lists: ListItem[];
+    stageCounts?: Record<string, number>;
     tags: string[];
     lifecycles: string[];
     sources: string[];
@@ -348,6 +352,7 @@ export default function ContactsIndex({
     contacts,
     filters,
     lists,
+    stageCounts = {},
     tags,
     lifecycles,
     sources,
@@ -444,6 +449,7 @@ export default function ContactsIndex({
                     }
                 />
 
+                <StageTabs counts={stageCounts} current={filters.lifecycle} />
                 <ListTiles lists={lists} current={filters.list} />
 
                 <FilterBar
@@ -575,7 +581,17 @@ export default function ContactsIndex({
                                                 : ''}
                                         </span>
                                     </span>
-                                    <span className="flex gap-2">
+                                    <span className="flex flex-wrap gap-2">
+                                        {c.waiting && (
+                                            <Badge className="bg-amber-400 text-amber-950 hover:bg-amber-400">
+                                                Waiting for you
+                                            </Badge>
+                                        )}
+                                        {c.deal && (
+                                            <Badge variant="secondary">
+                                                Deal: {c.deal}
+                                            </Badge>
+                                        )}
                                         <Badge
                                             variant="outline"
                                             className="capitalize"
@@ -680,5 +696,57 @@ function ListTiles({ lists, current }: { lists: ListItem[]; current: string }) {
                 </details>
             )}
         </section>
+    );
+}
+
+/** Dec 2026: one list of people, by stage, with how many are in each (Leads and Pipeline stay one tap away). */
+const STAGES: [string, string][] = [
+    ['', 'Everyone'],
+    ['lead', 'Leads'],
+    ['active', 'Active clients'],
+    ['under_contract', 'Under contract'],
+    ['past_client', 'Past clients'],
+    ['sphere', 'Sphere'],
+];
+
+function StageTabs({
+    counts,
+    current,
+}: {
+    counts: Record<string, number>;
+    current: string;
+}) {
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+    return (
+        <nav
+            aria-label="Stage"
+            className="flex flex-wrap items-center gap-2 border-b pb-2"
+        >
+            {STAGES.map(([key, name]) => (
+                <Button
+                    key={key || 'all'}
+                    size="lg"
+                    variant={current === key ? 'default' : 'ghost'}
+                    aria-current={current === key ? 'page' : undefined}
+                    onClick={() =>
+                        router.get('/contacts', key ? { lifecycle: key } : {})
+                    }
+                >
+                    {name}
+                    <span className="ml-1 text-sm opacity-70">
+                        {key ? (counts[key] ?? 0) : total}
+                    </span>
+                </Button>
+            ))}
+            <span className="ml-auto flex gap-2">
+                <Button variant="outline" asChild>
+                    <Link href="/leads">New leads inbox</Link>
+                </Button>
+                <Button variant="outline" asChild>
+                    <Link href="/opportunities">Board view</Link>
+                </Button>
+            </span>
+        </nav>
     );
 }

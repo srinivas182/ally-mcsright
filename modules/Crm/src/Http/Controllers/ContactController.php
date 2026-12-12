@@ -34,8 +34,11 @@ use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\ContactBrief;
 use Modules\Crm\Models\ContactScore;
+use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Intent;
+use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Memory;
+use Modules\Crm\Models\Opportunity;
 use Modules\Crm\Models\PlanEnrollment;
 use Modules\Crm\Models\Referral;
 use Modules\Crm\Models\Relationship;
@@ -87,9 +90,21 @@ final class ContactController
             ->paginate(25)
             ->withQueryString()
             ->through(fn (Contact $c): array => self::row($c));
+        // Owner's request (Dec 2026): one list of people. Each row says if they are waiting for a reply and where their deal
+        // stands, so Leads and Pipeline don't have to be checked separately.
+        $ids = collect($contacts->items())->pluck('id')->filter()->all();
+        $waiting = $ids === [] ? collect() : Conversation::query()->whereIn('contact_id', $ids)->whereNotNull('needs_reply_since')->pluck('contact_id')
+            ->merge(Lead::query()->whereIn('contact_id', $ids)->whereNull('responded_at')->whereIn('status', ['new', 'assigned', 'offered'])->pluck('contact_id'))
+            ->unique()->flip();
+        $deals = $ids === [] ? collect() : Opportunity::query()->whereIn('contact_id', $ids)->where('status', 'open')->with('stage')->latest('id')->get()
+            ->unique('contact_id')->mapWithKeys(fn ($o): array => [(int) $o->contact_id => (string) ($o->stage->name ?? '')]);
+        $contacts->through(fn (array $row): array => self::withoutId($row + ['waiting' => $waiting->has($row['id']), 'deal' => $deals->get($row['id'])]));
+        $stageCounts = $this->visibility->query($user)->where('lifecycle', '!=', Lifecycle::Archived)
+            ->selectRaw('lifecycle, count(*) as n')->groupBy('lifecycle')->pluck('n', 'lifecycle')->map(fn ($n): int => (int) $n)->all();
 
         return Inertia::render('crm/contacts/index', [
             'contacts' => $contacts,
+            'stageCounts' => $stageCounts,
             'filters' => ['search' => $search, 'origin' => $origin, 'lifecycle' => $lifecycle, 'list' => $listKey, 'tag' => $tag],
             'lists' => $smartLists->listsFor($user),
             'tags' => Tag::query()->orderBy('name')->pluck('name'),
@@ -204,7 +219,7 @@ final class ContactController
 
         return Inertia::render('crm/contacts/show', [
             'savedSearches' => $savedSearches,
-            'contact' => self::row($contact) + [
+            'contact' => self::withoutId(self::row($contact)) + [
                 'first_name' => $contact->first_name, 'last_name' => $contact->last_name, 'company_name' => $contact->company_name,
                 'emails' => $contact->emails, 'phones' => $contact->phones,
                 'address' => ['line1' => $contact->address_line1, 'line2' => $contact->address_line2, 'city' => $contact->city, 'state' => $contact->state, 'zip' => $contact->zip],
@@ -340,9 +355,22 @@ final class ContactController
     /**
      * @return array<string, mixed>
      */
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function withoutId(array $row): array
+    {
+        unset($row['id']);
+
+        return $row;
+    }
+
+    /** @return array<string, mixed> */
     private static function row(Contact $c): array
     {
         return [
+            'id' => $c->id,
             'ulid' => $c->ulid,
             'name' => $c->name,
             'email' => $c->primary_email,
