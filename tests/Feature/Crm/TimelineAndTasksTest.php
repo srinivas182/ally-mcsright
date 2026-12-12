@@ -123,3 +123,13 @@ it('emails each reminder once, at the reminder time, and never for done tasks', 
     Notification::assertSentToTimes($this->agent, TaskReminder::class, 1);
     expect($remind->fresh()?->reminded_at)->not->toBeNull();
 });
+
+it('takes the one-tap "what\'s next" reminders after logging a call: tomorrow, Friday, next week (Dec 2026)', function (): void {
+    $this->actingAs($this->agent)->post('/tasks', ['contact' => $this->contact->ulid, 'title' => 'Follow up with Pat Buyer', 'type' => 'follow_up', 'remind' => true,
+        'due_at' => '2026-11-20 09:00'])->assertSessionHasNoErrors();
+    $task = Task::query()->where('title', 'Follow up with Pat Buyer')->sole();
+    expect($task->type)->toBe('follow_up')->and($task->contact_id)->toBe($this->contact->id)->and($task->remind_at)->not->toBeNull();
+    $this->actingAs($this->agent)->post('/tasks', ['contact' => $this->contact->ulid, 'title' => 'Follow up with Pat Buyer', 'type' => 'follow_up', 'remind' => true,
+        'due' => 'next_week'])->assertSessionHasNoErrors();
+    expect(Task::query()->where('title', 'Follow up with Pat Buyer')->count())->toBe(2);
+});

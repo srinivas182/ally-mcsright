@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { confirmCredits } from '@/components/credit-consent';
+import { NextStep } from '@/components/crm/next-step';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,8 +26,16 @@ const outcomes: Record<string, string> = {
 };
 
 /** Say or type what happened; review the proposed update; Confirm. Nothing changes before Confirm. */
-export function QuickUpdate({ contactUlid }: { contactUlid: string }) {
+export function QuickUpdate({
+    contactUlid,
+    name,
+}: {
+    contactUlid: string;
+    name?: string;
+}) {
     const [text, setText] = useState('');
+    // Dec 2026: after a confirmed update with no follow-up task, one tap for what comes next.
+    const [next, setNext] = useState(false);
     const [proposal, setProposal] = useState<Proposal | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -137,6 +146,10 @@ export function QuickUpdate({ contactUlid }: { contactUlid: string }) {
                                     {
                                         preserveScroll: true,
                                         onSuccess: () => {
+                                            setNext(
+                                                proposal.task_title.trim() ===
+                                                    '',
+                                            );
                                             setProposal(null);
                                             setText('');
                                         },
@@ -148,6 +161,13 @@ export function QuickUpdate({ contactUlid }: { contactUlid: string }) {
                         </Button>
                     </div>
                 </div>
+            )}
+            {next && (
+                <NextStep
+                    contactUlid={contactUlid}
+                    name={name}
+                    onDone={() => setNext(false)}
+                />
             )}
         </section>
     );
