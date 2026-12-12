@@ -18,6 +18,9 @@ return [
     */
     'hq_host' => env('CORE_HQ_HOST', 'app.rightally.io'),
 
+    // Dec 2026: alerts on phones and computers (php artisan push:keys writes these into .env).
+    'webpush' => ['public' => env('WEBPUSH_PUBLIC_KEY', ''), 'private' => env('WEBPUSH_PRIVATE_KEY', ''), 'subject' => env('WEBPUSH_SUBJECT', 'mailto:support@rightally.io')],
+
     // EM5: who signs the welcome a new brokerage receives (thank-you page and first email).
     'welcome_signer' => ['name' => env('CORE_WELCOME_SIGNER_NAME', 'Sunil'), 'title' => env('CORE_WELCOME_SIGNER_TITLE', 'CEO, RightAlly')],
 
