@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Roster\Verification;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Services\OutsideServices;
 use Modules\Core\Support\Connections;
@@ -204,6 +205,9 @@ final class ServiceVerifier implements LicenceVerifier
             ->get(['number', 'full_name', 'type'])->map(fn (object $r): array => ['number' => (string) $r->number, 'name' => (string) ($r->full_name ?? ''), 'type' => $r->type !== null ? (string) $r->type : null])->all());
     }
 
+    /** License kinds that come from a state's extra file (Florida corporations), so the main file never removes them. */
+    public const EXTRA_TYPES = ['CQ'];
+
     /**
      * Loads a state's published licence list (CSV text). See loadFile().
      */
@@ -222,7 +226,7 @@ final class ServiceVerifier implements LicenceVerifier
      * Loads a state's published licence list from a CSV file, read a row at a time (the Texas list has hundreds of
      * thousands of licences). Columns are found by name (licence number, last name or name, status, expiration), or
      * given by position for files without a header row ($columns: number, name, status, expires). The state's earlier
-     * list is replaced only when the new one loads. Returns how many licences were loaded.
+     * list is replaced only when the new one loads, writing only what changed (Dec 2026). Returns how many licences there are.
      *
      * @param  array{number: int, name: int, status: int, expires: int|null}|null  $columns
      * @param  string|null  $extraPrefix  a second file for the same state (Florida's company licenses, "CQ"): added to the
@@ -287,15 +291,47 @@ final class ServiceVerifier implements LicenceVerifier
         $state = strtoupper($state);
         $now = now();
         $db = DB::connection(Connections::control());
+        // Dec 2026: only what changed is written. Deleting and re-adding every license each night wrote ~1 GB a day to
+        // MySQL's binary log and filled the disk; most nights only a few hundred licenses change.
         try {
             $db->transaction(function () use ($db, $fh, $d, $first, $header, $num, $last, $name, $status, $exp, $type, $sponsor, $state, $now, $extraPrefix): void {
-                if ($extraPrefix === null) {
-                    $db->table('licence_records')->where('state', $state)->delete();
-                } else {
-                    $db->table('licence_records')->where('state', $state)->where('type', $extraPrefix)->delete();
-                }
-                $batch = [];
+                $seen = [];
                 $total = 0;
+                $batch = [];
+                $flush = function (array $batch) use ($db, $state, &$total): void {
+                    $have = $db->table('licence_records')->where('state', $state)->whereIn('number', array_keys($batch))
+                        ->get(['id', 'number', 'last_name', 'full_name', 'status', 'expires_on', 'type', 'sponsor'])->keyBy('number');
+                    $new = [];
+                    foreach ($batch as $number => $record) {
+                        $old = $have->get((string) $number);
+                        if ($old === null) {
+                            $new[] = $record;
+
+                            continue;
+                        }
+                        $changes = [];
+                        foreach (['last_name', 'full_name', 'status', 'expires_on', 'type', 'sponsor'] as $k) {
+                            $v = $record[$k] ?? null;
+                            $v = $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v;
+                            $was = $old->{$k} ?? null;
+                            $a = $was === null ? '' : (string) $was;
+                            $b = $v === null ? '' : (string) $v;
+                            if ($k === 'expires_on') { // a date may come back as "2028-01-31 00:00:00"
+                                [$a, $b] = [mb_substr($a, 0, 10), mb_substr($b, 0, 10)];
+                            }
+                            if ($a !== $b) {
+                                $changes[$k] = $v;
+                            }
+                        }
+                        if ($changes !== []) {
+                            $db->table('licence_records')->where('id', $old->id)->update($changes + ['loaded_at' => $record['loaded_at']]);
+                        }
+                    }
+                    if ($new !== []) {
+                        $db->table('licence_records')->insertOrIgnore($new);
+                    }
+                    $total += count($batch);
+                };
                 $row = $header ? fgetcsv($fh, 0, $d, '"', '') : $first;
                 while (is_array($row)) {
                     $record = self::record($row, $num, $last, $name, $status, $exp, $state, $now, $type, $sponsor);
@@ -303,22 +339,42 @@ final class ServiceVerifier implements LicenceVerifier
                         $record['type'] = $extraPrefix;
                         $digits = $record['number'];
                         $record['number'] = mb_substr($extraPrefix.$digits, 0, 40);
-                        $db->table('licence_records')->insertOrIgnore([['number' => $digits] + $record]); // "1034561" too, when free
+                        if (! isset($seen[$digits])) {
+                            $db->table('licence_records')->insertOrIgnore([['number' => $digits] + $record]); // "1034561" too, when free
+                            $seen[$digits] = true;
+                        }
                     }
                     if ($record !== null) {
                         $batch[$record['number']] = $record;
+                        $seen[$record['number']] = true;
                     }
                     $row = fgetcsv($fh, 0, $d, '"', '');
                     if (count($batch) >= 1000 || ($row === false && $batch !== [])) {
-                        $db->table('licence_records')->insertOrIgnore(array_values($batch));
-                        $total += count($batch);
+                        $flush($batch);
                         $batch = [];
                     }
                 }
                 if ($total === 0) {
                     throw new RuntimeException('No licenses in the file.'); // keep the state's last list
                 }
+                // Licenses no longer in the file are removed (the extra file only removes its own kind).
+                $gone = [];
+                $q = $db->table('licence_records')->where('state', $state)
+                    ->when($extraPrefix !== null, fn ($w) => $w->where('type', $extraPrefix), fn ($w) => $w->where(fn ($x) => $x->whereNull('type')->orWhereNotIn('type', self::EXTRA_TYPES)));
+                foreach ($q->orderBy('id')->lazyById(5000, 'id') as $r) {
+                    if (! isset($seen[$r->number])) {
+                        $gone[] = $r->id;
+                    }
+                    if (count($gone) >= 1000) {
+                        $db->table('licence_records')->whereIn('id', $gone)->delete();
+                        $gone = [];
+                    }
+                }
+                if ($gone !== []) {
+                    $db->table('licence_records')->whereIn('id', $gone)->delete();
+                }
             });
+            Cache::forever('licence-loaded:'.$state, $now->toIso8601String());
         } catch (RuntimeException) {
             fclose($fh);
 
