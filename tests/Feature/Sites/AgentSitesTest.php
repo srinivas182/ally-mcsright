@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\SeatGrace;
 use Modules\Core\Identity\Actions\ManageUserStatus;
@@ -43,6 +44,7 @@ use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\SocialLinks;
+use Modules\Sites\Mail\SignInCodeMail;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\Models\SitePost;
@@ -674,4 +676,62 @@ it('lets a past client refer a friend from the agent\'s page: the friend is her 
     // An agent whose website isn't live: the brokerage's own agents page, nothing to refer through.
     $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
     $this->get($this->web.'/agents/jane-doe/refer-a-friend')->assertRedirect('/agents/jane-doe');
+});
+
+it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {
+    Mail::fake();
+    ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
+        ."BLLC,9001234,Acme Realty LLC,Active,2028-01-31,0654321\nSALE,0700001,\"AGENT, ANN MARIE\",Active,2028-01-31,9001234\n");
+    app(BrokerageLicences::class)->save('TX', '9001234', 'Acme Realty LLC', 'active', '2028-01-31');
+
+    $this->get($this->web.'/agents/ann-marie-agent')->assertOk()->assertSee('Are you Ann? Claim this page')->assertSee('href="/agents/ann-marie-agent/claim"', false);
+    $this->get($this->web.'/agents/ann-marie-agent/claim')->assertOk()->assertSee('Are you Ann Marie Agent?')->assertSee('Email me a code');
+
+    // The wrong license number: no code.
+    $this->post($this->web.'/_claim/start', ['slug' => 'ann-marie-agent', 'licence' => '0799999', 'email' => 'ann@x.test'])->assertRedirectContains('error=');
+    Mail::assertNothingSent();
+    // The right one (leading zeros don't matter): a code to her email.
+    $to = $this->post($this->web.'/_claim/start', ['slug' => 'ann-marie-agent', 'licence' => '700001', 'email' => 'Ann@X.test'])->headers->get('Location');
+    expect($to)->toContain('/agents/ann-marie-agent/claim?e=');
+    $code = null;
+    Mail::assertSent(SignInCodeMail::class, function ($m) use (&$code): bool {
+        $code = $m->code;
+
+        return $m->hasTo('ann@x.test');
+    });
+    $this->get($to)->assertOk()->assertSee('We emailed a 6-digit code to')->assertSee('ann@x.test');
+    parse_str((string) parse_url((string) $to, PHP_URL_QUERY), $q);
+    $this->post($this->web.'/_claim/verify', ['slug' => 'ann-marie-agent', 'e' => $q['e'], 'code' => '000000'])->assertRedirectContains('error=');
+    $done = (string) $this->post($this->web.'/_claim/verify', ['slug' => 'ann-marie-agent', 'e' => $q['e'], 'code' => $code])->headers->get('Location');
+    expect($done)->toContain('/agents/ann-marie-agent?claim=1&v=');
+    $panel = (string) $this->get($done)->assertOk()->getContent();
+    expect($panel)->toContain('Ann, buyers and sellers are asking for you')->toContain(Host::platformHostFor('acme').'/join?claim=');
+
+    // The join form arrives filled in.
+    parse_str((string) parse_url($done, PHP_URL_QUERY), $v);
+    $this->get('/join?claim='.urlencode($v['v']))->assertOk()
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('prefill.first_name', 'Ann')->where('prefill.last_name', 'Marie Agent')
+            ->where('prefill.email', 'ann@x.test')->where('prefill.licence_number', '0700001'));
+    // A forged proof fills in nothing.
+    $this->get('/join?claim=nope')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('prefill', null));
+});
+
+it('shows an agent without a plan how many enquiries went to the broker, in the back office and once a week (Dec 2026)', function (): void {
+    config(['billing.no_seat_from' => '2026-05-01', 'billing.no_seat_grace_days' => 14]);
+    $site = janeSite($this);
+    $tenant = app(TenantContext::class)->current();
+    $tenant->forceFill(['billing_model' => 'agent_pays'])->save();
+    app(TenantContext::class)->set($tenant->fresh());
+    $this->actingAs($this->jane)->get('/dashboard')->assertInertia(fn (AssertableInertia $p) => $p->where('missedEnquiries', null)); // grace period
+
+    $this->travelTo(CarbonImmutable::parse('2026-06-16 15:00', 'UTC'));
+    $this->get($this->web.'/agents/jane-doe/claim')->assertOk()->assertSee('Sign in and choose my plan');
+    $this->post($this->web.'/_lead', ['name' => 'Pat Buyer', 'email' => 'pat-missed@x.test', 'agent' => $site->ulid, 'return' => '/agents/jane-doe',
+        't' => Crypt::encryptString((string) (time() - 30))])->assertRedirect();
+    $this->actingAs($this->jane)->get('/dashboard')->assertInertia(fn (AssertableInertia $p) => $p->where('missedEnquiries.asked', 1));
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (AssertableInertia $p) => $p->where('missedEnquiries', null));
+
+    $this->artisan('sites:missed-enquiries')->assertSuccessful();
+    $this->artisan('sites:missed-enquiries')->assertSuccessful();
+    expect(DB::table('user_notices')->where('user_id', $this->jane->id)->where('type', 'missed_enquiries')->count())->toBe(1);
 });

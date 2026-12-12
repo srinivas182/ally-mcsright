@@ -37,6 +37,13 @@ type Props = {
     }[];
     states: Record<string, string>;
     cancelled: boolean;
+    prefill?: {
+        first_name: string;
+        last_name: string;
+        email: string;
+        licence_state: string;
+        licence_number: string;
+    } | null;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -121,19 +128,24 @@ export default function Join({
     plans,
     states,
     cancelled,
+    prefill = null,
 }: Props) {
     const { tenant } = usePage().props;
     const form = useForm({
         referral: '',
-        first_name: '',
-        last_name: '',
-        email: '',
+        first_name: prefill?.first_name ?? '',
+        last_name: prefill?.last_name ?? '',
+        email: prefill?.email ?? '',
         phone: '',
         password: '',
         password_confirmation: '',
         licence_state:
-            Object.keys(states).length === 1 ? Object.keys(states)[0] : '',
-        licence_number: '',
+            prefill && prefill.licence_state in states
+                ? prefill.licence_state
+                : Object.keys(states).length === 1
+                  ? Object.keys(states)[0]
+                  : '',
+        licence_number: prefill?.licence_number ?? '',
         other_name: false,
         pack: packs[0]?.ulid ?? '',
         plan: plans.length === 1 ? plans[0].ulid : '',

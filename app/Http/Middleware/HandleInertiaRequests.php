@@ -21,6 +21,7 @@ use Modules\Core\Simple\EasierReading;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
+use Modules\Sites\Agents\MissedEnquiries;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Support\Designs;
 use Modules\Team\Profile\ProfileFinish;
@@ -154,6 +155,16 @@ class HandleInertiaRequests extends Middleware
                 $p = rescue(fn (): int => app(ProfileFinish::class)->percent($user), 100, false);
 
                 return $p >= 100 ? null : $p;
+            },
+            // Dec 2026: an agent without a plan sees how many enquiries from their page went to the broker.
+            'missedEnquiries' => function () use ($request): ?array {
+                $user = $request->user();
+                $context = app(TenantContext::class);
+                if (! $user instanceof User || ! $context->check() || $context->current()->isHq() || ! class_exists(MissedEnquiries::class)) {
+                    return null;
+                }
+
+                return rescue(fn (): ?array => app(MissedEnquiries::class)->for($user), null, false);
             },
             'milestone' => function () use ($request): ?array {
                 $user = $request->user();
