@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,7 +34,7 @@ final class HqLicenceDataController
 
         return Inertia::render('hq/licence-data', [
             'states' => $states->map(fn (object $s): array => ['code' => (string) $s->code, 'name' => (string) $s->name, 'enabled' => (bool) $s->enabled,
-                'records' => (int) ($loaded[$s->code]->n ?? 0), 'loaded_at' => isset($loaded[$s->code]) ? (string) $loaded[$s->code]->at : null,
+                'records' => (int) ($loaded[$s->code]->n ?? 0), 'loaded_at' => isset($loaded[$s->code]) ? (string) (Cache::get('licence-loaded:'.$s->code) ?? $loaded[$s->code]->at) : null,
                 'sponsors' => (int) ($loaded[$s->code]->sponsored ?? 0) > 0, 'daily' => isset(SyncLicenceData::SOURCES[(string) $s->code])])->values(),
             'arello' => ServiceVerifier::arello() !== null,
         ]);

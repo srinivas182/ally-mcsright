@@ -106,6 +106,10 @@ services:
             - --log-bin-trust-function-creators=1
             - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
             - --max-connections=300
+            # Binary logs: 1 day while testing (MySQL 8.4 keeps 30 days by default, which filled the disk in Dec 2026). At go-live set
+            # MYSQL_BINLOG_SECONDS=604800 (7 days) in .env, next to nightly backups, so any moment of the last week can be restored.
+            - --binlog-expire-logs-seconds=${MYSQL_BINLOG_SECONDS:-86400}
+            - --max-binlog-size=268435456
         environment:
             MYSQL_DATABASE: ${DB_DATABASE:-rightally}
             MYSQL_USER: ${DB_USERNAME:-rightally}
