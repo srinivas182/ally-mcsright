@@ -63,6 +63,13 @@ export default function Network({
                 <PageHeader
                     title="Referral network"
                     description="Send clients who are moving to trusted agents at other RightAlly brokerages, and get referrals in return. RightAlly takes no share of referral fees."
+                    actions={
+                        <Button variant="outline" asChild>
+                            <Link href="/network/outside">
+                                Refer to an agent outside RightAlly
+                            </Link>
+                        </Button>
+                    }
                 />
                 {!brokerage.enabled ? (
                     <p className="rounded-lg border p-4 text-base">

@@ -136,6 +136,19 @@ export default function Profile({
                         </>
                     )}
                 </Form>
+
+                <section className="grid gap-2 rounded-lg border p-4">
+                    <Heading
+                        variant="small"
+                        title="Refer a client"
+                        description="A client moving somewhere you don't work? Refer them to an agent there and earn a referral fee. Your broker approves it first."
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href="/network/outside">Send a referral</Link>
+                        </Button>
+                    </div>
+                </section>
             </div>
         </>
     );
