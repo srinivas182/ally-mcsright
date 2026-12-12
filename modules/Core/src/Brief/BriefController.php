@@ -10,9 +10,11 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Billing\Onboarding\Setup;
+use Modules\Connect\Models\Connection;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Crm\Brief\MorningList;
+use Modules\Crm\Models\Contact;
 use Modules\Recruiting\MyNetwork;
 use Modules\Roster\MlsIds;
 
@@ -56,7 +58,9 @@ final class BriefController
             'joinLink' => class_exists(MyNetwork::class) && $user->isKind(UserKind::Agent) ? app(MyNetwork::class)->shareUrl($user, $request->getSchemeAndHttpHost()) : null,
             // ML1: the agent's MLS ID, found in the MLS for them to confirm, or typed once.
             'mlsId' => class_exists(MlsIds::class) && $user->assistedAgent === null && ($user->isKind(UserKind::Agent) || $user->isKind(UserKind::Owner))
-                ? app(MlsIds::class)->forAgent($user) : null]);
+                ? app(MlsIds::class)->forAgent($user) : null,
+            // Dec 2026: step 1 for a new agent: bring their contacts in (link their CRM or upload a spreadsheet).
+            'bringContacts' => $user->assistedAgent === null && self::noContactsYet($user)]);
     }
 
     public function email(Request $request, DailyBriefs $briefs): RedirectResponse
@@ -75,6 +79,17 @@ final class BriefController
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    /** Nobody in their CRM yet, and no app of theirs bringing people in. */
+    private static function noContactsYet(User $user): bool
+    {
+        if (! class_exists(Contact::class) || ! class_exists(Connection::class)) {
+            return false;
+        }
+
+        return rescue(fn (): bool => ! Contact::query()->where('owner_user_id', $user->id)->exists()
+            && ! Connection::query()->where('owner_user_id', $user->id)->exists(), false, false);
     }
 
     private static function user(Request $request): User
