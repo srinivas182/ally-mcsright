@@ -35,6 +35,7 @@ use Modules\Crm\Http\Controllers\PropertyLookupController;
 use Modules\Crm\Http\Controllers\ProspectorController;
 use Modules\Crm\Http\Controllers\RelationshipController;
 use Modules\Crm\Http\Controllers\SavedSearchController;
+use Modules\Crm\Http\Controllers\SyncRulesController;
 use Modules\Crm\Http\Controllers\TaskController;
 use Modules\Crm\Http\Controllers\TodayController;
 use Modules\Crm\Http\Controllers\Voice\RecordedCallController;
@@ -115,6 +116,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('property-lookup', [PropertyLookupController::class, 'lookup'])->middleware('throttle:20,1')->name('property.lookup.run');
     Route::get('settings/availability', [AvailabilityController::class, 'show'])->name('crm.availability');
     Route::post('settings/availability', [AvailabilityController::class, 'save'])->name('crm.availability.save');
+    Route::post('settings/crm-sync', [SyncRulesController::class, 'save'])->name('crm.sync-rules.save'); // Dec 2026
     Route::post('activities/{activity}/pin', [ActivityController::class, 'pin'])->name('crm.activities.pin');
     Route::delete('memories/{memory}', [RelationshipController::class, 'removeMemory'])->name('crm.memories.destroy');
     Route::get('today', [TodayController::class, 'show'])->middleware('feature:crm.intelligence')->name('crm.today');
