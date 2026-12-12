@@ -796,7 +796,10 @@ export default function ContactShow({
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="grid min-w-0 grid-cols-1 gap-6 lg:col-span-2">
-                        <QuickUpdate contactUlid={contact.ulid} />
+                        <QuickUpdate
+                            contactUlid={contact.ulid}
+                            name={contact.name}
+                        />
                         {/* Dec 2026: the timeline first; the AI brief, home searches and details one tap away. */}
                         <Tabs defaultValue="timeline" className="grid gap-3">
                             <TabsList className="flex h-auto flex-wrap justify-start">
@@ -1146,6 +1149,7 @@ export default function ContactShow({
                             memories={memories}
                             referral={referral}
                         />
+                        <div id="follow-up" className="scroll-mt-24" />
                         <FollowUpPanel
                             base={base}
                             plans={plans}

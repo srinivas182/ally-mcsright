@@ -1,4 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { NextStep } from '@/components/crm/next-step';
 import {
     CalendarIcon,
     MailIcon,
@@ -45,6 +48,12 @@ const outcomes: Record<string, string> = {
 /** Log a note, call, meeting, email or text in a couple of taps. */
 function LogBar({ contactUlid }: { contactUlid: string }) {
     const form = useForm({ type: 'note', body: '', outcome: '' });
+    // Dec 2026: after logging, one tap for what comes next.
+    const [next, setNext] = useState(false);
+    const logged = () => {
+        form.reset('body');
+        setNext(true);
+    };
     const submit = (outcome?: string) =>
         form.transform((d) => ({
             ...d,
@@ -94,7 +103,7 @@ function LogBar({ contactUlid }: { contactUlid: string }) {
                                     `/contacts/${contactUlid}/activities`,
                                     {
                                         preserveScroll: true,
-                                        onSuccess: () => form.reset('body'),
+                                        onSuccess: logged,
                                     },
                                 );
                             }}
@@ -112,7 +121,7 @@ function LogBar({ contactUlid }: { contactUlid: string }) {
                             submit();
                             form.post(`/contacts/${contactUlid}/activities`, {
                                 preserveScroll: true,
-                                onSuccess: () => form.reset('body'),
+                                onSuccess: logged,
                             });
                         }}
                     >
@@ -120,6 +129,12 @@ function LogBar({ contactUlid }: { contactUlid: string }) {
                     </Button>
                 )}
             </div>
+            {next && (
+                <NextStep
+                    contactUlid={contactUlid}
+                    onDone={() => setNext(false)}
+                />
+            )}
         </div>
     );
 }
