@@ -3,12 +3,18 @@ import {
     SavedSearches,
     type SavedSearchRow,
 } from '@/components/crm/saved-searches';
-import { MailIcon, MessageSquareIcon, PhoneIcon } from 'lucide-react';
+import {
+    MailIcon,
+    MessageSquareIcon,
+    NotebookPenIcon,
+    PhoneIcon,
+} from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AuditEventRow, type AuditRow } from '@/components/audit-row';
 import { AiBrief, type Brief } from '@/components/crm/ai-brief';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CallNotesPanel, type Calls } from '@/components/crm/call-notes';
 import {
     ContactChecksPanel,
@@ -710,46 +716,57 @@ export default function ContactShow({
                     suggestUrl={`/contacts/${contact.ulid}/fields/suggest`}
                 />
 
-                <div className="flex flex-wrap gap-2">
-                    {contact.phones.map((p) => (
-                        <span key={p.e164} className="flex gap-2">
-                            {/* QA3: a link can't be disabled, so on the do-not-call list the number shows without one. */}
-                            {contact.consent.do_not_call ? (
-                                <span className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm text-muted-foreground">
-                                    <PhoneIcon aria-hidden="true" />{' '}
-                                    {formatUsPhone(p.e164)} · do not call
-                                </span>
-                            ) : (
-                                <Button variant="outline" size="sm" asChild>
-                                    <a href={`tel:${p.e164}`}>
-                                        <PhoneIcon aria-hidden="true" />{' '}
-                                        {formatUsPhone(p.e164)}
-                                    </a>
-                                </Button>
-                            )}
-                            {/* QA3: the Text button only with texting consent (TCPA: opt-in only). */}
-                            {p.can_text && contact.consent.sms && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <a href={`sms:${p.e164}`}>
-                                        <MessageSquareIcon aria-hidden="true" />{' '}
-                                        Text
-                                    </a>
-                                </Button>
-                            )}
-                        </span>
-                    ))}
-                    {contact.emails.map((e) => (
-                        <Button
-                            key={e.address}
-                            variant="outline"
-                            size="sm"
-                            asChild
-                        >
-                            <a href={`mailto:${e.address}`}>
-                                <MailIcon aria-hidden="true" /> {e.address}
-                            </a>
+                {/* Dec 2026: the ways to reach them, always in reach while scrolling. Texts and emails open
+                    RightAlly's inbox, so consent is checked and every message is kept on their timeline. */}
+                <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6">
+                    {contact.phones[0] &&
+                        (contact.consent.do_not_call ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+                                <PhoneIcon aria-hidden="true" />{' '}
+                                {formatUsPhone(contact.phones[0].e164)} · do not
+                                call
+                            </span>
+                        ) : (
+                            <Button size="lg" asChild>
+                                <a href={`tel:${contact.phones[0].e164}`}>
+                                    <PhoneIcon aria-hidden="true" /> Call{' '}
+                                    {formatUsPhone(contact.phones[0].e164)}
+                                </a>
+                            </Button>
+                        ))}
+                    {contact.phones.some((p) => p.can_text) &&
+                        contact.consent.sms && (
+                            <Button size="lg" variant="outline" asChild>
+                                <Link href={`/inbox/start/${contact.ulid}`}>
+                                    <MessageSquareIcon aria-hidden="true" />{' '}
+                                    Text
+                                </Link>
+                            </Button>
+                        )}
+                    {contact.emails.length > 0 && (
+                        <Button size="lg" variant="outline" asChild>
+                            <Link href={`/inbox/start/${contact.ulid}`}>
+                                <MailIcon aria-hidden="true" /> Email
+                            </Link>
                         </Button>
-                    ))}
+                    )}
+                    <Button
+                        size="lg"
+                        variant="outline"
+                        type="button"
+                        onClick={() => {
+                            const box = document.getElementById('log-update');
+                            box?.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'center',
+                            });
+                            box?.querySelector<HTMLTextAreaElement>(
+                                'textarea',
+                            )?.focus();
+                        }}
+                    >
+                        <NotebookPenIcon aria-hidden="true" /> Note or voice
+                    </Button>
                     {contact.consent.do_not_call && (
                         <Badge variant="destructive">Do not call</Badge>
                     )}
@@ -759,167 +776,236 @@ export default function ContactShow({
                         </Badge>
                     )}
                 </div>
+                {(contact.phones.length > 1 || contact.emails.length > 0) && (
+                    <p className="text-sm text-muted-foreground">
+                        {[
+                            ...contact.phones
+                                .slice(1)
+                                .map((p) => formatUsPhone(p.e164)),
+                            ...contact.emails.map((e) => e.address),
+                        ].join(' · ')}
+                    </p>
+                )}
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="grid min-w-0 grid-cols-1 gap-6 lg:col-span-2">
-                        <AiBrief
-                            contactUlid={contact.ulid}
-                            brief={brief}
-                            phone={contact.phones[0]?.e164 ?? null}
-                            email={contact.emails[0]?.address ?? null}
-                        />
                         <QuickUpdate contactUlid={contact.ulid} />
-                        <SavedSearches
-                            contactUlid={contact.ulid}
-                            searches={savedSearches}
-                            canEmail={contact.emails.length > 0}
-                        />
-                        <Timeline contactUlid={contact.ulid} items={timeline} />
-                        {canManage && (
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    form.patch(base, { preserveScroll: true });
-                                }}
-                                className="grid gap-6"
-                            >
-                                <FormSection title="Details">
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <FormField
-                                            label="First name"
-                                            error={form.errors.first_name}
-                                        >
-                                            {(c) => (
-                                                <Input
-                                                    {...c}
-                                                    value={form.data.first_name}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'first_name',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                        <FormField
-                                            label="Last name"
-                                            error={form.errors.last_name}
-                                        >
-                                            {(c) => (
-                                                <Input
-                                                    {...c}
-                                                    value={form.data.last_name}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'last_name',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                    </div>
-                                    <FormField
-                                        label="Street address"
-                                        error={form.errors.address_line1}
+                        {/* Dec 2026: the timeline first; the AI brief, home searches and details one tap away. */}
+                        <Tabs defaultValue="timeline" className="grid gap-3">
+                            <TabsList className="flex h-auto flex-wrap justify-start">
+                                <TabsTrigger value="timeline">
+                                    Timeline
+                                </TabsTrigger>
+                                <TabsTrigger value="brief">
+                                    AI brief
+                                </TabsTrigger>
+                                <TabsTrigger value="searches">
+                                    Home searches
+                                </TabsTrigger>
+                                {canManage && (
+                                    <TabsTrigger value="details">
+                                        Details
+                                    </TabsTrigger>
+                                )}
+                            </TabsList>
+                            <TabsContent value="timeline">
+                                <Timeline
+                                    contactUlid={contact.ulid}
+                                    items={timeline}
+                                />
+                            </TabsContent>
+                            <TabsContent value="brief">
+                                <AiBrief
+                                    contactUlid={contact.ulid}
+                                    brief={brief}
+                                    phone={contact.phones[0]?.e164 ?? null}
+                                    email={contact.emails[0]?.address ?? null}
+                                />
+                            </TabsContent>
+                            <TabsContent value="searches">
+                                <SavedSearches
+                                    contactUlid={contact.ulid}
+                                    searches={savedSearches}
+                                    canEmail={contact.emails.length > 0}
+                                />
+                            </TabsContent>
+                            {canManage && (
+                                <TabsContent value="details">
+                                    <form
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            form.patch(base, {
+                                                preserveScroll: true,
+                                            });
+                                        }}
+                                        className="grid gap-6"
                                     >
-                                        {(c) => (
-                                            <Input
-                                                {...c}
-                                                autoComplete="off"
-                                                value={form.data.address_line1}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'address_line1',
-                                                        e.target.value,
-                                                    )
+                                        <FormSection title="Details">
+                                            <div className="grid gap-4 sm:grid-cols-2">
+                                                <FormField
+                                                    label="First name"
+                                                    error={
+                                                        form.errors.first_name
+                                                    }
+                                                >
+                                                    {(c) => (
+                                                        <Input
+                                                            {...c}
+                                                            value={
+                                                                form.data
+                                                                    .first_name
+                                                            }
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'first_name',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FormField>
+                                                <FormField
+                                                    label="Last name"
+                                                    error={
+                                                        form.errors.last_name
+                                                    }
+                                                >
+                                                    {(c) => (
+                                                        <Input
+                                                            {...c}
+                                                            value={
+                                                                form.data
+                                                                    .last_name
+                                                            }
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'last_name',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FormField>
+                                            </div>
+                                            <FormField
+                                                label="Street address"
+                                                error={
+                                                    form.errors.address_line1
                                                 }
-                                            />
-                                        )}
-                                    </FormField>
-                                    <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-                                        <FormField
-                                            label="City"
-                                            error={form.errors.city}
-                                        >
-                                            {(c) => (
-                                                <Input
-                                                    {...c}
-                                                    value={form.data.city}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'city',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                        <FormField
-                                            label="State"
-                                            error={form.errors.state}
-                                        >
-                                            {(c) => (
-                                                <Input
-                                                    {...c}
-                                                    maxLength={2}
-                                                    value={form.data.state}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'state',
-                                                            e.target.value.toUpperCase(),
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                        <FormField
-                                            label="ZIP"
-                                            error={form.errors.zip}
-                                        >
-                                            {(c) => (
-                                                <Input
-                                                    {...c}
-                                                    value={form.data.zip}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'zip',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                    </div>
-                                    <FormField
-                                        label="Birthday"
-                                        error={form.errors.birthday}
-                                    >
-                                        {(c) => (
-                                            <Input
-                                                {...c}
-                                                type="date"
-                                                value={form.data.birthday}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'birthday',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                    </FormField>
-                                    <Button
-                                        type="submit"
-                                        className="justify-self-start"
-                                        disabled={form.processing}
-                                    >
-                                        Save
-                                    </Button>
-                                </FormSection>
-                            </form>
-                        )}
+                                            >
+                                                {(c) => (
+                                                    <Input
+                                                        {...c}
+                                                        autoComplete="off"
+                                                        value={
+                                                            form.data
+                                                                .address_line1
+                                                        }
+                                                        onChange={(e) =>
+                                                            form.setData(
+                                                                'address_line1',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </FormField>
+                                            <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+                                                <FormField
+                                                    label="City"
+                                                    error={form.errors.city}
+                                                >
+                                                    {(c) => (
+                                                        <Input
+                                                            {...c}
+                                                            value={
+                                                                form.data.city
+                                                            }
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'city',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FormField>
+                                                <FormField
+                                                    label="State"
+                                                    error={form.errors.state}
+                                                >
+                                                    {(c) => (
+                                                        <Input
+                                                            {...c}
+                                                            maxLength={2}
+                                                            value={
+                                                                form.data.state
+                                                            }
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'state',
+                                                                    e.target.value.toUpperCase(),
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FormField>
+                                                <FormField
+                                                    label="ZIP"
+                                                    error={form.errors.zip}
+                                                >
+                                                    {(c) => (
+                                                        <Input
+                                                            {...c}
+                                                            value={
+                                                                form.data.zip
+                                                            }
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'zip',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FormField>
+                                            </div>
+                                            <FormField
+                                                label="Birthday"
+                                                error={form.errors.birthday}
+                                            >
+                                                {(c) => (
+                                                    <Input
+                                                        {...c}
+                                                        type="date"
+                                                        value={
+                                                            form.data.birthday
+                                                        }
+                                                        onChange={(e) =>
+                                                            form.setData(
+                                                                'birthday',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </FormField>
+                                            <Button
+                                                type="submit"
+                                                className="justify-self-start"
+                                                disabled={form.processing}
+                                            >
+                                                Save
+                                            </Button>
+                                        </FormSection>
+                                    </form>
+                                </TabsContent>
+                            )}
+                        </Tabs>
                     </div>
 
                     <aside className="grid min-w-0 grid-cols-1 content-start gap-4 [&_input]:max-w-full [&_input]:min-w-0 [&_select]:max-w-full [&_select]:min-w-0 [&>*]:min-w-0">
