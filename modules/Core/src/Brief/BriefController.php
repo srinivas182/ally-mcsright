@@ -17,6 +17,7 @@ use Modules\Crm\Brief\MorningList;
 use Modules\Crm\Models\Contact;
 use Modules\Recruiting\MyNetwork;
 use Modules\Roster\MlsIds;
+use Modules\Sites\Agents\PageScore;
 
 /**
  * The daily brief on the home pages (specs/core/09): Dashboard for owners and staff, Today for agents and their
@@ -60,7 +61,10 @@ final class BriefController
             'mlsId' => class_exists(MlsIds::class) && $user->assistedAgent === null && ($user->isKind(UserKind::Agent) || $user->isKind(UserKind::Owner))
                 ? app(MlsIds::class)->forAgent($user) : null,
             // Dec 2026: step 1 for a new agent: bring their contacts in (link their CRM or upload a spreadsheet).
-            'bringContacts' => $user->assistedAgent === null && self::noContactsYet($user)]);
+            'bringContacts' => $user->assistedAgent === null && self::noContactsYet($user),
+            // Dec 2026: how the agent's page did this week, with ways to share it.
+            'pageScore' => $user->assistedAgent === null && class_exists(PageScore::class)
+                ? rescue(fn (): ?array => app(PageScore::class)->for($user), null, false) : null]);
     }
 
     public function email(Request $request, DailyBriefs $briefs): RedirectResponse
