@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Connections;
 
 /*
 | Broker feedback (Dec 2026): a complete profile in about five minutes, with a reminder bar until it's done.
@@ -40,4 +44,38 @@ it('is for owners and agents only', function (): void {
     $staff = User::factory()->staff()->create();
     $this->actingAs($staff)->get('/profile/finish')->assertForbidden();
     $this->actingAs($staff)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('profileProgress', null));
+});
+
+it('makes studio versions of the photo from the cut-out, without touching the person, and uses the one picked (owner, Dec 2026)', function (): void {
+    $this->actingAs($this->agent)->post('/profile/finish', ['photo' => UploadedFile::fake()->image('me.jpg', 600, 600)])->assertSessionHasNoErrors();
+    // Without the photo tool there is no cut-out, so nothing to pick from.
+    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('studio', [])->where('photoTool', false));
+
+    // A cut-out as remove.bg returns it: a transparent picture with the person in the middle.
+    $cut = imagecreatetruecolor(500, 600);
+    imagealphablending($cut, false);
+    imagesavealpha($cut, true);
+    imagefill($cut, 0, 0, imagecolorallocatealpha($cut, 0, 0, 0, 127));
+    $skin = imagecolorallocatealpha($cut, 200, 150, 120, 0);
+    imagefilledellipse($cut, 250, 200, 180, 220, $skin);
+    imagefilledrectangle($cut, 120, 320, 380, 599, $skin);
+    ob_start();
+    imagepng($cut);
+    Storage::disk('public')->put('studio/cut.png', (string) ob_get_clean());
+    DB::connection(Connections::cell())->table('studio_brand_kits')->where('user_id', $this->agent->id)->update(['cutout_path' => 'studio/cut.png']);
+
+    $options = app(StudioHeadshots::class)->make($this->agent);
+    expect(array_column($options, 'key'))->toBe(['grey', 'white', 'warm', 'navy', 'brand']);
+    $path = Str::after(parse_url($options[3]['url'], PHP_URL_PATH) ?: '', '/storage/');
+    $img = imagecreatefromstring((string) Storage::disk('public')->get($path));
+    expect([imagesx($img), imagesy($img)])->toBe([1024, 1024]);
+    $px = imagecolorsforindex($img, imagecolorat($img, 512, 900));
+    expect(abs($px['red'] - 200) + abs($px['green'] - 150) + abs($px['blue'] - 120))->toBeLessThan(6); // the person is unchanged (JPEG rounding only)
+
+    $original = $this->actingAs($this->agent)->get('/profile/finish')->viewData('page')['props']['photo'];
+    $this->actingAs($this->agent)->post('/profile/finish/headshot', ['choice' => 'navy'])->assertSessionHasNoErrors();
+    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('photo', $options[3]['url'])->has('studio', 5));
+    $this->actingAs($this->agent)->post('/profile/finish/headshot', ['choice' => 'original'])->assertSessionHasNoErrors();
+    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('photo', $original));
+    $this->actingAs($this->agent)->post('/profile/finish/headshot', ['choice' => 'nope'])->assertSessionHasErrors('choice');
 });

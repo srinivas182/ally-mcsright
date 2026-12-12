@@ -7,11 +7,14 @@ namespace Modules\Team\Profile;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Ads\Studio\BrandKits;
+use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ai\ContentStudio;
+use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Models\Site;
 use Throwable;
 
@@ -67,6 +70,11 @@ final class ProfileFinish
         $merged = array_merge(array_filter($kit['details'], fn ($v): bool => $v !== ''), array_map(fn ($v): string => trim((string) $v), $details));
         $this->kits->save($user, $user, ['details' => $merged, 'languages' => $kit['languages'], 'collection' => $kit['collection'], 'colors' => $kit['colors'], 'fonts' => $kit['fonts']],
             $photo !== null ? ['headshot' => $photo] : []);
+        // Owner's request (Dec 2026): studio versions of a new photo for the person to pick from.
+        if ($photo !== null) {
+            rescue(fn () => app(StudioHeadshots::class)->make($user), null, true);
+            rescue(fn () => $this->syncWebsitePhoto($user), null, true);
+        }
         // An agent's website shows the same bio, areas and phone.
         $site = $user->isKind(UserKind::Agent) ? app(AgentSites::class)->forUser($user) : null;
         if ($site !== null) {
@@ -116,6 +124,27 @@ final class ProfileFinish
             $different !== '' ? rtrim($different, '.').'.' : null,
             "Call or message {$first} any time to talk about your plans.",
         ])));
+    }
+
+    /** Dec 2026: an agent's website uses the photo they picked too. */
+    public function syncWebsitePhoto(User $user): void
+    {
+        $site = $user->isKind(UserKind::Agent) ? app(AgentSites::class)->forUser($user) : null;
+        $path = app(BrandKits::class)->paths($user)['headshot'];
+        if ($site === null || $path === null || ! Storage::disk('public')->exists($path)) {
+            return;
+        }
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'hs');
+        file_put_contents($tmp, (string) Storage::disk('public')->get($path));
+        try {
+            $media = app(MediaLibrary::class)->store($site, new UploadedFile($tmp, basename($path), null, null, true), (string) $user->name, $user);
+            $info = (array) $site->info;
+            $info['photo'] = $media->ulid;
+            $site->info = $info;
+            $site->save();
+        } finally {
+            @unlink($tmp);
+        }
     }
 
     private static function key(User $user): string

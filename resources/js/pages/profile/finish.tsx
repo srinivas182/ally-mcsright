@@ -28,12 +28,16 @@ export default function FinishProfile({
     photo,
     details,
     name,
+    studio,
+    photoTool,
 }: {
     percent: number;
     items: Item[];
     photo: string | null;
     details: Details;
     name: string;
+    studio: { key: string; url: string }[];
+    photoTool: boolean;
 }) {
     const first = name.split(' ')[0] ?? name;
 
@@ -82,7 +86,11 @@ export default function FinishProfile({
                         ))}
                     </ul>
                 </div>
-                <PhotoStep photo={photo} />
+                <PhotoStep
+                    photo={photo}
+                    studio={studio}
+                    photoTool={photoTool}
+                />
                 <DetailsStep details={details} />
                 <BioStep bio={details.bio} first={first} />
                 {percent >= 100 && (
@@ -120,7 +128,23 @@ function Step({
     );
 }
 
-function PhotoStep({ photo }: { photo: string | null }) {
+const BACKDROP: Record<string, string> = {
+    grey: 'Soft grey',
+    white: 'Bright white',
+    warm: 'Warm studio',
+    navy: 'Navy studio',
+    brand: 'Your brand color',
+};
+
+function PhotoStep({
+    photo,
+    studio,
+    photoTool,
+}: {
+    photo: string | null;
+    studio: { key: string; url: string }[];
+    photoTool: boolean;
+}) {
     const form = useForm<{ photo: File | null }>({ photo: null });
     const [preview, setPreview] = useState<string | null>(null);
     const [camera, setCamera] = useState(false);
@@ -271,6 +295,12 @@ function PhotoStep({ photo }: { photo: string | null }) {
                             {cameraError ?? form.errors.photo}
                         </p>
                     )}
+                    {photo && !form.data.photo && !photoTool && (
+                        <p className="text-sm text-muted-foreground">
+                            Your photo is saved. Studio versions of it appear
+                            here once RightAlly switches on the photo tool.
+                        </p>
+                    )}
                     {form.data.photo && (
                         <div>
                             <Button
@@ -290,6 +320,61 @@ function PhotoStep({ photo }: { photo: string | null }) {
                     )}
                 </div>
             </div>
+            {studio.length > 0 && !form.data.photo && (
+                <div className="grid gap-2">
+                    <h3 className="font-medium">
+                        Pick your professional photo
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                        The same photo of you on studio backgrounds. Only the
+                        background changes, never your face. Tap one to use it
+                        everywhere.
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {studio.map((o) => (
+                            <button
+                                key={o.key}
+                                type="button"
+                                className={`grid gap-1 rounded-lg border p-2 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${photo === o.url ? 'border-emerald-600 ring-2 ring-emerald-600' : ''}`}
+                                aria-pressed={photo === o.url}
+                                onClick={() =>
+                                    router.post(
+                                        '/profile/finish/headshot',
+                                        { choice: o.key },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <img
+                                    src={o.url}
+                                    alt={`On a ${BACKDROP[o.key] ?? o.key} background`}
+                                    className="aspect-square w-full rounded object-cover"
+                                />
+                                <span>
+                                    {photo === o.url ? '✓ ' : ''}
+                                    {BACKDROP[o.key] ?? o.key}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                    <div>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                                router.post(
+                                    '/profile/finish/headshot',
+                                    { choice: 'original' },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        >
+                            Keep my original photo
+                        </Button>
+                    </div>
+                </div>
+            )}
         </Step>
     );
 }
