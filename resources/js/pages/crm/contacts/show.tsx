@@ -1153,63 +1153,83 @@ export default function ContactShow({
                             rhythm={rhythm}
                             closedOn={closedOn}
                         />
-                        {history.length > 0 && (
-                            <details className="rounded-lg border p-4 text-sm">
-                                <summary className="cursor-pointer font-medium">
-                                    Who viewed or changed this contact
-                                </summary>
-                                {canDownloadEvidence && (
-                                    <a
-                                        className="mt-2 inline-block text-primary underline"
-                                        href={`/contacts/${contact.ulid}/evidence-pack`}
-                                    >
-                                        Download evidence pack (PDF)
-                                    </a>
+                        {/* Dec 2026: the panels used now and then fold away, so the everyday ones stay in view. */}
+                        <details className="group rounded-lg border">
+                            <summary className="cursor-pointer p-4 font-medium">
+                                More: consent, data checks, call notes,
+                                household and history
+                            </summary>
+                            <div className="grid gap-4 p-4 pt-0">
+                                {history.length > 0 && (
+                                    <details className="rounded-lg border p-4 text-sm">
+                                        <summary className="cursor-pointer font-medium">
+                                            Who viewed or changed this contact
+                                        </summary>
+                                        {canDownloadEvidence && (
+                                            <a
+                                                className="mt-2 inline-block text-primary underline"
+                                                href={`/contacts/${contact.ulid}/evidence-pack`}
+                                            >
+                                                Download evidence pack (PDF)
+                                            </a>
+                                        )}
+                                        <ul className="mt-2 divide-y">
+                                            {history.map((e) => (
+                                                <AuditEventRow
+                                                    key={e.ulid}
+                                                    e={e}
+                                                />
+                                            ))}
+                                        </ul>
+                                    </details>
                                 )}
-                                <ul className="mt-2 divide-y">
-                                    {history.map((e) => (
-                                        <AuditEventRow key={e.ulid} e={e} />
-                                    ))}
-                                </ul>
-                            </details>
-                        )}
-                        <ConsentPanel base={base} consent={contact.consent} />
-                        <ContactChecksPanel base={base} checks={checks} />
-                        <CallNotesPanel base={base} calls={calls} />
-                        <div className="grid gap-2 rounded-lg border p-4">
-                            <p className="text-sm font-medium">
-                                Household and relationships
-                            </p>
-                            {households.length === 0 &&
-                                relationships.length === 0 && (
-                                    <p className="text-sm text-muted-foreground">
-                                        None yet.
+                                <ConsentPanel
+                                    base={base}
+                                    consent={contact.consent}
+                                />
+                                <ContactChecksPanel
+                                    base={base}
+                                    checks={checks}
+                                />
+                                <CallNotesPanel base={base} calls={calls} />
+                                <div className="grid gap-2 rounded-lg border p-4">
+                                    <p className="text-sm font-medium">
+                                        Household and relationships
                                     </p>
-                                )}
-                            {households.map((h) => (
-                                <p key={h.ulid} className="text-sm">
-                                    {h.name}:{' '}
-                                    {h.members.map((m) => m.name).join(', ')}
-                                </p>
-                            ))}
-                            {relationships.map((r) => (
-                                <p
-                                    key={r.ulid + r.relation}
-                                    className="text-sm"
-                                >
-                                    <span className="capitalize">
-                                        {r.relation}
-                                    </span>
-                                    :{' '}
-                                    <Link
-                                        href={`/contacts/${r.ulid}`}
-                                        className="text-primary hover:underline"
-                                    >
-                                        {r.name}
-                                    </Link>
-                                </p>
-                            ))}
-                        </div>
+                                    {households.length === 0 &&
+                                        relationships.length === 0 && (
+                                            <p className="text-sm text-muted-foreground">
+                                                None yet.
+                                            </p>
+                                        )}
+                                    {households.map((h) => (
+                                        <p key={h.ulid} className="text-sm">
+                                            {h.name}:{' '}
+                                            {h.members
+                                                .map((m) => m.name)
+                                                .join(', ')}
+                                        </p>
+                                    ))}
+                                    {relationships.map((r) => (
+                                        <p
+                                            key={r.ulid + r.relation}
+                                            className="text-sm"
+                                        >
+                                            <span className="capitalize">
+                                                {r.relation}
+                                            </span>
+                                            :{' '}
+                                            <Link
+                                                href={`/contacts/${r.ulid}`}
+                                                className="text-primary hover:underline"
+                                            >
+                                                {r.name}
+                                            </Link>
+                                        </p>
+                                    ))}
+                                </div>
+                            </div>
+                        </details>
                     </aside>
                 </div>
             </div>
