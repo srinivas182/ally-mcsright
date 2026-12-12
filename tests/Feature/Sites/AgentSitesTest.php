@@ -676,6 +676,8 @@ it('lets a past client refer a friend from the agent\'s page: the friend is her 
     // An agent whose website isn't live: the brokerage's own agents page, nothing to refer through.
     $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
     $this->get($this->web.'/agents/jane-doe/refer-a-friend')->assertRedirect('/agents/jane-doe');
+});
+
 it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {
     Mail::fake();
     ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
