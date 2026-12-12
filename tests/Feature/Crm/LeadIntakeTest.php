@@ -93,7 +93,7 @@ it('takes leads by API, never twice for the same external id, and rotates them b
         ->and([$leads[0]->assigned_user_id, $leads[1]->assigned_user_id])->toBe([$this->ann->id, $this->bob->id]);
     $jane = Contact::query()->where('primary_email', 'jane@x.test')->sole();
     expect($jane->origin->value)->toBe('company')->and($jane->owner_user_id)->toBe($this->ann->id)->and($jane->primary_phone)->toBe('+15125550199');
-    Notification::assertSentTo($this->ann, LeadAlert::class, fn (LeadAlert $n): bool => str_contains($n->line, 'buying around 78704 $450,000 (via facebook)'));
+    Notification::assertSentTo($this->ann, LeadAlert::class, fn (LeadAlert $n): bool => str_contains($n->line, 'buying around 78704 $450,000 (via facebook, from the austin page)'));
 
     $this->postJson('/api/leads', ['name' => 'X'], $headers)->assertUnprocessable()->assertJsonValidationErrors('email');
     $this->postJson('/api/leads', ['name' => 'X', 'email' => 'x@x.test'], ['Authorization' => 'Bearer nope'])->assertUnauthorized();
