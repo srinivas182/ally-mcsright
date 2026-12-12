@@ -15,6 +15,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Crm\Brief\MorningList;
 use Modules\Crm\Models\Contact;
+use Modules\Insights\WeekNumbers;
 use Modules\Recruiting\MyNetwork;
 use Modules\Roster\MlsIds;
 use Modules\Sites\Agents\PageScore;
@@ -39,6 +40,8 @@ final class BriefController
         $setup = $user->isKind(UserKind::Owner) && class_exists(Setup::class) ? app(Setup::class)->for($user) : null;
 
         return Inertia::render('dashboard', ['firstName' => $user->first_name, 'brief' => $briefs->for($user), 'briefEmail' => self::emailOn($briefs, $user),
+            // Dec 2026: each agent's last 7 days (owners and staff).
+            'team' => DailyBriefs::manager($user) && class_exists(WeekNumbers::class) ? rescue(fn (): array => app(WeekNumbers::class)->team(), [], false) : [],
             'setup' => $setup !== null && $setup['done'] < $setup['total'] ? ['done' => $setup['done'], 'total' => $setup['total']] : null]);
     }
 
@@ -64,7 +67,9 @@ final class BriefController
             'bringContacts' => $user->assistedAgent === null && self::noContactsYet($user),
             // Dec 2026: how the agent's page did this week, with ways to share it.
             'pageScore' => $user->assistedAgent === null && class_exists(PageScore::class)
-                ? rescue(fn (): ?array => app(PageScore::class)->for($user), null, false) : null]);
+                ? rescue(fn (): ?array => app(PageScore::class)->for($user), null, false) : null,
+            // Dec 2026: the last 7 days in four numbers.
+            'week' => class_exists(WeekNumbers::class) ? rescue(fn (): array => app(WeekNumbers::class)->for($for), null, false) : null]);
     }
 
     public function email(Request $request, DailyBriefs $briefs): RedirectResponse

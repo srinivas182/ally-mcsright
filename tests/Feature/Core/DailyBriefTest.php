@@ -13,6 +13,7 @@ use Modules\Compensation\Enums\PlanType;
 use Modules\Core\Brief\DailyBriefMail;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Task;
 use Modules\Transactions\Models\Deal;
@@ -121,4 +122,18 @@ it('asks a new agent to bring their contacts in first, until they have some (own
 it('suggests the next thing that would bring more enquiries from the agent\'s page, two at a time (owner, Dec 2026)', function (): void {
     $tips = fn (): array => collect(app(DailyBriefs::class)->for($this->ann))->where('source', 'page')->pluck('title')->all();
     expect($tips())->toBe(['Turn on your own page']);
+});
+
+it('shows the agent their last 7 days in four numbers, and the broker each agent\'s (Dec 2026)', function (): void {
+    $jane = app(ManageContacts::class)->create(['first_name' => 'Jane', 'email' => 'jane-week@x.test'], $this->ann);
+    Lead::query()->create(['contact_id' => $jane->id, 'source' => 'website', 'channel' => 'website', 'status' => 'responded', 'assigned_user_id' => $this->ann->id,
+        'assigned_at' => now()->subDay(), 'responded_at' => now()->subDay()->addMinutes(4), 'response_seconds' => 240, 'new_contact' => true]);
+    Activity::query()->create(['contact_id' => $jane->id, 'type' => 'call', 'outcome' => 'connected', 'user_id' => $this->ann->id, 'occurred_at' => now()->subHours(3)]);
+    Activity::query()->create(['contact_id' => $jane->id, 'type' => 'text', 'direction' => 'outbound', 'user_id' => $this->ann->id, 'occurred_at' => now()->subHours(2)]);
+    Task::query()->create(['assigned_to' => $this->ann->id, 'type' => 'call', 'title' => 'Done one', 'priority' => 'normal', 'due_at' => now(), 'completed_at' => now()->subHour(),
+        'created_by' => $this->ann->id]);
+
+    $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->where('week.reply_minutes', 4)->where('week.leads', 1)->where('week.calls', 1)
+        ->where('week.tasks_done', 1)->where('week.contacted', 1));
+    $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('team', fn ($team) => collect($team)->firstWhere('name', 'Ann Agent')['calls'] === 1));
 });

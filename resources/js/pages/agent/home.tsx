@@ -8,6 +8,7 @@ import { PushAlerts } from '@/components/push-alerts';
 import { PageScore, type PageScoreData } from '@/components/page-score';
 import { Button } from '@/components/ui/button';
 import { WelcomeHero } from '@/components/welcome-hero';
+import { YourWeek, type WeekData } from '@/components/your-week';
 
 type Props = {
     firstName: string;
@@ -19,6 +20,7 @@ type Props = {
     mlsId?: MlsIdData | null;
     bringContacts?: boolean;
     pageScore?: PageScoreData | null;
+    week?: WeekData | null;
 };
 
 /** Dec 2026: a new agent's first step: their contacts, from the CRM they use now or a spreadsheet. */
@@ -119,6 +121,7 @@ export default function AgentHome({
     mlsId = null,
     bringContacts = false,
     pageScore = null,
+    week = null,
 }: Props) {
     return (
         <>
@@ -143,6 +146,7 @@ export default function AgentHome({
                 />
                 {pageScore && <PageScore data={pageScore} />}
                 {joinLink && <SponsorLink url={joinLink} />}
+                {week && <YourWeek week={week} />}
                 <YourNumbers />
             </div>
         </>
