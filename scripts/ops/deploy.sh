@@ -74,6 +74,12 @@ if [ "${ok}" = 1 ]; then
     docker tag "rightally-app:${APP_RELEASE}" rightally-app:current
     docker tag "rightally-web:${APP_RELEASE}" rightally-web:current
     docker image prune -f --filter "until=168h" >/dev/null || true
+    # Keep the live release and the two before it (for going back); older release images and build cache only take disk.
+    for repo in rightally-app rightally-web; do
+        docker image ls "${repo}" --format '{{.Tag}} {{.CreatedAt}}' | grep -vE '^(current|<none>) ' | sort -k2,3 -r | awk 'NR>3 {print $1}' \
+            | while read -r tag; do docker image rm "${repo}:${tag}" >/dev/null 2>&1 || true; done
+    done
+    docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
     say "Done: ${APP_RELEASE} is live."
     # AI-11: every bot is tested against its test set (including the red-team cases) after each release, in the
     # background, capped at $3 of AI use. Results: HQ › AI › Quality. CRM_AI_RELEASE_EVALS=false turns it off.

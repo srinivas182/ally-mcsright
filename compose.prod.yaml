@@ -106,6 +106,9 @@ services:
             - --log-bin-trust-function-creators=1
             - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
             - --max-connections=300
+            # Binary logs are kept 3 days, in 256 MB files (MySQL 8.4 keeps 30 days by default, which filled the disk in Dec 2026).
+            - --binlog-expire-logs-seconds=${MYSQL_BINLOG_SECONDS:-259200}
+            - --max-binlog-size=268435456
         environment:
             MYSQL_DATABASE: ${DB_DATABASE:-rightally}
             MYSQL_USER: ${DB_USERNAME:-rightally}
