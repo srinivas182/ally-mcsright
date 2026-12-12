@@ -7,6 +7,7 @@ namespace Modules\Crm\Leads;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Modules\Core\Push\WebPushChannel;
 
 /** Email to an agent: a new lead is theirs (or offered to them), or a lead they did not answer moved on. */
 final class LeadAlert extends Notification
@@ -20,7 +21,13 @@ final class LeadAlert extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', WebPushChannel::class]; // Dec 2026: also on their phone, when they switched alerts on
+    }
+
+    /** @return array{title: string, body: string, url: string} */
+    public function toWebPush(object $notifiable): array
+    {
+        return ['title' => $this->subject, 'body' => mb_substr($this->line, 0, 180), 'url' => $this->url];
     }
 
     public function toMail(object $notifiable): MailMessage

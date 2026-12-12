@@ -17,6 +17,7 @@ use Modules\Core\Identity\Impersonation;
 use Modules\Core\Identity\Security\TwoFactorPolicy;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Notices\Notices;
+use Modules\Core\Push\PushAlerts;
 use Modules\Core\Simple\EasierReading;
 use Modules\Core\Simple\SimpleMode;
 use Modules\Core\Tenancy\TenantContext;
@@ -157,6 +158,8 @@ class HandleInertiaRequests extends Middleware
                 return $p >= 100 ? null : $p;
             },
             // Dec 2026: an agent without a plan sees how many enquiries from their page went to the broker.
+            // Dec 2026: the key a device needs to switch on alerts (null until HQ sets push keys).
+            'pushKey' => fn (): ?string => $request->user() !== null ? (PushAlerts::keys()['public'] ?? null) : null,
             'missedEnquiries' => function () use ($request): ?array {
                 $user = $request->user();
                 $context = app(TenantContext::class);

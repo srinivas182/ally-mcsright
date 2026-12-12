@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 
 import { type BriefItem, DailyBrief } from '@/components/brief/daily-brief';
+import { PushAlerts } from '@/components/push-alerts';
 import { WelcomeHero } from '@/components/welcome-hero';
 import { dashboard } from '@/routes';
 
@@ -52,6 +53,7 @@ export default function Dashboard({
                         </Link>
                     )}
                 </WelcomeHero>
+                <PushAlerts />
                 <DailyBrief items={brief} email={briefEmail} />
             </div>
         </>

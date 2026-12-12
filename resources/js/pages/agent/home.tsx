@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { type BriefItem, DailyBrief } from '@/components/brief/daily-brief';
 import { SponsorLink } from '@/components/recruiting/sponsor-link';
 import { MlsIdCard, type MlsIdData } from '@/components/roster/mls-id-card';
+import { PushAlerts } from '@/components/push-alerts';
 import { Button } from '@/components/ui/button';
 import { WelcomeHero } from '@/components/welcome-hero';
 
@@ -129,6 +130,7 @@ export default function AgentHome({
                     }
                 />
                 {bringContacts && <BringContacts />}
+                <PushAlerts />
                 {/* ML1: a one-time step, so it sits above the day's list until it is done. */}
                 {mlsId && <MlsIdCard data={mlsId} />}
                 <DailyBrief

@@ -27,6 +27,7 @@ declare module '@inertiajs/core' {
             /** LV3: licences the owner should renew, and what the website shows meanwhile. */
             profileProgress?: number | null;
             missedEnquiries?: { asked: number; url: string } | null;
+            pushKey?: string | null;
             milestone?: {
                 id: number;
                 milestone: number;

@@ -23,6 +23,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "league/flysystem-aws-s3-v3": "^3.35",
+        "minishlink/web-push": "^11.0",
         "setasign/fpdf": "^1.8",
         "setasign/fpdi": "^2.6",
         "socialiteproviders/microsoft": "^4.10"
