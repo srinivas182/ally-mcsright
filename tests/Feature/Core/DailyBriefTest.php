@@ -111,3 +111,9 @@ it('puts the whole day in one list, with one tap to call or message (owner, Dec 
     $jane->forceFill(['do_not_call' => true])->save();
     expect(collect(app(DailyBriefs::class)->for($this->ann))->firstWhere('title', 'Answer Jane Doe, a new lead')['reach']['call'])->toBeNull();
 });
+
+it('asks a new agent to bring their contacts in first, until they have some (owner, Dec 2026)', function (): void {
+    $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->where('bringContacts', true));
+    app(ManageContacts::class)->create(['first_name' => 'Jane', 'email' => 'jane-first@x.test'], $this->ann);
+    $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->where('bringContacts', false));
+});
