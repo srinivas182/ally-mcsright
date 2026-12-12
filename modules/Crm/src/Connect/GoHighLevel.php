@@ -14,6 +14,9 @@ use Modules\Core\Connect\ConnectionData;
 use Modules\Core\Connect\Connector;
 use Modules\Core\Connect\ConnectorKit;
 use Modules\Core\Connect\NeedsReconnect;
+use Modules\Crm\Models\Activity;
+use Modules\Crm\Models\Contact;
+use Modules\Transactions\Models\Deal;
 
 /**
  * GoHighLevel (specs/connect/07): contacts, tags, source, agent and notes from one sub-account, with a Private
@@ -28,6 +31,14 @@ final class GoHighLevel implements Connector
     public const API = 'https://services.leadconnectorhq.com/';
 
     private const PAGES_PER_RUN = 3;
+
+    /** True while GoHighLevel's own changes are being brought over, so they aren't sent back (GoHighLevelOutbox). */
+    public static bool $quiet = false;
+
+    /** The tag prefixes RightAlly owns in GoHighLevel: one of each at a time. */
+    public const STAGE_TAG = 'RightAlly: ';
+
+    public const DEAL_TAG = 'RightAlly deal: ';
 
     public function __construct(private readonly ConnectorKit $kit, private readonly Importer $importer) {}
 
@@ -46,6 +57,96 @@ final class GoHighLevel implements Connector
     }
 
     public function sync(ConnectionData $connection): array
+    {
+        $was = self::$quiet;
+        self::$quiet = true;
+        try {
+            return $this->syncQuietly($connection);
+        } finally {
+            self::$quiet = $was;
+        }
+    }
+
+    /**
+     * Owner's request (Dec 2026): a note, the contact's stage, or their deal's status, back to GoHighLevel. A token
+     * without "Edit Contacts" is told once (on the connection) and nothing else breaks.
+     */
+    public function push(ConnectionData $connection, string $entity, int $localId): void
+    {
+        $http = self::http((string) ($connection->credentials['api_key'] ?? ''))->withHeaders(['Version' => '2021-07-28']);
+        if ($entity === 'note') {
+            $activity = Activity::query()->find($localId);
+            if ($activity === null || $activity->type !== 'note' || $this->kit->externalId($connection, 'note', $localId) !== null) {
+                return;
+            }
+            $person = $this->kit->externalId($connection, 'contact', (int) $activity->contact_id);
+            if ($person === null) {
+                return;
+            }
+            $r = $http->post('contacts/'.$person.'/notes', ['body' => mb_substr('From RightAlly: '.(string) $activity->body, 0, 5000)]);
+            if ($this->refused($connection, $r)) {
+                return;
+            }
+            $r->throw();
+            $id = $r->json('note.id') ?? $r->json('id');
+            if (is_scalar($id) && (string) $id !== '') {
+                $this->kit->remember($connection, 'note', (string) $id, $localId); // so it isn't brought back as a GoHighLevel note
+            }
+
+            return;
+        }
+        if ($entity === 'stage') {
+            $contact = Contact::query()->find($localId);
+            $person = $contact !== null ? $this->kit->externalId($connection, 'contact', $contact->id) : null;
+            if ($contact === null || $person === null) {
+                return;
+            }
+            $this->tag($connection, $http, $person, self::STAGE_TAG, self::STAGE_TAG.ucfirst(str_replace('_', ' ', (string) $contact->lifecycle->value)));
+
+            return;
+        }
+        $deal = Deal::query()->find($localId);
+        $person = $deal !== null && $deal->contact_id !== null ? $this->kit->externalId($connection, 'contact', (int) $deal->contact_id) : null;
+        if ($deal === null || $person === null) {
+            return;
+        }
+        $this->tag($connection, $http, $person, self::DEAL_TAG, self::DEAL_TAG.ucfirst(str_replace('_', ' ', (string) $deal->status)));
+    }
+
+    /** Puts one tag of this kind on the GoHighLevel contact, taking off the others of the same kind. */
+    private function tag(ConnectionData $connection, PendingRequest $http, string $person, string $prefix, string $tag): void
+    {
+        $r = $http->get('contacts/'.$person);
+        if ($this->refused($connection, $r) || $r->status() === 404) {
+            return;
+        }
+        $r->throw();
+        $old = array_values(array_filter((array) $r->json('contact.tags', []), fn ($t): bool => is_string($t) && str_starts_with(mb_strtolower($t), mb_strtolower($prefix))
+            && mb_strtolower($t) !== mb_strtolower($tag)));
+        if ($old !== []) {
+            $this->refused($connection, $http->delete('contacts/'.$person.'/tags', ['tags' => $old]));
+        }
+        $add = $http->post('contacts/'.$person.'/tags', ['tags' => [mb_substr($tag, 0, 60)]]);
+        if (! $this->refused($connection, $add)) {
+            $add->throw();
+        }
+    }
+
+    /** A token without "Edit Contacts": noted on the connection once, and nothing is retried. */
+    private function refused(ConnectionData $connection, Response $r): bool
+    {
+        if (! in_array($r->status(), [401, 403], true)) {
+            return false;
+        }
+        if (($connection->settings['write_back_note'] ?? null) === null) {
+            $this->kit->saveSettings($connection, ['write_back_note' => 'To send notes and stages back to GoHighLevel, give the Private Integration token "Edit Contacts".']);
+        }
+
+        return true;
+    }
+
+    /** @return array{created: int, updated: int, skipped: int, cursor: string|null, note: string|null, more?: bool} */
+    private function syncQuietly(ConnectionData $connection): array
     {
         $by = User::query()->find($this->kit->connectedBy($connection));
         if (! $by instanceof User || ! $by->isActive()) {
