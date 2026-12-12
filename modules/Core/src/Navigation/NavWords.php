@@ -40,7 +40,7 @@ final class NavWords
         'Website builder' => 'Creador de sitio web', 'Blog' => 'Blog', 'Photos and videos' => 'Fotos y videos', 'Communities' => 'Comunidades',
         'Transaction settings' => 'Ajustes de transacciones', 'Listings board' => 'Tablero de propiedades', 'Money coming in' => 'Dinero por cobrar',
         'Playbooks' => 'Guías de pasos', 'Vendors' => 'Proveedores', 'Compliance checklists' => 'Listas de cumplimiento', 'Bring over old files' => 'Traer archivos anteriores',
-        "Today's 10" => 'Los 10 de hoy', 'Ally assistant' => 'Asistente Ally', 'Access review' => 'Revisión de accesos', 'Adjustments' => 'Ajustes contables',
+        "Today's 10" => 'Los 10 de hoy', 'Call list' => 'Lista de llamadas', 'Messages' => 'Mensajes', 'Ally assistant' => 'Asistente Ally', 'Access review' => 'Revisión de accesos', 'Adjustments' => 'Ajustes contables',
         'Ads' => 'Anuncios', 'Agent activity' => 'Actividad de agentes', 'Agent billing' => 'Cobros a agentes', 'Agent database' => 'Base de agentes',
         'Agent plans' => 'Planes para agentes', 'Ally Studio' => 'Ally Studio', 'Appointments' => 'Citas', 'Approvals' => 'Aprobaciones', 'Apps' => 'Aplicaciones',
         'Audit log' => 'Registro de auditoría', 'Audit pack' => 'Paquete de auditoría', 'Automations' => 'Automatizaciones', 'Bank reconciliation' => 'Conciliación bancaria',

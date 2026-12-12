@@ -139,10 +139,10 @@ export default function Opportunities(props: Props) {
 
     return (
         <>
-            <Head title="Opportunities" />
+            <Head title="Pipeline" />
             <div className="flex flex-col gap-4 p-4 md:p-6">
                 <PageHeader
-                    title="Opportunities"
+                    title="Pipeline"
                     description="Everyone you are working with, stage by stage. New leads land in the first stage by themselves."
                     actions={
                         <span className="flex flex-wrap gap-2">
@@ -930,5 +930,5 @@ function ListView({
 }
 
 Opportunities.layout = {
-    breadcrumbs: [{ title: 'Opportunities', href: '/opportunities' }],
+    breadcrumbs: [{ title: 'Pipeline', href: '/opportunities' }],
 };

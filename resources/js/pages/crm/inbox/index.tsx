@@ -207,10 +207,10 @@ export default function Inbox({
 
     return (
         <>
-            <Head title="Inbox" />
+            <Head title="Messages" />
             <div className="mx-auto grid w-full max-w-7xl gap-6 p-4 md:p-6">
                 <PageHeader
-                    title="Inbox"
+                    title="Messages"
                     description="Texts and emails with your contacts, both ways. Replies stop follow-up plans and show here at once."
                 />
                 <div className="grid overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100vh-15rem)] md:min-h-[32rem] md:grid-cols-[22rem_1fr]">

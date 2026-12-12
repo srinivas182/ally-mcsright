@@ -250,7 +250,7 @@ it('signs every email with the sender\'s full signature, with "Book a time" when
     Mail::assertSent(MessageMail::class, function (MessageMail $m): bool {
         $html = $m->render();
 
-        return str_contains($html, 'Hi Jane, here are the details.') && str_contains($html, 'Buyer Specialist') && str_contains($html, $this->tenant->name)
+        return str_contains($html, 'Hi Jane, here are the details.') && str_contains($html, 'Buyer Specialist') && str_contains($html, e($this->tenant->name))
             && str_contains($html, 'href="https://calendly.com/ann-agent"') && str_contains($html, 'Book a time with Ann');
     });
 

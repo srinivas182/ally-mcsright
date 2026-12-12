@@ -24,6 +24,11 @@ function MainMenuLink({ group }: { group: NavGroup }) {
     const active =
         current.group !== null &&
         (current.group.key ?? current.group.label) === key;
+    // The number on a main menu: its first page's, or (CRM, Dec 2026) the new leads waiting for a reply.
+    const waiting =
+        group.items[0].badge ??
+        group.items.find((i) => i.href === '/leads')?.badge ??
+        0;
 
     return (
         <SidebarMenuItem>
@@ -36,12 +41,12 @@ function MainMenuLink({ group }: { group: NavGroup }) {
                 <Link href={group.items[0].href} prefetch>
                     <NavIcon name={MENU_ICONS[key] ?? group.items[0].icon} />
                     <span>{group.label}</span>
-                    {(group.items[0].badge ?? 0) > 0 && (
+                    {waiting > 0 && (
                         <span
                             className="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-amber-950"
-                            aria-label={`${group.items[0].badge} waiting`}
+                            aria-label={`${waiting} waiting`}
                         >
-                            {group.items[0].badge}
+                            {waiting}
                         </span>
                     )}
                 </Link>

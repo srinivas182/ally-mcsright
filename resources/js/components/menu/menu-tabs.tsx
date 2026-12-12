@@ -20,6 +20,9 @@ import type { ServerNavItem } from '@/types';
 /** No page shows more than this many tabs in a row; the rest are under "More". */
 const MAX_TABS = 7;
 
+/** Owner's request (Dec 2026): menus that show only their everyday tabs in the row; the rest are under "More". */
+const EVERYDAY_TABS: Record<string, number> = { CRM: 4 };
+
 const tabClass = (active: boolean) =>
     `-mb-px shrink-0 border-b-[3px] px-3 py-3 text-[15px] font-medium whitespace-nowrap transition-colors ${
         active
@@ -131,11 +134,12 @@ export function MenuTabs() {
     if (simple?.mode === 'simple' || group === null) {
         return null;
     }
-    let shown = row.slice(0, fit);
-    let more = row.slice(fit);
+    const limit = Math.min(fit, EVERYDAY_TABS[menuKey ?? ''] ?? fit);
+    let shown = row.slice(0, limit);
+    let more = row.slice(limit);
     // The tab you are on is always visible.
     if (item && more.includes(item)) {
-        shown = [...row.slice(0, Math.max(0, fit - 1)), item];
+        shown = [...row.slice(0, Math.max(0, limit - 1)), item];
         more = row.filter((i) => !shown.includes(i));
     }
     // Owner (Dec 2026): a "More" with one tab in it hides a page for nothing; show that tab instead.
