@@ -152,6 +152,12 @@ final class AgentSiteController
         return $this->inside($request, $slug, '/market/'.$place, fn (): SymfonyResponse => app()->call([app(IdxController::class), 'market'], ['request' => $request, 'place' => $place]));
     }
 
+    /** Dec 2026: "Refer a friend to {agent}", inside the agent's website (only agents with a seat). */
+    public function referFriend(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/agents/'.$slug, fn (Site $agent): SymfonyResponse => app(ReferAFriendController::class)->show($request, $agent));
+    }
+
     /** Dec 2026: the agent's blog on their website. */
     public function blog(Request $request, string $slug): SymfonyResponse
     {

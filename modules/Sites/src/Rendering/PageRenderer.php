@@ -78,7 +78,7 @@ final class PageRenderer
                 // the office's, so the page never runs out of ways to get in touch.
                 $s['office'] = ['phone' => (string) ($brokerage->info['phone'] ?? ''), 'email' => (string) ($brokerage->info['email'] ?? ''),
                     'social' => SocialLinks::clean($brokerage->info['social'] ?? [])];
-                $s['agent'] = $agent + ['brokerage' => $brokerage->displayName(),
+                $s['agent'] = $agent + ['brokerage' => $brokerage->displayName(), 'slug' => (string) $owner->slug,
                     'active' => $mls !== '' ? (int) app(ListingSearch::class)->search($tenantId, ['agent_mls_id' => $mls, 'per_page' => 1])['total'] : 0,
                     'reviews' => (int) $reviews['count'], 'rating' => $rated !== [] ? round(array_sum($rated) / count($rated), 1) : null];
             }
