@@ -73,4 +73,5 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('profil
     Route::get('/', [ProfileFinishController::class, 'show'])->name('finish');
     Route::post('/', [ProfileFinishController::class, 'save'])->middleware('throttle:60,1')->name('save');
     Route::post('bio', [ProfileFinishController::class, 'bio'])->middleware('throttle:10,1')->name('bio');
+    Route::post('headshot', [ProfileFinishController::class, 'headshot'])->middleware('throttle:30,1')->name('headshot');
 });

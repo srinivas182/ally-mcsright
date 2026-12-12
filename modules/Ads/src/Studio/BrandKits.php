@@ -194,6 +194,9 @@ final class BrandKits
                 $values[$field.'_path'] = $path;
                 if ($field === 'headshot') {
                     $values['cutout_path'] = $this->cutout($path);
+                    // Dec 2026: a new photo starts fresh; studio versions are made from it (StudioHeadshots).
+                    $values['headshot_original_path'] = null;
+                    $values['headshot_options'] = null;
                 }
             }
         }
