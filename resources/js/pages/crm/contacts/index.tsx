@@ -5,6 +5,12 @@ import { useState } from 'react';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { postJson } from '@/lib/http';
 import { Badge } from '@/components/ui/badge';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -383,42 +389,54 @@ export default function ContactsIndex({
                     actions={
                         <>
                             <Button variant="outline" asChild>
-                                <Link href="/contacts/ask">
-                                    <SparklesIcon aria-hidden="true" /> Ask your
-                                    database
-                                </Link>
-                            </Button>
-                            <Button variant="outline" asChild>
                                 <Link
                                     href={`/contacts/work${filters.list ? `?list=${filters.list}` : ''}`}
                                 >
                                     Work this list
                                 </Link>
                             </Button>
-                            <Button variant="outline" asChild>
-                                <Link href="/contacts/pond">Lead pond</Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href="/contacts/texting-consent">
-                                    Texting consent
-                                </Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href="/follow-up-plans">
-                                    Follow-up plans
-                                </Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href="/opportunities">Opportunities</Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <a
-                                    href="/my-people/download"
-                                    title="Everyone you added yourself, with notes and tags. They are yours to keep."
-                                >
-                                    Download my people
-                                </a>
-                            </Button>
+                            {/* Dec 2026: the everyday buttons stay; the rest are one tap away under More. */}
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline">More</Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/contacts/ask">
+                                            <SparklesIcon aria-hidden="true" />{' '}
+                                            Ask your database
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/contacts/pond">
+                                            Lead pond
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/contacts/texting-consent">
+                                            Texting consent
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/follow-up-plans">
+                                            Follow-up plans
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/opportunities">
+                                            Pipeline
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href="/my-people/download"
+                                            title="Everyone you added yourself, with notes and tags. They are yours to keep."
+                                        >
+                                            Download my people
+                                        </a>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                             <Button onClick={() => setAdding(true)}>
                                 <PlusIcon aria-hidden="true" /> Add contact
                             </Button>
@@ -426,35 +444,7 @@ export default function ContactsIndex({
                     }
                 />
 
-                <nav
-                    aria-label="Lists"
-                    className="flex gap-2 overflow-x-auto pb-1"
-                >
-                    <Button
-                        size="sm"
-                        variant={filters.list === '' ? 'default' : 'outline'}
-                        onClick={() => router.get('/contacts')}
-                    >
-                        All
-                    </Button>
-                    {lists.map((l) => (
-                        <Button
-                            key={l.key}
-                            size="sm"
-                            variant={
-                                filters.list === l.key ? 'default' : 'outline'
-                            }
-                            onClick={() =>
-                                router.get('/contacts', { list: l.key })
-                            }
-                        >
-                            {l.name}
-                            <Badge variant="secondary" className="ml-1">
-                                {l.count}
-                            </Badge>
-                        </Button>
-                    ))}
-                </nav>
+                <ListTiles lists={lists} current={filters.list} />
 
                 <FilterBar
                     active={active}
@@ -629,3 +619,66 @@ export default function ContactsIndex({
 ContactsIndex.layout = {
     breadcrumbs: [{ title: 'Contacts', href: '/contacts' }],
 };
+
+/** Dec 2026: the lists worked every day, as big tiles with how many people are on each. */
+const EVERYDAY = [
+    'new-leads',
+    'no-contact-7',
+    'overdue-tasks',
+    'keep-in-touch',
+    'birthdays-week',
+    'referral-ask',
+];
+
+function ListTiles({ lists, current }: { lists: ListItem[]; current: string }) {
+    const everyday = EVERYDAY.map((k) => lists.find((l) => l.key === k)).filter(
+        (l): l is ListItem => l !== undefined,
+    );
+    const own = lists.filter((l) => !l.ready_made);
+    const rest = lists.filter((l) => l.ready_made && !EVERYDAY.includes(l.key));
+    const tile = (key: string, name: string, count: number | null) => {
+        const on = current === key;
+
+        return (
+            <li key={key || 'all'}>
+                <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                        router.get('/contacts', key === '' ? {} : { list: key })
+                    }
+                    className={`flex h-full w-full flex-col items-start gap-1 rounded-xl border p-3 text-left hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'border-primary bg-primary/5' : ''}`}
+                >
+                    {count !== null && (
+                        <span
+                            className={`text-2xl font-semibold ${count > 0 ? '' : 'text-muted-foreground'}`}
+                        >
+                            {count}
+                        </span>
+                    )}
+                    <span className="text-sm">{name}</span>
+                </button>
+            </li>
+        );
+    };
+
+    return (
+        <section aria-label="Lists" className="grid gap-2">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {tile('', 'Everyone', null)}
+                {everyday.map((l) => tile(l.key, l.name, l.count))}
+                {own.map((l) => tile(l.key, l.name, l.count))}
+            </ul>
+            {rest.length > 0 && (
+                <details open={rest.some((l) => l.key === current)}>
+                    <summary className="cursor-pointer text-sm underline">
+                        More lists ({rest.length})
+                    </summary>
+                    <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                        {rest.map((l) => tile(l.key, l.name, l.count))}
+                    </ul>
+                </details>
+            )}
+        </section>
+    );
+}
