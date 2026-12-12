@@ -1,4 +1,5 @@
 import { Link, router } from '@inertiajs/react';
+import { MessageSquareIcon, PhoneIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ export type BriefItem = {
     url: string;
     urgency: number;
     stakes_cents: number | null;
+    /** Dec 2026: one tap to call or message the person the item is about. */
+    reach?: { call: string | null; message: string | null } | null;
 };
 
 const dollars = (cents: number) =>
@@ -46,7 +49,7 @@ export function DailyBrief({
         <section className="grid gap-3" aria-labelledby="brief-title">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="brief-title" className="text-lg font-semibold">
-                    Your brief
+                    Your day
                 </h2>
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
                     <input
@@ -115,15 +118,35 @@ export function DailyBrief({
                                     {i.why}
                                 </p>
                             </div>
-                            <Button
-                                asChild
-                                variant={
-                                    i.urgency === 3 ? 'default' : 'outline'
-                                }
-                                className="justify-self-start"
-                            >
-                                <Link href={i.url}>{i.action}</Link>
-                            </Button>
+                            <div className="flex flex-wrap gap-2 justify-self-start">
+                                {i.reach?.call && (
+                                    <Button asChild size="lg">
+                                        <a href={i.reach.call}>
+                                            <PhoneIcon aria-hidden="true" />{' '}
+                                            Call
+                                        </a>
+                                    </Button>
+                                )}
+                                {i.reach?.message && (
+                                    <Button asChild size="lg" variant="outline">
+                                        <Link href={i.reach.message}>
+                                            <MessageSquareIcon aria-hidden="true" />{' '}
+                                            Message
+                                        </Link>
+                                    </Button>
+                                )}
+                                <Button
+                                    asChild
+                                    size="lg"
+                                    variant={
+                                        i.urgency === 3 && !i.reach?.call
+                                            ? 'default'
+                                            : 'outline'
+                                    }
+                                >
+                                    <Link href={i.url}>{i.action}</Link>
+                                </Button>
+                            </div>
                         </li>
                     ))}
                 </ol>

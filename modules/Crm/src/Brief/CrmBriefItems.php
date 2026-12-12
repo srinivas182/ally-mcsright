@@ -7,6 +7,7 @@ namespace Modules\Crm\Brief;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Modules\Core\Brief\DailyBriefs;
+use Modules\Crm\Consent;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
@@ -47,15 +48,22 @@ final class CrmBriefItems
             }
             $mins = (int) ($lead->assigned_at ?? $lead->created_at)->diffInMinutes($now);
             $items[] = ['key' => 'lead:'.$lead->id, 'title' => 'Answer '.$c->name.', a new lead', 'why' => 'Waiting '.self::ago($mins).'. The first agent to answer usually wins the client.',
-                'action' => 'Call or text', 'url' => '/contacts/'.$c->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes($lead)];
+                'action' => 'Open', 'url' => '/contacts/'.$c->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes($lead), 'reach' => self::reach($c)];
         }
         foreach (Conversation::query()->where('assigned_user_id', $user->id)->whereNotNull('needs_reply_since')->with('contact')->orderBy('needs_reply_since')->limit(10)->get() as $conv) {
             $items[] = ['key' => 'reply:'.$conv->id, 'title' => 'Reply to '.$conv->contact->name, 'why' => 'They wrote '.self::ago((int) $conv->needs_reply_since?->diffInMinutes($now)).' and are waiting for you.',
-                'action' => 'Reply', 'url' => '/inbox?c='.$conv->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes(Lead::query()->where('contact_id', $conv->contact_id)->latest('id')->first())];
+                'action' => 'Reply', 'url' => '/inbox?c='.$conv->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes(Lead::query()->where('contact_id', $conv->contact_id)->latest('id')->first()),
+                'reach' => self::reach($conv->contact, false)];
         }
         $overdue = Task::query()->where('assigned_to', $user->id)->whereNull('completed_at')->where('due_at', '<', $now)->count();
-        if ($overdue > 0) {
-            $items[] = ['key' => 'tasks', 'title' => $overdue.' overdue '.($overdue === 1 ? 'task' : 'tasks'), 'why' => 'Promises to clients slip when tasks wait.',
+        // Dec 2026: what is due later today counts too, so the day's whole list is here.
+        $tz = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York';
+        $dueToday = Task::query()->where('assigned_to', $user->id)->whereNull('completed_at')->where('due_at', '>=', $now)
+            ->where('due_at', '<=', CarbonImmutable::now($tz)->endOfDay()->utc())->count();
+        if ($overdue > 0 || $dueToday > 0) {
+            $parts = array_filter([$overdue > 0 ? $overdue.' overdue' : null, $dueToday > 0 ? $dueToday.' due today' : null]);
+            $items[] = ['key' => 'tasks', 'title' => ucfirst(implode(' and ', $parts)).' '.($overdue + $dueToday === 1 ? 'task' : 'tasks'),
+                'why' => $overdue > 0 ? 'Promises to clients slip when tasks wait.' : 'Get them done today and the list is clear.',
                 'action' => 'See tasks', 'url' => '/tasks', 'urgency' => 3, 'stakes_cents' => null];
         }
         foreach (array_slice(app(TodaysTen::class)->for($user, 5), 0, 5) as $row) {
@@ -64,7 +72,8 @@ final class CrmBriefItems
                 continue;
             }
             $items[] = ['key' => 'call:'.$c->id, 'title' => 'Call '.$c->name, 'why' => implode('; ', array_map('strval', (array) ($row['reasons'] ?? []))) ?: 'On your Today\'s 10.',
-                'action' => 'Open', 'url' => '/contacts/'.$c->ulid, 'urgency' => 2, 'stakes_cents' => self::stakes(Lead::query()->where('contact_id', $c->id)->latest('id')->first())];
+                'action' => 'Open', 'url' => '/contacts/'.$c->ulid, 'urgency' => 2, 'stakes_cents' => self::stakes(Lead::query()->where('contact_id', $c->id)->latest('id')->first()),
+                'reach' => self::reach($c)];
         }
         if (DailyBriefs::manager($user)) {
             $late = Lead::query()->whereNotNull('assigned_user_id')->whereNull('responded_at')->whereIn('status', ['assigned', 'offered'])->where('assigned_at', '<', $now->subHour())
@@ -81,6 +90,20 @@ final class CrmBriefItems
         }
 
         return $items;
+    }
+
+    /**
+     * Dec 2026: one tap from the brief. Calls go straight to the phone (unless they're on the do-not-call list); a
+     * message opens RightAlly's inbox, so consent is checked and the text or email is kept on their record.
+     *
+     * @return array{call: string|null, message: string|null}
+     */
+    private static function reach(Contact $c, bool $message = true): array
+    {
+        $consent = app(Consent::class);
+
+        return ['call' => $c->primary_phone !== null && $consent->canCall($c) ? 'tel:'.$c->primary_phone : null,
+            'message' => $message && (($c->primary_phone !== null && $consent->canText($c)) || $c->primary_email !== null) ? '/inbox/start/'.$c->ulid : null];
     }
 
     public static function stakes(?Lead $lead): ?int

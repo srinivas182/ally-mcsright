@@ -93,3 +93,21 @@ it('emails the brief at 7am on weekdays, once, unless turned off', function (): 
     $this->travelTo(CarbonImmutable::parse('2026-06-06 12:05', 'UTC')); // Saturday
     expect(app(DailyBriefs::class)->sendDue())->toBe(0);
 });
+
+it('puts the whole day in one list, with one tap to call or message (owner, Dec 2026)', function (): void {
+    $jane = app(ManageContacts::class)->create(['first_name' => 'Jane', 'last_name' => 'Doe', 'email' => 'jane@x.test', 'phone' => '(512) 555-0142'], $this->ann);
+    Lead::query()->create(['contact_id' => $jane->id, 'source' => 'website', 'channel' => 'website', 'intent' => 'buy', 'status' => 'assigned',
+        'assigned_user_id' => $this->ann->id, 'assigned_at' => now()->subMinutes(5), 'new_contact' => true]);
+    Task::query()->create(['assigned_to' => $this->ann->id, 'type' => 'call', 'title' => 'Call Bob', 'priority' => 'normal', 'due_at' => now()->subDay(), 'created_by' => $this->ann->id]);
+    Task::query()->create(['assigned_to' => $this->ann->id, 'type' => 'call', 'title' => 'Send CMA', 'priority' => 'normal', 'due_at' => now()->addHours(3), 'created_by' => $this->ann->id]);
+    Task::query()->create(['assigned_to' => $this->ann->id, 'type' => 'call', 'title' => 'Next week', 'priority' => 'normal', 'due_at' => now()->addDays(5), 'created_by' => $this->ann->id]);
+
+    $brief = collect(app(DailyBriefs::class)->for($this->ann))->keyBy('title');
+    expect($brief->get('1 overdue and 1 due today tasks')['url'] ?? null)->toBe('/tasks');
+    $lead = $brief->get('Answer Jane Doe, a new lead');
+    expect($lead['reach']['call'])->toBe('tel:+15125550142')->and($lead['reach']['message'])->toBe('/inbox/start/'.$jane->ulid);
+
+    // On the do-not-call list: no Call button.
+    $jane->forceFill(['do_not_call' => true])->save();
+    expect(collect(app(DailyBriefs::class)->for($this->ann))->firstWhere('title', 'Answer Jane Doe, a new lead')['reach']['call'])->toBeNull();
+});

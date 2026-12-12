@@ -37,7 +37,7 @@ final class DailyBriefs
     }
 
     /**
-     * @return list<array{key: string, source: string, title: string, why: string, action: string, url: string, urgency: int, stakes_cents: int|null}>
+     * @return list<array{key: string, source: string, title: string, why: string, action: string, url: string, urgency: int, stakes_cents: int|null, reach: array<string, mixed>|null}>
      */
     public function for(User $user, int $limit = 25): array
     {
@@ -47,7 +47,9 @@ final class DailyBriefs
                 foreach ($source($user) as $i) {
                     $items[] = ['key' => (string) ($i['key'] ?? $name.':'.count($items)), 'source' => $name, 'title' => (string) ($i['title'] ?? ''), 'why' => (string) ($i['why'] ?? ''),
                         'action' => (string) ($i['action'] ?? 'Open'), 'url' => (string) ($i['url'] ?? '/'), 'urgency' => max(1, min(3, (int) ($i['urgency'] ?? 1))),
-                        'stakes_cents' => isset($i['stakes_cents']) && is_numeric($i['stakes_cents']) && (int) $i['stakes_cents'] > 0 ? (int) $i['stakes_cents'] : null];
+                        'stakes_cents' => isset($i['stakes_cents']) && is_numeric($i['stakes_cents']) && (int) $i['stakes_cents'] > 0 ? (int) $i['stakes_cents'] : null,
+                        // Dec 2026: one tap to call, text or email the person, where the item is about one (consent checked by the source).
+                        'reach' => is_array($i['reach'] ?? null) ? $i['reach'] : null];
                 }
             } catch (\Throwable $e) {
                 report($e);
