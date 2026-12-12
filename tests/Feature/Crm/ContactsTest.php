@@ -15,6 +15,7 @@ use Modules\Crm\Enums\Relation;
 use Modules\Crm\Events\ContactCreated;
 use Modules\Crm\Events\ContactOwnerChanged;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Lead;
 
 beforeEach(function (): void {
     $this->tenant = $this->onTenantHost('acme');
@@ -141,4 +142,16 @@ it('links people as a household and relationships, only among visible contacts',
 
 it('appears in the menu for brokerage users but not HQ staff', function (): void {
     $this->actingAs($this->agentA)->get('/agent')->assertInertia(fn (Assert $page) => $page->where('navigation.0.items.1.title', 'Call list')->where('navigation.0.items.2.title', 'Game plan')->where('navigation.0.items.3.title', 'Tasks')->where('navigation.1.label', 'CRM')->where('navigation.1.items.0.title', 'Contacts')->where('navigation.1.items.1.title', 'Messages')->where('navigation.1.items.2.title', 'Pipeline')->where('navigation.1.items.3.title', 'Leads'));
+});
+
+it('shows one list of people by stage, with who is waiting for a reply and where their deal stands (owner, Dec 2026)', function (): void {
+    Lead::query()->create(['contact_id' => $this->aPersonal->id, 'source' => 'website', 'channel' => 'website', 'status' => 'assigned',
+        'assigned_user_id' => $this->agentA->id, 'assigned_at' => now(), 'new_contact' => true]);
+    $this->contacts->update($this->company, ['lifecycle' => 'under_contract'], $this->owner);
+
+    $this->actingAs($this->agentA)->get('/contacts')->assertInertia(fn (Assert $p) => $p->where('stageCounts.lead', 1)->where('stageCounts.under_contract', 1)
+        ->where('contacts.data', fn ($rows) => collect($rows)->firstWhere('name', 'Pat Personal')['waiting'] === true
+            && collect($rows)->firstWhere('name', 'Cal Company')['waiting'] === false
+            && ! array_key_exists('id', collect($rows)->first())));
+    $this->actingAs($this->agentA)->get('/contacts?lifecycle=under_contract')->assertInertia(fn (Assert $p) => $p->has('contacts.data', 1)->where('contacts.data.0.name', 'Cal Company'));
 });
