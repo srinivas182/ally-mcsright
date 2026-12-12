@@ -5,6 +5,7 @@ import { type BriefItem, DailyBrief } from '@/components/brief/daily-brief';
 import { SponsorLink } from '@/components/recruiting/sponsor-link';
 import { MlsIdCard, type MlsIdData } from '@/components/roster/mls-id-card';
 import { PushAlerts } from '@/components/push-alerts';
+import { PageScore, type PageScoreData } from '@/components/page-score';
 import { Button } from '@/components/ui/button';
 import { WelcomeHero } from '@/components/welcome-hero';
 
@@ -17,6 +18,7 @@ type Props = {
     joinLink?: string | null;
     mlsId?: MlsIdData | null;
     bringContacts?: boolean;
+    pageScore?: PageScoreData | null;
 };
 
 /** Dec 2026: a new agent's first step: their contacts, from the CRM they use now or a spreadsheet. */
@@ -116,6 +118,7 @@ export default function AgentHome({
     joinLink = null,
     mlsId = null,
     bringContacts = false,
+    pageScore = null,
 }: Props) {
     return (
         <>
@@ -138,6 +141,7 @@ export default function AgentHome({
                     email={briefEmail}
                     morningText={morningText}
                 />
+                {pageScore && <PageScore data={pageScore} />}
                 {joinLink && <SponsorLink url={joinLink} />}
                 <YourNumbers />
             </div>

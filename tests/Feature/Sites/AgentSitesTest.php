@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -46,8 +47,10 @@ use Modules\Sites\AgentSites;
 use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Mail\SignInCodeMail;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Models\SiteEvent;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\Models\SitePost;
+use Modules\Sites\Models\SiteVisitor;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Tools\HomeCalculators;
 
@@ -734,4 +737,21 @@ it('shows an agent without a plan how many enquiries went to the broker, in the 
     $this->artisan('sites:missed-enquiries')->assertSuccessful();
     $this->artisan('sites:missed-enquiries')->assertSuccessful();
     expect(DB::table('user_notices')->where('user_id', $this->jane->id)->where('type', 'missed_enquiries')->count())->toBe(1);
+});
+
+it('shows the agent how their page did this week, with ways to share it (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    $this->actingAs($this->jane)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore.views', 0)->where('pageScore.enquiries', 0)
+        ->where('pageScore.url', fn (string $u) => str_ends_with($u, '/agents/jane-doe'))->where('pageScore.share', fn (string $u) => str_ends_with($u, '/r/jane-doe')));
+
+    foreach (['v-one', 'v-two'] as $vid) {
+        $visitor = SiteVisitor::query()->create(['site_id' => $this->brokerage->id, 'vid' => str_pad($vid, 32, 'x'), 'visits' => 1]);
+        SiteEvent::query()->create(['tenant_id' => $this->tenant->id, 'visitor_id' => $visitor->id, 'type' => 'page', 'path' => '/agents/jane-doe', 'created_at' => now()]);
+        SiteEvent::query()->create(['tenant_id' => $this->tenant->id, 'visitor_id' => $visitor->id, 'type' => 'page', 'path' => '/agents/jane-doe/homes', 'created_at' => now()]);
+    }
+    $this->post($this->web.'/_lead', ['name' => 'Pat Buyer', 'email' => 'pat-score@x.test', 'agent' => $site->ulid, 'return' => '/agents/jane-doe',
+        't' => Crypt::encryptString((string) (time() - 30))])->assertRedirect();
+    Cache::flush();
+    $this->actingAs($this->jane)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore.views', 2)->where('pageScore.enquiries', 1));
+    $this->actingAs($this->ann)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore', null)); // no page of her own
 });
