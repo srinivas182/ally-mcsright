@@ -98,6 +98,8 @@ final class SiteRouter
         $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
         $r->get('agents/{slug}/refer-a-friend', [AgentSiteController::class, 'referFriend'])->where($agentSlug);
         $r->get('agents/{slug}/claim', [AgentSiteController::class, 'claim'])->where($agentSlug);
+        $r->get('agents/{slug}/card', [AgentSiteController::class, 'card'])->where($agentSlug); // the agent's digital business card
+        $r->get('agents/{slug}/card.vcf', [AgentSiteController::class, 'cardFile'])->where($agentSlug);
         $r->get('agents/{slug}/blog', [AgentSiteController::class, 'blog'])->where($agentSlug);
         $r->get('agents/{slug}/blog/category/{category}', [AgentSiteController::class, 'blogCategory'])->where($agentSlug + ['category' => '[a-z0-9-]{1,60}']);
         $r->get('agents/{slug}/blog/{post}', [AgentSiteController::class, 'blogPost'])->where($agentSlug + ['post' => '[a-z0-9-]{1,120}']);

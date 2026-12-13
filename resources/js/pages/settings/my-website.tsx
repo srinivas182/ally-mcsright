@@ -279,6 +279,9 @@ function Manage({
             </section>
 
             {site.referral && <ReferralLink url={site.referral} />}
+            {site.url && site.status === 'live' && (
+                <BusinessCardLink url={`${site.url}/card`} />
+            )}
 
             <form
                 className="grid gap-3 rounded-lg border p-4 text-sm"
@@ -612,6 +615,46 @@ function Manage({
                 </section>
             )}
         </>
+    );
+}
+
+/**
+ * Dec 2026: the agent's digital business card, to show across a table (it has its own QR code), text after a showing,
+ * or put in an email signature. Built from this profile, so it's always up to date.
+ */
+function BusinessCardLink({ url }: { url: string }) {
+    const [copied, setCopied] = useState(false);
+
+    return (
+        <section className="grid gap-2 rounded-lg border p-4 text-sm">
+            <h2 className="font-semibold">Your digital business card</h2>
+            <p className="text-muted-foreground">
+                One page for your phone: people can call, text or email you,
+                save you to their contacts, or leave their details. Show its QR
+                code when you meet someone, or text the link after a showing.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+                <code className="rounded bg-muted px-2 py-1 text-base">
+                    {url.replace('https://', '')}
+                </code>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                        void navigator.clipboard
+                            ?.writeText(url)
+                            .then(() => setCopied(true));
+                    }}
+                >
+                    {copied ? 'Copied' : 'Copy link'}
+                </Button>
+                <Button size="sm" asChild>
+                    <a href={url} target="_blank" rel="noreferrer">
+                        Open my card
+                    </a>
+                </Button>
+            </div>
+        </section>
     );
 }
 

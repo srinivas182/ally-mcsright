@@ -45,6 +45,7 @@ use Modules\Roster\Verification\ServiceVerifier;
 use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\SocialLinks;
+use Modules\Sites\Http\Controllers\BusinessCardController;
 use Modules\Sites\Mail\SignInCodeMail;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteEvent;
@@ -681,6 +682,45 @@ it('lets a past client refer a friend from the agent\'s page: the friend is her 
     $this->get($this->web.'/agents/jane-doe/refer-a-friend')->assertRedirect('/agents/jane-doe');
 });
 
+it('gives each live agent a digital business card: call, text, email, save the contact, a QR code, and their details to her as a lead (owner, Dec 2026)', function (): void {
+    $site = janeSite($this);
+    expect((string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent())->toContain('href="/agents/jane-doe/card.vcf"');
+
+    $card = (string) $this->get($this->web.'/agents/jane-doe/card')->assertOk()->getContent();
+    expect($card)->toContain('<h1>Jane Doe</h1>')->toContain('South Austin specialist')->toContain('Real estate agent with '.e($this->tenant->name))
+        ->toContain('TX license 0712345')->toContain('href="tel:5125550177"')->toContain('href="sms:5125550177"')->toContain('href="mailto:jane@acme.test"')
+        ->toContain('href="/agents/jane-doe/card.vcf"')->toContain('<svg')->toContain('noindex')
+        ->toContain('name="agent" value="'.$site->ulid.'"')->toContain('name="return" value="/agents/jane-doe/card"');
+
+    $file = $this->get($this->web.'/agents/jane-doe/card.vcf')->assertOk();
+    expect((string) $file->headers->get('Content-Type'))->toContain('text/vcard')
+        ->and((string) $file->headers->get('Content-Disposition'))->toContain('filename="Jane-Doe.vcf"');
+    $vcf = (string) $file->getContent();
+    expect($vcf)->toStartWith("BEGIN:VCARD\r\nVERSION:3.0\r\n")->toContain("N:Doe;Jane;;;\r\n")->toContain('FN:Jane Doe')
+        ->toContain('TEL;TYPE=CELL,VOICE:5125550177')->toContain('EMAIL;TYPE=INTERNET,WORK:jane@acme.test')->toContain('TX license 0712345')->toEndWith("END:VCARD\r\n");
+    foreach (explode("\r\n", rtrim($vcf)) as $line) {
+        expect(strlen($line))->toBeLessThanOrEqual(75);
+    }
+
+    // Someone leaves their details on the card: her lead, marked as from her business card.
+    $this->post($this->web.'/_lead', ['name' => 'Cara Card', 'phone' => '(512) 555-0190', 'intent' => 'sell', 'agent' => $site->ulid,
+        'return' => '/agents/jane-doe/card', 't' => Crypt::encryptString((string) (time() - 30))])->assertRedirect($this->web.'/agents/jane-doe/card?sent=1#contact');
+    $lead = Lead::query()->latest('id')->firstOrFail();
+    expect($lead->assigned_user_id)->toBe($this->jane->id)->and(LeadSource::query()->find($lead->source_id)?->name)->toBe('Business card');
+    expect((string) $this->get($this->web.'/agents/jane-doe/card?sent=1')->getContent())->toContain('Jane has your details');
+
+    // Not live: no card, the brokerage's page for her instead.
+    $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => false]);
+    $this->get($this->web.'/agents/jane-doe/card')->assertRedirect('/agents/jane-doe');
+    $this->get($this->web.'/agents/jane-doe/card.vcf')->assertRedirect('/agents/jane-doe');
+});
+
+it('reads well in any brokerage color: dark writing on light colors, white on dark ones', function (): void {
+    expect(BusinessCardController::onBrand('#c9a45c'))->toBe('#16181d')
+        ->and(BusinessCardController::onBrand('#1d4ed8'))->toBe('#ffffff')
+        ->and(BusinessCardController::onBrand('nonsense'))->toBe('#ffffff');
+});
+
 it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {
     Mail::fake();
     ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"
@@ -742,7 +782,7 @@ it('shows an agent without a plan how many enquiries went to the broker, in the 
 it('shows the agent how their page did this week, with ways to share it (owner, Dec 2026)', function (): void {
     $site = janeSite($this);
     $this->actingAs($this->jane)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore.views', 0)->where('pageScore.enquiries', 0)
-        ->where('pageScore.url', fn (string $u) => str_ends_with($u, '/agents/jane-doe'))->where('pageScore.share', fn (string $u) => str_ends_with($u, '/r/jane-doe')));
+        ->where('pageScore.url', fn (string $u) => str_ends_with($u, '/agents/jane-doe'))->where('pageScore.card', fn (string $u) => str_ends_with($u, '/agents/jane-doe/card'))->where('pageScore.share', fn (string $u) => str_ends_with($u, '/r/jane-doe')));
 
     foreach (['v-one', 'v-two'] as $vid) {
         $visitor = SiteVisitor::query()->create(['site_id' => $this->brokerage->id, 'vid' => str_pad($vid, 32, 'x'), 'visits' => 1]);
