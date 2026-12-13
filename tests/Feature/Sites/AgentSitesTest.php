@@ -38,6 +38,7 @@ use Modules\Listings\Models\Listing;
 use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Models\RulesProfile;
+use Modules\Listings\Search\ListingSearch;
 use Modules\Listings\Sync\ListingSync;
 use Modules\Recruiting\SelfJoin;
 use Modules\Roster\Brokerage\BrokerageLicences;
@@ -380,6 +381,33 @@ it('lets an agent add ready-made pages, which join their menu and fill themselve
     $this->get($this->web.'/agents/jane-doe/sold')->assertNotFound();
     expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('href="/agents/jane-doe/sold"');
     expect($site->fresh())->not->toBeNull();
+});
+
+it('shows an agent\'s last 12 months and most recent sales on her page, only as her MLS allows (owner, Dec 2026)', function (): void {
+    janeSite($this);
+    // Nothing sold (or the MLS doesn't allow sold homes on websites): no numbers, never a zero.
+    expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('in the last 12 months')->not->toContain('Recently sold');
+
+    $rules = RulesProfile::query()->create(['name' => 'ACTRIS', 'program' => 'idx', 'attribution_template' => 'Listing courtesy of {ListOfficeName}', 'sold_allowed' => true,
+        'sold_delay_days' => 0, 'freshness_minutes' => 60000]);
+    MlsSource::query()->update(['rules_profile_id' => $rules->id]);
+    Listing::query()->where('listing_key', 'A3')->update(['standard_status' => 'Closed', 'close_date' => '2026-05-20', 'close_price_cents' => 49000000, 'days_on_market' => 12]);
+    // The buyer's side of someone else's listing counts too; a sale from over a year ago doesn't count in the numbers.
+    Listing::query()->where('listing_key', 'A2')->update(['standard_status' => 'Closed', 'close_date' => '2026-02-03', 'close_price_cents' => 61000000, 'buyer_agent_mls_id' => 'AGT1', 'days_on_market' => 30]);
+    Listing::query()->where('listing_key', 'A1')->update(['standard_status' => 'Closed', 'close_date' => '2025-03-01', 'close_price_cents' => 30000000]);
+    expect(app(ListingSearch::class)->soldStats($this->tenant->id, ['AGT1']))
+        ->toBe(['sold' => 2, 'listing_side' => 1, 'buyer_side' => 1, 'volume' => 1100000, 'median_days' => 21]);
+    Cache::flush(); // the page keeps the numbers for an hour
+
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($page)->toContain('<dd>2</dd>')->toContain('homes sold in the last 12 months')->toContain('$1.1M')->toContain('in sales, last 12 months')
+        ->toContain('Recently sold by Jane')->toContain('$490,000')->toContain('$610,000')->toContain('May 2026')->toContain('Listing courtesy of');
+
+    // A non-disclosure MLS (sold prices may not be shown): the sales still count, but no prices and no total.
+    $rules->update(['suppressed_fields' => ['close_price']]);
+    Cache::flush();
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->getContent();
+    expect($page)->toContain('homes sold in the last 12 months')->not->toContain('$1.1M')->not->toContain('$490,000')->toContain('Recently sold by Jane');
 });
 
 it('keeps visitors inside the agent\'s website when they search homes, open a home or ask for a home value, and the enquiry is theirs (owner, Dec 2026)', function (): void {

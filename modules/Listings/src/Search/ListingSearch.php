@@ -256,6 +256,58 @@ final class ListingSearch
     }
 
     /**
+     * Dec 2026 (owner's request): an agent's last 12 months from the MLS, for their page: homes sold, how many on the
+     * seller's and buyer's side, and the total of the sold prices. Only sales each MLS lets websites show count. The
+     * total is left out (null) when any of those sales' prices may not be shown (non-disclosure MLSs), so it never
+     * misleads; the median days on market likewise only from sales that show it.
+     *
+     * @param  list<string>  $mlsIds
+     * @return array{sold: int, listing_side: int, buyer_side: int, volume: int|null, median_days: int|null}
+     */
+    public function soldStats(int $tenantId, array $mlsIds): array
+    {
+        $out = ['sold' => 0, 'listing_side' => 0, 'buyer_side' => 0, 'volume' => null, 'median_days' => null];
+        $mlsIds = array_values(array_filter($mlsIds, fn (string $id): bool => $id !== ''));
+        if ($mlsIds === []) {
+            return $out;
+        }
+        $rows = Listing::query()->visibleTo($tenantId, 'idx')->where('internet_display_allowed', true)->where('standard_status', 'Closed')
+            ->where('close_date', '>=', CarbonImmutable::now()->subYear()->toDateString())
+            ->where(fn (Builder $w) => $w->whereIn('list_agent_mls_id', $mlsIds)->orWhereIn('co_list_agent_mls_id', $mlsIds)->orWhereIn('buyer_agent_mls_id', $mlsIds))
+            ->with('source.rulesProfile')->limit(1000)->get();
+        $prices = [];
+        $days = [];
+        $hidden = false;
+        foreach ($rows as $l) {
+            $shown = ListingPresenter::forDisplay($l);
+            if ($shown === null) {
+                continue;
+            }
+            $out['sold']++;
+            // A home where they were on both sides counts once on each side, as agents report it.
+            $listing = in_array($l->list_agent_mls_id, $mlsIds, true) || in_array($l->co_list_agent_mls_id, $mlsIds, true);
+            $out['listing_side'] += $listing ? 1 : 0;
+            $out['buyer_side'] += in_array($l->buyer_agent_mls_id, $mlsIds, true) ? 1 : 0;
+            if ($shown['price'] === null) {
+                $hidden = true;
+            } else {
+                $prices[] = (int) $shown['price'];
+            }
+            if (is_int($shown['days_on_market'])) {
+                $days[] = $shown['days_on_market'];
+            }
+        }
+        $out['volume'] = ! $hidden && $prices !== [] ? array_sum($prices) : null;
+        if ($days !== []) {
+            sort($days);
+            $mid = intdiv(count($days), 2);
+            $out['median_days'] = count($days) % 2 === 1 ? $days[$mid] : intdiv($days[$mid - 1] + $days[$mid], 2);
+        }
+
+        return $out;
+    }
+
+    /**
      * One listing for a detail page, with photos and price history (null: not licensed or not allowed).
      *
      * @return array<string, mixed>|null
