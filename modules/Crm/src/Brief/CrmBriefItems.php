@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Crm\Consent;
+use Modules\Crm\Leads\LikelyToSell;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
@@ -27,6 +28,14 @@ final class CrmBriefItems
     public static function register(DailyBriefs $briefs): void
     {
         $briefs->add('crm', self::items(...));
+        // Dec 2026: people who may sell soon, with a fresh sign this week.
+        $briefs->add('may_sell', function (User $user): array {
+            $n = count(app(LikelyToSell::class)->freshThisWeek($user));
+
+            return $n === 0 ? [] : [['key' => 'may-sell', 'title' => $n.($n === 1 ? ' person' : ' people').' may sell soon',
+                'why' => 'This week they checked their home\'s value, kept looking at homes, or said they might sell. Call before another agent does.',
+                'action' => 'See who', 'url' => '/contacts?list=may-sell', 'urgency' => 2, 'stakes_cents' => null]];
+        });
         // LQ2: new prospects for the agent today.
         $briefs->add('prospector', function (User $user): array {
             $n = app(Prospector::class)->waiting($user);
