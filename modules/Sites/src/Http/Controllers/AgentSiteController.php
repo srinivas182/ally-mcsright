@@ -162,6 +162,18 @@ final class AgentSiteController
         return $this->inside($request, $slug, '/agents/'.$slug, fn (Site $agent): SymfonyResponse => app(ReferAFriendController::class)->show($request, $agent));
     }
 
+    /** Dec 2026 (owner's request): the agent's digital business card, made for a phone. */
+    public function card(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/agents/'.$slug, fn (Site $agent): SymfonyResponse => app(BusinessCardController::class)->show($request, $agent));
+    }
+
+    /** "Save my contact" on the card: the agent's details as a contact file. */
+    public function cardFile(Request $request, string $slug): SymfonyResponse
+    {
+        return $this->inside($request, $slug, '/agents/'.$slug, fn (Site $agent): SymfonyResponse => app(BusinessCardController::class)->file($agent, $request->getSchemeAndHttpHost()));
+    }
+
     /** Dec 2026: the agent's blog on their website. */
     public function blog(Request $request, string $slug): SymfonyResponse
     {

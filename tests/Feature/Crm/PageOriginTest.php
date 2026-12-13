@@ -10,6 +10,7 @@ it('names the page a lead came from', function (): void {
     expect(PageOrigin::label('https://acme.rightally.site/agents/jane-doe'))->toBe('Jane Doe\'s page')
         ->and(PageOrigin::label('/agents/jane-doe/homes/01ABC/12-oak-st'))->toBe('a home on Jane Doe\'s page')
         ->and(PageOrigin::label('/agents/jane-doe/home-value'))->toBe('the home value page on Jane Doe\'s page')
+        ->and(PageOrigin::label('https://acme.rightally.site/agents/jane-doe/card'))->toBe('Jane Doe\'s business card')
         ->and(PageOrigin::label('/homes/01ABC/12-oak-st?x=1'))->toBe('a home for sale on the website')
         ->and(PageOrigin::label('/blog/first-time-buyers'))->toBe('the blog')
         ->and(PageOrigin::label('/'))->toBe('the home page')

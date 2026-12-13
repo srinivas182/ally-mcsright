@@ -21,7 +21,7 @@ use Modules\Sites\SiteSetup;
  */
 final class PageScore
 {
-    /** @return array{url: string, share: string, qr: bool, views: int, views_before: int, enquiries: int}|null */
+    /** @return array{url: string, card: string, share: string, qr: bool, views: int, views_before: int, enquiries: int}|null */
     public function for(User $user): ?array
     {
         $site = Site::query()->where('kind', 'agent')->where('user_id', $user->id)->where('status', 'live')->first();
@@ -39,9 +39,9 @@ final class PageScore
             return ['views' => $views($now->subDays(7), $now), 'views_before' => $views($now->subDays(14), $now->subDays(7)),
                 // Enquiries from their page: to them (their website's forms), or about them.
                 'enquiries' => Lead::query()->where('created_at', '>=', $now->subDays(7))->where(fn ($q) => $q->where('landing_url', 'like', '%'.$path.'%')
-                    ->orWhere(fn ($w) => $w->where('assigned_user_id', $user->id)->whereIn('source_id', LeadSource::query()->whereIn('name', ['Agent website', 'Refer a friend'])->select('id'))))->count()];
+                    ->orWhere(fn ($w) => $w->where('assigned_user_id', $user->id)->whereIn('source_id', LeadSource::query()->whereIn('name', ['Agent website', 'Refer a friend', 'Business card'])->select('id'))))->count()];
         });
 
-        return ['url' => 'https://'.$host.$path, 'share' => $referrals ? 'https://'.$host.'/r/'.$site->slug : 'https://'.$host.$path, 'qr' => $referrals] + $counts;
+        return ['url' => 'https://'.$host.$path, 'card' => 'https://'.$host.$path.'/card', 'share' => $referrals ? 'https://'.$host.'/r/'.$site->slug : 'https://'.$host.$path, 'qr' => $referrals] + $counts;
     }
 }

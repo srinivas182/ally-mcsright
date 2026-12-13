@@ -1,10 +1,11 @@
-import { Copy, Facebook, MessageSquare, QrCode } from 'lucide-react';
+import { Contact, Copy, Facebook, MessageSquare, QrCode } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
 export type PageScoreData = {
     url: string;
+    card?: string;
     share: string;
     qr: boolean;
     views: number;
@@ -14,7 +15,8 @@ export type PageScoreData = {
 
 /**
  * Dec 2026: how the agent's page did this week (people who looked, people who got in touch), and one tap to share it:
- * text, Facebook, copy for an Instagram bio, or the QR code for a sign or a card.
+ * text, Facebook, copy for an Instagram bio, or the QR code for a sign or a card. Also their digital business card,
+ * to show or text after meeting someone.
  */
 export function PageScore({ data }: { data: PageScoreData }) {
     const [copied, setCopied] = useState(false);
@@ -96,6 +98,13 @@ export function PageScore({ data }: { data: PageScoreData }) {
                     <Copy aria-hidden="true" />{' '}
                     {copied ? 'Copied' : 'Copy for Instagram bio'}
                 </Button>
+                {data.card && (
+                    <Button size="lg" variant="outline" asChild>
+                        <a href={data.card} target="_blank" rel="noreferrer">
+                            <Contact aria-hidden="true" /> My business card
+                        </a>
+                    </Button>
+                )}
                 {data.qr && (
                     <Button size="lg" variant="outline" asChild>
                         <a

@@ -4456,6 +4456,9 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 }
 .agent-refer {
     margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
 }
 .agent-more a,
 .agent-refer a {
@@ -4528,6 +4531,7 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     }
     .agent-refer {
         text-align: center;
+        justify-content: center;
     }
     /* On a phone the three ways to reach the agent stay at the bottom of the screen, like a link-in-bio page. */
     .agent-dock {

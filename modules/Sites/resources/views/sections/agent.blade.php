@@ -64,7 +64,7 @@
                     @if ($p['search'])<a href="/homes">Search homes for sale</a>@endif
                 </p>
             @endif
-            @if (($a['slug'] ?? '') !== '')<p class="agent-refer"><a href="/agents/{{ $a['slug'] }}/refer-a-friend">Know someone moving? Refer a friend to {{ $first }}</a></p>@endif
+            @if (($a['slug'] ?? '') !== '')<p class="agent-refer"><a href="/agents/{{ $a['slug'] }}/refer-a-friend">Know someone moving? Refer a friend to {{ $first }}</a> <a href="/agents/{{ $a['slug'] }}/card.vcf" download>Save {{ $first }}'s contact</a></p>@endif
             @if ($facts !== [])
                 <dl class="agent-facts">
                     @foreach ($facts as $f)<div><dt>{{ $f['label'] }}</dt><dd>{{ $f['value'] }}</dd></div>@endforeach

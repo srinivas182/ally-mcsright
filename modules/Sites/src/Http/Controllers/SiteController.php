@@ -255,8 +255,11 @@ final class SiteController
         // B3: an enquiry on the page of an agent who isn't on RightAlly yet goes to the broker, saying who it was about.
         $firmAgent = $landing === null && preg_match('#^/agents/([a-z0-9-]{1,80})$#', (string) parse_url($back, PHP_URL_PATH), $am) === 1
             && ! Site::query()->where('kind', 'agent')->where('slug', $am[1])->where('status', 'live')->exists() ? app(FirmAgents::class)->find($am[1]) : null;
+        // Dec 2026: details left on an agent's digital business card.
+        $card = $landing === null && preg_match('#^/agents/[a-z0-9-]{1,80}/card$#', (string) parse_url($back, PHP_URL_PATH)) === 1;
         $source = match (true) {
             $firmAgent !== null => SiteLeads::source('Agent pages', 'Agent page'),
+            $card => SiteLeads::source('Business card', 'Business card'),
             $landing !== null => SiteLeads::source(mb_substr('Landing page: '.$landing->title, 0, 120), $landing->title),
             $post !== null => SiteLeads::source(mb_substr('Blog: '.$post->title, 0, 120), 'Blog post'),
             default => SiteLeads::source('Website', 'Contact us'),
