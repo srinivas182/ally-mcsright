@@ -47,6 +47,12 @@
                     @foreach (array_slice($a['areas'], 0, 6) as $area)<li>{{ $area }}</li>@endforeach
                 </ul>
             @endif
+            @if (($a['specialties'] ?? []) !== [])
+                <p class="agent-help-title">{{ $first }} helps with</p>
+                <ul class="agent-help" aria-label="What {{ $first }} helps with">
+                    @foreach ($a['specialties'] as $sp)<li>{{ $sp }}</li>@endforeach
+                </ul>
+            @endif
             <div class="agent-actions">
                 @if ($tel !== '')
                     <a class="btn btn-primary agent-act" href="tel:{{ $tel }}">{!! $phoneIcon !!}<span>{{ $ownTel !== '' ? 'Call '.$first : 'Call the office' }}</span></a>
@@ -75,6 +81,19 @@
             @endif
         </div>
     </div>
+    @php($video = $a['video'] ?? null)
+    @if ($video)
+        {{-- Dec 2026: the agent's intro video, a light placeholder until pressed (privacy-enhanced player). --}}
+        @php($yt = preg_match('#youtube\.com/watch\?v=([A-Za-z0-9_-]{11})#', $video, $m) === 1 ? $m[1] : null)
+        @php($vimeo = $yt === null && preg_match('#vimeo\.com/(\d+)#', $video, $v) === 1 ? $v[1] : null)
+        <div class="wrap narrow agent-video">
+            <h2 class="agent-video-title">Meet {{ $first }}</h2>
+            <div class="video" data-video="{{ $yt ? 'https://www.youtube-nocookie.com/embed/'.$yt.'?autoplay=1&rel=0' : 'https://player.vimeo.com/video/'.$vimeo.'?autoplay=1&dnt=1' }}"
+                 @if ($yt) style="--poster: url('https://i.ytimg.com/vi/{{ $yt }}/hqdefault.jpg')" @endif>
+                <button type="button" class="video-play" aria-label="Play {{ $first }}'s intro video">▶</button>
+            </div>
+        </div>
+    @endif
     @if ($tel !== '' || $email !== '')
         <nav class="agent-dock" aria-label="Contact {{ $first }}">
             @if ($tel !== '')

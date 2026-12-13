@@ -4435,6 +4435,42 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     font-size: 0.9rem;
     font-weight: 500;
 }
+.agent-help-title {
+    margin: 0.2rem 0 -0.2rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+.agent-help {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.agent-help li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+.agent-help li::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--brand);
+}
+.agent-video {
+    padding-block: 1.5rem 0.5rem;
+}
+.agent-video-title {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-head);
+    font-size: 1.4rem;
+}
 .agent-actions {
     display: flex;
     flex-wrap: wrap;
@@ -4524,6 +4560,7 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         margin-inline: auto;
     }
     .agent-areas,
+    .agent-help,
     .agent-actions,
     .agent-more,
     .agent-facts {

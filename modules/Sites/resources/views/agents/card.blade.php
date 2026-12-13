@@ -97,6 +97,7 @@
         @if ($p['tagline'] !== '')<p class="tag">{{ $p['tagline'] }}</p>@endif
         <p class="meta">Real estate agent with {{ $site->displayName() }}@if ($p['licence'])<br>{{ $p['licence']['state'] ? $p['licence']['state'].' ' : '' }}license {{ $p['licence']['number'] }}@endif</p>
         @if ($p['areas'] !== [])<p class="meta">Serving {{ implode(', ', array_slice($p['areas'], 0, 4)) }}</p>@endif
+        @if ($p['specialties'] !== [])<p class="meta">Helps with {{ implode(', ', array_slice($p['specialties'], 0, 4)) }}</p>@endif
     </div>
 
     <nav class="actions" aria-label="Get in touch">

@@ -29,7 +29,7 @@ type Site = {
     referral: string | null;
     template: string;
     brand: Record<string, string | null>;
-    info: Record<string, string | null>;
+    info: Record<string, string | null> & { specialties?: string[] | null };
     url: string | null;
     pages: { ulid: string; path: string; title: string; has_draft: boolean }[];
     library: {
@@ -59,6 +59,7 @@ type Props = {
     templates: DesignCard[];
     media: MediaItem[];
     cname_target: string;
+    specialties?: { key: string; label: string }[];
 };
 
 const opts = { preserveScroll: true };
@@ -73,6 +74,7 @@ export default function MyWebsite({
     templates,
     media,
     cname_target,
+    specialties = [],
     mls_boards = [],
 }: Props & {
     mls_boards?: { name: string; status: string; status_label: string }[];
@@ -119,6 +121,7 @@ export default function MyWebsite({
                             media={media}
                             brokerageLive={brokerage_live}
                             cnameTarget={cname_target}
+                            specialties={specialties}
                         />
                     </>
                 )}
@@ -167,6 +170,7 @@ function Manage({
     media: initialMedia,
     brokerageLive,
     cnameTarget,
+    specialties,
 }: {
     site: Site;
     rules: Rules;
@@ -174,6 +178,7 @@ function Manage({
     media: MediaItem[];
     brokerageLive: boolean;
     cnameTarget: string;
+    specialties: { key: string; label: string }[];
 }) {
     const [media, setMedia] = useState(initialMedia);
     const form = useForm({
@@ -186,6 +191,8 @@ function Manage({
         languages: str(site.info.languages),
         photo: (site.info.photo as string | null) ?? null,
         social: (site.info.social ?? {}) as Record<string, string>,
+        video: str(site.info.video),
+        specialties: (site.info.specialties ?? []) as string[],
         ailly_name: site.ailly.name,
         ailly_photo: site.ailly.photo,
         template: site.template,
@@ -455,6 +462,70 @@ function Manage({
                         />
                     </fieldset>
                 )}
+                <fieldset className="grid gap-2">
+                    <legend className="font-semibold">
+                        What you help with
+                    </legend>
+                    <p className="text-muted-foreground">
+                        Pick up to 6, the things you are best at. They show on
+                        your page, and people can find you by them in Our
+                        agents.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {specialties.map((sp) => {
+                            const on = form.data.specialties.includes(sp.key);
+                            const full =
+                                !on && form.data.specialties.length >= 6;
+
+                            return (
+                                <label
+                                    key={sp.key}
+                                    className={`cursor-pointer rounded-full border px-3 py-1.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${on ? 'border-primary bg-primary text-primary-foreground' : ''} ${full ? 'cursor-not-allowed opacity-50' : ''}`}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        className="sr-only"
+                                        checked={on}
+                                        disabled={full}
+                                        onChange={() =>
+                                            form.setData(
+                                                'specialties',
+                                                on
+                                                    ? form.data.specialties.filter(
+                                                          (k) => k !== sp.key,
+                                                      )
+                                                    : [
+                                                          ...form.data
+                                                              .specialties,
+                                                          sp.key,
+                                                      ],
+                                            )
+                                        }
+                                    />
+                                    {sp.label}
+                                </label>
+                            );
+                        })}
+                    </div>
+                </fieldset>
+                <div className="grid gap-2">
+                    <label htmlFor="my-video" className="font-semibold">
+                        Intro video
+                    </label>
+                    <p className="text-muted-foreground">
+                        A short hello helps people choose you. Film 30 to 60
+                        seconds on your phone, put it on YouTube (it can be
+                        "Unlisted") or Vimeo, and paste the link here. It plays
+                        at the top of your page.
+                    </p>
+                    <Input
+                        id="my-video"
+                        inputMode="url"
+                        placeholder="https://www.youtube.com/watch?v=…"
+                        value={form.data.video}
+                        onChange={(e) => form.setData('video', e.target.value)}
+                    />
+                </div>
                 {Object.values(form.errors).map((m) => (
                     <p key={m} className="text-destructive">
                         {m}

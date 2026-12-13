@@ -24,6 +24,17 @@ use Modules\Sites\Models\SitePage;
  */
 final class AgentSites
 {
+    /**
+     * Dec 2026 (owner's request): what an agent helps people with, ticked in My website, shown on their page and used to
+     * filter Our agents. Stored as these keys, so the wording can improve without touching anyone's profile.
+     */
+    public const SPECIALTIES = [
+        'buyers' => 'Buyers', 'sellers' => 'Sellers', 'first_time' => 'First-time buyers', 'luxury' => 'Luxury homes', 'investors' => 'Investors',
+        'relocation' => 'Moving to the area', 'new_construction' => 'New construction', 'condos' => 'Condos and townhomes', 'land' => 'Land and lots',
+        'farm_ranch' => 'Farm and ranch', 'rentals' => 'Rentals and leasing', 'military' => 'Military and VA loans', 'downsizing' => 'Downsizing and seniors',
+        'commercial' => 'Commercial', 'distressed' => 'Short sales and foreclosures',
+    ];
+
     public const DEFAULT_RULES = ['enabled' => true, 'template' => false, 'colours' => false, 'sections' => true, 'domain' => false, 'referrals' => true, 'approval' => false,
         'unjoined' => true, // B3: pages for agents the state lists under the brokerage who haven't joined yet
         'post_approval' => true]; // Dec 2026: the broker approves agents' blog posts before they go live (the brokerage answers for its agents' advertising)
@@ -116,7 +127,10 @@ final class AgentSites
         $photo = is_string($in['photo'] ?? null) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $in['photo']) === 1 ? $in['photo'] : null;
         $info = ['name' => $t('name', 120) ?: (string) ($site->info['name'] ?? ''), 'tagline' => $t('tagline', 160), 'bio' => $t('bio', 4000), 'phone' => $t('phone', 30),
             'email' => filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '', 'areas' => $t('areas', 200), 'languages' => $t('languages', 120), 'photo' => $photo,
-            'social' => array_key_exists('social', $in) ? SocialLinks::clean($in['social']) : (array) ($site->info['social'] ?? [])];
+            'social' => array_key_exists('social', $in) ? SocialLinks::clean($in['social']) : (array) ($site->info['social'] ?? []),
+            // Dec 2026: an intro video (YouTube or Vimeo) and what they help with; kept as they were when the form didn't send them.
+            'video' => array_key_exists('video', $in) ? Sections::video(is_string($in['video']) ? trim($in['video']) : null) : ($site->info['video'] ?? null),
+            'specialties' => array_key_exists('specialties', $in) ? self::specialties($in['specialties']) : self::specialties($site->info['specialties'] ?? [])];
         $changes = ['info' => $info];
         $rules = self::rules();
         if ($rules['template'] && isset($in['template']) && array_key_exists((string) $in['template'], (array) config('sites.templates'))) {
@@ -163,7 +177,7 @@ final class AgentSites
     /**
      * What visitors see about the agent (profile, licence, MLS ids, photo).
      *
-     * @return array{name: string, first_name: string, tagline: string, bio: string, phone: string, email: string, areas: list<string>, languages: list<string>, photo: string|null, licence: array{state: string|null, number: string}|null, mls_ids: list<string>, social: array<string, string>}
+     * @return array{name: string, first_name: string, tagline: string, bio: string, phone: string, email: string, areas: list<string>, languages: list<string>, photo: string|null, licence: array{state: string|null, number: string}|null, mls_ids: list<string>, social: array<string, string>, video: string|null, specialties: list<string>}
      */
     public static function profile(Site $site): array
     {
@@ -177,7 +191,20 @@ final class AgentSites
             'phone' => (string) ($info['phone'] ?? ''), 'email' => (string) ($info['email'] ?? ''), 'areas' => $list((string) ($info['areas'] ?? '')),
             'languages' => $list((string) ($info['languages'] ?? '')), 'photo' => app(MediaLibrary::class)->url(is_string($info['photo'] ?? null) ? $info['photo'] : null, 'card'),
             'licence' => $userId > 0 ? $credentials->licence($userId) : null, 'mls_ids' => $userId > 0 ? $credentials->mlsIds($userId) : [],
-            'social' => SocialLinks::clean($info['social'] ?? [])];
+            'social' => SocialLinks::clean($info['social'] ?? []), 'video' => Sections::video($info['video'] ?? null),
+            'specialties' => array_map(fn (string $k): string => self::SPECIALTIES[$k], self::specialties($info['specialties'] ?? []))];
+    }
+
+    /**
+     * The specialty keys we know, in the list's order, at most 6 (so a page says what they're best at, not everything).
+     *
+     * @return list<string>
+     */
+    public static function specialties(mixed $in): array
+    {
+        $keys = is_array($in) ? array_filter($in, 'is_string') : [];
+
+        return array_slice(array_values(array_filter(array_keys(self::SPECIALTIES), fn (string $k): bool => in_array($k, $keys, true))), 0, 6);
     }
 
     private static function guardOwner(Site $site, User $by): void

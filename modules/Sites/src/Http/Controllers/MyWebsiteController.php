@@ -22,6 +22,7 @@ use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
+use Modules\Sites\Sections;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Support\DesignCards;
 
@@ -64,6 +65,7 @@ final class MyWebsiteController
             'available' => $brokerage !== null && $rules['enabled'],
             'brokerage_live' => $brokerage?->status === 'live',
             'rules' => $rules,
+            'specialties' => collect(AgentSites::SPECIALTIES)->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
             'site' => $site === null ? null : [
                 'ulid' => $site->ulid, 'status' => $site->status, 'template' => $site->template, 'brand' => $site->brand, 'info' => $site->info,
                 'url' => $host !== null ? 'https://'.$host.'/agents/'.$site->slug : null,
@@ -121,7 +123,13 @@ final class MyWebsiteController
             'photo' => ['nullable', 'string', 'size:26'], 'template' => ['nullable', 'string'], 'brand' => ['nullable', 'array'],
             'brand.primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'brand.accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'ailly_name' => ['nullable', 'string', 'max:30'], 'ailly_photo' => ['nullable', 'string', 'size:26'],
-            'social' => ['nullable', 'array'], 'social.*' => ['nullable', 'string', 'max:290']]);
+            'social' => ['nullable', 'array'], 'social.*' => ['nullable', 'string', 'max:290'],
+            'video' => ['nullable', 'string', 'max:300', function (string $attr, mixed $v, \Closure $fail): void {
+                if (is_string($v) && trim($v) !== '' && Sections::video(trim($v)) === null) {
+                    $fail('Paste a YouTube or Vimeo link, for example https://www.youtube.com/watch?v=…');
+                }
+            }],
+            'specialties' => ['nullable', 'array', 'max:6'], 'specialties.*' => ['string', 'in:'.implode(',', array_keys(AgentSites::SPECIALTIES))]], ['specialties.max' => 'Pick up to 6, the things you are best at.']);
         $site = self::mine($this->agents, $user);
         $this->agents->saveProfile($site, Arr::except($data, ['ailly_name', 'ailly_photo']), $user);
         if ($request->has('ailly_name') || $request->has('ailly_photo')) {
