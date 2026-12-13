@@ -887,7 +887,10 @@ export default function ContactShow({
                                     email={contact.emails[0]?.address ?? null}
                                 />
                             </TabsContent>
-                            <TabsContent value="searches" className="grid gap-4">
+                            <TabsContent
+                                value="searches"
+                                className="grid gap-4"
+                            >
                                 {canManage && (
                                     <InviteSearch
                                         contactUlid={contact.ulid}

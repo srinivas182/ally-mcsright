@@ -119,6 +119,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('settings/availability', [AvailabilityController::class, 'save'])->name('crm.availability.save');
     Route::post('settings/crm-sync', [SyncRulesController::class, 'save'])->name('crm.sync-rules.save'); // Dec 2026
     Route::post('activities/{activity}/pin', [ActivityController::class, 'pin'])->name('crm.activities.pin');
+    Route::post('activities/{activity}/summarise', [ActivityController::class, 'summarise'])->middleware('throttle:20,1')->name('crm.activities.summarise'); // Dec 2026
     Route::delete('memories/{memory}', [RelationshipController::class, 'removeMemory'])->name('crm.memories.destroy');
     Route::get('today', [TodayController::class, 'show'])->middleware('feature:crm.intelligence')->name('crm.today');
     Route::post('intents/{intent}', [TodayController::class, 'intent'])->name('crm.intents.update');

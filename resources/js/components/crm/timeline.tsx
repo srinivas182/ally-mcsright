@@ -8,10 +8,12 @@ import {
     MessageSquareIcon,
     PhoneIcon,
     PinIcon,
+    SparklesIcon,
     StickyNoteIcon,
     ZapIcon,
 } from 'lucide-react';
 
+import { confirmCredits } from '@/components/credit-consent';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -195,6 +197,35 @@ export function Timeline({
                                         {item.body}
                                     </span>
                                 </p>
+                                {(item.type === 'note' ||
+                                    item.type === 'meeting' ||
+                                    item.type === 'call') &&
+                                    (item.body?.length ?? 0) >= 300 && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="link"
+                                            className="h-auto px-0"
+                                            onClick={async () => {
+                                                if (
+                                                    await confirmCredits(
+                                                        'ai.crm_call_summary',
+                                                    )
+                                                ) {
+                                                    router.post(
+                                                        `/activities/${item.ulid}/summarise`,
+                                                        {},
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    );
+                                                }
+                                            }}
+                                        >
+                                            <SparklesIcon aria-hidden="true" />{' '}
+                                            Summarise with next step
+                                        </Button>
+                                    )}
                                 <p className="text-xs text-muted-foreground">
                                     {new Date(item.occurred_at).toLocaleString(
                                         undefined,

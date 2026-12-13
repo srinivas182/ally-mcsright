@@ -39,7 +39,7 @@ export function InviteSearch({
                 message:
                     e instanceof Error
                         ? e.message
-                        : 'That didn\'t work. Please try again.',
+                        : "That didn't work. Please try again.",
             });
         }
     };
@@ -73,7 +73,7 @@ export function InviteSearch({
             </div>
             <p role="status" className="min-h-5">
                 {state.kind === 'sent' &&
-                    'Sent. It\'s on their timeline too. The link works for 14 days.'}
+                    "Sent. It's on their timeline too. The link works for 14 days."}
                 {state.kind === 'copied' &&
                     'Link copied. Paste it into a text from Messages. It works for 14 days and signs in as them, so send it only to them.'}
                 {state.kind === 'error' && (
