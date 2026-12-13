@@ -17,7 +17,12 @@
     $initials = mb_strtoupper(collect(explode(' ', $a['name']))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode(''));
     $tagline = $a['tagline'] !== '' ? $a['tagline']
         : ($a['areas'] !== [] ? 'Helping people buy and sell homes in '.collect($a['areas'])->take(3)->join(', ', ' and ').'.' : 'Helping people buy and sell homes, from the first look to the keys.');
+    // Dec 2026: the last 12 months from the MLS ($1.2M, $850K), left out until there's a sale to show.
+    $year = $a['year'] ?? null;
+    $money = fn (int $d): string => $d >= 1_000_000 ? '$'.rtrim(rtrim(number_format($d / 1_000_000, 1), '0'), '.').'M' : '$'.number_format((int) round($d / 1000)).'K';
     $facts = array_values(array_filter([
+        $year !== null && $year['sold'] > 0 ? ['value' => (string) $year['sold'], 'label' => ($year['sold'] === 1 ? 'home sold' : 'homes sold').' in the last 12 months'] : null,
+        $year !== null && $year['volume'] !== null && $year['volume'] > 0 ? ['value' => $money($year['volume']), 'label' => 'in sales, last 12 months'] : null,
         $a['active'] > 0 ? ['value' => (string) $a['active'], 'label' => $a['active'] === 1 ? 'home for sale now' : 'homes for sale now'] : null,
         $a['rating'] !== null && $a['reviews'] > 0 ? ['value' => number_format($a['rating'], 1).'★', 'label' => 'from '.$a['reviews'].' client '.($a['reviews'] === 1 ? 'review' : 'reviews')] : null,
         $a['languages'] !== [] && $a['languages'] !== ['English'] ? ['value' => implode(', ', array_slice($a['languages'], 0, 3)), 'label' => 'spoken'] : null,
@@ -92,6 +97,29 @@
                  @if ($yt) style="--poster: url('https://i.ytimg.com/vi/{{ $yt }}/hqdefault.jpg')" @endif>
                 <button type="button" class="video-play" aria-label="Play {{ $first }}'s intro video">▶</button>
             </div>
+        </div>
+    @endif
+    @if (($a['recent'] ?? []) !== [])
+        {{-- Dec 2026: the three most recent sales, as the MLS allows (no price where it may not be shown). --}}
+        <div class="wrap agent-sold" aria-labelledby="{{ $block['id'] }}-sold">
+            <div class="agent-sold-head">
+                <h2 id="{{ $block['id'] }}-sold">Recently sold by {{ $first }}</h2>
+                @if ($a['sold_page'] ?? false)<a href="/sold">See all</a>@endif
+            </div>
+            <ul class="agent-sold-list">
+                @foreach ($a['recent'] as $h)
+                    <li>
+                        <a href="{{ $h['url'] }}">
+                            <span class="agent-sold-photo">@if ($h['photo'])<img src="{{ $h['photo'] }}" alt="" loading="lazy" width="400" height="300">@endif<span class="agent-sold-badge">Sold</span></span>
+                            <span class="agent-sold-price">{{ $h['price'] !== null ? '$'.number_format((int) $h['price']) : 'Sold' }}</span>
+                            <span class="agent-sold-where">{{ $h['address'] ?? $h['city'] }}@if (($h['address'] ?? null) !== null && $h['city']), {{ $h['city'] }}@endif</span>
+                            @if ($h['close_date'])<span class="agent-sold-when">{{ \Carbon\CarbonImmutable::parse($h['close_date'])->format('M Y') }}</span>@endif
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            @php($credit = $a['recent'][0]['attribution'] ?? null)
+            @if ($credit)<p class="fine">Sold information from the MLS. {{ $credit }}.</p>@endif
         </div>
     @endif
     @if ($tel !== '' || $email !== '')
