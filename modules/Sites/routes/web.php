@@ -20,11 +20,14 @@ use Modules\Sites\Http\Controllers\MyBlogController;
 use Modules\Sites\Http\Controllers\MyWebsiteController;
 use Modules\Sites\Http\Controllers\PageEditorController;
 use Modules\Sites\Http\Controllers\ReviewsController;
+use Modules\Sites\Http\Controllers\SearchInviteController;
 use Modules\Sites\Http\Controllers\StudioController;
 use Modules\Sites\Http\Controllers\WebsiteSettingsController;
 
 // Settings → Website (owners and staff; specs/websites/05). The public site itself is served by ServeWebsite.
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function (): void {
+    // Dec 2026: "Invite to my home search" from a contact's page.
+    Route::post('contacts/{contact}/search-invite', [SearchInviteController::class, 'create'])->middleware(['feature:backoffice.basic', 'throttle:20,1'])->name('contacts.search-invite');
     Route::get('settings/ailly', [AillyController::class, 'settings'])->name('settings.ailly');
     // C8a: reviews from Google and RealSatisfied.
     Route::get('reviews', [ReviewsController::class, 'index'])->name('reviews');

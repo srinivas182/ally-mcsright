@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AuditEventRow, type AuditRow } from '@/components/audit-row';
 import { AiBrief, type Brief } from '@/components/crm/ai-brief';
+import { InviteSearch } from '@/components/crm/invite-search';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CallNotesPanel, type Calls } from '@/components/crm/call-notes';
 import {
@@ -886,7 +887,13 @@ export default function ContactShow({
                                     email={contact.emails[0]?.address ?? null}
                                 />
                             </TabsContent>
-                            <TabsContent value="searches">
+                            <TabsContent value="searches" className="grid gap-4">
+                                {canManage && (
+                                    <InviteSearch
+                                        contactUlid={contact.ulid}
+                                        canEmail={contact.emails.length > 0}
+                                    />
+                                )}
                                 <SavedSearches
                                     contactUlid={contact.ulid}
                                     searches={savedSearches}

@@ -778,6 +778,33 @@ it('lets an agent add an intro video and what she helps with: on her page, and p
     expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('Meet Jane');
 });
 
+it('invites a contact to the agent\'s home search with one link that signs them in, so what they look at shows on their timeline (owner, Dec 2026)', function (): void {
+    Mail::fake();
+    janeSite($this);
+    $pat = app(ManageContacts::class)->create(['first_name' => 'Pat', 'last_name' => 'Buyer', 'email' => 'pat@x.test'], $this->jane);
+    $theirs = app(ManageContacts::class)->create(['first_name' => 'Ann', 'last_name' => 'Owned', 'email' => 'ao@x.test'], $this->ann);
+
+    expect($this->actingAs($this->jane)->postJson('/contacts/'.$theirs->ulid.'/search-invite', ['send' => false])->status())->toBeIn([404, 422]); // not hers
+    $link = (string) $this->actingAs($this->jane)->postJson('/contacts/'.$pat->ulid.'/search-invite', ['send' => true, 'note' => 'Here are homes in 78704.'])->assertOk()->json('link');
+    expect($link)->toContain('/_invite/')->not->toContain('+')->not->toContain('/', 20 + (int) strpos($link, '/_invite/'));
+    Mail::assertSent(\Modules\Sites\Mail\SearchInviteMail::class, fn ($m): bool => $m->hasTo('pat@x.test') && $m->agent === 'Jane Doe' && $m->note === 'Here are homes in 78704.');
+    expect(\Modules\Crm\Models\Activity::query()->where('contact_id', $pat->id)->where('body', 'like', 'Invited to search homes%')->exists())->toBeTrue();
+
+    $token = substr($link, (int) strpos($link, '/_invite/') + 9);
+    $this->get($this->web.'/_invite/'.$token)->assertOk()->assertSee('Opening your home search')->assertHeader('X-Robots-Tag', 'noindex');
+    $this->postJson($this->web.'/_auth/invite', ['token' => 'nonsense-token', 'vid' => 'vid_invite_00000000'])->assertStatus(422);
+    $r = $this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_00000000'])->assertOk();
+    expect($r->json('to'))->toBe('/agents/jane-doe/homes')->and($r->json('token'))->toBeString()->and($r->json('email'))->toBe('pat@x.test');
+    $visitor = \Modules\Sites\Models\SiteVisitor::query()->where('vid', 'vid_invite_00000000')->sole();
+    expect($visitor->contact_id)->toBe($pat->id)->and($visitor->verified_at)->not->toBeNull();
+
+    // With a saved search, it opens on that search; after 14 days the link no longer works.
+    app(\Modules\Crm\Searches\SavedSearches::class)->create($pat, ['q' => '78704', 'beds' => 3], '78704, 3 beds', 'daily', $this->jane);
+    expect($this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_11111111'])->json('to'))->toBe('/agents/jane-doe/homes?q=78704&beds=3');
+    $this->travel(15)->days();
+    $this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_22222222'])->assertStatus(422);
+});
+
 it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {
     Mail::fake();
     ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"

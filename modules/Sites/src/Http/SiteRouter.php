@@ -25,6 +25,7 @@ use Modules\Sites\Http\Controllers\ReferralController;
 use Modules\Sites\Http\Controllers\ShareCardController;
 use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Http\Controllers\ValuationController;
+use Modules\Sites\Http\Controllers\SearchInviteController;
 use Modules\Sites\Http\Controllers\VisitorController;
 use Modules\Sites\Models\Site;
 use Modules\Sites\SiteSetup;
@@ -65,6 +66,8 @@ final class SiteRouter
         $r->post('_t', [VisitorController::class, 'track']);
         $r->post('_auth/start', [VisitorController::class, 'start']);
         $r->post('_auth/verify', [VisitorController::class, 'verify']);
+        $r->get('_invite/{token}', [SearchInviteController::class, 'open'])->where('token', '[A-Za-z0-9=_\-]{40,2000}'); // Dec 2026: "Invite to my home search"
+        $r->post('_auth/invite', [SearchInviteController::class, 'accept']);
         $r->get('_me', [VisitorController::class, 'show']);
         $r->post('_me/favourites', [VisitorController::class, 'favourite']);
         $r->post('_me/searches', [VisitorController::class, 'saveSearch']);
