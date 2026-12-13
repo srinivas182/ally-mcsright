@@ -45,6 +45,9 @@ use Modules\Core\Support\Connections;
  * @property int|null $updated_by
  * @property array<string, mixed>|null $analysis
  * @property Carbon|null $analysed_on
+ * @property int|null $github_issue
+ * @property bool $github_open
+ * @property Carbon|null $github_synced_at
  */
 final class Incident extends Model
 {
@@ -73,7 +76,8 @@ final class Incident extends Model
     {
         return ['context' => 'array', 'analysis' => 'array', 'ongoing' => 'boolean', 'hour_bucket' => 'datetime', 'first_seen_at' => 'datetime', 'last_seen_at' => 'datetime',
             'alerted_at' => 'datetime', 'regressed_at' => 'datetime', 'fixed_at' => 'datetime', 'resolved_at' => 'datetime', 'analysed_on' => 'date', 'occurrences' => 'integer',
-            'brokerages' => 'integer', 'hour_count' => 'integer', 'alerted_occurrences' => 'integer', 'line' => 'integer', 'updated_by' => 'integer'];
+            'brokerages' => 'integer', 'hour_count' => 'integer', 'alerted_occurrences' => 'integer', 'line' => 'integer', 'updated_by' => 'integer',
+            'github_issue' => 'integer', 'github_open' => 'boolean', 'github_synced_at' => 'datetime'];
     }
 
     public static function rank(?string $severity): int
