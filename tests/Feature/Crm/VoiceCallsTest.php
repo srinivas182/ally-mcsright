@@ -18,9 +18,12 @@ use Modules\Core\Messaging\FakeVoiceCaller;
 use Modules\Core\Messaging\SmsSender;
 use Modules\Core\Messaging\VoiceCaller;
 use Modules\Core\Support\Connections;
+use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Leads\AiResponder;
 use Modules\Crm\Leads\LeadRouting;
 use Modules\Crm\Leads\LeadSources;
+use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Task;
@@ -200,4 +203,22 @@ it('does not record without the agent\'s phone, or someone on Do Not Call', func
     $this->actingAs($this->ann)->post('/contacts', ['first_name' => 'Lee', 'phone' => '512-555-0156', 'source' => 'open_house']);
     $lee = Contact::query()->where('first_name', 'Lee')->sole();
     $this->actingAs($this->ann)->post('/contacts/'.$lee->ulid.'/recorded-call')->assertSessionHasErrors(['call' => 'It is outside 8am to 9pm where they are.']);
+});
+
+it('summarises a long typed note with its next step when the agent asks (owner, Dec 2026)', function (): void {
+    $rosa = app(ManageContacts::class)->create(['first_name' => 'Rosa', 'last_name' => 'Diaz', 'email' => 'rosa@x.test'], $this->ann);
+    $timeline = app(Timeline::class);
+    $short = $timeline->log($rosa, ['type' => 'note', 'body' => 'Left a message.'], $this->ann);
+    $long = $timeline->log($rosa, ['type' => 'meeting', 'body' => str_repeat('Met Rosa and her husband at the coffee shop. They want 4 bedrooms near good parks, budget around 650, moving in March. ', 4)], $this->ann);
+
+    $this->actingAs($this->ann)->post('/activities/'.$short->ulid.'/summarise')->assertSessionHasErrors('summary');
+    $this->ai->respond(voNotes('Rosa wants 4 bedrooms near parks, about $650,000, moving in March.', 'Send Rosa three homes near parks.', 'tomorrow'));
+    $this->actingAs($this->ann)->post('/activities/'.$long->ulid.'/summarise')->assertSessionHasNoErrors();
+    expect(Activity::query()->where('contact_id', $rosa->id)->where('type', 'system')->latest('id')->value('body'))
+        ->toBe("Summary of the meeting from Jun 1: Rosa wants 4 bedrooms near parks, about \$650,000, moving in March.\nNext step: Send Rosa three homes near parks.")
+        ->and($this->ai->requests[0]->userMessage)->toContain('coffee shop');
+    expect(Task::query()->where('contact_id', $rosa->id)->exists())->toBeFalse(); // a suggestion, not a task made for her
+
+    $bob = User::factory()->create();
+    $this->actingAs($bob)->post('/activities/'.$long->ulid.'/summarise')->assertNotFound();
 });

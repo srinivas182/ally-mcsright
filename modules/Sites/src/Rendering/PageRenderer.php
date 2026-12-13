@@ -6,6 +6,7 @@ namespace Modules\Sites\Rendering;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Search\ListingSearch;
@@ -80,7 +81,12 @@ final class PageRenderer
                     'social' => SocialLinks::clean($brokerage->info['social'] ?? [])];
                 $s['agent'] = $agent + ['brokerage' => $brokerage->displayName(), 'slug' => (string) $owner->slug,
                     'active' => $mls !== '' ? (int) app(ListingSearch::class)->search($tenantId, ['agent_mls_id' => $mls, 'per_page' => 1])['total'] : 0,
-                    'reviews' => (int) $reviews['count'], 'rating' => $rated !== [] ? round(array_sum($rated) / count($rated), 1) : null];
+                    'reviews' => (int) $reviews['count'], 'rating' => $rated !== [] ? round(array_sum($rated) / count($rated), 1) : null,
+                    // Dec 2026 (owner's request): their last 12 months and three most recent sales, as each MLS allows.
+                    'year' => $mls !== '' ? Cache::remember('agent-year:'.$tenantId.':'.md5(implode(',', $agent['mls_ids'])), 3600,
+                        fn (): array => app(ListingSearch::class)->soldStats($tenantId, $agent['mls_ids'])) : null,
+                    'recent' => $mls !== '' ? app(ListingSearch::class)->soldBy($tenantId, $agent['mls_ids'], 3) : [],
+                    'sold_page' => SitePage::query()->where('site_id', $owner->id)->where('path', '/sold')->where('status', 'published')->exists()];
             }
             if ($s['type'] === 'recruit') {
                 // AG8: the plans new agents can pick, live (Recruiting provides them).

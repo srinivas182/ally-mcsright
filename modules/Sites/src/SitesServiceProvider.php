@@ -19,6 +19,7 @@ use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Privacy\PrivacyRegistry;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Leads\LikelyToSell;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePost;
 
@@ -67,6 +68,8 @@ final class SitesServiceProvider extends ServiceProvider
         $this->app->make(McpToolbox::class)->add(Mcp\WriteBlogPost::class);
         Brief\ChatBriefItems::register($this->app->make(DailyBriefs::class));
         Brief\PageTipsBriefItems::register($this->app->make(DailyBriefs::class)); // Dec 2026: what would bring more enquiries next
+        // Dec 2026: home value checks and home browsing count towards "May sell soon" in the CRM.
+        LikelyToSell::extend('website', Visitors\SellerSignals::for(...));
         // TP4: on the demo website, the site shows in the design the visitor is looking at.
         Site::retrieved(fn (Site $site) => $this->app->make(Content\DemoView::class)->apply($site));
         // LV3: while a licence is being checked, the public website shows as a landing page.

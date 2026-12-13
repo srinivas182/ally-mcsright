@@ -30,6 +30,7 @@ use Modules\Crm\Enums\Relation;
 use Modules\Crm\Enums\Source;
 use Modules\Crm\FieldSuggestions;
 use Modules\Crm\FollowUpPlans;
+use Modules\Crm\Leads\LikelyToSell;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\ContactBrief;
@@ -221,6 +222,7 @@ final class ContactController
 
         return Inertia::render('crm/contacts/show', [
             'savedSearches' => $savedSearches,
+            'maySell' => app(LikelyToSell::class)->reasons($contact), // Dec 2026
             'contact' => self::withoutId(self::row($contact)) + [
                 'first_name' => $contact->first_name, 'last_name' => $contact->last_name, 'company_name' => $contact->company_name,
                 'emails' => $contact->emails, 'phones' => $contact->phones,

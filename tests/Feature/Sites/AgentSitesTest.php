@@ -24,6 +24,7 @@ use Modules\Crm\Consent;
 use Modules\Crm\Inbox\MessageMail;
 use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\LeadRouting;
+use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
@@ -31,6 +32,7 @@ use Modules\Crm\Models\LeadSource;
 use Modules\Crm\Models\Message;
 use Modules\Crm\Models\Referral;
 use Modules\Crm\Models\Task;
+use Modules\Crm\Searches\SavedSearches;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
 use Modules\Listings\Feed\ResoFeed;
@@ -38,6 +40,7 @@ use Modules\Listings\Models\Listing;
 use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Models\RulesProfile;
+use Modules\Listings\Search\ListingSearch;
 use Modules\Listings\Sync\ListingSync;
 use Modules\Recruiting\SelfJoin;
 use Modules\Roster\Brokerage\BrokerageLicences;
@@ -46,6 +49,7 @@ use Modules\Sites\Agents\FirmAgents;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Http\Controllers\BusinessCardController;
+use Modules\Sites\Mail\SearchInviteMail;
 use Modules\Sites\Mail\SignInCodeMail;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteEvent;
@@ -380,6 +384,33 @@ it('lets an agent add ready-made pages, which join their menu and fill themselve
     $this->get($this->web.'/agents/jane-doe/sold')->assertNotFound();
     expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('href="/agents/jane-doe/sold"');
     expect($site->fresh())->not->toBeNull();
+});
+
+it('shows an agent\'s last 12 months and most recent sales on her page, only as her MLS allows (owner, Dec 2026)', function (): void {
+    janeSite($this);
+    // Nothing sold (or the MLS doesn't allow sold homes on websites): no numbers, never a zero.
+    expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('in the last 12 months')->not->toContain('Recently sold');
+
+    $rules = RulesProfile::query()->create(['name' => 'ACTRIS', 'program' => 'idx', 'attribution_template' => 'Listing courtesy of {ListOfficeName}', 'sold_allowed' => true,
+        'sold_delay_days' => 0, 'freshness_minutes' => 60000]);
+    MlsSource::query()->update(['rules_profile_id' => $rules->id]);
+    Listing::query()->where('listing_key', 'A3')->update(['standard_status' => 'Closed', 'close_date' => '2026-05-20', 'close_price_cents' => 49000000, 'days_on_market' => 12]);
+    // The buyer's side of someone else's listing counts too; a sale from over a year ago doesn't count in the numbers.
+    Listing::query()->where('listing_key', 'A2')->update(['standard_status' => 'Closed', 'close_date' => '2026-02-03', 'close_price_cents' => 61000000, 'buyer_agent_mls_id' => 'AGT1', 'days_on_market' => 30]);
+    Listing::query()->where('listing_key', 'A1')->update(['standard_status' => 'Closed', 'close_date' => '2025-03-01', 'close_price_cents' => 30000000]);
+    expect(app(ListingSearch::class)->soldStats($this->tenant->id, ['AGT1']))
+        ->toBe(['sold' => 2, 'listing_side' => 1, 'buyer_side' => 1, 'volume' => 1100000, 'median_days' => 21]);
+    Cache::flush(); // the page keeps the numbers for an hour
+
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($page)->toContain('<dd>2</dd>')->toContain('homes sold in the last 12 months')->toContain('$1.1M')->toContain('in sales, last 12 months')
+        ->toContain('Recently sold by Jane')->toContain('$490,000')->toContain('$610,000')->toContain('May 2026')->toContain('Listing courtesy of');
+
+    // A non-disclosure MLS (sold prices may not be shown): the sales still count, but no prices and no total.
+    $rules->update(['suppressed_fields' => ['close_price']]);
+    Cache::flush();
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->getContent();
+    expect($page)->toContain('homes sold in the last 12 months')->not->toContain('$1.1M')->not->toContain('$490,000')->toContain('Recently sold by Jane');
 });
 
 it('keeps visitors inside the agent\'s website when they search homes, open a home or ask for a home value, and the enquiry is theirs (owner, Dec 2026)', function (): void {
@@ -748,6 +779,33 @@ it('lets an agent add an intro video and what she helps with: on her page, and p
     $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'video' => ''])->assertSessionHasNoErrors();
     expect($site->refresh()->info['specialties'])->toBe(['first_time', 'luxury'])->and($site->info['video'])->toBeNull();
     expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('Meet Jane');
+});
+
+it('invites a contact to the agent\'s home search with one link that signs them in, so what they look at shows on their timeline (owner, Dec 2026)', function (): void {
+    Mail::fake();
+    janeSite($this);
+    $pat = app(ManageContacts::class)->create(['first_name' => 'Pat', 'last_name' => 'Buyer', 'email' => 'pat@x.test'], $this->jane);
+    $theirs = app(ManageContacts::class)->create(['first_name' => 'Ann', 'last_name' => 'Owned', 'email' => 'ao@x.test'], $this->ann);
+
+    expect($this->actingAs($this->jane)->postJson('/contacts/'.$theirs->ulid.'/search-invite', ['send' => false])->status())->toBeIn([404, 422]); // not hers
+    $link = (string) $this->actingAs($this->jane)->postJson('/contacts/'.$pat->ulid.'/search-invite', ['send' => true, 'note' => 'Here are homes in 78704.'])->assertOk()->json('link');
+    expect($link)->toContain('/_invite/')->not->toContain('+')->not->toContain('/', 20 + (int) strpos($link, '/_invite/'));
+    Mail::assertSent(SearchInviteMail::class, fn ($m): bool => $m->hasTo('pat@x.test') && $m->agent === 'Jane Doe' && $m->note === 'Here are homes in 78704.');
+    expect(Activity::query()->where('contact_id', $pat->id)->where('body', 'like', 'Invited to search homes%')->exists())->toBeTrue();
+
+    $token = substr($link, (int) strpos($link, '/_invite/') + 9);
+    $this->get($this->web.'/_invite/'.$token)->assertOk()->assertSee('Opening your home search')->assertHeader('X-Robots-Tag', 'noindex');
+    $this->postJson($this->web.'/_auth/invite', ['token' => 'nonsense-token', 'vid' => 'vid_invite_00000000'])->assertStatus(422);
+    $r = $this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_00000000'])->assertOk();
+    expect($r->json('to'))->toBe('/agents/jane-doe/homes')->and($r->json('token'))->toBeString()->and($r->json('email'))->toBe('pat@x.test');
+    $visitor = SiteVisitor::query()->where('vid', 'vid_invite_00000000')->sole();
+    expect($visitor->contact_id)->toBe($pat->id)->and($visitor->verified_at)->not->toBeNull();
+
+    // With a saved search, it opens on that search; after 14 days the link no longer works.
+    app(SavedSearches::class)->create($pat, ['q' => '78704', 'beds' => 3], '78704, 3 beds', 'daily', $this->jane);
+    expect($this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_11111111'])->json('to'))->toBe('/agents/jane-doe/homes?q=78704&beds=3');
+    $this->travel(15)->days();
+    $this->postJson($this->web.'/_auth/invite', ['token' => $token, 'vid' => 'vid_invite_22222222'])->assertStatus(422);
 });
 
 it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {

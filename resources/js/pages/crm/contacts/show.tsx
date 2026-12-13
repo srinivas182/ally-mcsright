@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AuditEventRow, type AuditRow } from '@/components/audit-row';
 import { AiBrief, type Brief } from '@/components/crm/ai-brief';
+import { InviteSearch } from '@/components/crm/invite-search';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CallNotesPanel, type Calls } from '@/components/crm/call-notes';
 import {
@@ -118,6 +119,7 @@ type Props = {
     plans: { ulid: string; name: string }[];
     enrollments: { id: number; plan: string; next_due_at: string | null }[];
     brief: Brief;
+    maySell?: string[];
     tags: { id: number; name: string }[];
     pipelines: {
         ulid: string;
@@ -610,6 +612,7 @@ export default function ContactShow({
     plans,
     enrollments,
     brief,
+    maySell = [],
     tags,
     pipelines,
     stage,
@@ -757,6 +760,24 @@ export default function ContactShow({
                     suggestUrl={`/contacts/${contact.ulid}/fields/suggest`}
                 />
 
+                {maySell.length > 0 && (
+                    /* Dec 2026: signs they may sell soon, so the agent checks in first. */
+                    <section
+                        aria-label="May sell soon"
+                        className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-50"
+                    >
+                        <p className="font-semibold">May sell soon</p>
+                        <ul className="mt-1 list-disc pl-5">
+                            {maySell.map((r) => (
+                                <li key={r}>{r}</li>
+                            ))}
+                        </ul>
+                        <p className="mt-1 text-amber-900 dark:text-amber-100">
+                            A good time to check in: a call, or a note about
+                            what homes near them are selling for.
+                        </p>
+                    </section>
+                )}
                 {/* Dec 2026: the ways to reach them, always in reach while scrolling. Texts and emails open
                     RightAlly's inbox, so consent is checked and every message is kept on their timeline. */}
                 <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6">
@@ -866,7 +887,16 @@ export default function ContactShow({
                                     email={contact.emails[0]?.address ?? null}
                                 />
                             </TabsContent>
-                            <TabsContent value="searches">
+                            <TabsContent
+                                value="searches"
+                                className="grid gap-4"
+                            >
+                                {canManage && (
+                                    <InviteSearch
+                                        contactUlid={contact.ulid}
+                                        canEmail={contact.emails.length > 0}
+                                    />
+                                )}
                                 <SavedSearches
                                     contactUlid={contact.ulid}
                                     searches={savedSearches}

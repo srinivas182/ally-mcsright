@@ -25,7 +25,7 @@ final class CallNotes
     public function __construct(private readonly AiGateway $gateway) {}
 
     /**
-     * @param  'ai_call'|'recorded'|'voice_note'  $kind
+     * @param  'ai_call'|'recorded'|'voice_note'|'typed_note'  $kind
      * @return array{summary: string, next_step: string, follow_up: string, wants_agent: bool, stop_calls: bool}
      */
     public function write(Contact $contact, string $transcript, string $kind, ?int $userId = null): array
@@ -34,6 +34,7 @@ final class CallNotes
             inputs: ['contact_name' => trim($contact->first_name.' '.$contact->last_name), 'kind' => match ($kind) {
                 'ai_call' => 'an AI assistant call to a new lead',
                 'voice_note' => 'the agent\'s own voice note about this contact (not a call with them)',
+                'typed_note' => 'the agent\'s own written notes about this contact, e.g. from a meeting (not a call transcript)',
                 default => 'a recorded call with their agent',
             }],
             untrustedContent: [mb_substr($transcript, 0, 40_000)],
