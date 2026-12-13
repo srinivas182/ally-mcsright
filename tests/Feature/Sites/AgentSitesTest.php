@@ -721,6 +721,35 @@ it('reads well in any brokerage color: dark writing on light colors, white on da
         ->and(BusinessCardController::onBrand('nonsense'))->toBe('#ffffff');
 });
 
+it('lets an agent add an intro video and what she helps with: on her page, and people can find her by it in Our agents (owner, Dec 2026)', function (): void {
+    janeSite($this);
+    $this->actingAs($this->jane)->get('/settings/my-website')->assertInertia(fn ($p) => $p->where('specialties.2.key', 'first_time')->where('specialties.2.label', 'First-time buyers')->etc());
+    // Only YouTube or Vimeo, and at most 6.
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['video' => 'https://example.com/me.mp4'])->assertSessionHasErrors('video');
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['specialties' => array_slice(array_keys(AgentSites::SPECIALTIES), 0, 7)])->assertSessionHasErrors('specialties');
+
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '(512) 555-0177', 'email' => 'jane@acme.test', 'areas' => '78704',
+        'video' => 'https://youtu.be/dQw4w9WgXcQ', 'specialties' => ['luxury', 'first_time', 'nonsense-is-ignored-by-rules-so-left-out']])->assertSessionHasErrors('specialties.2');
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '(512) 555-0177', 'email' => 'jane@acme.test', 'areas' => '78704',
+        'video' => 'https://youtu.be/dQw4w9WgXcQ', 'specialties' => ['luxury', 'first_time']])->assertSessionHasNoErrors();
+    $site = Site::query()->where('kind', 'agent')->sole();
+    expect($site->info['video'])->toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')->and($site->info['specialties'])->toBe(['first_time', 'luxury']);
+
+    $page = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
+    expect($page)->toContain('Jane helps with')->toContain('<li>First-time buyers</li><li>Luxury homes</li>')
+        ->toContain('Meet Jane')->toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')->not->toContain('<iframe');
+
+    $dir = (string) $this->get($this->web.'/agents')->assertOk()->getContent();
+    expect($dir)->toContain('<option value="Luxury homes"')->toContain('Helps with First-time buyers, Luxury homes')->not->toContain('<option value="Investors"');
+    expect((string) $this->get($this->web.'/agents?help=Luxury+homes')->getContent())->toContain('href="/agents/jane-doe"');
+    expect((string) $this->get($this->web.'/agents?q=luxury')->getContent())->toContain('href="/agents/jane-doe"');
+
+    // Saving the form without them (an older screen) keeps them; clearing the link takes the video off.
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'video' => ''])->assertSessionHasNoErrors();
+    expect($site->refresh()->info['specialties'])->toBe(['first_time', 'luxury'])->and($site->info['video'])->toBeNull();
+    expect((string) $this->get($this->web.'/agents/jane-doe')->getContent())->not->toContain('Meet Jane');
+});
+
 it('lets an agent who hasn\'t joined claim their page with their license number and an emailed code, then join with the form filled in (Dec 2026)', function (): void {
     Mail::fake();
     ServiceVerifier::load('TX', "License Type,License Number,Full Name,License Status,License Expiration Date,Related License Number\n"

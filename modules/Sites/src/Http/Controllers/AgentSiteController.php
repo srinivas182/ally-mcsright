@@ -51,7 +51,7 @@ final class AgentSiteController
         foreach (app(FirmAgents::class)->all() as $f) {
             $all[] = ['name' => $f['name'], 'first_name' => $f['first_name'], 'tagline' => 'Real estate agent', 'bio' => '', 'phone' => '', 'email' => '',
                 'areas' => ($brokerage->info['area'] ?? '') !== '' ? [(string) $brokerage->info['area']] : [],
-                'languages' => [], 'photo' => null, 'licence' => ['state' => $f['state'], 'number' => $f['number']], 'mls_ids' => [], 'slug' => $f['slug'], 'joined' => false, 'sample' => $f['sample'] ?? false];
+                'languages' => [], 'specialties' => [], 'photo' => null, 'licence' => ['state' => $f['state'], 'number' => $f['number']], 'mls_ids' => [], 'slug' => $f['slug'], 'joined' => false, 'sample' => $f['sample'] ?? false];
         }
         $languages = array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['languages'], $all))));
         sort($languages);
@@ -59,9 +59,14 @@ final class AgentSiteController
         $areas = array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['areas'], $all))));
         sort($areas);
         $area = trim((string) $request->query('area', ''));
+        // Dec 2026: what the agents help with (first-time buyers, luxury, investors…), in the list's own order.
+        $used = array_merge(...array_map(fn (array $a): array => $a['specialties'], $all));
+        $helps = array_values(array_filter(AgentSites::SPECIALTIES, fn (string $l): bool => in_array($l, $used, true)));
+        $help = in_array((string) $request->query('help', ''), $helps, true) ? (string) $request->query('help') : '';
         $sort = $request->query('sort') === 'za' ? 'za' : 'az';
-        $agents = array_values(array_filter($all, fn (array $a): bool => ($q === '' || str_contains(mb_strtolower($a['name'].' '.implode(' ', $a['areas']).' '.implode(' ', $a['languages'])), $q))
-            && ($language === '' || in_array($language, $a['languages'], true)) && ($area === '' || in_array($area, $a['areas'], true))));
+        $agents = array_values(array_filter($all, fn (array $a): bool => ($q === '' || str_contains(mb_strtolower($a['name'].' '.implode(' ', $a['areas']).' '.implode(' ', $a['languages']).' '.implode(' ', $a['specialties'])), $q))
+            && ($language === '' || in_array($language, $a['languages'], true)) && ($area === '' || in_array($area, $a['areas'], true))
+            && ($help === '' || in_array($help, $a['specialties'], true))));
         // Agents with their own page and photo first, then by name.
         usort($agents, fn (array $x, array $y): int => ($y['joined'] <=> $x['joined']) ?: ($sort === 'za' ? strcmp($y['name'], $x['name']) : strcmp($x['name'], $y['name'])));
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
@@ -71,10 +76,10 @@ final class AgentSiteController
 
         return response()->view('sites::agents.directory', [
             'site' => $brokerage, 'current' => '/agents', 'agents' => $agents, 'languages' => $languages, 'q' => $q, 'language' => $language,
-            'areas' => $areas, 'area' => $area, 'sort' => $sort, 'total' => count($all), 'banner' => $this->banner($brokerage),
+            'areas' => $areas, 'area' => $area, 'helps' => $helps, 'help' => $help, 'sort' => $sort, 'total' => count($all), 'banner' => $this->banner($brokerage),
             'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), '/agents', 'Our agents | '.(string) ($brokerage->seo['title_suffix'] ?? $brokerage->displayName()),
                 'Meet the real estate agents of '.$brokerage->displayName().': local experts for buying and selling'.(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'.',
-                null, $q === '' && $language === '' && $agents !== [], [['Agents', '/agents']], [], [$list]),
+                null, $q === '' && $language === '' && $help === '' && $agents !== [], [['Agents', '/agents']], [], [$list]),
             'chrome' => Chrome::for($brokerage, $this->tenants->id()),
         ])->header('Cache-Control', 'public, max-age=60, s-maxage=300');
     }

@@ -261,7 +261,7 @@ final class Sections
     }
 
     /** YouTube and Vimeo only, stored as the video id link (played with privacy-enhanced embeds). */
-    private static function video(mixed $v): ?string
+    public static function video(mixed $v): ?string
     {
         if (! is_string($v)) {
             return null;

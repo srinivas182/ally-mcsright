@@ -8,7 +8,7 @@
 @php
     $initials = fn (string $name): string => mb_strtoupper(mb_substr($name, 0, 1).mb_substr((string) collect(explode(' ', $name))->filter()->last(), 0, 1));
     $area0 = (string) ($site->info['area'] ?? '');
-    $filtered = $q !== '' || $language !== '' || $area !== '';
+    $filtered = $q !== '' || $language !== '' || $area !== '' || $help !== '';
 @endphp
 
 @section('content')
@@ -23,6 +23,7 @@
                 <input id="a-q" name="q" value="{{ $q }}" placeholder="Agent name, area or language" autocomplete="off" enterkeyhint="search">
                 @if ($language !== '')<input type="hidden" name="language" value="{{ $language }}">@endif
                 @if ($area !== '')<input type="hidden" name="area" value="{{ $area }}">@endif
+                @if ($help !== '')<input type="hidden" name="help" value="{{ $help }}">@endif
                 @if ($sort !== 'az')<input type="hidden" name="sort" value="{{ $sort }}">@endif
                 <button class="btn btn-primary search-go" type="submit" aria-label="Find an agent"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
             </form>
@@ -38,6 +39,14 @@
                     <select name="area" data-autosubmit>
                         <option value="">All areas</option>
                         @foreach ($areas as $a)<option value="{{ $a }}" @selected($area === $a)>{{ $a }}</option>@endforeach
+                    </select>
+                </label>
+            @endif
+            @if ($helps !== [])
+                <label><span class="sr-only">Helps with</span>
+                    <select name="help" data-autosubmit>
+                        <option value="">Helps with anything</option>
+                        @foreach ($helps as $h)<option value="{{ $h }}" @selected($help === $h)>{{ $h }}</option>@endforeach
                     </select>
                 </label>
             @endif
@@ -82,6 +91,7 @@
                                 <span class="dir-name">{{ $a['name'] }}</span>
                                 <span class="dir-role">{{ $a['tagline'] !== '' ? $a['tagline'] : 'Real estate agent' }}</span>
                                 @if ($a['areas'] !== [])<span class="dir-meta"><svg viewBox="0 0 24 24" aria-hidden="true" width="15" height="15"><path d="M12 21s-6-5.6-6-11a6 6 0 1 1 12 0c0 5.4-6 11-6 11Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg>{{ implode(', ', array_slice($a['areas'], 0, 3)) }}</span>@endif
+                                @if (($a['specialties'] ?? []) !== [])<span class="dir-meta">Helps with {{ implode(', ', array_slice($a['specialties'], 0, 3)) }}</span>@endif
                                 @if ($a['languages'] !== [] && $a['languages'] !== ['English'])<span class="dir-meta">Speaks {{ implode(', ', $a['languages']) }}</span>@endif
                                 @if ($a['sample'] ?? false)<span class="dir-meta dir-note">Sample agent: your real agents show once your license is verified</span>
                                 @elseif (! ($a['joined'] ?? true) && ! empty($a['licence']))<span class="dir-meta">{{ $a['licence']['state'] }} license {{ $a['licence']['number'] }}</span>@endif
