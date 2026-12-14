@@ -127,7 +127,6 @@ final class NavigationRegistry
     /** @var list<array{page: string, title: string, href: string, words: string}> tabs and sections inside pages, for search */
     private array $places = [];
 
-
     /** @var array<string, \Closure(User): int> how many things wait on a page, shown as a number on its menu */
     private array $badges = [];
 

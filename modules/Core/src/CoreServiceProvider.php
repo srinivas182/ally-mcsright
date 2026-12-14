@@ -386,7 +386,7 @@ final class CoreServiceProvider extends ServiceProvider
     {
         // Dec 2026 (owner's request): pages, tabs and sections in universal search, found by menu name or an everyday word.
         $this->app->make(Search\SearchRegistry::class)->register('pages', ['en' => 'Pages and tabs', 'es' => 'Páginas y pestañas'], 0,
-            fn (User $user, string $q, int $limit): array => $this->app->make(Navigation\NavigationRegistry::class)->find($user, $q, $limit));
+            fn (User $user, string $q, int $limit): array => $this->app->make(NavigationRegistry::class)->find($user, $q, $limit));
         // PW1 (specs/core/17): people in universal search, for those who may see the brokerage's people.
         $this->app->make(Search\SearchRegistry::class)->register('people', ['en' => 'People', 'es' => 'Personas'], 40,
             function (User $user, string $q, int $limit): array {

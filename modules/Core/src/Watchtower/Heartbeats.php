@@ -60,7 +60,7 @@ final readonly class Heartbeats
      * Dec 2026: the scheduler's own error for a task that ended with a non-zero exit code. Without this, one failed
      * task became three Watchtower problems (the task, the scheduler's error, and the same error reported again).
      */
-    public static function exitCodeError(\Throwable $e): bool
+    public static function exitCodeError(Throwable $e): bool
     {
         return str_ends_with(str_replace('\\', '/', $e->getFile()), 'Console/Scheduling/ScheduleRunCommand.php');
     }
