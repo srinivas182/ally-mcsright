@@ -119,6 +119,10 @@ final class SitesServiceProvider extends ServiceProvider
         $nav->badge('/settings/website/blog', fn (User $u): int => SiteAccess::manager($u)
             ? SitePost::query()->where('status', 'review')->whereIn('site_id', Site::query()->where('kind', 'agent')->select('id'))->count() : 0);
         $nav->add(new NavItem('Settings', 'Ally assistant', '/settings/ailly', 'sparkles', 66, ability: 'sites.admin', kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
+        foreach ([['Results', 'results', 'chatbot leads'], ['Chats', 'chats', 'conversations transcripts'], ['Answers', 'answers', 'faq knowledge'],
+            ['A/B test', 'test', 'experiment compare'], ['Settings', 'settings', 'name photo hours']] as [$title, $tab, $words]) {
+            $nav->place('/settings/ailly', $title, '/settings/ailly?tab='.$tab, 'ally '.$words); // Dec 2026: its tabs in search
+        }
         $nav->add(new NavItem('Websites and MLS', 'Websites', '/hq/sites', 'layout-grid', 12, ability: 'hq.sites.manage', kinds: [UserKind::HqStaff]));
     }
 }

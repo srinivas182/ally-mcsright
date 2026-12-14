@@ -50,7 +50,19 @@ final readonly class Heartbeats
     public function failed(ScheduledTaskFailed $e): void
     {
         $this->beat($e->task, ['last_finished_at' => now(), 'last_status' => 'failed']);
+        if (self::exitCodeError($e->exception)) {
+            return; // finished() already recorded "failed (exit code N)" once
+        }
         $this->recorder->record(Signal::fromThrowable($e->exception, 'scheduler', 'command '.self::task($e->task), 'console', severity: 'high'));
+    }
+
+    /**
+     * Dec 2026: the scheduler's own error for a task that ended with a non-zero exit code. Without this, one failed
+     * task became three Watchtower problems (the task, the scheduler's error, and the same error reported again).
+     */
+    public static function exitCodeError(Throwable $e): bool
+    {
+        return str_ends_with(str_replace('\\', '/', $e->getFile()), 'Console/Scheduling/ScheduleRunCommand.php');
     }
 
     /** When the scheduler last ran Watchtower's every-minute check, if ever. */

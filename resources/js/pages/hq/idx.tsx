@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { useUrlTab } from '@/hooks/use-url-tab';
 
 type State = {
     code: string;
@@ -205,7 +206,13 @@ export default function HqIdx({
     );
     const [editing, setEditing] = useState<Board | 'new' | null>(null);
     // IDX1+: filters on each tab, kept after saving a board; the saved board is scrolled to and shown briefly.
-    const [tab, setTab] = useState('queue');
+    const [tab, setTab] = useUrlTab('queue', [
+        'queue',
+        'boards',
+        'requests',
+        'states',
+        'connectors',
+    ] as const);
     const [find, setFind] = useState('');
     const [connector, setConnector] = useState('any');
     const [visibility, setVisibility] = useState('any');

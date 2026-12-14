@@ -36,6 +36,10 @@ final class NetworkServiceProvider extends ServiceProvider
         $this->app->make(NoticeTypes::class)->register(Mail\NetworkMail::class, 'Referral network: referrals and updates', 'Deals');
         $nav = $this->app->make(NavigationRegistry::class);
         $nav->add(new NavItem('Grow', 'Referral network', '/network', 'handshake', 30, kinds: [UserKind::Owner, UserKind::Agent]));
+        foreach ([['Sent to me', 'received', 'incoming referrals'], ['I sent', 'sent', 'outgoing referrals'], ['Ask the assistant', 'assistant', 'find help'],
+            ['Find an agent', 'find', 'search agents other brokerages'], ['My profile', 'profile', 'network profile']] as [$title, $tab, $words]) {
+            $nav->place('/network', $title, '/network?tab='.$tab, $words); // Dec 2026: its tabs in search
+        }
         $nav->add(new NavItem('Settings', 'Referral network', '/settings/network', 'handshake', 76, kinds: [UserKind::Owner]));
         $nav->add(new NavItem('Products', 'Referral network', '/hq/network', 'handshake', 10, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff])); // AR2
         if ($this->app->runningInConsole()) {
