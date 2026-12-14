@@ -51,6 +51,11 @@ final class GitHubIssues
             ->where('last_seen_at', '>=', now()->subDays(2))
             ->orderByRaw("case severity when 'critical' then 0 when 'high' then 1 else 2 end")->orderByDesc('last_seen_at')->limit(self::PER_RUN)->get();
         foreach ($new as $i) {
+            if (self::sameAsScheduledTask($i)) {
+                $i->forceFill(['github_issue' => 0, 'github_synced_at' => now()])->save(); // 0: covered by the scheduled task's issue
+
+                continue;
+            }
             $sensitive = self::sensitive($i);
             $labels = [self::LABEL, 'severity:'.$i->severity, ...($sensitive ? [self::OWNER_LABEL] : []), ...(in_array($i->kind, self::SERVER_KINDS, true) ? ['server'] : [])];
             $number = $this->call('post', '/issues', ['title' => self::title($i, $sensitive), 'body' => self::body($i, $sensitive), 'labels' => $labels])['number'] ?? null;
@@ -59,7 +64,7 @@ final class GitHubIssues
                 $done['opened']++;
             }
         }
-        foreach (Incident::query()->whereNotNull('github_issue')->where('github_open', true)->whereNotIn('status', Incident::OPEN)->limit(50)->get() as $i) {
+        foreach (Incident::query()->where('github_issue', '>', 0)->where('github_open', true)->whereNotIn('status', Incident::OPEN)->limit(50)->get() as $i) {
             $this->call('post', '/issues/'.$i->github_issue.'/comments', ['body' => match ($i->status) {
                 'fixed' => 'Watchtower: marked fixed'.($i->fixed_in !== null ? ' in release '.$i->fixed_in : '').'. Closing.',
                 'ignored' => 'Watchtower: HQ chose to ignore this problem. Closing.',
@@ -70,7 +75,7 @@ final class GitHubIssues
                 $done['closed']++;
             }
         }
-        foreach (Incident::query()->whereNotNull('github_issue')->where('github_open', false)->whereIn('status', Incident::OPEN)->limit(20)->get() as $i) {
+        foreach (Incident::query()->where('github_issue', '>', 0)->where('github_open', false)->whereIn('status', Incident::OPEN)->limit(20)->get() as $i) {
             $this->call('post', '/issues/'.$i->github_issue.'/comments', ['body' => 'Watchtower: this came back'.($i->last_release !== null ? ' in release '.$i->last_release : '')
                 .' ('.$i->occurrences.' times in all). Reopening.']);
             if ($this->call('patch', '/issues/'.$i->github_issue, ['state' => 'open']) !== null) {
@@ -80,6 +85,15 @@ final class GitHubIssues
         }
 
         return $done;
+    }
+
+    /**
+     * A failed scheduled task is recorded twice: as the task that failed and as the scheduler's own "exit code 1"
+     * error. One issue (the task's) is enough.
+     */
+    public static function sameAsScheduledTask(Incident $i): bool
+    {
+        return in_array($i->kind, ['exception', 'scheduler'], true) && $i->exception_class !== null && str_contains((string) strtok((string) $i->trace, "\n"), 'Console/Scheduling/ScheduleRunCommand.php');
     }
 
     /** Sign-in, permissions, tenant separation and money: kept out of public detail. */
@@ -102,7 +116,8 @@ final class GitHubIssues
     /** A server check's name without its message ("Database: …" → "Database"), which can name hosts or accounts. */
     private static function serverLabel(Incident $i): string
     {
-        return trim(mb_substr(explode(':', $i->title, 2)[0], 0, 80));
+        // "Scheduled task "ai:eval" failed (exit code 1)": split at ": " so a command's own colon stays.
+        return trim(mb_substr(explode(': ', $i->title, 2)[0], 0, 80));
     }
 
     /** Only what's safe in a public repository (see the class note). */

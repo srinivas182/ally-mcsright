@@ -183,7 +183,7 @@ export default function Watchtower(props: Props) {
                     ))}
                 </div>
 
-                <section className="grid gap-2">
+                <section id="systems" className="grid scroll-mt-20 gap-2">
                     <h2 className="text-lg font-medium">Systems</h2>
                     {checks.length === 0 && (
                         <p className="text-muted-foreground">
@@ -372,7 +372,10 @@ export default function Watchtower(props: Props) {
                 </section>
 
                 {props.slow.length > 0 && (
-                    <section className="grid gap-1">
+                    <section
+                        id="slow-pages"
+                        className="grid scroll-mt-20 gap-1"
+                    >
                         <h2 className="text-lg font-medium">
                             Slowest pages, last 24 hours
                         </h2>
@@ -387,7 +390,10 @@ export default function Watchtower(props: Props) {
 
                 <SettingsForm {...props} />
 
-                <section className="grid gap-2 rounded-lg border p-4">
+                <section
+                    id="outside-checks"
+                    className="grid scroll-mt-20 gap-2 rounded-lg border p-4"
+                >
                     <h2 className="text-lg font-medium">Outside checks</h2>
                     <p>
                         <strong>Error tracking:</strong>{' '}
@@ -486,7 +492,9 @@ function SettingsForm({ settings, aiToday }: Props) {
                 form.post('/hq/watchtower/settings', { preserveScroll: true });
             }}
         >
-            <h2 className="text-lg font-medium">Switches</h2>
+            <h2 id="switches" className="scroll-mt-20 text-lg font-medium">
+                Switches
+            </h2>
             <label className="grid gap-1">
                 Who gets the emails (up to 5, comma between each)
                 <Input

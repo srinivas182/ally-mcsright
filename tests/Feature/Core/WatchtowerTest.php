@@ -244,3 +244,32 @@ it('copies serious problems to GitHub issues with only what is safe in public, a
 
     $this->artisan('watchtower:github')->expectsOutputToContain('Opened 0')->assertSuccessful();
 });
+
+it('opens one issue for a failed scheduled task, named in full (Watchtower, Dec 2026)', function (): void {
+    config(['core.watchtower.github' => ['token' => 'test-token', 'repo' => 'acme/app']]);
+    Http::fake(['api.github.com/repos/acme/app/issues' => Http::response(['number' => 7], 201)]);
+    $task = app(Recorder::class)->record(new Signal('scheduler', 'failed:ai:eval', 'Scheduled task "ai:eval" failed (exit code 1)', severity: 'high', location: 'command ai:eval', surface: 'console'));
+    $echo = app(Recorder::class)->record(new Signal('exception', 'echo', 'Scheduled command failed', severity: 'high', exceptionClass: 'Exception',
+        trace: "vendor/laravel/framework/src/Illuminate/Console/Scheduling/ScheduleRunCommand.php:209\n#0 vendor/x.php:1 a()", surface: 'console'));
+
+    expect(app(GitHubIssues::class)->sync()['opened'])->toBe(1);
+    Http::assertSentCount(1);
+    Http::assertSent(fn ($r) => $r['title'] === '[Watchtower] '.$task->reference().': Scheduled task: Scheduled task "ai:eval" failed (exit code 1)'
+        && str_contains($r['body'], 'Scheduled task "ai:eval" failed (exit code 1) (the details are in Watchtower)'));
+    expect($echo->refresh()->github_issue)->toBe(0);
+});
+
+it('finds pages by menu name or everyday word, and the tabs and sections inside them, in the search box (owner, Dec 2026)', function (): void {
+    $titles = fn (string $q): array => collect($this->actingAs($this->staff)->getJson(WT.'/search?q='.urlencode($q))->assertOk()->json('groups'))
+        ->firstWhere('key', 'pages')['items'] ?? [];
+
+    expect(collect($titles('watchtower'))->pluck('href')->all())->toContain('/hq/watchtower')
+        ->and(collect($titles('system'))->pluck('href')->all())->toContain('/hq/watchtower')
+        ->and(collect($titles('outside checks'))->firstWhere('href', '/hq/watchtower#outside-checks')['title'] ?? null)->toBe('System health › Outside checks')
+        ->and(collect($titles('red team'))->pluck('href')->all())->toContain('/hq/ai?tab=security');
+
+    // Only pages the person may open: an agent never finds HQ's.
+    $tenant = $this->onTenantHost('acme');
+    $agent = User::factory()->create();
+    expect(collect($this->actingAs($agent)->getJson('http://acme.rightally.app/search?q=watchtower')->json('groups'))->firstWhere('key', 'pages'))->toBeNull();
+});

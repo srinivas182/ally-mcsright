@@ -32,6 +32,10 @@ final class WatchtowerServiceProvider extends ServiceProvider
      */
     public static function report(Throwable $e): void
     {
+        // Dec 2026: the scheduler's own "failed with exit code" error repeats what Heartbeats already records once.
+        if (Heartbeats::exitCodeError($e)) {
+            return;
+        }
         try {
             $app = app();
             $console = $app->runningInConsole() && ! $app->runningUnitTests();
@@ -49,6 +53,12 @@ final class WatchtowerServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../../routes/watchtower.php');
         $this->app->make(PromptRegistry::class)->addPath(__DIR__.'/../../prompts');
         $this->app->make(NavigationRegistry::class)->add(new NavItem('System', 'System health', '/hq/watchtower', 'radar', 10, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff]));
+        // Dec 2026: Watchtower's sections in search.
+        foreach ([['Problems', '#problems', 'errors incidents issues'], ['Systems', '#systems', 'checks database queue mail disk'],
+            ['Slowest pages', '#slow-pages', 'slow performance speed'], ['Outside checks', '#outside-checks', 'uptime monitor ping'],
+            ['Switches', '#switches', 'alerts emails recipients sentry ai settings']] as [$title, $anchor, $words]) {
+            $this->app->make(NavigationRegistry::class)->place('/hq/watchtower', $title, '/hq/watchtower'.$anchor, $words);
+        }
         if ($this->app->runningInConsole()) {
             $this->commands([Console\CheckCommand::class, Console\ReportCommand::class, Console\SweepCommand::class, Console\GitHubCommand::class]);
         }

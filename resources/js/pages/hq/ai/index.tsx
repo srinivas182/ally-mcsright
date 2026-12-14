@@ -27,6 +27,7 @@ import { OutLink, SetupGuide } from '@/components/setup-guide';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { useUrlTab } from '@/hooks/use-url-tab';
 
 type Provider = {
     id: number;
@@ -915,10 +916,11 @@ export default function AiConsole({
         null,
     );
     const [preset, setPreset] = useState('');
-    const [tab, setTab] = useState(
+    const [tab, setTab] = useUrlTab(
         providers.some((p) => p.usable) && routes.length > 0
             ? 'usage'
             : 'providers',
+        ['usage', 'routes', 'providers', 'models', 'security'],
     );
     const missingPresets = presets.filter(
         (p) => !providers.some((x) => x.key === p.key),

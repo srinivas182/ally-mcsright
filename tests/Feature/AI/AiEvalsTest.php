@@ -115,3 +115,24 @@ it('stops at the budget', function (): void {
 
     expect($run['status'])->toBe('budget_stopped')->and($run['cases'])->toBe(1);
 });
+
+it('treats the weekly run as done, not broken: skipped without AI set up, and failed cases shown in HQ rather than as a failed task (Watchtower, Dec 2026)', function (): void {
+    config(['core.hq_host' => 'app.rightally.io']);
+    $this->artisan('tenants:bootstrap-hq');
+    $this->artisan('ai:eval')->expectsOutputToContain('AI isn\'t set up yet')->assertSuccessful();
+    expect(DB::connection()->table('ai_eval_runs')->count())->toBe(0);
+
+    $provider = AiProvider::factory()->create(['key' => 'llm']);
+    $model = AiModel::factory()->for($provider, 'provider')->create();
+    AiFeatureRoute::query()->create(['feature_key' => 'ads.listing_copy', 'primary_model_id' => $model->id, 'fallback_model_ids' => [], 'credit_action_key' => 'ai.ads']);
+    app(ProviderRegistry::class)->fake('llm', new class implements ProviderAdapter
+    {
+        public function send(AiProvider $provider, ProviderRequest $request): ProviderResponse
+        {
+            return new ProviderResponse('{"headline": "Home", "body": "Perfect for families!"}', 400, 60);
+        }
+    });
+
+    $this->artisan('ai:eval', ['--prompt' => ['ads.listing_copy']])->expectsOutputToContain('See what failed in HQ')->assertSuccessful();
+    $this->artisan('ai:eval', ['--prompt' => ['ads.listing_copy'], '--strict' => true])->assertFailed();
+});

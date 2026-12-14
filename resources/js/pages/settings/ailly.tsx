@@ -215,7 +215,15 @@ export default function AillySettings({
                         appears on it once switched on.
                     </p>
                 )}
-                <Tabs defaultValue="results">
+                <Tabs
+                    defaultValue={
+                        new URLSearchParams(
+                            typeof window === 'undefined'
+                                ? ''
+                                : window.location.search,
+                        ).get('tab') ?? 'results'
+                    }
+                >
                     <TabsList>
                         <TabsTrigger value="results">Results</TabsTrigger>
                         <TabsTrigger value="chats">Chats</TabsTrigger>

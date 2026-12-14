@@ -28,7 +28,8 @@ type Group = {
 
 /**
  * Ctrl/⌘ K, or the search button: universal search (PW1, specs/core/17). Pages from the menu, plus contacts, deals,
- * listings and people the person may see, found on the server as they type.
+ * listings and people the person may see, found on the server as they type. Since Dec 2026 also every page by its
+ * menu ("System"), a former name or an everyday word ("watchtower"), and the tabs and sections inside pages.
  */
 export function CommandBar() {
     const { navigation, simple } = usePage().props;
@@ -80,17 +81,24 @@ export function CommandBar() {
         };
     }, [query, open]);
 
+    // Dec 2026: the server also finds pages by menu name and everyday words, and tabs inside pages ("Pages and
+    // tabs"); a menu page it already listed isn't shown twice.
     const pages = useMemo(() => {
         const q = query.trim().toLowerCase();
+        const found = new Set(
+            groups.flatMap((group) => group.items.map((item) => item.href)),
+        );
         return navigation
             .map((group) => ({
                 ...group,
                 items: group.items.filter(
-                    (item) => q === '' || item.title.toLowerCase().includes(q),
+                    (item) =>
+                        (q === '' || item.title.toLowerCase().includes(q)) &&
+                        !found.has(item.href),
                 ),
             }))
             .filter((group) => group.items.length > 0);
-    }, [navigation, query]);
+    }, [navigation, query, groups]);
 
     const go = (href: string) => {
         setOpen(false);
