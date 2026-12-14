@@ -113,7 +113,7 @@ final class NavigationRegistry
         '/hq/support' => 'support tickets inbox help', '/hq/billing' => 'pricing prices plans', '/hq/packages' => 'packages plans modules',
         '/hq/credits' => 'credits ai credits wallet', '/hq/affiliates' => 'affiliates referral commission partners', '/hq/payments' => 'payments stripe keys test live',
         '/hq/payout-rails' => 'payouts dwolla modern treasury', '/hq/website' => 'rightally website landing pages cms', '/hq/content' => 'content articles blog seo aeo',
-        '/hq/mls' => 'mls boards idx feeds', '/hq/idx' => 'idx mls boards requests connectors spark repliers', '/hq/ai' => 'ai gateway models providers routes usage red team',
+        '/hq/mls' => 'mls boards idx feeds', '/hq/idx' => 'idx mls boards requests connectors spark repliers', '/hq/ai' => 'ai gateway models providers routes usage red team claude anthropic chatgpt openai gemini keys',
         '/hq/ai/quality' => 'ai quality tests evals scores', '/hq/ai/cost' => 'ai cost spend budget', '/hq/services' => 'outside services keys integrations',
         '/hq/messaging' => 'email text sms messaging', '/hq/connect' => 'connect apps marketplace crm', '/hq/switches' => 'switches feature flags on off',
         '/hq/controls' => 'controls security csp', '/hq/roles' => 'roles permissions staff access', '/users' => 'team staff users people',

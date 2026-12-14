@@ -138,7 +138,12 @@ export function HqAppCard({
     app: HqApp;
     packages?: HqPackage[];
 }) {
-    const [open, setOpen] = useState(false);
+    // Opened straight away when search sent HQ here for this app (#app-<key>).
+    const [open, setOpen] = useState(
+        () =>
+            typeof window !== 'undefined' &&
+            window.location.hash === `#app-${app.key}`,
+    );
     const keys: Record<string, string> = {};
     app.fields.forEach((f) => {
         keys[f.key] = '';
@@ -159,7 +164,7 @@ export function HqAppCard({
     );
 
     return (
-        <li className="rounded-md border">
+        <li id={`app-${app.key}`} className="scroll-mt-20 rounded-md border">
             <button
                 type="button"
                 className="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left"

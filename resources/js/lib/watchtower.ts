@@ -28,6 +28,15 @@ export function reportBrowserError(
     if (sent.size >= LIMIT || sent.has(key) || message.trim() === '') {
         return;
     }
+    // Dec 2026: errors from someone's browser extension aren't ours to fix.
+    if (
+        /(chrome|moz|safari|safari-web|ms-browser)-extension:\/\//.test(
+            stack ?? '',
+        ) &&
+        !/\/build\/assets\//.test(stack ?? '')
+    ) {
+        return;
+    }
     sent.add(key);
     try {
         void fetch('/watchtower/browser-error', {
