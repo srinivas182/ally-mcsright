@@ -14,6 +14,7 @@ use Modules\Core\Services\OutsideServices;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Watchtower\Analyst;
+use Modules\Core\Watchtower\GitHubIssues;
 use Modules\Core\Watchtower\Incident;
 use Modules\Core\Watchtower\Mail\IncidentMail;
 use Modules\Core\Watchtower\Mail\WatchtowerReportMail;
@@ -201,4 +202,45 @@ it('marks problems fixed by a new release once it has run a day without them (ow
     $this->artisan('watchtower:check')->assertSuccessful();
     expect($old?->fresh()?->status)->toBe('fixed')->and($old?->fresh()?->fixed_in)->toBe('v1.5.0')
         ->and($still?->fresh()?->status)->toBe('new');
+});
+
+it('copies serious problems to GitHub issues with only what is safe in public, and closes or reopens them as Watchtower sees fit (owner, Dec 2026)', function (): void {
+    $plain = app(Recorder::class)->record(Signal::fromThrowable(new RuntimeException('Deal 1001 not found for jane@acme.test at Acme Realty'), 'exception', 'GET contacts/{contact}', 'workspace'));
+    $plain->forceFill(['severity' => 'high'])->save();
+    $money = wtHigh();
+    $money->forceFill(['severity' => 'critical'])->save();
+    $quiet = app(Recorder::class)->record(Signal::fromThrowable(new LogicException('minor thing'), 'exception', 'GET deals', 'workspace')); // normal: no issue
+    Http::fake(['api.github.com/repos/acme/app/issues' => Http::sequence()->push(['number' => 41], 201)->push(['number' => 42], 201),
+        'api.github.com/*' => Http::response(['ok' => true], 200)]);
+
+    // Off until a token is set.
+    expect(app(GitHubIssues::class)->sync())->toBe(['opened' => 0, 'closed' => 0, 'reopened' => 0]);
+    Http::assertNothingSent();
+
+    config(['core.watchtower.github' => ['token' => 'test-token', 'repo' => 'acme/app']]);
+    expect(app(GitHubIssues::class)->sync())->toBe(['opened' => 2, 'closed' => 0, 'reopened' => 0]);
+    $sent = collect(Http::recorded())->map(fn ($r) => $r[0])->filter(fn ($r) => str_ends_with($r->url(), '/issues'))->values();
+    expect($sent)->toHaveCount(2);
+    // The money problem (critical) first: a bare issue for the owner.
+    $owner = $sent[0]->data();
+    expect($owner['title'])->toBe('[Watchtower] '.$money->reference().': Server error in a sensitive area')->and($owner['labels'])->toContain('needs-owner')
+        ->and($owner['body'])->not->toContain('RuntimeException')->not->toContain('payouts')->not->toContain('jane')->toContain('The owner decides');
+    $public = $sent[1]->data();
+    expect($public['title'])->toContain($plain->reference())->toContain('RuntimeException in WatchtowerTest.php')
+        ->and($public['labels'])->toBe(['watchtower', 'severity:high'])
+        ->and($public['body'])->toContain('`RuntimeException`')->toContain('`GET contacts/{contact}`')->toContain('**In our code at:**')
+        ->not->toContain('Deal')->not->toContain('jane')->not->toContain('Acme Realty')->not->toContain('[email]');
+    expect($sent[1]->hasHeader('Authorization', 'Bearer test-token'))->toBeTrue();
+    expect($plain->refresh()->github_issue)->toBe(42)->and($plain->github_open)->toBeTrue()->and($quiet->refresh()->github_issue)->toBeNull();
+
+    // Fixed: a note and closed. Back again: reopened. Nothing twice.
+    $plain->forceFill(['status' => 'fixed', 'fixed_in' => 'v1.5.0'])->save();
+    expect(app(GitHubIssues::class)->sync())->toBe(['opened' => 0, 'closed' => 1, 'reopened' => 0])
+        ->and($plain->refresh()->github_open)->toBeFalse();
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/issues/42') && $r['state'] === 'closed');
+    $plain->forceFill(['status' => 'new', 'regressed_at' => now()])->save();
+    expect(app(GitHubIssues::class)->sync())->toBe(['opened' => 0, 'closed' => 0, 'reopened' => 1]);
+    expect(app(GitHubIssues::class)->sync())->toBe(['opened' => 0, 'closed' => 0, 'reopened' => 0]);
+
+    $this->artisan('watchtower:github')->expectsOutputToContain('Opened 0')->assertSuccessful();
 });

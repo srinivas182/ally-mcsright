@@ -35,6 +35,9 @@ return [
     'watchtower' => [
         'emails' => env('WATCHTOWER_EMAILS', ''),
         'timing_sample' => (float) env('WATCHTOWER_TIMING_SAMPLE', 0.02),
+        // Dec 2026 (owner's request): serious problems become GitHub issues, which a daily task fixes. Off until a token
+        // that can only write issues on this one repository is set (Watchtower\GitHubIssues).
+        'github' => ['token' => env('WATCHTOWER_GITHUB_TOKEN', ''), 'repo' => env('WATCHTOWER_GITHUB_REPO', 'srinivas182/ally-mcsright')],
     ],
 
     /*

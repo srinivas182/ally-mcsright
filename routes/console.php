@@ -178,3 +178,4 @@ Schedule::command('engage:weekly')->weeklyOn(1, '07:40')->onOneServer();
 Schedule::command('watchtower:check')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('watchtower:report')->dailyAt('08:00')->timezone('America/Chicago')->onOneServer();
 Schedule::command('watchtower:sweep')->dailyAt('03:47')->onOneServer();
+Schedule::command('watchtower:github')->everyTenMinutes()->withoutOverlapping(10)->onOneServer(); // Dec 2026: serious problems to GitHub issues (when a token is set)
