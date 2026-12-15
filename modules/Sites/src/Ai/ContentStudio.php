@@ -172,7 +172,7 @@ final class ContentStudio
         if (! in_array($action, ['rewrite', 'faq', 'meta', 'bio'], true) || ($content === '' && $action !== 'bio')) {
             throw ValidationException::withMessages(['action' => 'Nothing to work with yet. Write a little first.']);
         }
-        $profile = $action === 'bio' ? self::text(json_encode(array_intersect_key((array) ($in['profile'] ?? []), array_flip(['name', 'tagline', 'areas', 'languages', 'years', 'specialties', 'bio']))) ?: '', 3000) : '';
+        $profile = $action === 'bio' ? self::text(json_encode(array_intersect_key((array) ($in['profile'] ?? []), array_flip(['name', 'role', 'tagline', 'areas', 'languages', 'years', 'specialties', 'bio']))) ?: '', 3000) : '';
         $allowed = self::numbers($content.' '.$profile.' '.self::text($in['title'] ?? '', 200));
         $json = $this->run(self::ASSIST, 'sites.assist', self::ASSIST.':'.$this->tenants->id().':'.$action.':'.md5($content.$profile.$mode).':'.CarbonImmutable::now()->format('YmdHi'),
             ['action' => $action, 'mode' => $mode, 'title' => self::text($in['title'] ?? '', 200), 'brokerage' => $site->displayName(), 'today' => CarbonImmutable::now()->toFormattedDateString()],

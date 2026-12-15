@@ -206,10 +206,16 @@ final class BrandKits
             ->update($values + ['updated_at' => now()]) : $db->insert($key + $values + ['created_at' => now(), 'updated_at' => now()]);
         app(AuditLogger::class)->record('studio.brand_kit_saved', metadata: ['for' => $for === null ? 'brokerage' : 'agent', 'images' => array_keys(array_filter($files))]);
         // UX1: one logo for the brokerage. A new logo here also becomes the website's logo (and so the back office's).
-        if ($for === null && isset($values['logo_path'])) {
+        // QA 15 Dec (Lakshmi B006): a main or accent colour the owner changed here becomes the website's too (buttons,
+        // links). Colours left as they were don't touch the website, so its design keeps its own until the owner picks.
+        $before = $this->json($row->colors ?? null) ?? self::DEFAULT_COLORS;
+        $after = isset($values['colors']) ? (array) (json_decode((string) $values['colors'], true) ?: []) : [];
+        $changed = $for === null ? array_filter(['primary' => $after['primary'] ?? null, 'accent' => $after['accent'] ?? null],
+            fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper((string) ($before[$k] ?? '')), ARRAY_FILTER_USE_BOTH) : [];
+        if ($for === null && (isset($values['logo_path']) || $changed !== [])) {
             $site = Site::query()->where('kind', 'brokerage')->first();
             if ($site !== null) {
-                $site->brand = ['logo_url' => $this->url((string) $values['logo_path'])] + (array) $site->brand;
+                $site->brand = (isset($values['logo_path']) ? ['logo_url' => $this->url((string) $values['logo_path'])] : []) + array_map('strtolower', $changed) + (array) $site->brand;
                 $site->save();
             }
         }

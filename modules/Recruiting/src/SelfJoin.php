@@ -210,7 +210,7 @@ final class SelfJoin
     /**
      * The packs a new agent can choose (when agents pay RightAlly for their own plan).
      *
-     * @return list<array{ulid: string, name: string, description: string|null, price_cents: int}>
+     * @return list<array{ulid: string, name: string, description: string|null, price_cents: int, default: bool}>
      */
     public function packs(): array
     {
@@ -220,7 +220,8 @@ final class SelfJoin
         $pricing = app(Pricing::class);
 
         return array_values(AgentPlan::query()->where('active', true)->orderBy('sort')->get()->filter(fn (AgentPlan $p): bool => $pricing->offered($p))
-            ->map(fn (AgentPlan $p): array => ['ulid' => $p->ulid, 'name' => $p->name, 'description' => $p->description, 'price_cents' => $pricing->priceFor($p)])->all());
+            ->map(fn (AgentPlan $p): array => ['ulid' => $p->ulid, 'name' => $p->name, 'description' => $p->description, 'price_cents' => $pricing->priceFor($p),
+                'default' => $pricing->isDefault($p)])->all());
     }
 
     /**

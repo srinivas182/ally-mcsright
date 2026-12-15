@@ -27,6 +27,7 @@ type Props = {
         name: string;
         description: string | null;
         price_cents: number;
+        default?: boolean;
     }[];
     plans: {
         ulid: string;
@@ -147,7 +148,8 @@ export default function Join({
                   : '',
         licence_number: prefill?.licence_number ?? '',
         other_name: false,
-        pack: packs[0]?.ulid ?? '',
+        // QA 15 Dec (Lakshmi B008): the plan the brokerage made its default is chosen to start with.
+        pack: (packs.find((p) => p.default) ?? packs[0])?.ulid ?? '',
         plan: plans.length === 1 ? plans[0].ulid : '',
         agree: false,
     });
@@ -910,6 +912,11 @@ export default function Join({
                                                             />
                                                             {p.name}
                                                         </span>
+                                                        {p.default && (
+                                                            <span className="text-xs font-semibold text-[#C8A96A]">
+                                                                Recommended
+                                                            </span>
+                                                        )}
                                                         <span className="text-2xl font-bold">
                                                             {usd(p.price_cents)}
                                                             <span className="text-sm font-normal opacity-70">

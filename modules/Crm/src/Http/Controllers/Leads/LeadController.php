@@ -151,7 +151,7 @@ final class LeadController
             ]),
             'settings' => $routing->settings(),
             'agents' => User::query()->where('status', 'active')->whereIn('kind', [UserKind::Agent, UserKind::Owner, UserKind::Staff])->orderBy('first_name')->get()
-                ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name]),
+                ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name, 'owner' => $u->kind === UserKind::Owner]),
             'sourceOptions' => array_map(fn (Source $s): array => ['value' => $s->value, 'label' => SpeedToLead::sourceLabel($s->value)], Source::cases()),
             'channels' => Attribution::CHANNELS,
             'newKey' => $request->session()->get('lead_key'),

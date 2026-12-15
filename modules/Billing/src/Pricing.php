@@ -62,6 +62,12 @@ final class Pricing
         return $row;
     }
 
+    /** The plan the brokerage made the default for new agents (QA 15 Dec, Lakshmi B008), or null. */
+    public function isDefault(AgentPlan $plan): bool
+    {
+        return (bool) PlanPrice::query()->where('agent_plan_id', $plan->id)->value('is_default');
+    }
+
     public function setDefault(AgentPlan $plan): void
     {
         PlanPrice::query()->update(['is_default' => false]);

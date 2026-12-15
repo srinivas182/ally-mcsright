@@ -71,7 +71,7 @@ export function HelpMe({ inHeader = false }: { inHeader?: boolean }) {
             {inHeader ? (
                 <Button variant="ghost" onClick={show} aria-label="Help">
                     <LifeBuoyIcon aria-hidden="true" />
-                    <span className="hidden sm:inline">Help</span>
+                    <span className="hidden @3xl/topbar:inline">Help</span>
                 </Button>
             ) : (
                 <Button

@@ -159,6 +159,11 @@ it('lists every license at the brokerage with its expiry date, the soonest first
         ->where('rows.4', fn ($r) => $r['who'] === $nolicence->name && $r['level'] === 'missing')
         ->has('rows', 5)); // Quinn's number isn't listed twice (on RightAlly and in the state's list)
 
+    // QA 15 Dec (Lakshmi B015): the owner's own broker license shows under their name.
+    app(BrokerageLicences::class)->save('TX', '0654321', $this->owner->name, 'active', '2027-03-31');
+    $this->actingAs($this->owner)->get('/roster/licenses')->assertInertia(fn (Assert $p) => $p
+        ->where('rows', fn ($rows) => collect($rows)->contains(fn ($r) => $r['who'] === $this->owner->name && $r['role'] === 'Owner' && $r['number'] === '0654321')));
+
     $csv = $this->actingAs($this->owner)->get('/roster/licenses.csv')->assertOk()->getContent();
     expect((string) $csv)->toContain('"Jamie R Doe",Agent,TX,"0700009",2026-06-20,19,no,state');
     $this->actingAs($this->agent)->get('/roster/licenses')->assertForbidden();

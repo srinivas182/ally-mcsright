@@ -178,9 +178,11 @@ export default function Licenses({ rows }: { rows: Row[] }) {
                                             <div className="text-xs text-muted-foreground">
                                                 {r.role === 'Brokerage'
                                                     ? 'Brokerage license'
-                                                    : r.on_rightally
-                                                      ? 'On RightAlly'
-                                                      : 'Not on RightAlly yet (from state records)'}
+                                                    : r.role === 'Owner'
+                                                      ? "Owner's broker license"
+                                                      : r.on_rightally
+                                                        ? 'On RightAlly'
+                                                        : 'Not on RightAlly yet (from state records)'}
                                             </div>
                                         </td>
                                         <td className="p-3">

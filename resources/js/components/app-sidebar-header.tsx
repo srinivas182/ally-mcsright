@@ -17,11 +17,13 @@ export function AppSidebarHeader({
     return (
         <header
             data-slot="app-topbar"
-            className="flex h-16 shrink-0 items-center gap-2 border-b border-[rgb(6_22_63/0.07)] px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4"
+            // QA 15 Dec (Dinakar BUG-009): sized by the header's own width (the sidebar takes part of the window), so
+            // on a narrow laptop window the buttons drop their words and none is pushed off the screen.
+            className="@container/topbar flex h-16 shrink-0 items-center gap-2 border-b border-[rgb(6_22_63/0.07)] px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4"
         >
             <div className="flex min-w-0 items-center gap-2">
                 <SidebarTrigger className="-ml-1 hidden md:inline-flex" />
-                <div className="hidden min-w-0 md:block">
+                <div className="hidden min-w-0 @3xl/topbar:block">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
             </div>

@@ -129,6 +129,10 @@ final class BillingController
         $this->pricing->setPrice($plan, (int) round((float) $data['price'] * 100), (bool) ($data['offered'] ?? true), $user);
         if ($data['default'] ?? false) {
             $this->pricing->setDefault($plan);
+            // QA 15 Dec (Lakshmi B016): say what changed.
+            Inertia::flash('toast', ['type' => 'success', 'message' => $plan->name.' is now the plan new agents start with on your Join us page.']);
+
+            return back();
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Price saved. Increases reach existing agents after 30 days.']);
 

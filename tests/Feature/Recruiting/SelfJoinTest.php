@@ -64,6 +64,13 @@ it('shows the join page with the sponsor and the packs', function (): void {
     $this->get("/join/{$this->code}")->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertInertia(fn (Assert $page) => $page
         ->component('public/join')->where('sponsor.name', 'James Smith')->where('packs.0.name', 'Pro')->where('packs.0.price_cents', 15_000));
     $this->get('/join/zzzzzzzz')->assertInertia(fn (Assert $page) => $page->where('sponsor', null)->where('unknownCode', true));
+
+    // QA 15 Dec (Lakshmi B008, B016): the plan the broker made the default is marked, so the join page starts on it.
+    $this->get("/join/{$this->code}")->assertInertia(fn (Assert $page) => $page->where('packs.0.default', false));
+    $this->actingAs($this->owner)->post('/settings/agent-plans/'.$this->pro->ulid, ['price' => 150, 'offered' => true, 'default' => true])
+        ->assertRedirect()->assertInertiaFlash('toast.message', 'Pro is now the plan new agents start with on your Join us page.');
+    auth()->logout();
+    $this->get("/join/{$this->code}")->assertInertia(fn (Assert $page) => $page->where('packs.0.default', true));
 });
 
 it('checks the license, sends the new agent to pay, and places them under the sponsor once paid', function (): void {
