@@ -32,8 +32,10 @@ type MoneyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onCha
 function MoneyInput({ value, onChange, className, ...props }: MoneyInputProps) {
     const [text, setText] = React.useState(value === null ? '' : formatCents(value));
 
+    // Only follow outside changes (a reset, a loaded record). While typing, the box keeps exactly what was typed:
+    // re-formatting on every key ("1" -> "1.00") made the next key unreadable and cleared the box (Dec 2026).
     React.useEffect(() => {
-        setText(value === null ? '' : formatCents(value));
+        setText((current) => (current.trim() === '' ? null : parseCents(current)) === value ? current : value === null ? '' : formatCents(value));
     }, [value]);
 
     return (

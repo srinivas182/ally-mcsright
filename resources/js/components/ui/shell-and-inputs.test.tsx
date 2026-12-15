@@ -32,6 +32,33 @@ describe('money and phone helpers', () => {
 });
 
 describe('MoneyInput', () => {
+    it('keeps exactly what is typed, key by key (Dec 2026: typing 1 then 2 used to clear the box)', () => {
+        let cents: number | null = null;
+        function Harness() {
+            const [value, setValue] = useState<number | null>(null);
+            return (
+                <MoneyInput
+                    aria-label="Cost"
+                    value={value}
+                    onChange={(next) => {
+                        cents = next;
+                        setValue(next);
+                    }}
+                />
+            );
+        }
+        render(<Harness />);
+        const input = screen.getByLabelText('Cost') as HTMLInputElement;
+
+        for (const typed of ['1', '12', '120', '120.', '120.5']) {
+            fireEvent.change(input, { target: { value: typed } });
+            expect(input.value).toBe(typed);
+        }
+        expect(cents).toBe(12050);
+        fireEvent.blur(input);
+        expect(input.value).toBe('120.50');
+    });
+
     it('reports cents and formats on blur', () => {
         let cents: number | null = null;
         function Harness() {
