@@ -107,7 +107,11 @@ final class SignupController
     {
         $slug = mb_strtolower(trim((string) $request->query('slug', '')));
         $email = is_string($request->query('email')) ? $request->query('email') : null;
-        $problem = Signups::slugProblem($slug, $email);
+        // QA 15 Dec (Lakshmi B002, Deeksha B007/B011, Dinakar BUG-004): this browser's own sign-up never blocks its own
+        // address, whatever email is typed (going Back, or "Change" on the review step).
+        $own = collect([$request->session()->get('signup.brokerage'), $request->session()->get('signup.solo')])
+            ->first(fn ($u): bool => is_string($u) && Signups::find($u)?->slug === $slug);
+        $problem = Signups::slugProblem($slug, $email, is_string($own) ? $own : null);
 
         return response()->json(['ok' => $problem === null, 'message' => $problem, 'host' => Signups::websiteHost($slug),
             'suggestion' => $problem !== null && $slug !== '' ? Signups::freeNear($slug, $email) : null]);

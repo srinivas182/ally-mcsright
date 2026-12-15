@@ -24,7 +24,7 @@ final class ProductFeatures
             'crm.ai' => 'AI contact brief, Ask your database, voice',
             'crm.intelligence' => "Today's 10, opportunity scores and alerts",
             'website' => 'Own website with Ally',
-            'content.blog' => 'AI blog writer (MK4)',
+            'content.blog' => 'AI blog writer', // QA 15 Dec (Lakshmi B009): no internal codes in labels people see
         ];
     }
 }

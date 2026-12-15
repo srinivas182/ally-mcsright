@@ -26,6 +26,11 @@ final class DemoView
 
     public const AREA = 'Your City';
 
+    /** The demo website's office phone, replaced by the visitor's own (QA 15 Dec, Lakshmi B017). */
+    public const PHONE = '(555) 010-0100';
+
+    private string $phone = '';
+
     private bool $active = false;
 
     private ?string $design = null;
@@ -50,6 +55,9 @@ final class DemoView
         $clean = static fn (mixed $v): string => is_string($v) ? mb_substr(trim(strip_tags($v)), 0, 80) : '';
         $this->name = $clean($pick('name'));
         $this->area = $clean($pick('area'));
+        $digits = (string) preg_replace('/\D/', '', $clean($pick('phone')));
+        $digits = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+        $this->phone = strlen($digits) === 10 ? $digits : '';
         $state = strtoupper($clean($pick('state')));
         $this->state = isset(SampleHomes::MARKETS[$state]) ? $state : null;
         // The sample homes shown are the visitor's state's (Listings reads this for this request only).
@@ -113,12 +121,16 @@ final class DemoView
         }
         $content = $response->getContent();
         if (is_string($content) && str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'html')) {
-            $response->setContent(str_replace([self::NAME, self::AREA], [e($this->name !== '' ? $this->name : self::NAME), e($this->area !== '' ? $this->area : 'your city')], $content));
+            $content = str_replace([self::NAME, self::AREA], [e($this->name !== '' ? $this->name : self::NAME), e($this->area !== '' ? $this->area : 'your city')], $content);
+            if ($this->phone !== '') { // the visitor's office phone, shown and in call links
+                $content = str_replace([self::PHONE, '5550100100'], ['('.substr($this->phone, 0, 3).') '.substr($this->phone, 3, 3).'-'.substr($this->phone, 6), $this->phone], $content);
+            }
+            $response->setContent($content);
         }
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         $response->headers->set('Cache-Control', 'private, no-store');
         if ($this->fromLink) {
-            $value = base64_encode((string) json_encode(['design' => $this->design, 'name' => $this->name, 'area' => $this->area, 'state' => $this->state]));
+            $value = base64_encode((string) json_encode(['design' => $this->design, 'name' => $this->name, 'area' => $this->area, 'state' => $this->state, 'phone' => $this->phone]));
             $response->headers->setCookie(Cookie::create(self::COOKIE, $value, time() + 86_400, '/', null, null, true, false, Cookie::SAMESITE_LAX));
         }
 
@@ -129,7 +141,7 @@ final class DemoView
     {
         $this->active = false;
         $this->design = null;
-        $this->name = $this->area = '';
+        $this->name = $this->area = $this->phone = '';
         $this->state = null;
         $this->fromLink = false;
         config(['listings.sample_state' => null]);

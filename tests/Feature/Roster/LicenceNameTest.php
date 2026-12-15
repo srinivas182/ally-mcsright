@@ -27,7 +27,7 @@ it('lets the license holder through by name, ignoring case, accents and middle n
     expect($check('0654321', 'Jane Doe')['error'])->toBeNull()
         ->and($check('0654321', 'jane marie doe')['error'])->toBeNull()
         ->and($check('0700001', 'Jose ONeil-Ray')['error'])->toBeNull()
-        ->and($check('0654321', 'Janie Smith')['error'])->toBe('Texas license 0654321 is issued to Jane Doe. Your name must match your license: use Jane Doe, or tick "I go by a different name" if people know you by another name.')
+        ->and($check('0654321', 'Janie Smith')['error'])->toBe('Texas license 0654321 is issued to Jane Doe. Your name must match your license: use Jane Doe, or tick the box under the name if people know you by another name.')
         ->and($check('0654321', 'Janie Smith')['name_on_file'])->toBe(['first' => 'Jane', 'last' => 'Doe', 'display' => 'Jane Doe']);
     // No name in the list: let through, marked for HQ (or the broker) to check.
     expect($check('0700002', 'Sam Smith'))->toMatchArray(['error' => null, 'review' => true]);

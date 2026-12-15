@@ -61,7 +61,7 @@ final class LicenceCheck
                     $found['message'] = "We'll show {$ownerName} on your website and in your emails, and keep {$legal} (the name on your license) as your legal name for taxes and records.";
                 } else {
                     $found['blocking'] = true;
-                    $found['message'] = "{$stateName} license {$number} is issued to {$nameOnFile['display']}. Your name must match your license: use {$nameOnFile['display']}, or tick \"I go by a different name\" if people know you by another name.";
+                    $found['message'] = "{$stateName} license {$number} is issued to {$nameOnFile['display']}. Your name must match your license: use {$nameOnFile['display']}, or tick the box under the name if people know you by another name.";
                 }
             }
         }

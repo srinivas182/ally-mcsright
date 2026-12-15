@@ -120,8 +120,10 @@ final class ServiceVerifier implements LicenceVerifier
     }
 
     /**
-     * Whether a brokerage name is the firm's name on its license, ignoring case, punctuation, "The" and company endings
-     * (LLC, Inc, Corp …); one containing the other counts ("Oak Realty" and "Oak Realty Group LLC").
+     * Whether a brokerage name is the firm's name on its license, ignoring case, spaces, punctuation, "The" and company
+     * endings (LLC, Inc, Corp …): "Oak Realty" matches "Oak Realty LLC". QA 15 Dec (Lakshmi B003): every other word must
+     * match too, so "HomeRock" is not "Homerock Realty LLC" and "Oak Realty" is not "Oak Realty Group LLC" (owner's
+     * decision, 11 Dec 2026: the brokerage name is the name on its company license).
      */
     public static function sameFirm(string $typed, string $onFile): bool
     {
@@ -135,7 +137,7 @@ final class ServiceVerifier implements LicenceVerifier
         $a = $n($typed);
         $b = $n($onFile);
 
-        return $a !== '' && $b !== '' && ($a === $b || str_contains($a, $b) || str_contains($b, $a));
+        return $a !== '' && $a === $b;
     }
 
     /**

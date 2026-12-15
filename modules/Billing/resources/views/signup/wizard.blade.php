@@ -44,9 +44,10 @@
         <fieldset><legend>1. {{ $solo ? 'About you' : 'You and your brokerage' }}</legend>
             <div class="two">
                 @if ($solo)
-                    <label>Your name<input type="text" name="name" required maxlength="120" value="{{ $v('name') }}" autocomplete="name" @error('name') aria-invalid="true" @enderror>
+                    <label>Your name (the one people know you by)<input type="text" name="name" required maxlength="120" value="{{ $v('name') }}" autocomplete="name" @error('name') aria-invalid="true" @enderror>
                         @error('name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
-                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> I go by a different name than the one on my license (we keep your license name as your legal name for taxes and records)</label>
+                    {{-- QA 15 Dec (Deeksha B008): the name above is the one they go by; the license name comes from the state's records. --}}
+                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> The name above is how people know me, not the name on my license. We take your legal name from your license for taxes and records, so there is nothing else to type.</label>
                     <label>Your email (your sign-in link goes here)<input type="email" name="email" required maxlength="190" value="{{ $v('email') }}" autocomplete="email" @error('email') aria-invalid="true" @enderror>
                         @error('email')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     <label>Your phone (shown on your website)<input type="tel" name="phone" required maxlength="20" value="{{ $v('phone') }}" autocomplete="tel" inputmode="tel" placeholder="(713) 555-0142" data-us-phone @error('phone') aria-invalid="true" @enderror>
@@ -67,7 +68,7 @@
                     <label>Owner's name<input type="text" name="owner_name" required maxlength="120" value="{{ $v('owner_name') }}" autocomplete="name" @error('owner_name') aria-invalid="true" @enderror>
                         @error('owner_name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     {{-- Broker feedback (Dec 2026): the name people know you by, when it isn't the one on your license. --}}
-                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> I go by a different name than the one on my license (we keep your license name as your legal name for taxes and records)</label>
+                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> The owner's name above is how people know them, not the name on the license. We take the legal name from the license for taxes and records, so there is nothing else to type.</label>
                     <label>Owner's email (the sign-in link goes here)<input type="email" name="owner_email" required maxlength="190" value="{{ $v('owner_email') }}" autocomplete="email" @error('owner_email') aria-invalid="true" @enderror>
                         @error('owner_email')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                 @endif
@@ -131,7 +132,7 @@
                         </span>
                         <span class="design-name">{{ $d['name'] }}@if (in_array($d['key'], $luxury, true)) <span class="tag">Luxury</span>@endif</span>
                         <span class="muted small">{{ $d['description'] }}</span>
-                        <a class="small" href="{{ \Modules\Sites\Content\DemoSite::previewUrl($d['key'], $previewName, $previewArea, $marketState ?? null) ?? '/start/designs/'.$d['key'].'?name='.urlencode($previewName).'&area='.urlencode($previewArea) }}" target="_blank" rel="noopener">Preview {{ $d['name'] }} (opens a new tab)</a>
+                        <a class="small" href="{{ \Modules\Sites\Content\DemoSite::previewUrl($d['key'], $previewName, $previewArea, $marketState ?? null, (string) ($prefill['phone'] ?? '')) ?? '/start/designs/'.$d['key'].'?name='.urlencode($previewName).'&area='.urlencode($previewArea) }}" target="_blank" rel="noopener">Preview {{ $d['name'] }} (opens a new tab)</a>
                     </label>
                 @endforeach
             </div>

@@ -182,10 +182,13 @@
                 p.appendChild(document.createTextNode('. '));
                 if (nameInput.value.trim() !== '') {
                     p.appendChild(document.createTextNode('You typed '));
-                    [[first, firstOk], [last, lastOk]].forEach(function (w) {
+                    // QA 15 Dec (Lakshmi B012): every word as typed; the first and last names are marked right or wrong.
+                    var shown = words.map(function (w, i) { return [w, i === 0 ? firstOk : (i === words.length - 1 && words.length > 1 ? lastOk : null)]; });
+                    if (words.length < 2) shown.push(['', false]);
+                    shown.forEach(function (w) {
                         var s = document.createElement('span');
-                        s.style.color = w[1] ? '#047857' : '#b91c1c';
-                        if (!w[1]) s.style.textDecoration = 'line-through';
+                        if (w[1] !== null) s.style.color = w[1] ? '#047857' : '#b91c1c';
+                        if (w[1] === false) s.style.textDecoration = 'line-through';
                         s.textContent = w[0] || '(missing)';
                         p.appendChild(s);
                         p.appendChild(document.createTextNode(' '));
@@ -236,11 +239,14 @@
             function render() {
                 box.textContent = '';
                 box.removeAttribute('role');
-                if (!found) { box.hidden = true; return; }
+                // QA 15 Dec (Lakshmi B012): nothing about a company license once "No, I work under my own broker license" is chosen.
+                var company = document.querySelector('input[name="company"]:checked');
+                if (!found || (company && company.value !== 'yes')) { box.hidden = true; return; }
                 box.hidden = false;
                 var a = firmNorm(firmInput.value), b = firmNorm(found.name);
                 var p = document.createElement('p');
-                if (a !== '' && (a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1)) {
+                // QA 15 Dec (Lakshmi B003): the whole name, as on the license ("HomeRock" is not "Homerock Realty LLC").
+                if (a !== '' && a === b) {
                     p.style.color = '#047857';
                     p.style.fontWeight = '600';
                     p.textContent = '\u2713 Your brokerage name matches this company license: ' + found.name;
@@ -272,6 +278,7 @@
             }
             input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
             firmInput.addEventListener('input', render);
+            document.querySelectorAll('input[name="company"]').forEach(function (r) { r.addEventListener('change', render); });
             if (input.value.trim() !== '') check();
         });
     })();
