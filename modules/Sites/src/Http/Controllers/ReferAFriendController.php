@@ -45,8 +45,7 @@ final class ReferAFriendController
             ? Site::query()->where('ulid', $request->input('agent'))->where('kind', 'agent')->where('status', 'live')->first() : null;
         $back = $request->getSchemeAndHttpHost().($agentSite !== null ? '/agents/'.$agentSite->slug.'/refer-a-friend' : '/agents');
         $owner = $agentSite !== null ? User::query()->find($agentSite->user_id) : null;
-        if ($brokerage === null || ! $owner instanceof User || ! $owner->isActive() || trim((string) $request->input('website', '')) !== ''
-            || ! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+        if ($brokerage === null || ! $owner instanceof User || ! $owner->isActive() || trim((string) $request->input('website', '')) !== '') {
             return redirect($back.'?sent=1', 303); // honeypot, bot check, or no such agent
         }
         try {
@@ -56,6 +55,12 @@ final class ReferAFriendController
         }
         if (time() - $shown < 3 || ! RateLimiter::attempt('site-refer:'.$request->ip(), 10, fn (): bool => true)) {
             return redirect($back.'?sent=1', 303);
+        }
+        // QA (Dinakar BUG-008): a person who did not finish the bot check is told so, never quietly thanked.
+        if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+            BotProtection::dropped('refer a friend', 'bot check', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#refer', 303);
         }
         if (! $request->boolean('friend_ok')) {
             return redirect($back.'?error='.urlencode('Please confirm your friend is happy to be contacted.').'#refer', 303);
