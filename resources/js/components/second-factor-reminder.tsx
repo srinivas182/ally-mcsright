@@ -18,7 +18,10 @@ export function SecondFactorReminder() {
         >
             <span>
                 Keep your clients safe: add a second step to your sign-in.{' '}
-                {days === 1 ? 'Today is the last day.' : `${days} days left.`}
+                {days === 1 ? 'Today is the last day.' : `${days} days left.`}{' '}
+                {/* QA 15 Dec (Deeksha B014): say what happens after the last day. */}
+                After that, RightAlly asks you to set it up before you can carry
+                on.{' '}
             </span>
             <Link
                 href="/settings/security#passkeys"
