@@ -319,6 +319,9 @@ final class CoreServiceProvider extends ServiceProvider
             if ($request->hasSession() && ($request->session()->has(Impersonation::SESSION) || $request->session()->has('impersonation_returning'))) {
                 return;
             }
+            if ($request->hasSession()) {
+                $request->session()->put(Http\Middleware\ConfirmPasswordInline::SIGNED_IN, time()); // QA 15 Dec (Deeksha B013)
+            }
             if ($event->user instanceof User) {
                 $event->user->newQuery()->whereKey($event->user->id)->update(['last_login_at' => now(), 'last_active_at' => now()]);
                 $this->app->make(SignInSecurity::class)->recordSignIn($event->user, $this->app->make('request'));

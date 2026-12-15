@@ -92,7 +92,20 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                 </p>
             </div>
 
-            {error && <InputError message={error} />}
+            {error &&
+                (/password confirmation/i.test(error) ? (
+                    // QA 15 Dec (Deeksha B013): say what to do, with the way to do it.
+                    <p role="alert" className="text-sm text-destructive">
+                        For your safety, confirm your password first.{' '}
+                        <a className="underline" href="/user/confirm-password">
+                            Confirm my password
+                        </a>
+                        , then come back to Settings › Security and add the
+                        passkey again.
+                    </p>
+                ) : (
+                    <InputError message={error} />
+                ))}
 
             <div className="flex gap-2">
                 <Button type="submit" disabled={isLoading || !name.trim()}>

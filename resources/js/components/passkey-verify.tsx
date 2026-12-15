@@ -55,7 +55,11 @@ export default function PasskeyVerify({
                         : (label ?? 'Sign in with a passkey')}
                 </Button>
                 {error && (
-                    <InputError message={error} className="text-center" />
+                    // QA 15 Dec (Deeksha B015): a passkey belongs to the device (or account) that made it, so say what to do next.
+                    <InputError
+                        message={`${error} If you have not added a passkey on this phone or computer yet, sign in with your email below, then add one in Settings › Security.`}
+                        className="text-center"
+                    />
                 )}
             </div>
 

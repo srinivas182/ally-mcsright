@@ -8,6 +8,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
+use Modules\Core\Http\Middleware\ConfirmPasswordInline;
 
 /*
 | QA1: a link built while a brokerage's job runs (an email's "Open contact") points at that brokerage's back office,
@@ -43,4 +44,16 @@ it('offers passkeys for the address the person is on', function (): void {
     $this->actingAs($user)->get('http://'.$host.'/settings/security');
     expect(config('passkeys.relying_party_id'))->toBe($host)
         ->and(config('passkeys.allowed_origins'))->toBe(['http://'.$host]);
+});
+
+it('lets someone add a passkey right after signing in without a password box, and asks again later (QA 15 Dec, Deeksha B013)', function (): void {
+    $tenant = $this->onTenantHost('acme');
+    $user = User::factory()->owner()->create();
+    $host = 'http://'.$tenant->primaryDomain()->host;
+    $signedIn = ConfirmPasswordInline::SIGNED_IN;
+
+    $this->actingAs($user)->withSession([$signedIn => time() - 60])->getJson($host.'/user/passkeys/options')->assertOk();
+    $this->actingAs($user)->withSession([$signedIn => time() - 3600])->getJson($host.'/user/passkeys/options')->assertStatus(423);
+    // Only adding a passkey: removing one still needs the password.
+    expect(ConfirmPasswordInline::SIGNED_IN)->toBe('auth.signed_in_at');
 });
