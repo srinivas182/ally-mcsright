@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Passport;
 use Modules\Connect\Webhooks\WebhookOutbox;
+use Modules\Core\Connect\App;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Connect\ConnectorKit;
 use Modules\Core\Connect\Outbox;
@@ -73,5 +74,13 @@ final class ConnectServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Settings', 'Apps', '/apps', 'blocks', 61, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent]));
         $nav->add(new NavItem('Connections', 'App demand', '/hq/apps', 'blocks', 13, ability: 'hq.apps.view', kinds: [UserKind::HqStaff]));
         $nav->add(new NavItem('Connections', 'Connect setup', '/hq/connect', 'key-round', 12, ability: 'hq.apps.view', kinds: [UserKind::HqStaff]));
+        // Dec 2026: every app in search ("claude", "chatgpt", "follow up boss"): its page for brokers and agents, its setup for HQ.
+        foreach ($this->app->make(AppCatalog::class)->all() as $app) {
+            $words = (App::CATEGORIES[$app->category] ?? $app->category).' '.str_replace('_', ' ', $app->key).' app connect';
+            if ($app->available()) {
+                $nav->place('/apps', $app->name, '/apps/'.$app->key, $words);
+            }
+            $nav->place('/hq/connect', $app->name, '/hq/connect#app-'.$app->key, $words.' setup keys');
+        }
     }
 }

@@ -73,7 +73,7 @@ final class AiServiceProvider extends ServiceProvider
         $this->app->make(NavigationRegistry::class)->add(new NavItem('AI', 'AI quality', '/hq/ai/quality', 'clipboard-check', 11, ability: 'hq.ai.manage', kinds: [UserKind::HqStaff])); // AQ1
         $this->app->make(NavigationRegistry::class)->add(new NavItem('AI', 'AI cost', '/hq/ai/cost', 'badge-dollar-sign', 12, ability: 'hq.ai.manage', kinds: [UserKind::HqStaff])); // AQ2
         // Dec 2026: the gateway's tabs in search.
-        foreach ([['Usage', 'usage', 'requests spend'], ['Routes', 'routes', 'features models fallback'], ['Providers', 'providers', 'keys openai anthropic gemini'],
+        foreach ([['Usage', 'usage', 'requests spend'], ['Routes', 'routes', 'features models fallback'], ['Providers', 'providers', 'keys openai chatgpt anthropic claude gemini google'],
             ['Models', 'models', 'prices tokens'], ['Red team', 'security', 'security injection safety']] as [$title, $tab, $words]) {
             $this->app->make(NavigationRegistry::class)->place('/hq/ai', $title, '/hq/ai?tab='.$tab, $words);
         }

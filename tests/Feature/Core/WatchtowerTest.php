@@ -141,6 +141,11 @@ it('reports the scheduler stopping, and takes browser errors only while switched
     $i = Incident::query()->where('kind', 'browser')->sole();
     expect($i->title)->toContain('[email]')->and($i->file)->toBe('/build/assets/app.js:10');
 
+    // A browser extension's own error (WT-TPWTMK, Dec 2026): not ours, not recorded.
+    $this->postJson(WT.'/watchtower/browser-error', ['message' => 'Cannot read properties of undefined (reading \'?\')', 'page' => '/login', 'kind' => 'rejection',
+        'stack' => "TypeError: Cannot read properties of undefined\n    at b (chrome-extension://abcdef/executors/200.js:1:761)"])->assertNoContent();
+    expect(Incident::query()->where('kind', 'browser')->count())->toBe(1);
+
     Settings::save([...Settings::all(), 'browser_errors' => false], null);
     $this->postJson(WT.'/watchtower/browser-error', ['message' => 'Another crash'])->assertNoContent();
     expect(Incident::query()->where('kind', 'browser')->count())->toBe(1);
@@ -266,7 +271,9 @@ it('finds pages by menu name or everyday word, and the tabs and sections inside 
     expect(collect($titles('watchtower'))->pluck('href')->all())->toContain('/hq/watchtower')
         ->and(collect($titles('system'))->pluck('href')->all())->toContain('/hq/watchtower')
         ->and(collect($titles('outside checks'))->firstWhere('href', '/hq/watchtower#outside-checks')['title'] ?? null)->toBe('System health › Outside checks')
-        ->and(collect($titles('red team'))->pluck('href')->all())->toContain('/hq/ai?tab=security');
+        ->and(collect($titles('red team'))->pluck('href')->all())->toContain('/hq/ai?tab=security')
+        ->and(collect($titles('claude'))->pluck('href')->all())->toContain('/hq/ai?tab=providers')
+        ->and(collect($titles('chatgpt'))->pluck('href')->all())->toContain('/hq/connect#app-ai_chatgpt');
 
     // Only pages the person may open: an agent never finds HQ's.
     $tenant = $this->onTenantHost('acme');

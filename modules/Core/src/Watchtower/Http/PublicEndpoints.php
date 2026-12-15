@@ -59,6 +59,11 @@ final class PublicEndpoints
             'page' => ['nullable', 'string', 'max:120'],
             'kind' => ['nullable', 'in:error,rejection,render'],
         ]);
+        // Dec 2026 (WT-TPWTMK): an error from someone's browser extension (a password manager, a translator…), not
+        // from RightAlly: nothing for us to fix, so not a problem.
+        if (self::fromExtension((string) ($d['stack'] ?? ''))) {
+            return response()->noContent();
+        }
         $stack = Mask::text(self::stripBuild((string) ($d['stack'] ?? '')), 3000);
         $frame = '';
         foreach (explode("\n", $stack) as $l) {
@@ -82,6 +87,14 @@ final class PublicEndpoints
         ));
 
         return response()->noContent();
+    }
+
+    /** True when every frame of the stack comes from a browser extension and none from our own code. */
+    public static function fromExtension(string $stack): bool
+    {
+        $ours = preg_match('#/build/assets/|/sw\.js|/site-assets/#', $stack) === 1;
+
+        return ! $ours && preg_match('#(chrome|moz|safari|safari-web|ms-browser)-extension://#', $stack) === 1;
     }
 
     /** @return array{0: string, 1: 'down'|'up'|null, 2: string|null, 3: CarbonImmutable} */
