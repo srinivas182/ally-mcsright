@@ -48,6 +48,11 @@ it('shows the demo in the chosen design with the visitor\'s name and area on eve
         ->not->toContain('<b>Realty')->not->toContain(DemoView::NAME)
         ->toContain('--hero: url('); // Aurum's own banner photo
 
+    // QA 15 Dec (Lakshmi B017): the office phone typed at sign-up, not the demo's placeholder.
+    $phone = (string) $this->get($web.'/?design=aurum&name=Oak&phone=713-555-0170')->assertOk()->getContent();
+    expect($phone)->toContain('(713) 555-0170')->not->toContain(DemoView::PHONE)
+        ->and(DemoSite::previewUrl('aurum', 'Oak', '', null, '713-555-0170'))->toBe('https://demo.rightally.site/?design=aurum&name=Oak&phone=713-555-0170');
+
     // A link inside the demo keeps the choice (from the cookie).
     $cookie = $first->headers->getCookies()[0]->getValue();
     $buy = (string) $this->withUnencryptedCookie(DemoView::COOKIE, $cookie)->get($web.'/buy')->assertOk()->getContent();

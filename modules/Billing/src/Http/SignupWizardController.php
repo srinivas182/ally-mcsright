@@ -109,7 +109,17 @@ final class SignupWizardController
         ] : [
             'brokerage' => ['required', 'string', 'max:150'], 'owner_name' => ['required', 'string', 'max:120'], 'owner_email' => ['required', 'email:rfc', 'max:190'],
             'agents' => ['nullable', 'integer', 'min:1', 'max:20000'], 'check' => ['nullable', 'string', 'size:40'],
-        ]) + ['phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 ()+.\-]{7,30}$/'], 'slug' => ['required', 'string', 'max:40'], 'state' => ['nullable', 'string', 'size:2', 'alpha'], 'boards' => ['nullable', 'array', 'max:20'], 'boards.*' => ['string', 'size:26']]);
+        ]) + [
+            // QA 15 Dec (Deeksha B010): a real 10-digit US number, as it is shown on the website.
+            'phone' => ['required', 'string', 'max:30', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! self::usPhone((string) $value)) {
+                    $fail('Type a 10-digit US phone number, for example (713) 555-0142.');
+                }
+            }],
+            'slug' => ['required', 'string', 'max:40'],
+            // QA 15 Dec (Deeksha B009): the state decides the license check and the MLS boards offered.
+            'state' => ['required', 'string', 'size:2', 'alpha'], 'boards' => ['nullable', 'array', 'max:20'], 'boards.*' => ['string', 'size:26'],
+        ], ['state.required' => 'Choose your state.']);
         // LV1/LV2: at least one state where they hold a licence, with its number, checked in the state's records
         // (LicenceCheck says what each result means). LP1: boards are optional, and only in states with a good licence;
         // without one the website is a landing page until a board is added.
@@ -264,6 +274,15 @@ final class SignupWizardController
 
         return ['package' => $package === null ? '' : $package->name, 'price_cents' => (int) $price,
             'interval' => (string) $draft->interval, 'design' => (string) config('sites.templates.'.($draft->template ?? 'modern').'.name', 'Modern'), 'boards' => $boards, 'extra_cents' => $extra];
+    }
+
+    /** A US phone number: 10 digits (an optional leading 1), area code and exchange not starting with 0 or 1. */
+    public static function usPhone(string $phone): bool
+    {
+        $digits = (string) preg_replace('/\D/', '', $phone);
+        $digits = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+
+        return preg_match('/^[2-9]\d{2}[2-9]\d{6}$/', $digits) === 1 && preg_match('/^[0-9 ()+.\-]{7,30}$/', $phone) === 1;
     }
 
     private static function key(string $type): string

@@ -22,7 +22,12 @@
                 <span class="plan-name">{{ $p->name }}</span>
                 <span class="plan-price"><strong data-price>{{ $usd((int) ($interval === 'year' ? $p->yearly_cents : $p->monthly_cents)) }}</strong> <span class="muted small" data-per>{{ $interval === 'year' ? 'a year' : 'a month' }}</span></span>
                 <span class="muted small" data-other>{{ $interval === 'year' ? 'or '.$usd((int) $p->monthly_cents).' a month' : 'or '.$usd((int) $p->yearly_cents).' a year' }}</span>
-                @if ((array) $p->features !== [])
+                {{-- QA 15 Dec (Lakshmi B009, Dinakar BUG-003): a brokerage package lists what the brokerage gets, with its
+                     included agent seats, exactly as the price page does; an agent plan lists the seat's features. --}}
+                @php($lines = $label !== 'Plan' && class_exists(\Modules\Marketing\PlanIncludes::class) ? (\Modules\Marketing\PlanIncludes::forPackages(['brokerage' => [$p]], 'en')[(string) $p->ulid] ?? []) : [])
+                @if ($lines !== [])
+                    <ul class="small">@foreach ($lines as $line)<li>{{ $line }}</li>@endforeach</ul>
+                @elseif ((array) $p->features !== [])
                     <ul class="small">@foreach ((array) $p->features as $f)@isset($features[$f])<li>{{ $features[$f] }}</li>@endisset @endforeach</ul>
                 @endif
             </label>

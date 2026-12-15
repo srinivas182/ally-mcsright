@@ -32,6 +32,8 @@ final class StripeGateway implements PaymentGateway
                 'recurring' => ['interval' => $interval], 'product_data' => ['name' => $productName]]]],
             'metadata' => $metadata, 'subscription_data' => ['metadata' => $metadata],
             'automatic_tax' => ['enabled' => $automaticTax ? 'true' : 'false'],
+            // QA 15 Dec (Lakshmi B004): always in US dollars, as on the summary, never converted to the payer's own currency.
+            'adaptive_pricing' => ['enabled' => 'false'],
         ]);
 
         return (string) $session['url'];
@@ -75,6 +77,7 @@ final class StripeGateway implements PaymentGateway
             'mode' => 'payment', 'customer_email' => $email, 'success_url' => $successUrl, 'cancel_url' => $cancelUrl, 'metadata' => $metadata,
             'payment_method_types' => ['card', 'us_bank_account'], 'payment_intent_data' => ['metadata' => $metadata],
             'line_items' => [['quantity' => 1, 'price_data' => ['currency' => 'usd', 'unit_amount' => $cents, 'product_data' => ['name' => $description]]]],
+            'adaptive_pricing' => ['enabled' => 'false'], // US dollars only (QA 15 Dec, Lakshmi B004)
         ]);
         if ($response->failed()) {
             throw new RuntimeException('The payment provider refused the request ('.$response->status().').');
@@ -94,6 +97,7 @@ final class StripeGateway implements PaymentGateway
             'invoice_creation' => ['enabled' => 'true', 'invoice_data' => ['metadata' => $metadata, 'description' => $description]],
             'line_items' => [['quantity' => 1, 'price_data' => ['currency' => 'usd', 'unit_amount' => $cents, 'product_data' => ['name' => $description]]]],
             'automatic_tax' => ['enabled' => $automaticTax ? 'true' : 'false'],
+            'adaptive_pricing' => ['enabled' => 'false'], // US dollars only (QA 15 Dec, Lakshmi B004)
         ], fn ($v): bool => $v !== null));
 
         return (string) $session['url'];

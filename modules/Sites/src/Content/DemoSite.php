@@ -38,11 +38,11 @@ final class DemoSite
     }
 
     /** A link that opens the demo in a design, with the visitor's name, area and state. */
-    public static function previewUrl(string $design, string $name = '', string $area = '', ?string $state = null): ?string
+    public static function previewUrl(string $design, string $name = '', string $area = '', ?string $state = null, string $phone = ''): ?string
     {
         $host = self::host();
 
-        return $host === null ? null : 'https://'.$host.'/?'.http_build_query(array_filter(['design' => $design, 'name' => $name, 'area' => $area, 'state' => $state]));
+        return $host === null ? null : 'https://'.$host.'/?'.http_build_query(array_filter(['design' => $design, 'name' => $name, 'area' => $area, 'state' => $state, 'phone' => $phone]));
     }
 
     /** Creates the demo workspace and its website, once. Safe to run on every deploy. */
@@ -54,7 +54,7 @@ final class DemoSite
         return $this->tenants->runAs($tenant, function (): Site {
             $sites = app(SiteSetup::class);
             $site = $sites->brokerageSite() ?? $sites->launch('modern', ['name' => DemoView::NAME, 'area' => DemoView::AREA,
-                'tagline' => 'Every home for sale in '.DemoView::AREA.', updated every few minutes, with local experts from '.DemoView::NAME.'.', 'phone' => '(555) 010-0100',
+                'tagline' => 'Every home for sale in '.DemoView::AREA.', updated every few minutes, with local experts from '.DemoView::NAME.'.', 'phone' => DemoView::PHONE,
                 'email' => 'hello@example.com']);
             $site->forceFill(['ai_crawlers' => false, 'status' => 'live'])->save();
             // The home banner shows each design's own photo (DemoView sets it), so the page keeps none of its own.

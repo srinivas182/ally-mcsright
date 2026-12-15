@@ -20,8 +20,10 @@ use Modules\Billing\GoLive\GoLive;
 use Modules\Billing\GoLive\GoLiveWeekMail;
 use Modules\Billing\HealthCheck\HealthCopy;
 use Modules\Billing\HealthCheck\HealthReportMail;
+use Modules\Billing\Http\SignupWizardController;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\Package;
+use Modules\Billing\ProductFeatures;
 use Modules\Billing\RefundMail;
 use Modules\Billing\Signup\AddressDns;
 use Modules\Billing\Signup\LicenceCheckedMail;
@@ -627,4 +629,30 @@ it('says why an address can\'t be used (owner, Dec 2026)', function (): void {
 
     Tenant::factory()->create(['slug' => 'gone-realty', 'status' => TenantStatus::Closed]);
     expect(Signups::slugProblem('gone-realty'))->toBe('A closed brokerage still holds this address. Choose another, or ask us to free it.');
+});
+
+it('keeps your own address when you go back, needs a state and a real US phone, and shows the package with its seats (QA 15 Dec)', function (): void {
+    signupStep1();
+    // Lakshmi B002, Deeksha B007/B011, Dinakar BUG-004: going Back (or "Change") never blocks this browser's own address,
+    // even before the email field is read; someone else's browser is still told it is held.
+    $this->getJson(RA.'/start/address?slug=oak-realty')->assertJson(['ok' => true]);
+    $this->getJson(RA.'/start/address?slug=oak-realty&email=other@x.test')->assertJson(['ok' => true]);
+    $this->flushSession();
+    $this->getJson(RA.'/start/address?slug=oak-realty')->assertJson(['ok' => false]);
+
+    $base = ['brokerage' => 'Elm Realty', 'slug' => 'elm-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'dana@elm.test', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']];
+    // Deeksha B009, B010.
+    $this->post(RA.'/start/step/about', $base + ['phone' => '(713) 555-0142'])->assertSessionHasErrors(['state' => 'Choose your state.']);
+    foreach (['123', '11111', '(555) 012-3456', '(113) 555-0142'] as $bad) {
+        $this->post(RA.'/start/step/about', $base + ['state' => 'TX', 'phone' => $bad])->assertSessionHasErrors(['phone' => 'Type a 10-digit US phone number, for example (713) 555-0142.']);
+    }
+    expect(SignupWizardController::usPhone('+1 713-555-0142'))->toBeTrue();
+
+    // Lakshmi B003: the brokerage name is the whole name on the company license, endings like LLC aside.
+    expect(ServiceVerifier::sameFirm('HomeRock', 'Homerock Realty LLC'))->toBeFalse()
+        ->and(ServiceVerifier::sameFirm('Homerock Realty', 'HOMEROCK REALTY, L.L.C.'))->toBeTrue()
+        ->and(ServiceVerifier::sameFirm('Lone Star Homes', 'Lone Star Homes Realty LLC'))->toBeFalse();
+
+    // Lakshmi B009: no internal codes in what people read.
+    expect(ProductFeatures::all()['content.blog'])->toBe('AI blog writer');
 });

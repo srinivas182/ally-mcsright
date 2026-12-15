@@ -14,7 +14,7 @@
 <script nonce="{{ Vite::cspNonce() }}">
 (function () {
     var input = document.getElementById('slug'), out = document.getElementById('slug-status'); if (!input) return;
-    var from = document.querySelector('[name="{{ $from }}"]'), mail = document.querySelector('[name="owner_email"], [name="email"]'), touched = input.value !== '', timer = null, last = '';
+    var from = document.querySelector('[name="{{ $from }}"]'), touched = input.value !== '', timer = null, last = '';
     function suggest(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
     function show(ok, text, suggestion) {
         out.className = 'small slug-status ' + (ok ? 'ok' : 'bad');
@@ -34,6 +34,8 @@
         if (slug === last) return; last = slug;
         clearTimeout(timer);
         timer = setTimeout(function () {
+            // The email field comes after this one on the page: look it up now, not when the script first runs.
+            var mail = input.form ? input.form.querySelector('[name="owner_email"], [name="email"]') : null;
             fetch('/start/address?slug=' + encodeURIComponent(slug) + (mail && mail.value ? '&email=' + encodeURIComponent(mail.value) : ''), { headers: { Accept: 'application/json' } })
                 .then(function (r) { return r.json(); })
                 .then(function (d) { if (input.value.trim().toLowerCase() !== slug) return; d.ok ? show(true, d.host + ' is free.') : show(false, d.message, d.suggestion); })
