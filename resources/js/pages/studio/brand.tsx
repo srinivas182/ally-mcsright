@@ -433,7 +433,7 @@ export default function StudioBrand({
                                     [
                                         'logo',
                                         'Main logo',
-                                        'For white or light backgrounds: your website header, emails and documents. Usually your full-colour logo.',
+                                        'For white or light backgrounds: your website header, emails and documents. Usually your full-color logo.',
                                         brokerage.logo,
                                         'bg-white',
                                     ],

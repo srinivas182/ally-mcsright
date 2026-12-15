@@ -33,18 +33,29 @@ final class LicenceExpiries
         $seen = [];
 
         $brokerage = app(BrokerageLicences::class)->all();
+        // QA 15 Dec (Lakshmi B015): the owner's own broker license is shown as theirs, by name.
+        $owners = User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get();
+        $ownerNamed = fn (?string $holder): ?User => $holder === null ? null
+            : $owners->first(fn (User $o): bool => mb_strtolower(trim($o->name)) === mb_strtolower(trim($holder)));
         foreach ($brokerage as $l) {
             $seen[$l['state'].':'.ServiceVerifier::norm($l['number'])] = true;
-            $rows[] = $this->row((string) ($l['holder'] ?? 'Your brokerage'), null, 'Brokerage', $l['state'], $l['number'], $l['expires_on'], true, 'brokerage', $today);
+            $owner = $ownerNamed($l['holder']);
+            $rows[] = $owner !== null
+                ? $this->row($owner->name, null, 'Owner', $l['state'], $l['number'], $l['expires_on'], true, 'brokerage', $today)
+                : $this->row((string) ($l['holder'] ?? 'Your brokerage'), null, 'Brokerage', $l['state'], $l['number'], $l['expires_on'], true, 'brokerage', $today);
         }
 
-        $agents = User::query()->where('kind', UserKind::Agent)->where('status', UserStatus::Active)->orderBy('first_name')->get();
+        $agents = User::query()->whereIn('kind', [UserKind::Agent, UserKind::Owner])->where('status', UserStatus::Active)->orderBy('first_name')->get();
         $creds = DB::connection(Connections::cell())->table('roster_credentials')->whereIn('user_id', $agents->pluck('id')->all())
             ->where('kind', 'licence')->where('status', 'current')->orderBy('id')->get()->groupBy('user_id');
         $recruiter = app()->bound('core.is_recruiter') ? app('core.is_recruiter') : null;
         foreach ($agents as $agent) {
             $mine = $creds->get($agent->id, collect());
+            $role = $agent->isKind(UserKind::Owner) ? 'Owner' : 'Agent';
             if ($mine->isEmpty()) {
+                if ($role === 'Owner') {
+                    continue; // an owner's license is the brokerage's, listed above
+                }
                 if (! (is_callable($recruiter) && $recruiter($agent->id))) { // recruiters hold no license
                     $rows[] = $this->row($agent->name, $agent->ulid, 'Agent', null, null, null, true, 'none', $today);
                 }
@@ -61,10 +72,13 @@ final class LicenceExpiries
                     $expires = $onFile !== null ? substr((string) $onFile, 0, 10) : null;
                     $source = $expires !== null ? 'state' : 'entered';
                 }
+                if ($state !== null && isset($seen[$state.':'.ServiceVerifier::norm($number)])) {
+                    continue; // already listed (an owner's license kept as the brokerage's)
+                }
                 if ($state !== null) {
                     $seen[$state.':'.ServiceVerifier::norm($number)] = true;
                 }
-                $rows[] = $this->row($agent->name, $agent->ulid, 'Agent', $state, $number, $expires, true, $source, $today);
+                $rows[] = $this->row($agent->name, $role === 'Owner' ? null : $agent->ulid, $role, $state, $number, $expires, true, $source, $today);
             }
         }
 

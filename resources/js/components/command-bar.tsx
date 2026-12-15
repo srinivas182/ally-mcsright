@@ -117,8 +117,10 @@ export function CommandBar() {
                 onClick={() => setOpen(true)}
             >
                 <SearchIcon aria-hidden="true" />
-                <span className="hidden sm:inline">{w.searchButton}</span>
-                <kbd className="ml-auto hidden rounded border px-1 text-xs sm:inline">
+                <span className="hidden @3xl/topbar:inline">
+                    {w.searchButton}
+                </span>
+                <kbd className="ml-auto hidden rounded border px-1 text-xs @3xl/topbar:inline">
                     Ctrl K
                 </kbd>
             </Button>

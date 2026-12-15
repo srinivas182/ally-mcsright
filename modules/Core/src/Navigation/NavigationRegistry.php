@@ -119,6 +119,7 @@ final class NavigationRegistry
         '/hq/controls' => 'controls security csp', '/hq/roles' => 'roles permissions staff access', '/users' => 'team staff users people',
         '/contacts' => 'crm people clients leads database', '/leads' => 'new leads enquiries', '/deals' => 'transactions deals closings pipeline',
         '/settings/my-website' => 'my page profile website agent page business card video', '/network' => 'referrals network outside referrals',
+        '/settings/ailly' => 'ally assistant chatbot chat bot website chat answers questions', '/outreach' => 'email signature campaigns texts emails',
     ];
 
     /** @var list<NavItem> */
@@ -234,11 +235,13 @@ final class NavigationRegistry
         foreach ($this->visible($user) as $item) {
             [$menu, $section] = $hq ? self::hqPlace($item) : self::tenantPlace($item, $agent);
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
-            $pages[$item->href] = ['title' => $title, 'where' => $menu.($section !== '' ? ' › '.$section : ''), 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '')];
+            $pages[$item->href] = ['title' => $title, 'name' => $item->title, 'where' => $menu.($section !== '' ? ' › '.$section : ''), 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '')];
         }
         $hits = [];
         foreach ($pages as $href => $p) {
-            $score = self::score($q, $p['title'], $p['where'].' '.$p['words']);
+            // QA 15 Dec (Lakshmi B007): a page renamed in the menu ("Website assistant") is found by its own name too
+            // ("Ally assistant"), as well as one that starts with the words typed.
+            $score = max(self::score($q, $p['title'], $p['where'].' '.$p['words']), self::score($q, $p['name'], ''));
             if ($score > 0) {
                 $hits[] = [$score, ['title' => $p['title'], 'subtitle' => $p['where'], 'href' => $href]];
             }
@@ -248,7 +251,7 @@ final class NavigationRegistry
             if ($page === null) {
                 continue;
             }
-            $score = self::score($q, $place['title'], $page['title'].' '.$page['where'].' '.$page['words'].' '.$place['words']);
+            $score = max(self::score($q, $place['title'], $page['title'].' '.$page['where'].' '.$page['words'].' '.$place['words']), self::score($q, $page['name'], '') - 1);
             if ($score > 0) {
                 $hits[] = [$score - 1, ['title' => $page['title'].' › '.$place['title'], 'subtitle' => $page['where'], 'href' => $place['href']]];
             }

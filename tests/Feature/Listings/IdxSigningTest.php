@@ -71,6 +71,19 @@ it('emails the signing link again; the earlier link stops working', function ():
     expect($after)->not->toBe($before);
 });
 
+it('sends the signing email again at most once every two minutes from the back office (QA 15 Dec, Lakshmi B010)', function (): void {
+    idx13Submit($this);
+    Notification::fake();
+    $url = 'http://'.$this->acme->primaryDomain()->host.'/settings/mls/boards/'.$this->ulid.'/resend';
+    foreach (range(1, 4) as $i) {
+        $this->actingAs($this->owner)->post($url)->assertRedirect();
+    }
+    Notification::assertSentOnDemandTimes(SignatureRequested::class, 1);
+    $this->travel(3)->minutes();
+    $this->actingAs($this->owner)->post($url)->assertRedirect();
+    Notification::assertSentOnDemandTimes(SignatureRequested::class, 2);
+});
+
 it('does not let someone sign whose turn it is not', function (): void {
     idx13Submit($this);
     $other = app(TenantContext::class)->runAs($this->acme, fn () => User::factory()->owner()->create(['email' => 'other@acme.test']));

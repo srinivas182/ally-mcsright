@@ -25,7 +25,7 @@ export function VisitWebsite() {
                 title={website.replace(/^https:\/\//, '')}
             >
                 <GlobeIcon aria-hidden="true" />
-                <span className="hidden sm:inline">Visit website</span>
+                <span className="hidden @3xl/topbar:inline">Visit website</span>
             </a>
         </Button>
     );

@@ -40,7 +40,7 @@ type Props = {
         fallback: string;
         fallback_user_id: number | null;
     };
-    agents: { id: number; name: string }[];
+    agents: { id: number; name: string; owner?: boolean }[];
     sourceOptions: { value: string; label: string }[];
     channels: string[];
     newKey: { source: string; key: string } | null;
@@ -959,11 +959,14 @@ export default function LeadSettings({
                                     }
                                 >
                                     <option value="">The broker (owner)</option>
-                                    {agents.map((a) => (
-                                        <option key={a.id} value={a.id}>
-                                            {a.name}
-                                        </option>
-                                    ))}
+                                    {/* QA 15 Dec (Lakshmi B013): the owner is the first choice, so not listed again by name. */}
+                                    {agents
+                                        .filter((a) => !a.owner)
+                                        .map((a) => (
+                                            <option key={a.id} value={a.id}>
+                                                {a.name}
+                                            </option>
+                                        ))}
                                 </select>
                             </label>
                         )}

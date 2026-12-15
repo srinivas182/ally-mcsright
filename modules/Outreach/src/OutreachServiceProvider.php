@@ -45,5 +45,7 @@ final class OutreachServiceProvider extends ServiceProvider
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Support', 'Card orders', '/hq/cards', 'mail', 20, ability: 'hq.tenants.manage', kinds: [UserKind::HqStaff]));
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Grow', 'Outreach', '/outreach', 'phone', 37,
             kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
+        // QA 15 Dec (Lakshmi B007, Dinakar BUG-006): search finds the email signature.
+        $this->app->make(NavigationRegistry::class)->place('/outreach', 'Email signature', '/outreach/signature', 'signature email signature sign-off');
     }
 }

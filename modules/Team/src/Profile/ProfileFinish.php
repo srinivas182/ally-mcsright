@@ -105,10 +105,12 @@ final class ProfileFinish
             throw ValidationException::withMessages(['answers' => 'Answer at least one question, by typing or with the mic.']);
         }
         $name = $this->kits->forUser($user)['details']['display_name'] ?? $user->name;
+        // QA 15 Dec (Lakshmi F3): a broker owner's bio says so, not "a real estate agent".
+        $role = trim((string) ($this->kits->forUser($user)['details']['title'] ?? '')) ?: ($user->isKind(UserKind::Owner) ? 'Broker and owner' : 'Real estate agent');
         $site = $user->isKind(UserKind::Owner) ? Site::query()->where('kind', 'brokerage')->first() : app(AgentSites::class)->forUser($user);
         if ($site !== null) {
             try {
-                $bio = (string) app(ContentStudio::class)->assist($site, 'bio', ['profile' => ['name' => $name, 'areas' => $areas, 'years' => $years, 'specialties' => $different]], $user)['result'];
+                $bio = (string) app(ContentStudio::class)->assist($site, 'bio', ['profile' => ['name' => $name, 'role' => $role, 'areas' => $areas, 'years' => $years, 'specialties' => $different]], $user)['result'];
                 if (trim($bio) !== '') {
                     return mb_substr(trim($bio), 0, 1500);
                 }

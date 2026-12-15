@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -151,6 +152,14 @@ final class MlsSettingsController
     /** IDX13: email the signing link again. */
     public function resendSigning(Request $request, TenantContext $tenants, Subscriptions $subs, string $subscription): RedirectResponse
     {
+        // QA 15 Dec (Lakshmi B010): one signing email every two minutes per board is plenty; more just fills inboxes.
+        $key = 'idx-resend:'.$tenants->id().':'.$subscription;
+        if (RateLimiter::tooManyAttempts($key, 1)) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'We just sent it. Give it a few minutes, and check your spam folder, before sending it again.']);
+
+            return back();
+        }
+        RateLimiter::hit($key, 120);
         $n = $subs->resendSigning($subscription, $tenants->id(), self::owner($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => $n === 1 ? 'Sent. Check your inbox (and spam folder) for the signing email.' : 'Sent to everyone who signs next.']);
 

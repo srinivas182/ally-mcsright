@@ -279,4 +279,12 @@ it('finds pages by menu name or everyday word, and the tabs and sections inside 
     $tenant = $this->onTenantHost('acme');
     $agent = User::factory()->create();
     expect(collect($this->actingAs($agent)->getJson('http://acme.rightally.app/search?q=watchtower')->json('groups'))->firstWhere('key', 'pages'))->toBeNull();
+
+    // QA 15 Dec (Lakshmi B007, Dinakar BUG-006): a broker finds the website assistant by "Ally" and the email signature.
+    $owner = User::factory()->owner()->create();
+    $broker = fn (string $q): array => collect(collect($this->actingAs($owner)->getJson('http://acme.rightally.app/search?q='.urlencode($q))->json('groups'))
+        ->firstWhere('key', 'pages')['items'] ?? [])->pluck('href')->all();
+    expect($broker('ally'))->toContain('/settings/ailly')
+        ->and($broker('signature'))->toContain('/outreach/signature')
+        ->and($broker('email signature'))->toContain('/outreach/signature');
 });

@@ -42,6 +42,17 @@ it('uses the logo uploaded in the brand kit on the website too, trimmed of empty
     expect([$w, $h])->toBe([600, 200]);
 });
 
+it('puts the main colour chosen in the brand kit on the website, and leaves the design\'s own colours otherwise (QA 15 Dec, Lakshmi B006)', function (): void {
+    $designs = (array) $this->site->fresh()->brand;
+    $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'details' => ['display_name' => 'Acme']])->assertRedirect();
+    expect($this->site->fresh()->brand['primary'] ?? null)->toBe($designs['primary'] ?? null); // nothing chosen: unchanged
+
+    $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'colors' => ['primary' => '#0F4C81', 'accent' => '#C9A227']])->assertRedirect();
+    expect($this->site->fresh()->brand['primary'])->toBe('#0f4c81')
+        ->and($this->site->fresh()->brand['accent'] ?? null)->toBe($designs['accent'] ?? null); // the accent is still the default: unchanged
+    expect((string) $this->get('http://acme.rightally.site/')->getContent())->toContain('#0f4c81');
+});
+
 it('turns away a logo that is too small to stay sharp', function (): void {
     $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'logo' => UploadedFile::fake()->image('tiny.png', 120, 40)])
         ->assertSessionHasErrors('logo');
