@@ -97,7 +97,7 @@ final class FunnelController
         $site = Site::query()->where('kind', 'brokerage')->where('status', 'live')->first();
         $back = $request->getSchemeAndHttpHost().'/go/'.$slug;
         $funnel = $site !== null ? SiteFunnel::query()->where('site_id', $site->id)->where('slug', $slug)->where('status', 'live')->first() : null;
-        if ($site === null || $funnel === null || trim((string) $request->input('website', '')) !== '' || ! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+        if ($site === null || $funnel === null || trim((string) $request->input('website', '')) !== '') {
             return redirect($back.'?sent=1', 303); // honeypot, or gone
         }
         try {
@@ -107,6 +107,12 @@ final class FunnelController
         }
         if (time() - $shown < 3 || ! RateLimiter::attempt('site-funnel:'.$request->ip(), 10, fn (): bool => true)) {
             return redirect($back.'?sent=1', 303); // too fast for a person, or too many
+        }
+        // QA (Dinakar BUG-008): a person who did not finish the bot check is told so, never quietly thanked.
+        if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+            BotProtection::dropped('funnel', 'bot check', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#ask', 303);
         }
         try {
             $done = $funnels->capture($site, $funnel, $request->only(['name', 'email', 'phone', 'sms_consent', 'address', 'zip', 'beds', 'sqft', 'budget', 'timeline', 'preapproved',

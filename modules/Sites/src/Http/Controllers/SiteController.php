@@ -237,15 +237,32 @@ final class SiteController
         // Back to the page the form was on, on this website's own host (never another site).
         $back = $request->getSchemeAndHttpHost().'/'.ltrim(parse_url((string) $request->input('return', '/'), PHP_URL_PATH) ?: '/', '/');
         if ($site === null || trim((string) $request->input('website', '')) !== '') {
+            BotProtection::dropped('website', $site === null ? 'no website' : 'honeypot', $this->tenants->idOrNull());
+
             return redirect($back.'?sent=1', 303); // honeypot
         }
+        // QA (Dinakar BUG-008): a person who fails a check is told so and can send again; only clear bots get a quiet "thank you".
         try {
             $shown = (int) Crypt::decryptString((string) $request->input('t', ''));
         } catch (\Throwable) {
-            $shown = PHP_INT_MAX; // missing or forged: treat as a bot
+            BotProtection::dropped('website', 'old or missing form', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode('Sorry, that did not go through. Please press Send again.').'#contact', 303);
         }
-        if (time() - $shown < 3 || ! RateLimiter::attempt('site-lead:'.$request->ip(), 10, fn (): bool => true) || ! app(BotProtection::class)->passes($request, $this->tenants->id())) {
-            return redirect($back.'?sent=1', 303); // too fast for a person, or too many
+        if (time() - $shown < 3) {
+            BotProtection::dropped('website', 'too fast', $this->tenants->idOrNull());
+
+            return redirect($back.'?sent=1', 303); // faster than a person can type
+        }
+        if (! RateLimiter::attempt('site-lead:'.$request->ip(), 10, fn (): bool => true)) {
+            BotProtection::dropped('website', 'too many', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode('Too many messages from your connection. Please wait a minute, then press Send again.').'#contact', 303);
+        }
+        if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+            BotProtection::dropped('website', 'bot check', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#contact', 303);
         }
         // A landing page's leads are reported under that landing page.
         $landing = SitePage::query()->where('site_id', $site->id)->where('layout', 'landing')->where('path', '/'.ltrim((string) parse_url($back, PHP_URL_PATH), '/'))->first();

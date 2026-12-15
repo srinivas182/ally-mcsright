@@ -143,6 +143,8 @@ export default function MlsSettings({
     fees?: Fees;
 }) {
     const [adding, setAdding] = useState('');
+    // QA (Dinakar BUG-007): why a board could not be added (no license in its state, already added…) shows under the button.
+    const [addError, setAddError] = useState<string | null>(null);
     const current = boards.filter((b) => b.status !== 'cancelled');
 
     return (
@@ -220,7 +222,10 @@ export default function MlsSettings({
                                 <select
                                     className="h-11 rounded-md border bg-background px-3 text-base"
                                     value={adding}
-                                    onChange={(e) => setAdding(e.target.value)}
+                                    onChange={(e) => {
+                                        setAdding(e.target.value);
+                                        setAddError(null);
+                                    }}
                                 >
                                     <option value="">Choose your board…</option>
                                     {available.map((a) => (
@@ -242,7 +247,15 @@ export default function MlsSettings({
                                         { board: adding },
                                         {
                                             preserveScroll: true,
-                                            onSuccess: () => setAdding(''),
+                                            onSuccess: () => {
+                                                setAdding('');
+                                                setAddError(null);
+                                            },
+                                            onError: (errors) =>
+                                                setAddError(
+                                                    Object.values(errors)[0] ??
+                                                        'The board could not be added. Please try again.',
+                                                ),
                                         },
                                     )
                                 }
@@ -250,6 +263,14 @@ export default function MlsSettings({
                                 Add board
                             </Button>
                         </div>
+                        {addError && (
+                            <p
+                                role="alert"
+                                className="text-sm text-destructive"
+                            >
+                                {addError}
+                            </p>
+                        )}
                     </section>
                 )}
 

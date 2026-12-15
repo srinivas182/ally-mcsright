@@ -147,7 +147,8 @@ it('checks public forms for bots when bot protection is on, and lets forms throu
 
     Http::fake(['challenges.cloudflare.com/*' => Http::sequence()
         ->push(['success' => false, 'error-codes' => ['invalid-input-response']]) // check connection: the secret works
-        ->push(['success' => true])->push(['success' => false])->push([], 500)]);
+        ->push(['success' => true])->push(['success' => false])->push([], 500)
+        ->push(['success' => false, 'error-codes' => ['invalid-input-secret']])]); // our own keys wrong: never the visitor's fault
     $services = app(OutsideServices::class);
     $services->save(0, 'bot_protection', 'turnstile', ['site_key' => '1x00000000000000000000AA', 'secret_key' => '1x0000000000000000000000000000000AA'], [], null, $this->staff);
     expect($services->check(0, 'bot_protection', 'test', $this->staff)['ok'])->toBeTrue();
@@ -157,7 +158,8 @@ it('checks public forms for bots when bot protection is on, and lets forms throu
         ->and($bot->passes($request))->toBeTrue()
         ->and($bot->passes($request))->toBeFalse()
         ->and($bot->passes(Request::create('/start', 'POST')))->toBeFalse() // no answer at all
-        ->and($bot->passes($request))->toBeTrue(); // provider error: let it through
+        ->and($bot->passes($request))->toBeTrue() // provider error: let it through
+        ->and($bot->passes($request))->toBeTrue(); // QA (Dinakar BUG-008): our secret is wrong: let it through, HQ sees a warning
 
     $this->get('http://app.rightally.io/health-check')->assertOk()->assertSee('class="cf-turnstile"', false);
     $this->post('http://app.rightally.io/start', ['brokerage' => 'Acme'])->assertSessionHasErrors('bot');

@@ -74,7 +74,7 @@ final class ValuationController
         if ($agentSite !== null) {
             $back = $request->getSchemeAndHttpHost().'/agents/'.$agentSite->slug.'/home-value';
         }
-        if ($site === null || trim((string) $request->input('website', '')) !== '' || ! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+        if ($site === null || trim((string) $request->input('website', '')) !== '') {
             return redirect($back.'?sent=1', 303); // honeypot or bot check (TR1)
         }
         try {
@@ -84,6 +84,12 @@ final class ValuationController
         }
         if (time() - $shown < 3 || ! RateLimiter::attempt('site-valuation:'.$request->ip(), 10, fn (): bool => true)) {
             return redirect($back.'?sent=1', 303);
+        }
+        // QA (Dinakar BUG-008): a person who did not finish the bot check is told so, never quietly thanked.
+        if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
+            BotProtection::dropped('home value', 'bot check', $this->tenants->idOrNull());
+
+            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#value', 303);
         }
         $address = mb_substr(trim(strip_tags((string) $request->input('address', ''))), 0, 150);
         $zip = preg_match('/^\d{5}$/', trim((string) $request->input('zip', ''))) === 1 ? trim((string) $request->input('zip')) : null;

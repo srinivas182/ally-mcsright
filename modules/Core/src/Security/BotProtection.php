@@ -37,6 +37,12 @@ final class BotProtection
 
     private const CLASSES = ['turnstile' => 'cf-turnstile', 'hcaptcha' => 'h-captcha', 'recaptcha' => 'g-recaptcha'];
 
+    /** What a person sees when the check was not completed: never a silent "thank you" that loses their message. */
+    public const RETRY = 'Please complete the check that you are not a robot, then press Send again.';
+
+    /** Answers that mean our own keys are wrong, not that the visitor is a bot: the form goes through and HQ is told. */
+    private const OUR_MISTAKE = ['missing-input-secret', 'invalid-input-secret', 'invalid-keys', 'sitekey-secret-mismatch'];
+
     public function __construct(private readonly OutsideServices $services) {}
 
     /**
@@ -58,7 +64,8 @@ final class BotProtection
     public function passes(Request $request, ?int $tenantId = null): bool
     {
         $active = $this->services->active('bot_protection', $tenantId);
-        if ($active === null || ! isset(self::VERIFY[$active['provider']])) {
+        // QA (Dinakar BUG-008): no check was shown on the form (no site key), so none can be asked for.
+        if ($active === null || ! isset(self::VERIFY[$active['provider']]) || $this->widget($tenantId) === null) {
             return true;
         }
         $token = $request->input(self::FIELDS[$active['provider']]);
@@ -79,6 +86,18 @@ final class BotProtection
             return true;
         }
 
+        if ($r->json('success') !== true && array_intersect((array) $r->json('error-codes', []), self::OUR_MISTAKE) !== []) {
+            Log::warning('Bot protection keys are wrong; the form went through', ['provider' => $active['provider'], 'errors' => $r->json('error-codes')]);
+
+            return true;
+        }
+
         return $r->json('success') === true;
+    }
+
+    /** A public form was not sent (a bot, too fast, too many): logged without anything about the person. */
+    public static function dropped(string $form, string $reason, ?int $tenantId): void
+    {
+        Log::notice('Public form not sent', ['form' => $form, 'reason' => $reason, 'tenant' => $tenantId]);
     }
 }
