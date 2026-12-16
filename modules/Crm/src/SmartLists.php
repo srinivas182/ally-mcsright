@@ -114,8 +114,9 @@ final class SmartLists
             ->when(! empty($filters['source']), fn ($q) => $q->whereIn('source', (array) $filters['source']))
             ->when(! empty($filters['stage']), fn ($q) => $q->where('stage_id', Stage::query()->where('ulid', $filters['stage'])->value('id') ?? 0))
             ->when(! empty($filters['tags']), fn ($q) => $q->whereHas('tags', fn ($t) => $t->whereIn('name', (array) $filters['tags'])))
-            ->when(! empty($filters['no_contact_days']), fn ($q) => $q->where(fn ($q) => $q->whereNull('last_activity_at')
-                ->orWhere('last_activity_at', '<', $now->subDays((int) $filters['no_contact_days']))))
+            ->when(! empty($filters['no_contact_days']), fn ($q) => $q->where(fn ($q) => $q->where(fn ($q) => $q->whereNull('last_activity_at')
+                ->where('created_at', '<', $now->subDays((int) $filters['no_contact_days'])))->orWhere('last_activity_at', '<', $now->subDays((int) $filters['no_contact_days']))))
+            // QA 16 Dec (Lakshmi F10): a lead that arrived today has not gone "6 months without contact".
             ->when(! empty($filters['created_within_days']), fn ($q) => $q->where('created_at', '>=', $now->subDays((int) $filters['created_within_days'])))
             ->when(! empty($filters['cities']) || ! empty($filters['pipeline']) || ! empty($filters['keywords']), fn ($q) => app(AskDatabase::class)->apply($q,
                 array_intersect_key($filters, array_flip(['cities', 'pipeline', 'keywords']))))

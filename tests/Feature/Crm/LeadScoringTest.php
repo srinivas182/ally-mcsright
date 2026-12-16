@@ -17,6 +17,7 @@ use Modules\Crm\Leads\LeadScoring;
 use Modules\Crm\Leads\LeadSources;
 use Modules\Crm\Models\AiThread;
 use Modules\Crm\Models\Lead;
+use Modules\Crm\Models\Message;
 use Modules\Crm\TodaysTen;
 
 require_once __DIR__.'/../Contracts/contract-helpers.php';
@@ -53,6 +54,8 @@ it('scores every lead with its reasons, and alerts the agent the moment a lead t
     // The AI learns they are pre-approved and moving next month; they reply asking to see it.
     AiThread::query()->create(['lead_id' => $jane->id, 'contact_id' => $jane->contact_id, 'status' => 'handed_off', 'qualification' => ['preapproved' => 'yes, $450k', 'timeline' => 'next month']]);
     $agent = User::query()->findOrFail($jane->assigned_user_id);
+    Message::query()->create(['conversation_id' => app(Inbox::class)->conversationFor($jane->contact()->firstOrFail())->id, 'contact_id' => $jane->contact_id, 'channel' => 'email', 'direction' => 'out', 'subject' => 'Your home',
+        'body' => 'Hi Jane, happy to help.', 'status' => 'sent']); // what they reply to (QA 16 Dec B036: a form alone is not a reply)
     app(Inbox::class)->store($jane->contact()->firstOrFail(), 'email', 'Can we see it this weekend?', 'Re', null, true);
 
     $jane->refresh();

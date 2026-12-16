@@ -209,7 +209,7 @@ export default function Services({ services, level }: Props) {
                 {categories.length > 1 && (
                     <nav
                         aria-label="Filter services"
-                        className="sticky top-0 z-10 grid gap-2 rounded-lg border bg-background/95 p-3 backdrop-blur"
+                        className="sticky top-16 z-10 grid gap-2 rounded-lg border bg-background/95 p-3 backdrop-blur"
                     >
                         <div
                             role="group"

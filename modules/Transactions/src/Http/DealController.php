@@ -125,7 +125,7 @@ final class DealController
     {
         $user = $this->authorise($request, $deal);
         $db = DB::connection(Connections::cell());
-        $all = Document::query()->where('deal_id', $deal->id)->orderBy('version')->get();
+        $all = Document::query()->where('deal_id', $deal->id)->orderByDesc('version')->get(); // QA 16 Dec (B042): newest version first
         $docs = $all->groupBy('item_id');
         $readings = DocumentReading::query()->whereIn('document_id', $all->pluck('id'))->get()->keyBy('document_id');
         $doc = fn (Document $d): array => ['ulid' => $d->ulid, 'filename' => $d->filename, 'version' => $d->version, 'via' => $d->via,
@@ -313,6 +313,8 @@ final class DealController
                 return ['ulid' => $i->ulid, 'label' => $i->label, 'deal' => $deal->ulid, 'street' => $deal->street, 'agent' => User::query()->whereKey($deal->agent_user_id)->value('first_name'),
                     'risk' => $risk[$deal->id] ?? ['score' => 0, 'level' => 'low', 'reasons' => []],
                     'submitted_at' => $i->submitted_at?->toIso8601String(), 'overdue' => $reviews->overdue($i),
+                    // QA 16 Dec (Lakshmi B042): who uploaded the latest version, which may be the broker, not the deal's agent.
+                    'uploaded_by' => User::query()->whereKey(Document::query()->where('item_id', $i->id)->orderByDesc('version')->value('uploaded_by'))->value('first_name'),
                     'mine' => $i->getAttribute('assigned_reviewer_id') === $request->user()?->getAuthIdentifier(),
                     'reviewer' => $i->getAttribute('assigned_reviewer_id') !== null ? User::query()->whereKey($i->getAttribute('assigned_reviewer_id'))->value('first_name') : null];
             }),

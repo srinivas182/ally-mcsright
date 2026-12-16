@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/deal-roles';
 import {
     ClosingPanel,
     type ClosingProps,
@@ -657,8 +658,34 @@ export default function ShowDeal({
                             )}
                         {missing.length > 0 && (
                             <span className="text-muted-foreground">
+                                {/* QA 16 Dec (Lakshmi B042): documents and details apart, so the count matches the Documents tab. */}
                                 Still needed before closing:{' '}
-                                {missing.map((m) => m.label).join(', ')}
+                                {[
+                                    missing.some(
+                                        (m) => m.status !== 'field_missing',
+                                    ) &&
+                                        `documents (${missing.filter((m) => m.status !== 'field_missing').length}): ${missing
+                                            .filter(
+                                                (m) =>
+                                                    m.status !==
+                                                    'field_missing',
+                                            )
+                                            .map((m) => m.label)
+                                            .join(', ')}`,
+                                    missing.some(
+                                        (m) => m.status === 'field_missing',
+                                    ) &&
+                                        `details under More details: ${missing
+                                            .filter(
+                                                (m) =>
+                                                    m.status ===
+                                                    'field_missing',
+                                            )
+                                            .map((m) => m.label)
+                                            .join(', ')}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join('; ')}
                             </span>
                         )}
                         <Input
@@ -686,7 +713,7 @@ export default function ShowDeal({
                 <div
                     role="tablist"
                     aria-label="Parts of this deal"
-                    className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto border-b bg-background px-1"
+                    className="sticky top-16 z-10 -mx-1 flex gap-1 overflow-x-auto border-b bg-background px-1"
                 >
                     {tabs.map(([key, label]) => (
                         <button
@@ -783,10 +810,8 @@ export default function ShowDeal({
                                     )}
                                     {parties.map((p, i) => (
                                         <li key={i} className="p-3">
-                                            <span className="capitalize">
-                                                {p.role.replace('_', ' ')}
-                                            </span>
-                                            : {p.name}
+                                            <span>{roleLabel(p.role)}</span>:{' '}
+                                            {p.name}
                                             {p.company
                                                 ? ` (${p.company})`
                                                 : ''}{' '}

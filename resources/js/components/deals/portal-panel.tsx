@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
+import { roleLabel } from '@/lib/deal-roles';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -131,7 +132,7 @@ export function PortalPanel({
                             className="flex flex-wrap items-center gap-2"
                         >
                             <span className={p.active ? '' : 'line-through'}>
-                                {p.name} ({p.role.replace('_', '-')}), {p.email}
+                                {p.name} ({roleLabel(p.role)}), {p.email}
                             </span>
                             <Badge variant="outline">
                                 {portal.locales[p.locale] ?? p.locale}
@@ -246,7 +247,7 @@ export function PortalPanel({
                     >
                         {roles.map((r) => (
                             <option key={r} value={r}>
-                                {r.replace('_', '-')}
+                                {roleLabel(r)}
                             </option>
                         ))}
                     </select>
