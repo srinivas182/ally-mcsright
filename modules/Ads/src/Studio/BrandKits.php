@@ -98,7 +98,7 @@ final class BrandKits
      */
     public function useWebsiteColors(array $colors): void
     {
-        $colors = array_filter(array_intersect_key($colors, ['primary' => 1, 'accent' => 1]), fn ($c): bool => is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/', $c) === 1);
+        $colors = array_filter(array_intersect_key($colors, ['primary' => 1, 'accent' => 1]), fn (string $c): bool => preg_match('/^#[0-9a-fA-F]{6}$/', $c) === 1);
         if ($colors === []) {
             return;
         }
@@ -231,7 +231,7 @@ final class BrandKits
         // on every save, so a colour picked before this sync existed still reaches the website.
         $after = isset($values['colors']) ? (array) (json_decode((string) $values['colors'], true) ?: []) : [];
         $changed = $for === null ? array_filter(['primary' => $after['primary'] ?? null, 'accent' => $after['accent'] ?? null],
-            fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper((string) (self::DEFAULT_COLORS[$k] ?? '')), ARRAY_FILTER_USE_BOTH) : [];
+            fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper(self::DEFAULT_COLORS[$k]), ARRAY_FILTER_USE_BOTH) : [];
         if ($for === null && (isset($values['logo_path']) || $changed !== [])) {
             $site = Site::query()->where('kind', 'brokerage')->first();
             if ($site !== null) {
