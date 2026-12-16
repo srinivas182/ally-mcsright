@@ -16,16 +16,21 @@ final class FieldMapper
     public const UNASSIGNED = 'unassigned';
 
     /** Phrase in the field name => binding. First match wins, so more specific phrases come first. */
+    /** @var array<string, string|null> */
     private const BINDINGS = [
         'seller name' => 'seller.names', 'sellers name' => 'seller.names', 'owner name' => 'seller.names', 'seller 1 name' => 'seller.1.name', 'seller 2 name' => 'seller.2.name',
         'buyer name' => 'buyer.names', 'buyers name' => 'buyer.names', 'purchaser name' => 'buyer.names', 'buyer 1 name' => 'buyer.1.name', 'buyer 2 name' => 'buyer.2.name',
         'agent email' => 'agent.email', 'licensee email' => 'agent.email', 'agent phone' => 'agent.phone', 'licensee phone' => 'agent.phone',
         'agent name' => 'agent.name', 'licensee name' => 'agent.name', 'listing agent' => 'agent.name',
+        // QA 16 Dec (Lakshmi B018): each side's firm separately; the brokerage only fills the side it acts for.
+        'listing broker firm' => 'brokerage.listing_firm', 'listing brokers firm' => 'brokerage.listing_firm', 'other broker firm' => 'brokerage.buyer_firm', 'other brokers firm' => 'brokerage.buyer_firm',
         'brokerage' => 'brokerage.name', 'broker firm' => 'brokerage.name', 'firm name' => 'brokerage.name', 'broker name' => 'brokerage.name',
         'closing date' => 'deal.closing_date', 'close of escrow' => 'deal.closing_date', 'effective date' => 'deal.contract_date', 'contract date' => 'deal.contract_date',
+        'street address and city' => 'deal.address', 'address of property' => 'deal.address', // TREC's addenda
         'mls' => 'deal.mls', 'zip' => 'deal.postal_code', 'postal' => 'deal.postal_code', 'city' => 'deal.city',
         'property address' => 'deal.address', 'street address' => 'deal.address', 'address' => 'deal.address',
         // CA1: what the contract assistant asks, for TREC forms' fields (matched before the general "price").
+        'additional earnest money' => null,
         'earnest money' => 'contract.earnest_money', 'option fee' => 'contract.option_fee', 'title company' => 'contract.title_company', 'escrow agent' => 'contract.title_company',
         'cash portion' => 'contract.cash_portion', 'sum of all financing' => 'contract.loan_amount', 'loan amount' => 'contract.loan_amount',
         'list price' => 'deal.price', 'sales price' => 'deal.price', 'purchase price' => 'deal.price', 'price' => 'deal.price',
@@ -34,9 +39,10 @@ final class FieldMapper
     /**
      * @param  list<array{name: string, type: string, page: int, rect: array{0: float, 1: float, 2: float, 3: float}}>  $raw
      * @param  array<int|string, mixed>  $sizes  [[width, height], ...] in points
+     * @param  bool  $buyerLeft  the form signs buyers on the left and sellers on the right (TREC's forms)
      * @return list<array<string, mixed>>
      */
-    public static function map(array $raw, array $sizes): array
+    public static function map(array $raw, array $sizes, bool $buyerLeft = false): array
     {
         $fields = [];
         $keys = [];
@@ -75,6 +81,41 @@ final class FieldMapper
                 'required' => false, 'label' => mb_substr(ucfirst($words), 0, 80)];
         }
 
+        return $buyerLeft ? self::sidesByColumn($fields, $sizes) : $fields;
+    }
+
+    /**
+     * QA 16 Dec (Lakshmi B019): TREC's signature boxes are named only "Signature1"… On each page, unassigned signature
+     * boxes in two columns are the buyers (left) and the sellers (right), first and second from the top. Any other
+     * layout stays unassigned for the broker to check.
+     *
+     * @param  list<array<string, mixed>>  $fields
+     * @param  array<int|string, mixed>  $sizes
+     * @return list<array<string, mixed>>
+     */
+    private static function sidesByColumn(array $fields, array $sizes): array
+    {
+        $byPage = [];
+        foreach ($fields as $i => $f) {
+            if ($f['type'] === 'signature' && $f['role'] === self::UNASSIGNED) {
+                $byPage[$f['page']][] = $i;
+            }
+        }
+        foreach ($byPage as $page => $idx) {
+            $mid = (float) ($sizes[$page - 1][0] ?? 612) / 2;
+            $left = array_values(array_filter($idx, fn (int $i): bool => $fields[$i]['x'] + $fields[$i]['w'] / 2 < $mid));
+            $right = array_values(array_diff($idx, $left));
+            if (count($left) > 2 || count($right) > 2 || ($left === [] && $right === [])) {
+                continue;
+            }
+            foreach (['buyer' => $left, 'seller' => $right] as $side => $list) {
+                usort($list, fn (int $a, int $b): int => $fields[$a]['y'] <=> $fields[$b]['y']);
+                foreach ($list as $n => $i) {
+                    $fields[$i]['role'] = $side.($n + 1);
+                }
+            }
+        }
+
         return $fields;
     }
 
@@ -104,8 +145,14 @@ final class FieldMapper
 
     private static function binding(string $words): ?string
     {
+        // QA 16 Dec (Lakshmi B018): an email box, or a broker's or associate's own address, is never the property.
+        $notProperty = preg_match('/\b(email|e mail|associate|associates|broker|brokers|licensee|office|supervisor)\b/', $words) === 1;
         foreach (self::BINDINGS as $phrase => $bind) {
             if (preg_match('/\b'.preg_quote($phrase, '/').'\b/', $words) === 1) {
+                if ($notProperty && in_array($bind, ['deal.address', 'deal.city', 'deal.postal_code'], true)) {
+                    continue;
+                }
+
                 return $bind;
             }
         }

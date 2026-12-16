@@ -206,9 +206,19 @@ final class Packets
         ];
         // CA1: the contract assistant's answers (earnest money, option fee, dates…) for fields bound to "contract.…".
         $data += ContractInterview::fieldValues($deal);
+        // QA 16 Dec (Lakshmi B018): on a contract, the answers given to the contract assistant are what the form shows:
+        // the offer price and closing date, and the buyer and seller names when they are not on the deal as people.
+        foreach (['deal.price' => 'contract.price', 'deal.closing_date' => 'contract.closing_date'] as $field => $answer) {
+            if (($data[$answer] ?? '') !== '') {
+                $data[$field] = $data[$answer];
+            }
+        }
+        // Each side's firm only for the side we act for ("Other broker firm" on a buyer deal; never both).
+        $data['brokerage.listing_firm'] = $deal->type === 'listing' ? $data['brokerage.name'] : '';
+        $data['brokerage.buyer_firm'] = $deal->type === 'listing' ? '' : $data['brokerage.name'];
         foreach (['buyer', 'seller'] as $role) {
             $people = $parties->where('role', $role)->values();
-            $data["{$role}.names"] = $people->pluck('name')->implode(' and ');
+            $data["{$role}.names"] = $people->pluck('name')->implode(' and ') ?: (string) ($data["contract.{$role}s"] ?? '');
             foreach ($people as $i => $p) {
                 $data["{$role}.".($i + 1).'.name'] = (string) $p->name;
                 $data["{$role}.".($i + 1).'.email'] = (string) ($p->email ?? '');

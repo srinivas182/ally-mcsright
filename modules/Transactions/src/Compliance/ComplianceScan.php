@@ -100,6 +100,12 @@ final class ComplianceScan
                 $this->add('checklist.missing', null, 'item:'.$item->ulid, "Missing: {$item->label}.".($item->getAttribute('added_reason') !== null ? ' '.$item->getAttribute('added_reason') : ''),
                     null, ['action' => 'upload', 'label' => 'Upload', 'item' => $item->ulid]);
             }
+            // QA 16 Dec (Lakshmi B029): a required document that is not due yet is still listed, so "ready" never
+            // reads as "nothing missing". Information only: it does not lower the score or hold the file.
+            if ($item->required && $item->status === 'missing' && ! in_array($item->stage, $stages, true)) {
+                $this->add('checklist.later', 'info', 'later:'.$item->ulid, "Needed later ({$item->stage} stage): {$item->label}.",
+                    null, ['action' => 'upload', 'label' => 'Upload', 'item' => $item->ulid]);
+            }
             if ($item->status === 'needs_fix') {
                 $this->add('checklist.needs_fix', null, 'fix:'.$item->ulid, "{$item->label} was sent back: {$item->fix_reason}", null, ['action' => 'upload', 'label' => 'Upload the fixed version', 'item' => $item->ulid]);
             }

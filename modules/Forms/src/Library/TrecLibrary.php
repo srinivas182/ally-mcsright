@@ -89,7 +89,9 @@ final class TrecLibrary implements FormLibrary
             throw new RuntimeException('TREC sent something that is not a PDF.');
         }
 
-        return ['pdf' => $pdf, 'edition' => $page['edition'], 'fields' => []]; // TREC's PDFs are fillable: their fields are mapped on import
+        // TREC's PDFs are fillable; their signature boxes have no names, so they are placed by TREC's layout
+        // (buyers on the left, sellers on the right).
+        return ['pdf' => $pdf, 'edition' => $page['edition'], 'fields' => FieldMapper::map(FillableFields::read($pdf), Libraries::sizes($pdf), buyerLeft: true)];
     }
 
     /**

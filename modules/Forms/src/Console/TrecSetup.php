@@ -7,12 +7,15 @@ namespace Modules\Forms\Console;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Attributes\CrossTenantAccess;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Library\FieldMapper;
+use Modules\Forms\Library\FillableFields;
 use Modules\Forms\Library\Libraries;
 use Modules\Forms\Library\TrecLibrary;
 use Throwable;
@@ -25,7 +28,8 @@ use Throwable;
 #[CrossTenantAccess('Add TREC forms to every Texas brokerage')]
 final class TrecSetup extends Command
 {
-    protected $signature = 'forms:trec-setup {--check : Only list the forms found on TREC\'s website} {--tenant= : One brokerage (its slug)}';
+    protected $signature = 'forms:trec-setup {--check : Only list the forms found on TREC\'s website} {--tenant= : One brokerage (its slug)}
+        {--remap : Place the boxes of TREC forms already added again (what fills each box, who signs); changes made by hand to their boxes are replaced}';
 
     protected $description = 'Add TREC\'s contract forms to Texas brokerages';
 
@@ -55,6 +59,14 @@ final class TrecSetup extends Command
             $query->where('slug', $this->option('tenant'));
         }
         $added = 0;
+        if ($this->option('remap')) {
+            foreach ($query->cursor() as $tenant) {
+                $added += (int) $tenants->runAs($tenant, fn (): int => self::remap());
+            }
+            $this->info("{$added} TREC form(s) mapped again.");
+
+            return self::SUCCESS;
+        }
         foreach ($query->cursor() as $tenant) {
             $added += (int) $tenants->runAs($tenant, fn (): int => $this->setUp($tenant));
         }
@@ -96,6 +108,28 @@ final class TrecSetup extends Command
 
             return 0;
         }
+    }
+
+    /** QA 16 Dec (Lakshmi B018, B019): TREC forms added before the field fixes get today's mapping. */
+    public static function remap(): int
+    {
+        $db = DB::connection(Connections::cell());
+        $n = 0;
+        $ids = $db->table('form_library_forms')->join('form_libraries', 'form_libraries.id', '=', 'form_library_forms.library_id')
+            ->where('form_libraries.connector', 'trec')->whereNotNull('form_library_forms.template_id')->pluck('form_library_forms.template_id');
+        foreach ($db->table('form_templates')->whereIn('id', $ids)->get(['id', 'path']) as $t) {
+            $pdf = Storage::disk('local')->get((string) $t->path);
+            if (! is_string($pdf) || ! str_starts_with($pdf, '%PDF')) {
+                continue;
+            }
+            $fields = FieldMapper::map(FillableFields::read($pdf), Libraries::sizes($pdf), buyerLeft: true);
+            if ($fields !== []) {
+                $db->table('form_templates')->where('id', $t->id)->update(['fields' => json_encode($fields), 'updated_at' => now()]);
+                $n++;
+            }
+        }
+
+        return $n;
     }
 
     private static function needed(string $name): bool
