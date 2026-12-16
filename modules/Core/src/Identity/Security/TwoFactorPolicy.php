@@ -6,18 +6,16 @@ namespace Modules\Core\Identity\Security;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Gate;
-use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Tenancy\Models\Tenant;
 
 /**
  * Who must use a second factor (specs/core/02, Sprint 4A review; SX3). A passkey counts as a second factor (it is
  * phishing-resistant on its own) and is offered first. No text-message codes are offered.
  *
- * - Right away: HQ staff, brokerage owners, anyone with finance access, and everyone when the brokerage turns on
- *   "require two-step sign-in now".
- * - Everyone else (agents, staff, assistants): after a grace period of GRACE_DAYS from the first
- *   time they are checked, with a reminder on every page until then. The grace is a default flagged for review.
+ * 16 Dec 2026 (owner's decision): a second step is always optional. Nobody, owners, HQ staff and money access
+ * included, is forced to set one up; everyone is offered it ("Sign in faster next time", with "Not now"). The only
+ * exception is a brokerage that turns on "require two-step sign-in now" for its own people. Before this, owners, HQ
+ * staff and finance access needed one from day one and everyone else after GRACE_DAYS.
  */
 final class TwoFactorPolicy
 {
@@ -45,17 +43,9 @@ final class TwoFactorPolicy
         return $until->isFuture() && $until->lte(CarbonImmutable::now()->addDays(self::MAX_PAUSE_DAYS)->endOfDay()) ? $until : null;
     }
 
-    /** Whether the second factor is needed today, with no grace. */
+    /** Whether the second factor is needed: only when the brokerage turned on "require two-step sign-in now". */
     public function requiresNow(User $user): bool
     {
-        if ($user->isKind(UserKind::HqStaff, UserKind::Owner)) {
-            return true;
-        }
-
-        if (Gate::forUser($user)->allows('finance.ledger.view')) {
-            return true;
-        }
-
         return (bool) Tenant::query()->whereKey($user->tenant_id)->value('require_two_factor');
     }
 
@@ -65,53 +55,23 @@ final class TwoFactorPolicy
             || $user->passkeys()->exists();
     }
 
-    /**
-     * When the person must have a second factor; null when they already must (no grace). Starts the grace period
-     * the first time it is asked.
-     */
-    public function dueAt(User $user): ?CarbonImmutable
-    {
-        if ($this->requiresNow($user)) {
-            return null;
-        }
-        $due = $user->second_factor_due_at;
-        if ($due === null) {
-            $due = CarbonImmutable::now()->addDays(self::GRACE_DAYS);
-            $user->forceFill(['second_factor_due_at' => $due])->saveQuietly();
-        }
-
-        return CarbonImmutable::instance($due);
-    }
-
-    /** Must set one up before doing anything else: needed, missing, and the grace (if any) is over. */
+    /** Must set one up before doing anything else: their brokerage requires it, they have none, and no test pause. */
     public function mustSetUpNow(User $user): bool
     {
-        if ($this->satisfied($user)) {
-            return false;
-        }
-        if (self::pausedUntil() !== null) {
-            return false; // a test-period pause: the reminder stays, nothing is blocked
-        }
-        $due = $this->dueAt($user);
-
-        return $due === null || ! $due->isFuture();
+        return ! $this->satisfied($user) && self::pausedUntil() === null && $this->requiresNow($user);
     }
 
-    /** Whole days left to set one up (at least 1 on the last day); null when nothing is due or it is overdue. */
+    /**
+     * Whole days left to set one up (at least 1 on the last day): only while a test-period pause holds back a
+     * brokerage's own requirement; null otherwise (nothing is counted down when it is optional).
+     */
     public function daysLeft(User $user): ?int
     {
-        if ($this->satisfied($user)) {
-            return null;
-        }
-        $due = $this->dueAt($user);
         $paused = self::pausedUntil();
-        if ($paused !== null && ($due === null || ! $due->isFuture() || $paused->gt($due))) {
-            $due = $paused;
-        }
-        if ($due === null || ! $due->isFuture()) {
+        if ($paused === null || $this->satisfied($user) || ! $this->requiresNow($user)) {
             return null;
         }
 
-        return max(1, (int) ceil(CarbonImmutable::now()->diffInHours($due) / 24));
+        return max(1, (int) ceil(CarbonImmutable::now()->diffInHours($paused) / 24));
     }
 }

@@ -50,9 +50,8 @@ it('lets a read-only bookkeeper see and export the books but not post or close p
     expect($staff->can('finance.ledger.view'))->toBeTrue()->and($staff->can('finance.ledger.export'))->toBeTrue()
         ->and($staff->can('finance.ledger.adjust'))->toBeFalse()->and($staff->can('finance.periods.close'))->toBeFalse();
 
-    // Finance access requires two-step verification (sign-in security rules) ...
-    $this->actingAs($staff)->get('/finance/accounts')->assertRedirect('/settings/security');
-    // ... and once it is set up, the books open.
+    // Two-step sign-in is optional (owner, 16 Dec 2026), so the books open with or without it.
+    $this->actingAs($staff)->get('/finance/accounts')->assertOk();
     $staff->forceFill(User::factory()->withTwoFactor()->make()->only(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']))->save();
     $this->actingAs($staff->fresh())->get('/finance/accounts')->assertOk();
     $this->actingAs($staff->fresh())->get('/contacts')->assertInertia(fn (Assert $page) => $page
