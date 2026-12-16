@@ -12,7 +12,6 @@ use Modules\Core\Identity\Models\TrustedDevice;
 use Modules\Core\Identity\Notifications\NewSignInNotification;
 use Modules\Core\Identity\Notifications\SecurityResetNotification;
 use Modules\Core\Identity\Security\TrustedDevices;
-use Modules\Core\Launch\LaunchReadiness;
 use PragmaRX\Google2FA\Google2FA;
 
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -36,51 +35,43 @@ function addSession(User $user, string $id, string $agent = CHROME_WIN): void
     DB::table('sessions')->insert(['id' => $id, 'user_id' => $user->id, 'ip_address' => '10.0.0.1', 'user_agent' => $agent, 'payload' => '', 'last_activity' => now()->getTimestamp()]);
 }
 
-it('sends owners without a second factor to set one up', function (): void {
+it('never forces a second step on anyone, owners and HQ included, unless the brokerage requires it (owner, 16 Dec 2026)', function (): void {
     $owner = User::factory()->owner()->withoutTwoFactor()->create();
+    $agent = User::factory()->withoutTwoFactor()->create();
 
+    $this->actingAs($owner)->get('/users')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('security.secondFactorMissing', false)->where('security.secondFactorDaysLeft', null)
+            ->where('security.passkeyPrompt', true)); // offered, with "Not now"
+    $this->travel(20)->days(); // past the old 14-day grace
+    $this->actingAs($agent)->get('/agent')->assertOk();
+    $this->actingAs($owner)->get('/users')->assertOk();
+
+    // A brokerage can still require it for its own people.
+    $this->tenant->forceFill(['require_two_factor' => true])->save();
+    $this->actingAs($agent)->get('/agent')->assertRedirect('/settings/security');
     $this->actingAs($owner)->get('/users')->assertRedirect('/settings/security');
-    // The security page asks for the password first (existing protection); confirm it.
-    $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->get('/settings/security')->assertOk()
+    $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])->get('/settings/security')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('twoFactorRequired', true)->where('security.secondFactorMissing', true));
-
     withTwoFactor($owner);
     $this->actingAs($owner->fresh())->get('/users')->assertOk();
 });
 
-it('can pause two-step sign-in for testing until a date, at most 30 days ahead, with the reminder kept (UI2)', function (): void {
+it('can pause a brokerage\'s own two-step requirement for testing until a date, at most 30 days ahead (UI2)', function (): void {
+    $this->tenant->forceFill(['require_two_factor' => true])->save();
     $owner = User::factory()->owner()->withoutTwoFactor()->create();
     config(['core.two_factor_paused_until' => now()->addDays(10)->toDateString()]);
 
     $this->actingAs($owner)->get('/users')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('security.secondFactorMissing', false)->where('security.secondFactorDaysLeft', 11));
-    expect(collect(app(LaunchReadiness::class)->checks())->firstWhere('check', 'Two-step sign-in on for everyone')['ok'] ?? null)->toBeFalse();
 
     // Too far ahead: ignored, so it can never be left on by accident.
     config(['core.two_factor_paused_until' => now()->addDays(90)->toDateString()]);
     $this->actingAs($owner)->get('/users')->assertRedirect('/settings/security');
 
-    // The date passes: it is required again.
+    // The date passes: required again.
     config(['core.two_factor_paused_until' => now()->addDays(2)->toDateString()]);
     $this->travel(3)->days();
     $this->actingAs($owner)->get('/users')->assertRedirect('/settings/security');
-});
-
-it('gives agents 14 days to add a second step, unless the brokerage requires it now (SX3)', function (): void {
-    $agent = User::factory()->withoutTwoFactor()->create();
-    $this->actingAs($agent)->get('/agent')->assertOk()->assertInertia(fn (Assert $page) => $page->where('security.secondFactorDaysLeft', 14)
-        ->where('security.secondFactorMissing', false));
-    $this->travel(13)->days();
-    $this->actingAs($agent)->get('/agent')->assertOk()->assertInertia(fn (Assert $page) => $page->where('security.secondFactorDaysLeft', 1));
-    $this->travel(1)->days();
-    $this->actingAs($agent)->get('/agent')->assertRedirect('/settings/security');
-    withTwoFactor($agent);
-    $this->actingAs($agent->fresh())->get('/agent')->assertOk()->assertInertia(fn (Assert $page) => $page->where('security.secondFactorDaysLeft', null));
-
-    $agent = User::factory()->withoutTwoFactor()->create();
-
-    $this->tenant->forceFill(['require_two_factor' => true])->save();
-    $this->actingAs($agent)->get('/agent')->assertRedirect('/settings/security');
 });
 
 it('trusts a device for 30 days after a successful 2FA check', function (): void {
