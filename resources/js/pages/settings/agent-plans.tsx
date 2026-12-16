@@ -43,6 +43,14 @@ type Props = {
         plans: { ulid: string; name: string; price_cents: number }[];
         agents: { ulid: string; name: string; plan: string }[];
     };
+    paidByBrokerage?: {
+        ulid: string;
+        name: string;
+        plan: string;
+        sponsored: boolean;
+        brokerage_cents: number;
+        price_cents: number;
+    }[];
 };
 
 function PlanRow({ plan }: { plan: Plan }) {
@@ -50,9 +58,12 @@ function PlanRow({ plan }: { plan: Plan }) {
     const [offered, setOffered] = useState(plan.offered);
     const cents = Math.round(Number(price) * 100);
     const markup = Math.max(0, cents - plan.floor_cents);
+    // QA 16 Dec (Dinakar BUG-011): a price outside floor..public price is said at once, and never previewed as earnings.
+    const outside = cents < plan.floor_cents || cents > plan.list_cents;
+    const [error, setError] = useState<string | null>(null);
 
     return (
-        <li className="grid gap-2 rounded-lg border p-4 text-sm">
+        <li className="grid min-w-0 gap-2 overflow-hidden rounded-lg border p-4 text-sm break-words">
             <span className="flex items-center gap-2 font-semibold">
                 {plan.name}
                 {plan.default && <Badge>Default</Badge>}
@@ -84,13 +95,27 @@ function PlanRow({ plan }: { plan: Plan }) {
                     Offer this plan
                 </label>
             </span>
-            <span>
-                You earn about{' '}
-                <strong>{usd(plan.earnings.commission_cents + markup)}</strong>{' '}
-                per paying agent a month ({plan.earnings.commission_percent}% of
-                the floor = {usd(plan.earnings.commission_cents)}, plus{' '}
-                {usd(markup)} markup).
-            </span>
+            {outside ? (
+                <span role="alert" className="text-destructive">
+                    Choose a price from {usd(plan.floor_cents)} (your floor) to{' '}
+                    {usd(plan.list_cents)} (the public price).
+                </span>
+            ) : (
+                <span>
+                    You earn about{' '}
+                    <strong>
+                        {usd(plan.earnings.commission_cents + markup)}
+                    </strong>{' '}
+                    per paying agent a month ({plan.earnings.commission_percent}
+                    % of the floor = {usd(plan.earnings.commission_cents)}, plus{' '}
+                    {usd(markup)} markup).
+                </span>
+            )}
+            {error && !outside && (
+                <span role="alert" className="text-destructive">
+                    {error}
+                </span>
+            )}
             {plan.pending && (
                 <span className="text-xs text-muted-foreground">
                     A price increase reaches existing agents on{' '}
@@ -100,11 +125,20 @@ function PlanRow({ plan }: { plan: Plan }) {
             <span className="flex gap-2">
                 <Button
                     size="sm"
+                    disabled={outside}
                     onClick={() =>
                         router.post(
                             `/settings/agent-plans/${plan.ulid}`,
                             { price, offered },
-                            { preserveScroll: true },
+                            {
+                                preserveScroll: true,
+                                onSuccess: () => setError(null),
+                                onError: (e) =>
+                                    setError(
+                                        Object.values(e)[0] ??
+                                            'The price could not be saved.',
+                                    ),
+                            },
                         )
                     }
                 >
@@ -139,6 +173,7 @@ export default function AgentPlans({
     payingAgents,
     plans,
     covered,
+    paidByBrokerage = [],
 }: Props) {
     const form = useForm({ model, policy });
     const sponsor = useForm({ agent: '', plan: '' });
@@ -225,7 +260,7 @@ export default function AgentPlans({
                         Save
                     </Button>
                 </form>
-                <ul className="grid gap-3 md:grid-cols-2">
+                <ul className="grid gap-3 lg:grid-cols-2">
                     {plans.map((p) => (
                         <PlanRow key={p.ulid} plan={p} />
                     ))}
@@ -344,6 +379,62 @@ export default function AgentPlans({
                             </p>
                         )}
                     </form>
+                )}
+                {/* QA 16 Dec (Lakshmi B045): who the brokerage pays for, how much, and a way to stop. */}
+                {model === 'agent_pays' && (
+                    <section className="grid gap-2 rounded-lg border p-4 text-sm">
+                        <h2 className="font-semibold">
+                            Plans your brokerage pays for
+                        </h2>
+                        {paidByBrokerage.length === 0 ? (
+                            <p className="text-muted-foreground">
+                                None yet. Sponsored plans and the part you pay
+                                of an agent's plan show here, and on your
+                                RightAlly bill each month.
+                            </p>
+                        ) : (
+                            <ul className="grid gap-2">
+                                {paidByBrokerage.map((a) => (
+                                    <li
+                                        key={a.ulid}
+                                        className="flex flex-wrap items-center justify-between gap-2"
+                                    >
+                                        <span>
+                                            {a.name}, {a.plan}:{' '}
+                                            {a.sponsored
+                                                ? `you pay all of it ($${(a.brokerage_cents / 100).toFixed(2)} a month)`
+                                                : `you pay $${(a.brokerage_cents / 100).toFixed(2)} of $${(a.price_cents / 100).toFixed(2)} a month`}
+                                        </span>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                a.sponsored
+                                                    ? router.delete(
+                                                          `/settings/agent-plans-sponsor/${a.ulid}`,
+                                                          {
+                                                              preserveScroll: true,
+                                                          },
+                                                      )
+                                                    : router.post(
+                                                          '/settings/agent-plans-subsidy',
+                                                          {
+                                                              agent: a.ulid,
+                                                              amount: 0,
+                                                          },
+                                                          {
+                                                              preserveScroll: true,
+                                                          },
+                                                      )
+                                            }
+                                        >
+                                            Stop paying for this
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
                 )}
             </div>
         </>

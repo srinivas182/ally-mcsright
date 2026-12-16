@@ -276,3 +276,12 @@ it('lets an agent who goes by another name join, keeping the license name as the
     $this->post("/join/{$this->code}", joinForm(['licence_number' => '0712345', 'other_name' => true]))->assertSessionHasNoErrors();
     expect(User::query()->where('email', 'nina@example.test')->sole())->first_name->toBe('Nina')->legal_name->toBe('Catalina Ortiz');
 });
+
+it('signs out the broker before a new agent joins on the same computer, and welcomes the agent once placed (QA 16 Dec B024, B033)', function (): void {
+    Notification::fake();
+    $this->actingAs($this->owner)->post("/join/{$this->code}", joinForm(), ['X-Inertia' => 'true'])->assertStatus(409);
+    $this->assertGuest();
+    $nina = User::query()->where('email', 'nina@example.test')->sole();
+    app(SelfJoin::class)->place($nina->id);
+    Notification::assertSentTo($nina, JoinMail::class, fn ($m): bool => str_contains($m->subject, 'Welcome to'));
+});

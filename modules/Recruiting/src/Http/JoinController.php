@@ -87,6 +87,13 @@ final class JoinController
             throw ValidationException::withMessages(['referral' => 'We could not find an agent with that referral code. Check it with them, or leave it empty to join under '.app(TenantContext::class)->current()->name.'.']);
         }
         unset($data['referral']);
+        // QA 16 Dec (Lakshmi B024): someone else signed in on this computer (the broker) is signed out first, so the
+        // new agent never ends up in their account after paying.
+        if ($request->user() !== null) {
+            auth()->guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
         $next = $join->apply($data, $sponsor, $states[$data['licence_state']], $request->getSchemeAndHttpHost());
 
         return str_starts_with($next, '/') ? redirect($next) : Inertia::location($next);

@@ -115,7 +115,19 @@ final class PaymentsController
     {
         $data = $request->validate(['agent' => ['required', 'string', 'size:26'], 'plan' => ['required', 'string', 'size:26']]);
         $payments->sponsor(User::query()->where('ulid', $data['agent'])->firstOrFail(), AgentPlan::query()->where('ulid', $data['plan'])->firstOrFail(), self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Plan sponsored.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Plan sponsored. It is on the brokerage\'s RightAlly bill from next month, and listed under "Plans your brokerage pays for". If they paid by card, their own payments stop after the month they already paid for.']);
+
+        return back();
+    }
+
+    /** QA 16 Dec (Lakshmi B045): stops sponsoring an agent; they choose and pay for a plan themselves from now on. */
+    public function unsponsor(Request $request, string $agent, AgentPayments $payments): RedirectResponse
+    {
+        $by = self::user($request);
+        abort_unless($by->isKind(UserKind::Owner), 403);
+        $user = User::query()->where('ulid', $agent)->firstOrFail();
+        $payments->stopSponsoring($user, $by);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "You no longer pay for {$user->first_name}'s plan. They'll be asked to choose a plan and pay for it themselves."]);
 
         return back();
     }
@@ -195,8 +207,11 @@ final class PaymentsController
     public function subsidy(Request $request, BrokeragePayments $brokerage): RedirectResponse
     {
         $data = $request->validate(['agent' => ['required', 'string', 'size:26'], 'amount' => ['required', 'numeric', 'min:0']]);
-        $brokerage->setSubsidy(User::query()->where('ulid', $data['agent'])->firstOrFail(), (int) round((float) $data['amount'] * 100), self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Subsidy saved. It is added to the brokerage\'s invoice each month.']);
+        $agent = User::query()->where('ulid', $data['agent'])->firstOrFail();
+        $cents = (int) round((float) $data['amount'] * 100);
+        $brokerage->setSubsidy($agent, $cents, self::user($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $cents === 0 ? "You no longer pay part of {$agent->first_name}'s plan."
+            : 'Saved: you pay $'.number_format($cents / 100, 2)." a month of {$agent->first_name}'s plan. It is added to the brokerage's RightAlly bill each month."]);
 
         return back();
     }

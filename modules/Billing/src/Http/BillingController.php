@@ -87,6 +87,11 @@ final class BillingController
             'covered' => app(CoveredSeats::class)->summary() + ['agents' => AgentSubscription::query()->where('covered', true)->whereIn('status', ['active', 'grace'])->get()
                 ->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'), 'name' => (string) User::query()->find($s->user_id)?->name,
                     'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name')])->values()],
+            // QA 16 Dec (Lakshmi B045): the plans the brokerage pays for, in whole (sponsored) or in part (subsidy).
+            'paidByBrokerage' => AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where(fn ($q) => $q->where('sponsored', true)->orWhere('subsidy_cents', '>', 0))
+                ->where('covered', false)->get()->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'),
+                    'name' => (string) User::query()->find($s->user_id)?->name, 'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name'),
+                    'sponsored' => (bool) $s->sponsored, 'brokerage_cents' => (int) ($s->sponsored ? $s->price_cents : $s->subsidy_cents), 'price_cents' => (int) $s->price_cents])->values(),
         ]);
     }
 
