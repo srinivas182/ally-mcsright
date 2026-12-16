@@ -8,6 +8,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\Catalogue;
 use Modules\Billing\CoveredSeats;
 use Modules\Billing\Entitlements;
+use Modules\Billing\Gateway\FakeGateway;
+use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\Models\Package;
 use Modules\Billing\Pricing;
@@ -68,4 +70,13 @@ it('gives a covered seat chosen in an invitation when it is accepted, and holds 
     UserActivated::dispatch($this->tenant->id, $dee->id, $this->owner->id);
     $sub = AgentSubscription::query()->where('user_id', $dee->id)->sole();
     expect($sub->covered)->toBeTrue()->and($sub->agent_plan_id)->toBe($this->allIn->id)->and(app(CoveredSeats::class)->left())->toBe(0);
+});
+
+it('covers an agent who pays now and stops their own card payments after the month they paid for (QA 16 Dec B025)', function (): void {
+    app()->instance(PaymentGateway::class, $gateway = new FakeGateway);
+    AgentSubscription::query()->create(['user_id' => $this->agents[0]->id, 'agent_plan_id' => $this->basic->id, 'status' => 'active', 'price_cents' => 5_800,
+        'subsidy_cents' => 0, 'sponsored' => false, 'gateway_ref' => 'sub_ann', 'customer_ref' => 'cus_ann', 'current_period_end' => now()->addDays(10)]);
+    $this->actingAs($this->owner)->post('/settings/covered-seats', ['agent' => $this->agents[0]->ulid, 'plan' => $this->allIn->ulid])->assertSessionHasNoErrors();
+    expect($gateway->cancelled)->toBe(['sub_ann'])
+        ->and(AgentSubscription::query()->where('user_id', $this->agents[0]->id)->where('status', 'active')->sole()->covered)->toBeTrue();
 });

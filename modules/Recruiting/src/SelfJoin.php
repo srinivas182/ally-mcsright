@@ -418,5 +418,9 @@ final class SelfJoin
         $planName = $app->comp_plan_id !== null && class_exists(JoinChoices::class) ? app(JoinChoices::class)->place($user->id, (int) $app->comp_plan_id) : null;
         UserActivated::dispatch($this->tenants->id(), $user->id, $app->sponsor_user_id !== null ? (int) $app->sponsor_user_id : null);
         app(AuditLogger::class)->record('recruiting.join.placed', $user, metadata: ['plan' => $planName], label: $user->name);
+        // QA 16 Dec (Lakshmi B033): a welcome, with how to sign in. (Stripe sends the payment receipt itself.)
+        $brokerage = $this->tenants->current()->name;
+        rescue(fn () => $user->notify(new JoinMail("Welcome to {$brokerage}", "You're in, {$user->first_name}. Sign in with your email address ({$user->email}) and the password you chose. "
+            .'Then finish your profile (about five minutes) so your page, business card and email signature are ready.', url('/login'), 'Sign in')), null, true);
     }
 }

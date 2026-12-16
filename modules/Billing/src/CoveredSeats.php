@@ -67,18 +67,21 @@ final class CoveredSeats
         }
     }
 
-    /** Gives an agent a covered seat (or changes its level). Not for an agent paying for a seat now. */
+    /** Gives an agent a covered seat (or changes its level). */
     public function cover(User $agent, AgentPlan $plan, User $by): AgentSubscription
     {
         if (! $agent->isKind(UserKind::Agent)) {
             throw ValidationException::withMessages(['agent' => 'Covered seats are for agents.']);
         }
         $current = AgentSubscription::query()->where('user_id', $agent->id)->whereIn('status', ['active', 'grace'])->orderByDesc('id')->first();
-        if ($current !== null && ! $current->covered && ! $current->sponsored) {
-            throw ValidationException::withMessages(['agent' => $agent->first_name.' pays for a seat now. They can cancel it from their plan page first; then you can cover it.']);
-        }
+        // QA 16 Dec (Lakshmi B025): an agent who pays now moves onto the covered seat straight away; their own card
+        // payments stop after the month they already paid for (AgentPayments::stopOwnPayments).
+        $paying = $current !== null && ! $current->covered && ! $current->sponsored;
         if (($current === null || ! $current->covered) && $this->left() === 0) {
             throw ValidationException::withMessages(['agent' => $this->fullMessage()]);
+        }
+        if ($paying) {
+            app(AgentPayments::class)->stopOwnPayments($agent);
         }
         AgentSubscription::query()->where('user_id', $agent->id)->where('status', '!=', 'ended')->update(['status' => 'ended']);
         $sub = AgentSubscription::query()->create(['user_id' => $agent->id, 'agent_plan_id' => $plan->id, 'status' => 'active', 'price_cents' => 0, 'subsidy_cents' => 0,
