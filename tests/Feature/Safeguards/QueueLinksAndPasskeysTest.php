@@ -9,6 +9,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Modules\Core\Http\Middleware\ConfirmPasswordInline;
+use Modules\Core\Identity\Http\Middleware\PasskeysForThisHost;
 
 /*
 | QA1: a link built while a brokerage's job runs (an email's "Open contact") points at that brokerage's back office,
@@ -42,8 +43,15 @@ it('offers passkeys for the address the person is on', function (): void {
     $user = User::factory()->owner()->create();
     $host = $tenant->primaryDomain()->host;
     $this->actingAs($user)->get('http://'.$host.'/settings/security');
-    expect(config('passkeys.relying_party_id'))->toBe($host)
-        ->and(config('passkeys.allowed_origins'))->toBe(['http://'.$host]);
+    // 16 Dec 2026: one passkey for all of a brokerage's RightAlly addresses (back office and website).
+    $platform = (string) config('core.platform_domain');
+    expect(config('passkeys.relying_party_id'))->toBe(str_ends_with($host, '.'.$platform) ? $platform : $host)
+        ->and(config('passkeys.allowed_origins'))->toBe(['http://'.$host]); // only the address actually in use may sign in
+
+    expect(PasskeysForThisHost::relyingParty('acme-office.'.$platform))->toBe($platform)
+        ->and(PasskeysForThisHost::relyingParty('acme.'.$platform))->toBe($platform)
+        ->and(PasskeysForThisHost::relyingParty((string) config('core.hq_host')))->toBe((string) config('core.hq_host')) // HQ keeps its own
+        ->and(PasskeysForThisHost::relyingParty('www.acmehomes.com'))->toBe('www.acmehomes.com'); // a brokerage's own domain
 });
 
 it('lets someone add a passkey right after signing in without a password box, and asks again later (QA 15 Dec, Deeksha B013)', function (): void {
