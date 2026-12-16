@@ -173,6 +173,28 @@ it('reads field names the way other systems write them', function (): void {
         ->and(FieldMapper::map([['name' => 'A', 'type' => 'text', 'page' => 1, 'rect' => [0, 0, 10, 10]], ['name' => 'A', 'type' => 'text', 'page' => 1, 'rect' => [20, 20, 40, 40]]], $sizes)[1]['key'])->toBe('a_2');
 });
 
+it('maps TREC\'s boxes: never the address into an email or broker box, each side\'s firm, and signers by layout (QA 16 Dec, Lakshmi B018, B019)', function (): void {
+    $sizes = [[612.0, 792.0]];
+    $bind = fn (string $name) => FieldMapper::map([['name' => $name, 'type' => 'text', 'page' => 1, 'rect' => [72, 100, 272, 120]]], $sizes)[0]['bind'];
+    expect($bind('Listing Associates Email Address'))->toBeNull()
+        ->and($bind('Email address'))->toBeNull()
+        ->and($bind('Other Brokers Address'))->toBeNull()
+        ->and($bind('Listing Brokers Office Address'))->toBeNull()
+        ->and($bind('Street Address and City'))->toBe('deal.address')
+        ->and($bind('Address of Property'))->toBe('deal.address')
+        ->and($bind('Listing Broker Firm'))->toBe('brokerage.listing_firm')
+        ->and($bind('Other Broker Firm'))->toBe('brokerage.buyer_firm')
+        ->and($bind('Additional Earnest Money'))->toBeNull()
+        ->and($bind('Earnest Money'))->toBe('contract.earnest_money')
+        ->and($bind('Agent Email'))->toBe('agent.email');
+
+    // 36-11 and 10-6: four boxes named only "Signature1-4", buyers on the left and sellers on the right.
+    $sig = fn (string $n, float $x, float $top) => ['name' => $n, 'type' => 'signature', 'page' => 1, 'rect' => [$x, 792 - $top - 20, $x + 200, 792 - $top]];
+    $raw = [$sig('Signature1', 40, 600), $sig('Signature2', 330, 600), $sig('Signature3', 40, 660), $sig('Signature4', 330, 660)];
+    expect(array_column(FieldMapper::map($raw, $sizes, buyerLeft: true), 'role', 'key'))->toBe(['signature_1' => 'buyer1', 'signature_2' => 'seller1', 'signature_3' => 'buyer2', 'signature_4' => 'seller2'])
+        ->and(array_unique(array_column(FieldMapper::map($raw, $sizes), 'role')))->toBe([FieldMapper::UNASSIGNED]); // other libraries: checked by hand
+});
+
 it('sends the libraries, templates and packet pages the data they need', function (): void {
     app(Libraries::class)->connect('test', '123456789', 'Lee', $this->owner);
     app(Libraries::class)->import(libraryForm('listing'), $this->owner);

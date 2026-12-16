@@ -48,7 +48,27 @@ say "5. Database updates (run once, before the new code serves anyone)"
 "${COMPOSE[@]}" run --rm --no-deps app php artisan migrate --force
 
 say "6. Starting the new release"
-"${COMPOSE[@]}" up -d --wait --remove-orphans app web
+# QA 16 Dec (Lakshmi B020): no gap while switching. The new app starts next to the old one; only once it is healthy is
+# the old one stopped. The web server then restarts in about a second. Any problem: the plain restart below.
+OLD_APPS="$("${COMPOSE[@]}" ps -q app 2>/dev/null || true)"
+if [ -n "${OLD_APPS}" ] && [ "$(printf '%s\n' "${OLD_APPS}" | wc -l)" = 1 ]; then
+    if "${COMPOSE[@]}" up -d --no-deps --no-recreate --scale app=2 app >/dev/null 2>&1; then
+        NEW_APP="$("${COMPOSE[@]}" ps -q app | grep -v "${OLD_APPS}" | head -n 1 || true)"
+        healthy=0
+        for _ in $(seq 1 40); do
+            [ -n "${NEW_APP}" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "${NEW_APP}" 2>/dev/null)" = healthy ] && { healthy=1; break; }
+            sleep 3
+        done
+        if [ "${healthy}" = 1 ]; then
+            docker stop -t 30 "${OLD_APPS}" >/dev/null && docker rm "${OLD_APPS}" >/dev/null || true
+            echo "  New app is serving; the old one has stopped."
+        else
+            echo "  The new app did not get ready alongside the old one; restarting the usual way."
+            [ -n "${NEW_APP}" ] && docker rm -f "${NEW_APP}" >/dev/null 2>&1 || true
+        fi
+    fi
+fi
+"${COMPOSE[@]}" up -d --wait --remove-orphans --scale app=1 app web
 "${COMPOSE[@]}" up -d --remove-orphans queue scheduler
 "${COMPOSE[@]}" exec -T app php artisan queue:restart >/dev/null
 # TP1: sample homes for websites without a live MLS board (photos download in the background; safe to re-run).

@@ -69,7 +69,7 @@ function scanPdf(array $pages): string
 
 function open(Deal $deal): array
 {
-    return DB::table('tx_findings')->where('deal_id', $deal->id)->where('status', 'open')->orderBy('id')->pluck('severity', 'message')->all();
+    return DB::table('tx_findings')->where('deal_id', $deal->id)->where('status', 'open')->where('code', '!=', 'checklist.later')->orderBy('id')->pluck('severity', 'message')->all();
 }
 
 it('checks the checklist for the deal stage and the agent\'s license and E&O, and scores the file', function (): void {
@@ -80,6 +80,9 @@ it('checks the checklist for the deal stage and the agent\'s license and E&O, an
         'Pat Lee has no TX license on the roster.' => 'blocker',
         'Pat Lee has no E&O cover on the roster.' => 'warning',
     ])->and($r)->toBe(['score' => 35, 'blockers' => 3, 'warnings' => 1]);
+    // QA 16 Dec (Lakshmi B029): documents due at later stages are listed too, as information that does not lower the score.
+    expect(DB::table('tx_findings')->where('deal_id', $this->deal->id)->where('code', 'checklist.later')->pluck('severity')->unique()->all())->toBe(['info'])
+        ->and(DB::table('tx_findings')->where('deal_id', $this->deal->id)->where('code', 'checklist.later')->pluck('message')->first())->toStartWith('Needed later (');
 
     credential($this->agent, 'licence', '2027-03-31');
     credential($this->agent, 'eo', '2027-01-01');
@@ -228,7 +231,7 @@ it('lets the broker turn checks off or change their severity', function (): void
 });
 
 it('sends the deal and compliance pages what they need', function (): void {
-    $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}")->assertInertia(fn (Assert $p) => $p->where('compliance.score', 35)->has('compliance.open', 4));
+    $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}")->assertInertia(fn (Assert $p) => $p->where('compliance.score', 35)->has('compliance.open', 8));
     assertPageContract($this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}"), 'deals/show');
     assertPageContract($this->actingAs($this->owner)->get('/deals/compliance'), 'deals/compliance');
     $this->actingAs($this->agent)->get('/deals/compliance')->assertForbidden();

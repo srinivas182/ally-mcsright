@@ -170,6 +170,8 @@ export function CompliancePanel({
     const score = compliance.score ?? 0;
     const blockers = compliance.open.filter((f) => f.severity === 'blocker');
     const warnings = compliance.open.filter((f) => f.severity === 'warning');
+    // QA 16 Dec (Lakshmi B029): required documents that are not due yet, counted so "ready" never hides them.
+    const later = compliance.open.filter((f) => f.code === 'checklist.later');
 
     return (
         <section className="grid gap-3 rounded-lg border p-4 text-sm">
@@ -181,7 +183,10 @@ export function CompliancePanel({
                     {score}%
                 </div>
                 <div className="grid">
-                    <h2 className="font-semibold">Broker-ready check</h2>
+                    <h2 className="font-semibold">
+                        Broker-ready check
+                        {later.length > 0 && ' (for this stage)'}
+                    </h2>
                     <p className="text-muted-foreground">
                         {blockers.length} blocker(s) · {warnings.length}{' '}
                         warning(s) ·{' '}
@@ -191,6 +196,12 @@ export function CompliancePanel({
                         note(s)
                         {compliance.submitted_at && ' · sent to the broker'}
                     </p>
+                    {later.length > 0 && (
+                        <p className="text-muted-foreground">
+                            {later.length} required document(s) still needed
+                            later, listed below.
+                        </p>
+                    )}
                 </div>
                 <span className="ml-auto flex flex-wrap gap-2">
                     <Button

@@ -104,7 +104,8 @@ it('reads the offer back, flags what looks wrong, picks the TREC addenda and fil
 
     // The forms aren't in the library yet: it says which to add.
     $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertSessionHasErrors('forms');
-    caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money', 'contract.loan_amount', 'contract.cash_portion', 'contract.closing_date', 'contract.title_company', 'deal.address']);
+    caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money', 'contract.loan_amount', 'contract.cash_portion', 'contract.closing_date', 'contract.title_company', 'deal.address',
+        'buyer.names', 'deal.price', 'deal.closing_date', 'brokerage.listing_firm', 'brokerage.buyer_firm']);
     caTemplate($this, 'TREC 40-11 Third Party Financing Addendum');
     caTemplate($this, 'TREC 36-10 Addendum for Property Subject to Mandatory Membership in a Property Owners Association');
     caTemplate($this, 'TREC OP-L Addendum for Seller’s Disclosure of Information on Lead-Based Paint');
@@ -117,7 +118,10 @@ it('reads the offer back, flags what looks wrong, picks the TREC addenda and fil
     expect($packet->status)->toBe('draft')->and(DB::table('form_packet_forms')->where('packet_id', $packet->id)->count())->toBe(4);
     $values = json_decode((string) DB::table('form_packet_forms')->where('packet_id', $packet->id)->orderBy('sort')->first()->values, true);
     expect($values)->toMatchArray(['f0' => '5,000.00', 'f1' => '376,000.00', 'f2' => '94,000.00', 'f3' => '01/30/2027', 'f4' => 'Frisco Title'])
-        ->and($values['f5'])->toContain('1408 Wren Ln');
+        ->and($values['f5'])->toContain('1408 Wren Ln')
+        // QA 16 Dec (Lakshmi B018): the answers fill the parties, offer price and closing date; only our side's firm.
+        ->and($values['f6'])->toBe('John Smith')->and($values['f7'])->toBe('470,000.00')->and($values['f8'])->toBe('01/30/2027')
+        ->and($values['f9'] ?? '')->toBe('')->and($values['f10'])->not->toBe('');
 });
 
 it('only writes Texas buyer contracts for now', function (): void {
