@@ -646,7 +646,7 @@ export default function Join({
                                     </Field>
                                     <Field
                                         label="Password"
-                                        hint="12 or more characters"
+                                        hint="8 or more characters"
                                         error={e.password}
                                     >
                                         <PasswordInput

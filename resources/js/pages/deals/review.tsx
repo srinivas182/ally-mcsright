@@ -13,6 +13,7 @@ type Props = {
         deal: string;
         street: string;
         agent: string | null;
+        uploaded_by?: string | null;
         submitted_at: string | null;
         overdue: boolean;
         mine: boolean;
@@ -131,14 +132,17 @@ export default function ReviewQueue({ sla_hours, items }: Props) {
                                         {i.label}
                                     </Link>
                                     <span className="text-muted-foreground">
-                                        {i.street} · {i.agent} ·{' '}
+                                        {i.street} · {i.agent}&apos;s deal ·{' '}
+                                        {i.uploaded_by
+                                            ? `uploaded by ${i.uploaded_by} · `
+                                            : ''}
                                         {i.submitted_at
                                             ? new Date(
                                                   i.submitted_at,
                                               ).toLocaleString()
                                             : ''}
                                         {i.reviewer
-                                            ? ` · for ${i.reviewer}`
+                                            ? ` · to review: ${i.reviewer}`
                                             : ''}
                                     </span>
                                 </span>

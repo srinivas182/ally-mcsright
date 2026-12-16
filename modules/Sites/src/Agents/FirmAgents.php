@@ -82,6 +82,12 @@ final class FirmAgents
             $full = trim($first.' '.$last);
         }
 
+        // QA 16 Dec (Lakshmi B036): a name already typed in mixed case ("Priya QA Test") is kept as typed; only
+        // ALL CAPS or all lower-case names (as state lists give them) are put in normal case.
+        if ($full !== mb_strtoupper($full) && $full !== mb_strtolower($full)) {
+            return $full;
+        }
+
         return mb_convert_case(mb_strtolower($full), MB_CASE_TITLE);
     }
 

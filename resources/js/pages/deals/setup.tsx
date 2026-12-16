@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { roleLabel } from '@/lib/deal-roles';
 import { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -241,7 +242,7 @@ export default function Setup({
                                     >
                                         {roles.map((r) => (
                                             <option key={r} value={r}>
-                                                {r.replace('_', '-')}
+                                                {roleLabel(r)}
                                             </option>
                                         ))}
                                     </select>

@@ -1,4 +1,5 @@
 import { PaperclipIcon } from 'lucide-react';
+import { roleLabel } from '@/lib/deal-roles';
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -403,7 +404,7 @@ export function DealIqPanel({
                         >
                             {iq.roles.map((r) => (
                                 <option key={r} value={r}>
-                                    {r.replace('_', '-')}
+                                    {roleLabel(r)}
                                 </option>
                             ))}
                         </select>
@@ -469,8 +470,8 @@ export function DealIqPanel({
                             >
                                 {r.status}
                             </Badge>
-                            {r.what} from {r.name} ({r.role.replace('_', '-')}),
-                            sent {r.sent_at}
+                            {r.what} from {r.name} ({roleLabel(r.role)}), sent{' '}
+                            {r.sent_at}
                         </li>
                     ))}
                 </ul>

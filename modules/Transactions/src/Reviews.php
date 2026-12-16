@@ -41,6 +41,11 @@ final class Reviews
             ? $db->table('tx_fix_reasons')->where('id', $existing->id)->increment('used')
             : $db->table('tx_fix_reasons')->insert(['tenant_id' => $item->getAttribute('tenant_id'), 'text' => mb_substr($reason, 0, 300), 'used' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->log($item, 'fix requested', ['reason' => $reason]);
+        $deal = Deal::query()->find($item->deal_id);
+        $agent = $deal !== null ? User::query()->find($deal->agent_user_id) : null;
+        if ($deal !== null && $agent !== null && $agent->id !== $by->id) {
+            rescue(fn () => $agent->notify(new FixRequestedMail($item->label, (string) $deal->street, $reason, $by->name, (string) $deal->ulid)), null, true);
+        }
     }
 
     public function waive(Item $item, string $reason, User $by): void

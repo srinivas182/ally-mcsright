@@ -59,7 +59,8 @@ export default function SimpleHome({
     return (
         <>
             <Head title={w.home ?? 'Home'} />
-            <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 md:p-8">
+            {/* QA 16 Dec (Lakshmi B039): room below the tiles so the Help, Talk to RightAlly and assistant buttons never cover the last ones. */}
+            <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 pb-64 md:p-8 md:pb-64">
                 <h1 className="text-3xl font-semibold">
                     {(w.greeting ?? 'Hello, :name').replace(':name', firstName)}
                 </h1>
