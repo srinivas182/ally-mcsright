@@ -6,6 +6,7 @@ namespace Modules\Ads\Studio;
 
 use App\Models\User;
 use Modules\Core\Branding\EmailSignature;
+use Modules\Core\Support\Phone;
 
 /**
  * The email signature from the brand kit (MK2, specs/crm/21): name, title, brokerage, phone, website, licence line,
@@ -43,7 +44,7 @@ final class BrandSignature implements EmailSignature
         $img = fn (?string $src, string $alt, int $size, string $style): string => $src !== null && $src !== ''
             ? '<img src="'.e(url($src)).'" alt="'.e($alt).'" width="'.$size.'" style="'.$style.'">' : '';
         $line = fn (?string $v, string $style = ''): string => $v !== null && trim($v) !== '' ? '<div style="'.$style.'">'.e($v).'</div>' : '';
-        $phone = (string) ($d['phone'] ?? '');
+        $phone = Phone::format((string) ($d['phone'] ?? ''));
 
         return '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222"><tr>'
             .($k['headshot'] !== null ? '<td style="padding-right:14px;vertical-align:top">'.$img($k['headshot'], (string) ($d['display_name'] ?? ''), 72, 'border-radius:50%;display:block').'</td>' : '')
@@ -51,7 +52,7 @@ final class BrandSignature implements EmailSignature
             .$line($d['display_name'] ?? $user->name, 'font-size:16px;font-weight:bold;color:'.$color)
             .$line($d['title'] ?? null)
             .$line($k['brokerage'], 'font-weight:bold')
-            .($phone !== '' ? '<div><a href="tel:'.e(preg_replace('/[^\d+]/', '', $phone) ?? '').'" style="color:#222;text-decoration:none">'.e($phone).'</a></div>' : '')
+            .($phone !== '' ? '<div><a href="tel:'.e(Phone::digits($phone) !== null ? '+1'.Phone::digits($phone) : (preg_replace('/[^\d+]/', '', $phone) ?? '')).'" style="color:#222;text-decoration:none">'.e($phone).'</a></div>' : '')
             .(($d['email'] ?? '') !== '' ? '<div><a href="mailto:'.e((string) $d['email']).'" style="color:'.$color.'">'.e((string) $d['email']).'</a></div>' : '')
             .(preg_match('#^https?://#i', (string) ($d['website'] ?? '')) === 1 ? '<div><a href="'.e((string) $d['website']).'" style="color:'.$color.'">'.e(preg_replace('#^https?://#', '', (string) $d['website']) ?? '').'</a></div>' : '')
             .$line($d['licence_line'] ?? null, 'font-size:12px;color:#666')

@@ -4,11 +4,12 @@
     brokerage has not filled in is left out, never shown empty.
 --}}
 @php
-    $phone = ($chrome['agent']['phone'] ?? '') !== '' ? $chrome['agent']['phone'] : (string) ($site->info['phone'] ?? '');
+    $phone = \Modules\Core\Support\Phone::format(($chrome['agent']['phone'] ?? '') !== '' ? $chrome['agent']['phone'] : (string) ($site->info['phone'] ?? ''));
     $email = ($chrome['agent']['email'] ?? '') !== '' ? $chrome['agent']['email'] : (string) ($site->info['email'] ?? '');
     $street = trim((string) ($site->info['street'] ?? ''));
     $town = trim(implode(', ', array_filter([(string) ($site->info['city'] ?? ''), trim(($site->info['state'] ?? '').' '.($site->info['zip'] ?? ''))])));
-    $address = trim($street.($street !== '' && $town !== '' ? ', ' : '').$town);
+    // QA 16 Dec (Lakshmi B040): a state on its own is no address to visit.
+    $address = $street === '' && trim((string) ($site->info['city'] ?? '')) === '' ? '' : trim($street.($street !== '' && $town !== '' ? ', ' : '').$town);
     $hours = trim((string) ($site->info['hours'] ?? '')) ?: "Monday to Friday, 9am to 6pm\nSaturday, 10am to 4pm";
     $photo = \Modules\Sites\Content\DemoPhotos::url(\Modules\Sites\Content\StarterSite::cityPhoto((array) $site->info), 'card');
     $area = trim((string) ($site->info['area'] ?? ''));

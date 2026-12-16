@@ -36,6 +36,25 @@ export default function Profile({
                     description="Update your name and email address"
                 />
 
+                {/* QA 16 Dec (Deeksha B019, B023): one place for the photo, title, phone and bio, always reachable from here. */}
+                {(auth.user.kind === 'owner' || auth.user.kind === 'agent') && (
+                    <div className="rounded-lg border p-4 text-sm">
+                        <p className="font-medium">
+                            Your photo, title, phone and bio
+                        </p>
+                        <p className="text-muted-foreground">
+                            Kept in one place and used on your website page,
+                            email signature, business card and designs. Change
+                            them any time.
+                        </p>
+                        <Button asChild variant="outline" className="mt-3">
+                            <Link href="/profile/finish">
+                                See and change my profile
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+
                 <Form
                     {...ProfileController.update.form()}
                     options={{

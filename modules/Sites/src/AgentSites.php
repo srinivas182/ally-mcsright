@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Agents\AgentCredentials;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\SocialLinks;
@@ -188,7 +189,7 @@ final class AgentSites
         $name = (string) ($info['name'] ?? 'Agent');
 
         return ['name' => $name, 'first_name' => (string) strtok($name, ' '), 'tagline' => (string) ($info['tagline'] ?? ''), 'bio' => (string) ($info['bio'] ?? ''),
-            'phone' => (string) ($info['phone'] ?? ''), 'email' => (string) ($info['email'] ?? ''), 'areas' => $list((string) ($info['areas'] ?? '')),
+            'phone' => Phone::format((string) ($info['phone'] ?? '')), 'email' => (string) ($info['email'] ?? ''), 'areas' => $list((string) ($info['areas'] ?? '')),
             'languages' => $list((string) ($info['languages'] ?? '')), 'photo' => app(MediaLibrary::class)->url(is_string($info['photo'] ?? null) ? $info['photo'] : null, 'card'),
             'licence' => $userId > 0 ? $credentials->licence($userId) : null, 'mls_ids' => $userId > 0 ? $credentials->mlsIds($userId) : [],
             'social' => SocialLinks::clean($info['social'] ?? []), 'video' => Sections::video($info['video'] ?? null),

@@ -74,8 +74,14 @@
         <div class="wrap">
             @if ($agents === [])
                 <div class="dir-empty">
-                    <p class="dir-empty-title">No agents match that search.</p>
-                    <p><a href="/agents">See all our agents</a>, or <a href="/contact">tell us what you need</a> and we'll match you with the right one.</p>
+                    {{-- QA 16 Dec (Dinakar FB-7): nothing was searched, so say why the list is empty. --}}
+                    @if ($total === 0)
+                        <p class="dir-empty-title">Our agents' pages are coming soon.</p>
+                        <p><a href="/contact">Tell us what you need</a> and we'll match you with the right agent.</p>
+                    @else
+                        <p class="dir-empty-title">No agents match that search.</p>
+                        <p><a href="/agents">See all our agents</a>, or <a href="/contact">tell us what you need</a> and we'll match you with the right one.</p>
+                    @endif
                 </div>
             @endif
 

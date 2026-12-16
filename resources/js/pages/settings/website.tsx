@@ -454,17 +454,14 @@ function Manage({
                                 Upload or change your logo
                             </a>
                         </div>
+                        {/* QA 16 Dec (Deeksha B024): one place for the logo, the brand kit; no second way to set it here. */}
                         <span className="text-xs text-muted-foreground">
-                            Upload it once under Brand kit and it is used
-                            everywhere: your website, RightAlly, emails and
-                            designs.
+                            Your logo has one home: the brand kit. Change it
+                            there and it updates your website, RightAlly's
+                            sign-in page, emails, business cards and designs.
+                            The brand and accent colors here are the brand kit's
+                            too.
                         </span>
-                        <Input
-                            aria-label="Logo link"
-                            placeholder="Or paste a link to your logo (https)"
-                            value={form.data.brand.logo_url}
-                            onChange={(e) => brand('logo_url', e.target.value)}
-                        />
                     </div>
                     <Input
                         aria-label="Hero image link"
@@ -511,8 +508,8 @@ function Manage({
                         onChange={(e) => info('tagline', e.target.value)}
                     />
                     <Input
-                        aria-label="Phone"
-                        placeholder="Phone"
+                        aria-label="Office phone"
+                        placeholder="Office phone (website header, footer and Call button)"
                         value={form.data.info.phone}
                         onChange={(e) => info('phone', e.target.value)}
                     />
