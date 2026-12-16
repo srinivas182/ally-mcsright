@@ -46,7 +46,13 @@ final class LeadIntake
         $first = mb_substr(trim(strip_tags((string) ($in['first_name'] ?? ''))), 0, 80);
         $last = mb_substr(trim(strip_tags((string) ($in['last_name'] ?? ''))), 0, 80);
         if ($first === '' && $last === '' && trim((string) ($in['name'] ?? '')) !== '') {
-            $parts = preg_split('/\s+/', trim(strip_tags((string) $in['name']))) ?: [];
+            // QA 16 Dec (Lakshmi B035): "The Reeds (QA test)" is a family, not someone called "The": no first name, so
+            // emails say "Hi there"; notes in brackets are not part of the name.
+            $parts = preg_split('/\s+/', trim((string) preg_replace('/\([^)]*\)/', '', strip_tags((string) $in['name'])))) ?: [];
+            if (count($parts) > 1 && in_array(mb_strtolower((string) $parts[0]), ['the', 'mr', 'mr.', 'mrs', 'mrs.', 'ms', 'ms.', 'dr', 'dr.'], true)) {
+                array_shift($parts);
+                $parts = ['', ...$parts]; // "Mrs Lee" and "The Reeds": a last name only
+            }
             $first = mb_substr((string) array_shift($parts), 0, 80);
             $last = mb_substr(implode(' ', $parts), 0, 80);
         }

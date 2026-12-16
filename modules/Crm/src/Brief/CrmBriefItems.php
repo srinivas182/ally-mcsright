@@ -7,6 +7,8 @@ namespace Modules\Crm\Brief;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Modules\Core\Brief\DailyBriefs;
+use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Booking\Appointments;
 use Modules\Crm\Consent;
 use Modules\Crm\Leads\LikelyToSell;
 use Modules\Crm\Models\Contact;
@@ -59,14 +61,28 @@ final class CrmBriefItems
             $items[] = ['key' => 'lead:'.$lead->id, 'title' => 'Answer '.$c->name.', a new lead', 'why' => 'Waiting '.self::ago($mins).'. The first agent to answer usually wins the client.',
                 'action' => 'Open', 'url' => '/contacts/'.$c->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes($lead), 'reach' => self::reach($c)];
         }
+        // QA 16 Dec (Lakshmi B027): a new lead's first message is already "Answer X, a new lead": not listed twice.
+        $newLeadContacts = array_map(fn (array $i): string => (string) $i['url'], $items);
         foreach (Conversation::query()->where('assigned_user_id', $user->id)->whereNotNull('needs_reply_since')->with('contact')->orderBy('needs_reply_since')->limit(10)->get() as $conv) {
-            $items[] = ['key' => 'reply:'.$conv->id, 'title' => 'Reply to '.$conv->contact->name, 'why' => 'They wrote '.self::ago((int) $conv->needs_reply_since?->diffInMinutes($now)).' and are waiting for you.',
+            if ($conv->contact === null || in_array('/contacts/'.$conv->contact->ulid, $newLeadContacts, true)) {
+                continue;
+            }
+            $items[] = ['key' => 'reply:'.$conv->id, 'title' => 'Reply to '.$conv->contact->name, 'why' => 'They wrote '.self::ago((int) $conv->needs_reply_since?->diffInMinutes($now)).' ago and are waiting for you.',
                 'action' => 'Reply', 'url' => '/inbox?c='.$conv->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes(Lead::query()->where('contact_id', $conv->contact_id)->latest('id')->first()),
                 'reach' => self::reach($conv->contact, false)];
         }
+        // QA 16 Dec (Lakshmi B027): today's booked calls, showings and appointments, at their time.
+        $tzToday = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : (string) (app(TenantContext::class)->current()->timezone ?: 'America/Chicago');
+        foreach (Task::query()->where('assigned_to', $user->id)->whereNotNull('appointment')->whereNull('cancelled_at')->whereNull('completed_at')
+            ->where('due_at', '>=', $now->subHour())->where('due_at', '<=', CarbonImmutable::now($tzToday)->endOfDay()->utc())->orderBy('due_at')->limit(10)->get() as $appt) {
+            $who = $appt->contact_id !== null ? Contact::query()->find($appt->contact_id) : null;
+            $items[] = ['key' => 'appt:'.$appt->id, 'title' => CarbonImmutable::parse($appt->due_at)->setTimezone($tzToday)->format('g:i A').': '.Appointments::labelOf($appt)
+                .($who !== null ? ' with '.$who->name : ''), 'why' => 'Booked for today.', 'action' => 'Open', 'url' => $who !== null ? '/contacts/'.$who->ulid : '/appointments',
+                'urgency' => 3, 'stakes_cents' => null] + ($who !== null ? ['reach' => self::reach($who, false)] : []);
+        }
         $overdue = Task::query()->where('assigned_to', $user->id)->whereNull('completed_at')->where('due_at', '<', $now)->count();
         // Dec 2026: what is due later today counts too, so the day's whole list is here.
-        $tz = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York';
+        $tz = $tzToday;
         $dueToday = Task::query()->where('assigned_to', $user->id)->whereNull('completed_at')->where('due_at', '>=', $now)
             ->where('due_at', '<=', CarbonImmutable::now($tz)->endOfDay()->utc())->count();
         if ($overdue > 0 || $dueToday > 0) {

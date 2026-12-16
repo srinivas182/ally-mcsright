@@ -103,8 +103,19 @@ final class CrmServiceProvider extends ServiceProvider
                 $digits = preg_replace('/\D+/', '', $q) ?? '';
 
                 return array_values(app(ContactVisibility::class)->query($user)
-                    ->where(function ($w) use ($like, $digits): void {
-                        $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like)->orWhere('primary_email', 'like', $like);
+                    ->where(function ($w) use ($q, $like, $digits): void {
+                        $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like)->orWhere('primary_email', 'like', $like)->orWhere('company_name', 'like', $like);
+                        // QA 16 Dec (Lakshmi B038): a full name ("Maria Lopez", "The Reeds") finds the person: every word
+                        // must be in the first or last name.
+                        $words = array_values(array_filter(preg_split('/\s+/', trim($q)) ?: [], fn (string $x): bool => mb_strlen($x) > 1 && ! in_array(mb_strtolower($x), ['the', 'mr', 'mrs', 'ms', 'dr'], true)));
+                        if (count($words) > 1 || (count($words) === 1 && $words[0] !== trim($q))) {
+                            $w->orWhere(function ($all) use ($words): void {
+                                foreach ($words as $word) {
+                                    $l = SearchController::like($word);
+                                    $all->where(fn ($one) => $one->where('first_name', 'like', $l)->orWhere('last_name', 'like', $l));
+                                }
+                            });
+                        }
                         if (strlen($digits) >= 4) {
                             $w->orWhere('primary_phone', 'like', '%'.$digits.'%');
                         }

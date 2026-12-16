@@ -18,6 +18,7 @@ use Modules\Core\Audit\AuditPresenter;
 use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Core\Leads\VisitorJourneys;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Pipelines;
 use Modules\Crm\Consent;
@@ -220,8 +221,13 @@ final class ContactController
             ->map(fn (SavedSearch $s): array => ['ulid' => $s->ulid, 'name' => $s->name, 'frequency' => $s->frequency, 'last_sent_at' => $s->last_sent_at?->toIso8601String(),
                 'sent_count' => $s->sent_count, 'unsubscribed' => $s->unsubscribed_at !== null, 'texts' => (bool) $s->text_alerts]);
 
+        // QA 16 Dec (Lakshmi B021): what they did on the website (homes viewed and saved, searches), on their contact.
+        $journey = rescue(fn (): ?array => app(VisitorJourneys::class)->forContact($contact->id), null, false);
+
         return Inertia::render('crm/contacts/show', [
             'savedSearches' => $savedSearches,
+            'website' => $journey === null ? null : ['stats' => $journey['stats'], 'events' => array_slice(array_values(array_filter($journey['events'],
+                fn (array $e): bool => $e['type'] !== 'page')), 0, 30)],
             'maySell' => app(LikelyToSell::class)->reasons($contact), // Dec 2026
             'contact' => self::withoutId(self::row($contact)) + [
                 'first_name' => $contact->first_name, 'last_name' => $contact->last_name, 'company_name' => $contact->company_name,

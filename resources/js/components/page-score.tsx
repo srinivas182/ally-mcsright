@@ -71,7 +71,22 @@ export function PageScore({ data }: { data: PageScoreData }) {
             )}
             <div className="flex flex-wrap gap-2">
                 <Button size="lg" variant="outline" asChild>
-                    <a href={`sms:?&body=${text}`}>
+                    <a
+                        href={`sms:?&body=${text}`}
+                        onClick={(e) => {
+                            // QA 16 Dec (Lakshmi B032): the phone's own share sheet keeps the whole link to the
+                            // agent's page; some text apps cut a link inside the message body.
+                            if (typeof navigator.share === 'function') {
+                                e.preventDefault();
+                                void navigator
+                                    .share({
+                                        text: "Here's my page, with homes for sale and how to reach me:",
+                                        url: data.share,
+                                    })
+                                    .catch(() => undefined);
+                            }
+                        }}
+                    >
                         <MessageSquare aria-hidden="true" /> Text it
                     </a>
                 </Button>

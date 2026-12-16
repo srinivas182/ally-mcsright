@@ -227,6 +227,13 @@ final class Assistant
         $allowed = [...$allowed, ...ContentStudio::numbers(app(BrokerageAnswers::class)->asContext())];
         [$reply, $removed] = ContentStudio::guard(mb_substr(trim((string) ($json['reply'] ?? '')), 0, 1200), $allowed, 'ailly');
         $reply = $override ?? ($reply !== '' ? $reply : 'I can help with homes and real estate here. What would you like to know?');
+        // QA 16 Dec (Lakshmi B022): it only says it found homes when it did, and never that it saved a search itself
+        // (the visitor saves it with the button, which also asks for their email).
+        if ($override === null && is_array($json['search'] ?? null) && $homes === []) {
+            $reply = 'I didn\'t find homes for sale that match all of that right now. Want me to widen the price or the area? Or save the search, and new matches will come to you as soon as they list.';
+            $json['next_step'] = 'save_search';
+        }
+        $reply = trim((string) preg_replace('/[^.!?]*\b(I\'ve|I have|I) (saved|set up|created)\b[^.!?]*\bsearch\b[^.!?]*[.!?]\s*/i', '', $reply)) ?: 'Tap "Save a search and get alerts" and new matches will come to you as soon as they list.';
         // AI-8: the drive from the home on this page to a place the visitor named.
         $to = is_array($json['commute'] ?? null) ? trim(mb_substr((string) ($json['commute']['to'] ?? ''), 0, 120)) : '';
         if ($to !== '' && ($home = $this->homeOnPage((string) $c->page)) !== null) {

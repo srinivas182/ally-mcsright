@@ -25,7 +25,10 @@ final class WeekNumbers
     {
         $now ??= CarbonImmutable::now();
 
-        return Cache::remember('week-numbers:'.$agent->tenant_id.':'.$agent->id.':'.$now->format('YmdH'), 900, function () use ($agent, $now): array {
+        // QA 16 Dec (Lakshmi B027): a new lead shows in the week's numbers within a minute (it was kept up to 15).
+        $latest = (int) Lead::query()->where('assigned_user_id', $agent->id)->max('id');
+
+        return Cache::remember('week-numbers:'.$agent->tenant_id.':'.$agent->id.':'.$now->format('YmdH').':'.$latest, 900, function () use ($agent, $now): array {
             $from = $now->subDays(7);
             $replies = Lead::query()->where('assigned_user_id', $agent->id)->where('created_at', '>=', $from)->whereNotNull('response_seconds')
                 ->pluck('response_seconds')->map(fn ($s): int => (int) $s)->sort()->values();
