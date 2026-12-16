@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Modules\Core\Http\Middleware\ConfirmPasswordInline;
 use Modules\Core\Identity\Http\Middleware\PasskeysForThisHost;
@@ -64,4 +65,20 @@ it('lets someone add a passkey right after signing in without a password box, an
     $this->actingAs($user)->withSession([$signedIn => time() - 3600])->getJson($host.'/user/passkeys/options')->assertStatus(423);
     // Only adding a passkey: removing one still needs the password.
     expect(ConfirmPasswordInline::SIGNED_IN)->toBe('auth.signed_in_at');
+});
+
+it('removes brokerage passkeys made before the shared address, only with --force, and keeps HQ and newer ones (16 Dec)', function (): void {
+    $this->onTenantHost('acme');
+    $owner = User::factory()->owner()->create();
+    $hq = User::factory()->hqStaff()->create();
+    $add = fn (User $u, string $id, string $at) => DB::table('passkeys')->insert(['user_id' => $u->id, 'name' => 'Phone', 'credential_id' => $id, 'credential' => '{}', 'created_at' => $at, 'updated_at' => $at]);
+    $add($owner, 'old', '2026-12-15 10:00:00');
+    $add($owner, 'new', '2026-12-16 06:00:00');
+    $add($hq, 'hq-old', '2026-12-15 10:00:00');
+
+    $this->artisan('security:remove-old-passkeys')->expectsOutputToContain('Old brokerage passkeys: 1, belonging to 1 people')->assertSuccessful();
+    expect(DB::table('passkeys')->count())->toBe(3);
+
+    $this->artisan('security:remove-old-passkeys --force')->expectsOutputToContain('Removed 1.')->assertSuccessful();
+    expect(DB::table('passkeys')->orderBy('credential_id')->pluck('credential_id')->all())->toBe(['hq-old', 'new']);
 });
