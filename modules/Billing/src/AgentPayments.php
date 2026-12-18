@@ -14,6 +14,7 @@ use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\Signup\Signups;
+use Modules\Billing\Support\ProductName;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
@@ -51,7 +52,7 @@ final class AgentPayments
         $price = $this->pricing->priceFor($plan);
         app(AuditLogger::class)->record('billing.checkout.started', metadata: ['plan' => $plan->key, 'price_cents' => $price], label: $agent->name);
 
-        return $this->gateway->subscriptionCheckout($agent->email, "RightAlly {$plan->name} — ".$this->tenants->current()->name, $price, 'month',
+        return $this->gateway->subscriptionCheckout($agent->email, ProductName::for($plan->name, $this->tenants->current()->name), $price, 'month',
             $returnBase.$successPath, $returnBase.$cancelPath,
             ['tenant_id' => (string) $this->tenants->id(), 'user_id' => (string) $agent->id, 'agent_plan_id' => (string) $plan->id, 'price_cents' => (string) $price],
             $this->settings->automaticTax());
@@ -188,6 +189,7 @@ final class AgentPayments
             throw ValidationException::withMessages(['agent' => 'Owners can sponsor their agents.']);
         }
         $price = $this->pricing->priceFor($plan);
+        $this->stopOwnPayments($agent);
         AgentSubscription::query()->where('user_id', $agent->id)->where('status', '!=', 'ended')->update(['status' => 'ended']);
         $sub = AgentSubscription::query()->create(['user_id' => $agent->id, 'agent_plan_id' => $plan->id, 'status' => 'active', 'price_cents' => $price,
             'subsidy_cents' => $price, 'sponsored' => true, 'gateway_ref' => 'sponsored', 'current_period_end' => CarbonImmutable::now()->addMonth()]);
@@ -195,6 +197,36 @@ final class AgentPayments
         app(Entitlements::class)->forget();
 
         return $sub;
+    }
+
+    /** QA 16 Dec (Lakshmi B045): the brokerage stops paying for an agent's plan. */
+    public function stopSponsoring(User $agent, User $by): void
+    {
+        $n = AgentSubscription::query()->where('user_id', $agent->id)->where('sponsored', true)->whereIn('status', ['active', 'grace'])->update(['status' => 'ended']);
+        if ($n > 0) {
+            app(AuditLogger::class)->record('billing.subscription.unsponsored', $agent, metadata: ['by' => $by->id], severity: 'notice', label: $agent->name);
+            app(Entitlements::class)->forget();
+        }
+    }
+
+    /**
+     * QA 16 Dec (Lakshmi B025, B045): when the brokerage takes over an agent's plan (sponsors it or covers the seat), the
+     * agent's own card payments stop at the end of the month they already paid for: no refund, and no more charges.
+     * If the payment provider can't stop them, nothing changes, so the agent is never charged twice.
+     */
+    public function stopOwnPayments(User $agent): void
+    {
+        $sub = AgentSubscription::query()->where('user_id', $agent->id)->whereIn('status', ['active', 'grace'])->latest('id')->first();
+        if ($sub === null || $sub->covered || $sub->sponsored || in_array((string) $sub->gateway_ref, ['', 'sponsored', 'covered'], true)) {
+            return;
+        }
+        try {
+            $this->gateway->cancelAtPeriodEnd((string) $sub->gateway_ref);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['agent' => "We couldn't stop {$agent->first_name}'s own card payments just now, so nothing has changed. Please try again in a few minutes."]);
+        }
+        app(AuditLogger::class)->record('billing.subscription.own_payments_stopped', $agent, metadata: ['plan_id' => $sub->agent_plan_id, 'paid_until' => (string) $sub->current_period_end],
+            severity: 'notice', label: $agent->name);
     }
 
     public function portal(User $agent, string $returnUrl): string

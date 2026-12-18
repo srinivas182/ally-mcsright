@@ -155,3 +155,18 @@ it('verifies Stripe signatures and sends Stripe the brokerage price', function (
     Http::assertSent(fn (Request $r): bool => $r->hasHeader('Authorization', 'Bearer sk_test_key')
         && $r['line_items'][0]['price_data']['unit_amount'] === 15_000 && $r['automatic_tax']['enabled'] === 'true' && $r['metadata']['tenant_id'] === '1');
 });
+
+it('stops an agent\'s own card payments when the brokerage sponsors them, lists the plan, and can stop sponsoring (QA 16 Dec B045)', function (): void {
+    AgentSubscription::query()->create(['user_id' => $this->agent->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 15_000,
+        'subsidy_cents' => 0, 'sponsored' => false, 'gateway_ref' => 'sub_pat', 'customer_ref' => 'cus_pat', 'current_period_end' => now()->addDays(20)]);
+    $this->actingAs($this->owner)->post('/settings/agent-plans-sponsor', ['agent' => $this->agent->ulid, 'plan' => $this->pro->ulid])->assertSessionHasNoErrors();
+    expect($this->gateway->cancelled)->toBe(['sub_pat']);
+
+    $this->actingAs($this->owner)->get('/settings/agent-plans')->assertInertia(fn (Assert $p) => $p->has('paidByBrokerage', 1)
+        ->where('paidByBrokerage.0.name', $this->agent->name)->where('paidByBrokerage.0.sponsored', true)->where('paidByBrokerage.0.brokerage_cents', 15_000));
+
+    $this->actingAs($this->agent)->delete('/settings/agent-plans-sponsor/'.$this->agent->ulid)->assertForbidden();
+    $this->actingAs($this->owner)->delete('/settings/agent-plans-sponsor/'.$this->agent->ulid)->assertRedirect();
+    expect(AgentSubscription::query()->where('user_id', $this->agent->id)->where('sponsored', true)->value('status'))->toBe('ended');
+    $this->actingAs($this->owner)->get('/settings/agent-plans')->assertInertia(fn (Assert $p) => $p->has('paidByBrokerage', 0));
+});

@@ -13,6 +13,7 @@ use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\Models\Package;
+use Modules\Billing\Support\ProductName;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
@@ -55,7 +56,7 @@ final class BrokeragePayments
         }
         $price = $interval === 'year' ? $package->yearly_cents : $package->monthly_cents;
 
-        return $this->gateway->subscriptionCheckout($owner->email, "RightAlly {$package->name} — ".$this->tenants->current()->name, $price, $interval,
+        return $this->gateway->subscriptionCheckout($owner->email, ProductName::for($package->name, $this->tenants->current()->name), $price, $interval,
             $returnBase.'/settings/billing?checkout=success', $returnBase.'/settings/billing?checkout=cancelled',
             ['kind' => 'brokerage', 'tenant_id' => (string) $this->tenants->id(), 'package_id' => (string) $package->id, 'interval' => $interval, 'price_cents' => (string) $price],
             $this->settings->automaticTax());
@@ -155,7 +156,7 @@ final class BrokeragePayments
         $sub->update(['subsidy_cents' => $cents]);
         $plan = AgentPlan::query()->find($sub->agent_plan_id);
         if ($sub->gateway_ref !== null && $sub->gateway_ref !== 'sponsored') {
-            $this->gateway->changeAmount($sub->gateway_ref, $sub->price_cents - $cents, 'RightAlly '.($plan->name ?? 'plan').' — '.$this->tenants->current()->name, 'month');
+            $this->gateway->changeAmount($sub->gateway_ref, $sub->price_cents - $cents, ProductName::for($plan->name ?? null, $this->tenants->current()->name), 'month');
         }
         app(AuditLogger::class)->record('billing.subsidy.set', $agent, metadata: ['subsidy_cents' => $cents, 'agent_pays_cents' => $sub->price_cents - $cents], severity: 'notice', label: $agent->name);
 

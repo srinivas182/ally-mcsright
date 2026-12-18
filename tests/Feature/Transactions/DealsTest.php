@@ -6,6 +6,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Compensation\Actions\ManagePlans;
@@ -13,6 +14,8 @@ use Modules\Compensation\Enums\PlanType;
 use Modules\Compensation\Models\Calculation;
 use Modules\Compensation\RevenueShare\Sponsorships;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Transactions\CloseRequestedMail;
+use Modules\Transactions\FixRequestedMail;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
 use Modules\Transactions\Models\Item;
@@ -91,6 +94,7 @@ it('keeps every version of an upload and refuses unsupported files', function ()
 });
 
 it('lets the brokerage approve, request fixes from a learning library, and waive — not the agent', function (): void {
+    Notification::fake();
     $deal = newDeal();
     $item = Item::query()->where('deal_id', $deal->id)->where('label', 'Purchase contract')->firstOrFail();
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/documents", ['file' => pdf(), 'item' => $item->ulid]);
@@ -98,6 +102,9 @@ it('lets the brokerage approve, request fixes from a learning library, and waive
     $this->actingAs($this->agent)->post("/deals/items/{$item->ulid}/review", ['action' => 'approve'])->assertForbidden();
     $this->actingAs($this->owner)->post("/deals/items/{$item->ulid}/review", ['action' => 'fix', 'reason' => 'Buyer initials missing on page 4'])->assertSessionHasNoErrors();
     expect($item->fresh()?->status)->toBe('needs_fix')->and($item->fresh()?->fix_reason)->toBe('Buyer initials missing on page 4');
+    // QA 16 Dec (B030): the agent is told at once (bell and email), with what to fix.
+    Notification::assertSentTo($this->agent, FixRequestedMail::class,
+        fn ($n): bool => $n->document === 'Purchase contract' && $n->reason === 'Buyer initials missing on page 4');
 
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/documents", ['file' => pdf('contract-v2.pdf'), 'item' => $item->ulid]);
     $this->actingAs($this->owner)->post("/deals/items/{$item->ulid}/review", ['action' => 'approve'])->assertSessionHasNoErrors();
@@ -143,4 +150,16 @@ it('needs a reason when a deal falls through, and shows the brokerage an SLA rev
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'fell_through'])->assertSessionHasErrors('reason');
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'fell_through', 'reason' => 'Buyer financing denied'])->assertSessionHasNoErrors();
     expect($deal->fresh()?->status)->toBe('fell_through');
+});
+
+it('lets the agent ask the brokerage to close a deal under contract (QA 16 Dec B026)', function (): void {
+    Notification::fake();
+    $deal = newDeal();
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString()])->assertStatus(422);
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'under_contract', 'price' => '410000', 'gci' => '12300', 'contract_date' => '2026-06-01', 'closing_date' => '2026-07-01']);
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->addDay()->toDateString()])->assertSessionHasErrors('closed_on');
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString(), 'note' => 'Funded today'])->assertSessionHas('toast');
+    Notification::assertSentTo($this->owner, CloseRequestedMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->note === 'Funded today');
+    Notification::assertNotSentTo($this->agent, CloseRequestedMail::class);
+    expect($deal->fresh()?->status)->toBe('under_contract');
 });

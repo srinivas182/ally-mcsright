@@ -794,8 +794,9 @@ export default function ContactShow({
                     </section>
                 )}
                 {/* Dec 2026: the ways to reach them, always in reach while scrolling. Texts and emails open
-                    RightAlly's inbox, so consent is checked and every message is kept on their timeline. */}
-                <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6">
+                    RightAlly's inbox, so consent is checked and every message is kept on their timeline.
+                    QA 16 Dec (Lakshmi B028): it sticks just below the top bar (4rem), which used to cover it. */}
+                <div className="sticky top-16 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6">
                     {contact.phones[0] &&
                         (contact.consent.do_not_call ? (
                             <span className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-sm text-muted-foreground">

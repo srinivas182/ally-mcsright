@@ -94,6 +94,8 @@ final class TransactionsServiceProvider extends ServiceProvider
         $notices = $this->app->make(NoticeTypes::class);
         $notices->register(DealIq\DatesChangedMail::class, 'Deal dates recalculated', 'Deals');
         $notices->register(DealIq\UploadReceivedMail::class, 'Documents uploaded by the other side', 'Deals');
+        $notices->register(FixRequestedMail::class, 'Documents the broker asks you to fix', 'Deals', urgent: true); // QA 16 Dec (B030)
+        $notices->register(CloseRequestedMail::class, 'An agent asks you to close their deal', 'Deals', urgent: true); // QA 16 Dec (B026)
         $features->declare(DealIq\Intake::FEATURE, 'ai.deal_intake', 'Deal-IQ: a new deal from what the agent says');
         $features->declare(DealIq\DealAssistant::FEATURE, 'ai.deal_assistant', 'Deal-IQ: talk or type to a deal');
         $features->declare(Portal\Concierge::FEATURE, 'ai.deal_concierge', 'Deal-IQ: the client concierge in the deal portal (English and Spanish)');

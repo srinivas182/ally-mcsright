@@ -72,7 +72,8 @@ final class PayoutsController
             'method' => ['required', 'in:wire,ach,check'], 'reference' => ['nullable', 'string', 'max:60']]);
         $receipts->record($deal, (int) round((float) $data['amount'] * 100), CarbonImmutable::parse($data['received_on']), $data['method'], $data['reference'] ?? null, $by);
 
-        return back();
+        // QA 16 Dec (Lakshmi F12): say it worked.
+        return back()->with('toast', ['type' => 'success', 'message' => 'Recorded $'.number_format((float) $data['amount'], 2).' received for '.$deal->street.'.']);
     }
 
     public function accept(Request $request, string $receipt, Receipts $receipts): RedirectResponse

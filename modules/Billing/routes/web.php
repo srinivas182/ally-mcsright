@@ -29,6 +29,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('settings/agent-plans', [BillingController::class, 'saveSettings'])->name('billing.settings.save');
     Route::post('settings/agent-plans/{plan}', [BillingController::class, 'savePrice'])->name('billing.price');
     Route::post('settings/agent-plans-sponsor', [PaymentsController::class, 'sponsor'])->name('billing.sponsor');
+    Route::delete('settings/agent-plans-sponsor/{agent}', [PaymentsController::class, 'unsponsor'])->where('agent', '[0-9A-Za-z]{26}')->name('billing.unsponsor'); // QA 16 Dec (B045)
     Route::post('settings/covered-seats', [BillingController::class, 'cover'])->name('billing.seats.cover'); // B4
     Route::post('users/{agent}/reject-refund', [PaymentsController::class, 'rejectAgent'])->where('agent', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware(['password.confirm', 'throttle:10,1'])->name('billing.agent.reject'); // reject and refund
     Route::delete('settings/covered-seats/{agent}', [BillingController::class, 'uncover'])->where('agent', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->name('billing.seats.uncover');

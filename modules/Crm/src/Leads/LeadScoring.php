@@ -57,20 +57,21 @@ final class LeadScoring
         }
 
         if ($contact !== null) {
+            // QA 16 Dec (Lakshmi B036): "Replied" means they answered something we sent, not the form they filled in.
+            $firstOut = Message::query()->where('contact_id', $contact->id)->where('direction', 'out')->where('created_at', '>=', $lead->created_at)->orderBy('id')->value('created_at');
             $inbound = Message::query()->where('contact_id', $contact->id)->where('direction', 'in')->where('created_at', '>=', $lead->created_at)->orderBy('id')->get(['created_at', 'body']);
-            if ($inbound->isNotEmpty()) {
+            $replies = $firstOut === null ? collect() : $inbound->filter(fn ($m): bool => $m->created_at->gte(CarbonImmutable::parse((string) $firstOut)))->values();
+            if ($replies->isNotEmpty()) {
                 $add(20, 'Replied');
-                $firstOut = Message::query()->where('contact_id', $contact->id)->where('direction', 'out')->where('created_at', '>=', $lead->created_at)->orderBy('id')->value('created_at');
-                $firstIn = $inbound->first()->created_at;
-                if ($firstOut !== null && CarbonImmutable::parse((string) $firstOut)->diffInMinutes($firstIn) <= 10 && $firstIn->gte(CarbonImmutable::parse((string) $firstOut))) {
+                if (CarbonImmutable::parse((string) $firstOut)->diffInMinutes($replies->first()->created_at) <= 10) {
                     $add(10, 'Replied within 10 minutes');
                 }
-                if ($inbound->count() >= 3) {
-                    $add(10, 'In a real conversation ('.$inbound->count().' replies)');
+                if ($replies->count() >= 3) {
+                    $add(10, 'In a real conversation ('.$replies->count().' replies)');
                 }
-                if ($inbound->contains(fn ($m): bool => preg_match('/\b(see|tour|show|visit|view)\b.{0,30}\b(it|home|house|place|property|this)\b|\bshowing\b/i', (string) $m->body) === 1)) {
-                    $add(15, 'Asked to see a home');
-                }
+            }
+            if ($inbound->contains(fn ($m): bool => preg_match('/\b(see|tour|show|visit|view)\b.{0,30}\b(it|home|house|place|property|this)\b|\bshowing\b/i', (string) $m->body) === 1)) {
+                $add(15, 'Asked to see a home');
             }
             if ($this->consent->canAutoText($contact)) {
                 $add(5, 'Agreed to texts');

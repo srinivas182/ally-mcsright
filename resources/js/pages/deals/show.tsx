@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/deal-roles';
 import {
     ClosingPanel,
     type ClosingProps,
@@ -589,6 +590,21 @@ export default function ShowDeal({
                         )}
                     </form>
                 )}
+                {/* QA 16 Dec (Lakshmi F12): where to record the title company's payment, from the deal itself. */}
+                {['under_contract', 'closed'].includes(deal.status) &&
+                    reviewer && (
+                        <p className="text-sm">
+                            <Link
+                                href="/finance/receipts"
+                                className="underline underline-offset-4"
+                            >
+                                Record the title company&apos;s payment
+                            </Link>{' '}
+                            <span className="text-muted-foreground">
+                                (Finance › Money received)
+                            </span>
+                        </p>
+                    )}
                 {['pre_contract', 'under_contract'].includes(deal.status) && (
                     <section className="flex flex-wrap items-center gap-2 rounded-lg border p-4 text-sm">
                         {deal.status === 'under_contract' &&
@@ -601,6 +617,37 @@ export default function ShowDeal({
                                     Close the deal
                                 </Button>
                             )}
+                        {/* QA 16 Dec (Lakshmi B026): the agent tells the brokerage it closed; the brokerage checks and closes it. */}
+                        {deal.status === 'under_contract' && !reviewer && (
+                            <form
+                                className="flex w-full flex-wrap items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    router.post(
+                                        `/deals/${deal.ulid}/ask-to-close`,
+                                        { closed_on: closedOn },
+                                        { preserveScroll: true },
+                                    );
+                                }}
+                            >
+                                <label className="grid gap-1">
+                                    <span className="text-xs">
+                                        It closed on
+                                    </span>
+                                    <Input
+                                        type="date"
+                                        max={today}
+                                        value={closedOn}
+                                        onChange={(e) =>
+                                            setClosedOn(e.target.value)
+                                        }
+                                    />
+                                </label>
+                                <Button type="submit" disabled={!closedOn}>
+                                    Ask my broker to close it
+                                </Button>
+                            </form>
+                        )}
                         {deal.status === 'under_contract' &&
                             reviewer &&
                             confirmClose && (
@@ -657,8 +704,34 @@ export default function ShowDeal({
                             )}
                         {missing.length > 0 && (
                             <span className="text-muted-foreground">
+                                {/* QA 16 Dec (Lakshmi B042): documents and details apart, so the count matches the Documents tab. */}
                                 Still needed before closing:{' '}
-                                {missing.map((m) => m.label).join(', ')}
+                                {[
+                                    missing.some(
+                                        (m) => m.status !== 'field_missing',
+                                    ) &&
+                                        `documents (${missing.filter((m) => m.status !== 'field_missing').length}): ${missing
+                                            .filter(
+                                                (m) =>
+                                                    m.status !==
+                                                    'field_missing',
+                                            )
+                                            .map((m) => m.label)
+                                            .join(', ')}`,
+                                    missing.some(
+                                        (m) => m.status === 'field_missing',
+                                    ) &&
+                                        `details under More details: ${missing
+                                            .filter(
+                                                (m) =>
+                                                    m.status ===
+                                                    'field_missing',
+                                            )
+                                            .map((m) => m.label)
+                                            .join(', ')}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join('; ')}
                             </span>
                         )}
                         <Input
@@ -686,7 +759,7 @@ export default function ShowDeal({
                 <div
                     role="tablist"
                     aria-label="Parts of this deal"
-                    className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto border-b bg-background px-1"
+                    className="sticky top-16 z-10 -mx-1 flex gap-1 overflow-x-auto border-b bg-background px-1"
                 >
                     {tabs.map(([key, label]) => (
                         <button
@@ -783,10 +856,8 @@ export default function ShowDeal({
                                     )}
                                     {parties.map((p, i) => (
                                         <li key={i} className="p-3">
-                                            <span className="capitalize">
-                                                {p.role.replace('_', ' ')}
-                                            </span>
-                                            : {p.name}
+                                            <span>{roleLabel(p.role)}</span>:{' '}
+                                            {p.name}
                                             {p.company
                                                 ? ` (${p.company})`
                                                 : ''}{' '}

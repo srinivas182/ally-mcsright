@@ -124,6 +124,7 @@ it('creates routes for declared AI features on the cheapest active model, withou
 it('works through a list one contact at a time without skipping anyone', function (): void {
     $b = app(ManageContacts::class)->create(['first_name' => 'Bo', 'email' => 'bo@x.test'], $this->agent);
     $c = app(ManageContacts::class)->create(['first_name' => 'Cy', 'email' => 'cy@x.test'], $this->agent);
+    Contact::query()->update(['created_at' => now()->subDays(10)]); // arrived before the 7 days (QA 16 Dec F10)
 
     $this->actingAs($this->agent)->get('/contacts/work?list=no-contact-7')->assertInertia(fn (Assert $page) => $page
         ->component('crm/contacts/work')->where('contact.name', 'Pat Lee')->where('position.total', 3)->where('position.done', 0));

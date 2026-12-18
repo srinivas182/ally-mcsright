@@ -86,7 +86,13 @@ final class AillySettings
         $name = trim((string) ($a['name'] ?? ''));
         $photo = is_string($a['photo'] ?? null) && $a['photo'] !== '' ? $a['photo'] : $b['photo'];
 
-        return ['name' => $name !== '' ? $name : $b['name'], 'photo' => $photo !== null ? app(MediaLibrary::class)->url($photo, 'thumb') : null];
+        $name = $name !== '' ? $name : $b['name'];
+        // QA 16 Dec (Dinakar FB-6): on a brokerage's own website the default assistant carries the brokerage's name.
+        if ($name === self::DEFAULT_NAME && $brokerage !== null && trim($brokerage->displayName()) !== '' && $brokerage->displayName() !== 'Our brokerage') {
+            $name = mb_substr('Ask '.$brokerage->displayName(), 0, 40);
+        }
+
+        return ['name' => $name, 'photo' => $photo !== null ? app(MediaLibrary::class)->url($photo, 'thumb') : null];
     }
 
     /** An agent's own name and photo for the assistant on their website (empty = the brokerage's). */

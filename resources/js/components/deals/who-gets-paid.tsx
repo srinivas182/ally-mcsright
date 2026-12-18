@@ -253,14 +253,38 @@ export function WhoGetsPaid({ data }: { data: WhoGetsPaidData }) {
                                 label="Company dollar"
                                 value={data.company_cents}
                             />
+                            {/* QA 16 Dec (Lakshmi F13): levels with nobody to pay go to the brokerage's own root
+                                account, so they are shown apart from what agents are paid (the totals are unchanged). */}
                             {(data.revenue_share_cents > 0 ||
-                                data.levels.length > 0) && (
-                                <Row
-                                    label="Revenue share paid out"
-                                    value={data.revenue_share_cents}
-                                    minus
-                                />
-                            )}
+                                data.levels.length > 0) &&
+                                (() => {
+                                    const root = data.levels
+                                        .filter((l) => l.kind === 'root')
+                                        .reduce(
+                                            (t, l) => t + l.amount_cents,
+                                            0,
+                                        );
+
+                                    return (
+                                        <>
+                                            <Row
+                                                label="Revenue share to agents"
+                                                value={
+                                                    data.revenue_share_cents -
+                                                    root
+                                                }
+                                                minus
+                                            />
+                                            {root > 0 && (
+                                                <Row
+                                                    label="Levels with no sponsor (to the brokerage's root account)"
+                                                    value={root}
+                                                    minus
+                                                />
+                                            )}
+                                        </>
+                                    );
+                                })()}
                             <div className="mt-1 border-t pt-1">
                                 <Row
                                     label="Brokerage keeps"
