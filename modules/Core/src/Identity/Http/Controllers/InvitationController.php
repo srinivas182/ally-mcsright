@@ -37,6 +37,8 @@ final class InvitationController
             'lastName' => $invitation->last_name,
             'tenantName' => $tenants->current()->name,
             'kind' => $invitation->kind->label(),
+            // QA 17 Dec (B025): who is signed in on this browser now, so the page can say they will be signed out.
+            'signedInAs' => Auth::guard('web')->user()?->name,
         ]);
     }
 
@@ -56,6 +58,10 @@ final class InvitationController
 
         $user = $accept->handle($invitation, $data['first_name'], $data['last_name'], $data['password']);
 
+        if (Auth::guard('web')->check()) { // QA 17 Dec (B025): the owner (or anyone) signed in here is signed out first
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+        }
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 

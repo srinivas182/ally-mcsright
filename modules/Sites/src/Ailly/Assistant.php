@@ -73,6 +73,27 @@ final class Assistant
 
     private const NEXT_STEPS = ['book_call', 'book_listing', 'see_homes', 'save_search', 'home_value', 'use_location', 'none'];
 
+    /** QA 17 Dec (B046): said before the answer when the visitor's own message gave their details. */
+    private ?string $notice = null;
+
+    /**
+     * The name, email and US phone a visitor typed in a chat message ("I'm Ana Ruiz, 713-555-0199, ana@x.com"), or null
+     * when it has neither an email nor a phone.
+     *
+     * @return array{name: string, email: string, phone: string}|null
+     */
+    public static function detailsIn(string $text): ?array
+    {
+        $email = preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $text, $m) === 1 ? mb_strtolower($m[0]) : '';
+        $phone = preg_match('/(?<![\d$,.])(?:\+?1[\s.\-]?)?\(?(\d{3})\)?[\s.\-]?(\d{3})[\s.\-]?(\d{4})(?!\d)/', $text, $p) === 1 ? $p[1].$p[2].$p[3] : '';
+        if ($email === '' && $phone === '') {
+            return null;
+        }
+        $name = preg_match('/(?i:\bI\'?m|\bI am|\bmy name is|\bthis is|\bname:)\s+([A-Z][\p{L}\'\-]+(?:\s+[A-Z][\p{L}\'\-]+){0,3})/u', $text, $n) === 1 ? trim($n[1]) : '';
+
+        return ['name' => $name, 'email' => $email, 'phone' => $phone];
+    }
+
     public function __construct(private readonly AiGateway $gateway, private readonly TenantContext $tenants, private readonly Visitors $visitors,
         private readonly ListingSearch $search, private readonly ContentStudio $studio) {}
 
@@ -176,6 +197,19 @@ final class Assistant
         }
         $this->say($conversation, 'visitor', $text);
         DB::connection(Connections::cell())->table('ailly_conversations')->where('id', $c->id)->increment('visitor_messages');
+        // QA 17 Dec (Lakshmi B046, Dinakar FB-25): a visitor who types their phone or email in the chat is a lead at once,
+        // without the form asking again. No texting consent comes from this (that needs the form's own tick box).
+        if (! $hasContact && ($details = self::detailsIn($text)) !== null) {
+            try {
+                $this->capture($site, $conversation, $details, $request, app(SiteLeads::class));
+                $hasContact = true;
+                $ask = false;
+                $this->notice = 'Thanks'.($details['name'] !== '' ? ', '.strtok($details['name'], ' ') : '').'! I\'ve passed your details to an agent.';
+                $c = $this->conversation($conversation);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
 
         // A common first question already answered on this website today: free.
         $hash = hash('sha256', $site->id.'|'.self::normalise($text));
@@ -760,6 +794,11 @@ final class Assistant
      */
     private function out(string $reply, string $next, array $homes, bool $needsContact, bool $ended = false, ?array $value = null, bool $agent = false, ?string $searchUrl = null): array
     {
+        if ($this->notice !== null && $reply !== '') {
+            $reply = $this->notice.' '.$reply;
+            $this->notice = null;
+        }
+
         return ['reply' => $reply, 'next_step' => $next, 'homes' => $homes, 'needs_contact' => $needsContact, 'ended' => $ended, 'value' => $value, 'agent' => $agent, 'search_url' => $searchUrl];
     }
 

@@ -26,7 +26,9 @@ use Modules\Core\Simple\SimpleController;
 use Modules\Core\Undo\UndoController;
 use Modules\Core\Workflows\WorkflowsController;
 
-Route::middleware(['web', EnsureTenantHost::class, 'guest'])->group(function (): void {
+// QA 17 Dec (Deeksha B025): not "guest" only. With someone else signed in on the browser, the invitation page says so,
+// and accepting signs them out first (it used to open the signed-in owner's account instead).
+Route::middleware(['web', EnsureTenantHost::class])->group(function (): void {
     Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
     Route::post('invitations/{token}', [InvitationController::class, 'accept'])
         ->middleware('throttle:10,1')->name('invitations.accept');
