@@ -232,10 +232,13 @@ final class BrandKits
         $after = isset($values['colors']) ? (array) (json_decode((string) $values['colors'], true) ?: []) : [];
         $changed = $for === null ? array_filter(['primary' => $after['primary'] ?? null, 'accent' => $after['accent'] ?? null],
             fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper(self::DEFAULT_COLORS[$k]), ARRAY_FILTER_USE_BOTH) : [];
-        if ($for === null && (isset($values['logo_path']) || $changed !== [])) {
+        if ($for === null && (isset($values['logo_path']) || isset($values['logo_dark_path']) || $changed !== [])) {
             $site = Site::query()->where('kind', 'brokerage')->first();
             if ($site !== null) {
-                $site->brand = (isset($values['logo_path']) ? ['logo_url' => $this->url((string) $values['logo_path'])] : []) + array_map('strtolower', $changed) + (array) $site->brand;
+                // QA 17 Dec (Lakshmi B056): the logo for dark backgrounds goes to the website too, for headers over a photo.
+                $site->brand = (isset($values['logo_path']) ? ['logo_url' => $this->url((string) $values['logo_path'])] : [])
+                    + (isset($values['logo_dark_path']) ? ['logo_dark_url' => $this->url((string) $values['logo_dark_path'])] : [])
+                    + array_map('strtolower', $changed) + (array) $site->brand;
                 $site->save();
             }
         }

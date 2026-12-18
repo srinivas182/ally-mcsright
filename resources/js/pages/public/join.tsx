@@ -876,11 +876,11 @@ export default function Join({
                                     <>
                                         <Step
                                             n={plans.length > 0 ? 4 : 3}
-                                            title="Choose your pack"
+                                            title="Choose your plan"
                                         />
                                         <fieldset className="-mt-2 grid gap-3">
                                             <legend className="sr-only">
-                                                Your pack
+                                                Your plan
                                             </legend>
                                             <div className="grid gap-3 sm:grid-cols-3">
                                                 {packs.map((p) => (
@@ -957,7 +957,7 @@ export default function Join({
                                         }
                                     />
                                     <span>
-                                        I agree to {brokerage}&apos;s
+                                        I agree to {possessive(brokerage)}{' '}
                                         independent contractor terms and
                                         RightAlly&apos;s terms of service.
                                         {e.agree && (
@@ -989,4 +989,9 @@ export default function Join({
             </main>
         </>
     );
+}
+
+/** QA 17 Dec (Deeksha B036): "Lone Star Homes'" (not "Homes's") for a name ending in s. */
+function possessive(name: string): string {
+    return /s$/i.test(name.trim()) ? `${name}\u2019` : `${name}\u2019s`;
 }

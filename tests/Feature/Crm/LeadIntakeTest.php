@@ -374,3 +374,16 @@ it('reads "The Reeds (QA test)" as a family, finds contacts by full name, and li
     $due = Task::query()->latest('id')->value('due_at');
     expect(CarbonImmutable::parse($due, 'UTC')->setTimezone('America/Chicago')->format('H:i'))->toBe('09:00');
 });
+
+it('leaves a lead with the agent the person came to, only moving leads a routing rule handed out (QA 17 Dec B067)', function (): void {
+    $key = apiSource($this);
+    roundRobin($this);
+    app(LeadRouting::class)->saveSettings(['respond_minutes' => 5, 'max_passes' => 1, 'fallback' => 'broker'], $this->owner);
+    app(ManageContacts::class)->create(['first_name' => 'Dana', 'last_name' => 'Card', 'email' => 'dana@x.test'], $this->bob);
+    $this->postJson('/api/leads', ['name' => 'Dana Card', 'email' => 'dana@x.test'], ['Authorization' => 'Bearer '.$key]);
+    $lead = Lead::query()->sole();
+    expect($lead->assigned_user_id)->toBe($this->bob->id)->and($lead->rule_id)->toBeNull();
+    $this->travel(30)->minutes();
+    $this->artisan('crm:leads-reassign')->assertSuccessful();
+    expect($lead->refresh()->assigned_user_id)->toBe($this->bob->id)->and($lead->passes)->toBe(0);
+});

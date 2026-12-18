@@ -120,6 +120,8 @@ final class NavigationRegistry
         '/contacts' => 'crm people clients leads database', '/leads' => 'new leads enquiries', '/deals' => 'transactions deals closings pipeline',
         '/settings/my-website' => 'my page profile website agent page business card video', '/network' => 'referrals network outside referrals',
         '/settings/ailly' => 'ally assistant chatbot chat bot website chat answers questions', '/outreach' => 'email signature campaigns texts emails',
+        // QA 17 Dec (Lakshmi B054): the brand kit is where the logo and colors live.
+        '/studio/brand' => 'brand kit logo logos colors colours color colour brand fonts', '/settings/website' => 'website builder design theme colors header footer',
     ];
 
     /** @var list<NavItem> */

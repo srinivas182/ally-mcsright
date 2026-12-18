@@ -427,6 +427,13 @@ export default function StudioBrand({
                             WebP, up to 10 MB. Empty space around it is trimmed
                             and it is sized to fit each place automatically.
                         </p>
+                        {/* QA 17 Dec (Lakshmi B054): this part has its own save button, at its end. */}
+                        <p className="text-sm font-medium">
+                            Logo and brokerage colors are kept when you press
+                            &quot;Save the brokerage brand&quot; at the end of
+                            this part. They then show on your website, emails
+                            and designs.
+                        </p>
                         <div className="grid gap-4 sm:grid-cols-2">
                             {(
                                 [

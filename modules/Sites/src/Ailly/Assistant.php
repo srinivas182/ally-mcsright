@@ -203,6 +203,8 @@ final class Assistant
                 inputs: ['name' => AillySettings::persona($site, self::brokerageSite())['name'], 'brokerage' => $site->displayName(), 'area' => (string) ($site->info['area'] ?? $site->info['areas'] ?? 'the area'),
                     'today' => CarbonImmutable::now()->toFormattedDateString(), 'page' => (string) ($c->page ?: 'the home page'),
                     'contact' => $hasContact ? 'the visitor already shared them; do not ask again.'
+                        // QA 17 Dec (Dinakar BUG-022): after a booking the assistant never says it can't book.
+                        .(in_array($c->outcome ?? null, ['call', 'showing', 'listing'], true) ? ' Their '.$c->outcome.' is already booked or requested in this chat and the agent confirms it; never say you cannot book.' : '')
                         : ($settings['gate'] === 'booking' ? 'only ask when they want to book a call or a showing.' : 'do not ask in your reply; the website asks at the right moment.')],
                 context: [RetrievedRecord::fromModel($site, ['website_facts' => implode("\n", [...$info, ...$facts['lines']]),
                     'brokerage_answers' => app(BrokerageAnswers::class)->asContext()])],
@@ -420,7 +422,8 @@ final class Assistant
         $all = [];
         foreach ($this->bookingAgents($site) as $agent) {
             $load = Task::query()->where('assigned_to', $agent->id)->whereNull('completed_at')->where('due_at', '>=', now())->count();
-            foreach ($booking->slots($agent, $kind) as $t) {
+            // QA 17 Dec (Dinakar BUG-022): a week of times, not only today's first eight, so a Saturday can be chosen.
+            foreach ($booking->slots($agent, $kind, 7, 60) as $t) {
                 $key = $t->toIso8601String();
                 if (! isset($all[$key]) || $all[$key]['load'] > $load) {
                     $all[$key] = ['t' => $t, 'agent' => $agent, 'load' => $load];
@@ -428,9 +431,19 @@ final class Assistant
             }
         }
         ksort($all);
+        // Up to three times a day across the coming days (12 in all), so the visitor sees more than one day.
+        $perDay = [];
+        $spread = [];
+        foreach ($all as $x) {
+            $day = $x['t']->setTimezone($tz)->toDateString();
+            if (($perDay[$day] ?? 0) < 3 && count($spread) < 12) {
+                $perDay[$day] = ($perDay[$day] ?? 0) + 1;
+                $spread[] = $x;
+            }
+        }
 
-        return array_values(array_map(fn (array $x): array => ['start' => $x['t']->toIso8601String(), 'label' => $x['t']->setTimezone($tz)->format('D M j, g:i A'),
-            'agent' => (string) $x['agent']->ulid, 'agent_name' => (string) $x['agent']->first_name], array_slice($all, 0, 8)));
+        return array_map(fn (array $x): array => ['start' => $x['t']->toIso8601String(), 'label' => $x['t']->setTimezone($tz)->format('D M j, g:i A'),
+            'agent' => (string) $x['agent']->ulid, 'agent_name' => (string) $x['agent']->first_name], $spread);
     }
 
     /** @return list<User> */

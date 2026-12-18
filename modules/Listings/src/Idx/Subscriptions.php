@@ -546,7 +546,7 @@ final class Subscriptions
             $licence = collect(class_exists(BrokerageLicences::class) ? app(BrokerageLicences::class)->all() : [])->first(fn (array $l): bool => $state === '' || $l['state'] === $state);
             $owner = User::query()->where('kind', UserKind::Owner)->orderBy('id')->first();
             $fill = ['member_id' => $other->member_id ?? $auth?->broker_mls_id, 'office_id' => $other->office_id ?? ($auth?->office_mls_ids[0] ?? null),
-                'license_number' => $licence['number'] ?? null, 'managing_broker_name' => $other->managing_broker_name ?? ($owner !== null ? trim($owner->first_name.' '.$owner->last_name) : null),
+                'license_number' => $licence['number'] ?? null, 'managing_broker_name' => $other->managing_broker_name ?? ($owner !== null ? self::legalName($owner) : null),
                 'managing_broker_email' => $other->managing_broker_email ?? $owner?->email];
             foreach ($out as $k => $v) {
                 if (($v === null || $v === '') && isset($fill[$k]) && $fill[$k] !== '') {
@@ -597,5 +597,16 @@ final class Subscriptions
         }
 
         return $out;
+    }
+
+    /**
+     * QA 17 Dec (Lakshmi B047): legal papers carry the name on the license, kept at sign-up when the owner goes by
+     * another name; the name they go by is for the website and emails only.
+     */
+    private static function legalName(User $owner): string
+    {
+        $legal = trim((string) ($owner->legal_name ?? ''));
+
+        return $legal !== '' ? $legal : trim($owner->first_name.' '.$owner->last_name);
     }
 }

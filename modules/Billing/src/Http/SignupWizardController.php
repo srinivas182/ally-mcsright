@@ -14,6 +14,7 @@ use Modules\Billing\Affiliates\Affiliates;
 use Modules\Billing\HealthCheck\HealthChecks;
 use Modules\Billing\Models\Package;
 use Modules\Billing\ProductFeatures;
+use Modules\Billing\Signup\ActiveOwners;
 use Modules\Billing\Signup\FirmValue;
 use Modules\Billing\Signup\LicenceCheck;
 use Modules\Billing\Signup\Signups;
@@ -74,7 +75,9 @@ final class SignupWizardController
             'type' => $type, 'base' => $base, 'step' => $step, 'reached' => $reached, 'draft' => $draft, 'steps' => Signups::STEPS,
             'packages' => $packages, 'features' => ProductFeatures::all(), 'open' => $signups->open($audience),
             'cancelled' => $request->boolean('cancelled'), 'resumed' => $request->boolean('back'),
-            'prefill' => self::prefill($draft, $check, $type, is_string($request->query('check')) ? $request->query('check') : ''),
+            // QA 17 Dec (Lakshmi B050): the "goes by another name" tick is kept when coming back to step 1.
+            'prefill' => self::prefill($draft, $check, $type, is_string($request->query('check')) ? $request->query('check') : '')
+                + ($request->session()->get('signup_other_name_'.$type) ? ['other_name' => '1'] : []),
             'prefillBoards' => $draft !== null ? array_values(array_filter((array) json_decode((string) ($draft->idx_boards ?? '[]'), true), 'is_string')) : [],
             'chosen' => is_string($chosenPackage) ? $chosenPackage : null, 'interval' => $draft?->interval,
             // LP1: full website designs with an MLS board; landing page designs without one.
@@ -131,6 +134,10 @@ final class SignupWizardController
             'company' => ['nullable', 'in:yes,no'], 'company_numbers' => ['nullable', 'array'], 'company_numbers.*' => ['nullable', 'string', 'max:40']],
             ['licence_states.required' => 'Tick at least one state where you hold a real estate license.', 'licence_states.min' => 'Tick at least one state where you hold a real estate license.']);
         $owner = $solo ? (string) $data['name'] : (string) $data['owner_name'];
+        // QA 17 Dec (Lakshmi B051): one active brokerage per owner email.
+        if (! $solo && app(ActiveOwners::class)->has((string) $data['owner_email'])) {
+            throw ValidationException::withMessages(['owner_email' => 'This email already runs an active brokerage on RightAlly. Sign in to that brokerage, or use another email for this one.']);
+        }
         $licences = [];
         $errors = [];
         $notes = [];
@@ -203,6 +210,7 @@ final class SignupWizardController
             'health_check_id' => $check !== null ? (int) $check->id : null, 'ref' => is_string($request->cookie(Affiliates::COOKIE)) ? $request->cookie(Affiliates::COOKIE) : null,
         ], $type);
         $request->session()->put(self::key($type), $draft);
+        $request->session()->put('signup_other_name_'.$type, $request->boolean('other_name'));
 
         return redirect(($solo ? '/agents' : '/start').'?step=2#signup');
     }
@@ -210,6 +218,19 @@ final class SignupWizardController
     /** Step 2: package. */
     public function package(Request $request, Signups $signups, string $type): RedirectResponse
     {
+        // QA 17 Dec (Lakshmi B050): Back keeps what was chosen here (Yearly included) before going to step 1.
+        if ($request->boolean('back')) {
+            $back = $request->validate(['package' => ['nullable', 'string', 'size:26'], 'interval' => ['nullable', 'in:month,year']]);
+            $draft = self::current($request, $type);
+            if ($draft !== null && is_string($back['package'] ?? null) && is_string($back['interval'] ?? null)) {
+                rescue(fn () => $signups->savePackage($draft->ulid, (string) $back['package'], (string) $back['interval']), null, false);
+            }
+            if ($draft !== null && is_string($back['interval'] ?? null)) {
+                DB::connection(Connections::control())->table('signups')->where('ulid', $draft->ulid)->update(['interval' => $back['interval'], 'updated_at' => now()]);
+            }
+
+            return redirect(($type === 'solo' ? '/agents' : '/start').'?step=1#signup');
+        }
         $data = $request->validate(['package' => ['required', 'string', 'size:26'], 'interval' => ['required', 'in:month,year']]);
         $signups->savePackage(self::require($request, $type), (string) $data['package'], (string) $data['interval']);
 
