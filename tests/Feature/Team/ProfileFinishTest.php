@@ -29,7 +29,8 @@ it('shows how complete the profile is, saves each part, and writes a bio from th
 
     $this->actingAs($this->agent)->post('/profile/finish', ['title' => 'Buyer Specialist', 'phone' => '(713) 555-0142', 'areas' => 'Katy, Cypress'])->assertSessionHasNoErrors();
     $this->actingAs($this->agent)->post('/profile/finish', ['photo' => UploadedFile::fake()->image('me.jpg', 600, 600)])->assertSessionHasNoErrors();
-    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('percent', 57)->where('details.title', 'Buyer Specialist')->whereNot('photo', null));
+    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('percent', 67) // 4 of the 6 needed (the meeting link is optional, QA 17 Dec B065)
+        ->where('details.title', 'Buyer Specialist')->whereNot('photo', null));
 
     $bio = $this->actingAs($this->agent)->postJson('/profile/finish/bio', ['years' => 'since 2015', 'areas' => 'Katy and West Houston', 'different' => 'I answer fast'])->assertOk()->json('bio');
     expect($bio)->toContain('Katy and West Houston')->toContain('since 2015');

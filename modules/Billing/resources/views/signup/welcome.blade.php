@@ -74,7 +74,8 @@
         <h2 class="welcome-h2">Your first week</h2>
         <ol class="welcome-steps">
             <li><strong>Set your password</strong> from the welcome email.</li>
-            <li><strong>Add your license and your MLS board</strong> under Settings, so real listings replace the samples.</li>
+            {{-- QA 17 Dec (Lakshmi B061): the license and board were given at sign-up; the board's agreement is what is left. --}}
+            <li><strong>Sign your MLS board's agreement</strong> under Settings › MLS, so real listings replace the samples (we email you when it is ready to sign).</li>
             <li><strong>Bring your contacts and deals</strong> with Switch to RightAlly. We do the heavy lifting.</li>
             <li><strong>Invite your agents</strong> under Team when you are ready.</li>
         </ol>

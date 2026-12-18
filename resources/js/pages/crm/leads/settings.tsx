@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,6 +94,7 @@ export default function LeadSettings({
 }: Props) {
     const assistant = useForm({ ...ai, sources: ai.sources ?? null });
     const opts = { preserveScroll: true };
+    const [deleting, setDeleting] = useState<string | null>(null);
     const add = useForm({
         name: '',
         kind: 'form',
@@ -701,18 +703,46 @@ export default function LeadSettings({
                                     >
                                         ↓
                                     </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() =>
-                                            router.delete(
-                                                `/leads/rules/${r.ulid}`,
-                                                opts,
-                                            )
-                                        }
-                                    >
-                                        Delete
-                                    </Button>
+                                    {/* QA 17 Dec (Lakshmi B068): delete asks once before the rule goes. */}
+                                    {deleting === r.ulid ? (
+                                        <>
+                                            <Button
+                                                size="sm"
+                                                variant="destructive"
+                                                onClick={() =>
+                                                    router.delete(
+                                                        `/leads/rules/${r.ulid}`,
+                                                        {
+                                                            ...opts,
+                                                            onFinish: () =>
+                                                                setDeleting(
+                                                                    null,
+                                                                ),
+                                                        },
+                                                    )
+                                                }
+                                            >
+                                                Yes, delete this rule
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    setDeleting(null)
+                                                }
+                                            >
+                                                Keep it
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => setDeleting(r.ulid)}
+                                        >
+                                            Delete
+                                        </Button>
+                                    )}
                                 </span>
                             </li>
                         ))}

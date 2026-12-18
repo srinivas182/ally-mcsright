@@ -5851,3 +5851,20 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     border-radius: 8px;
     box-sizing: content-box;
 }
+
+/* QA 17 Dec (Dinakar BUG-012, BUG-013, FB-10): on phones and tablets the page never scrolls sideways, form text is
+   16px so Safari doesn't zoom in, and the chat button leaves the FAQ's + signs clear. */
+html,
+body {
+    overflow-x: clip;
+}
+@media (max-width: 1024px) {
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+    .faq details summary {
+        padding-right: 4.5rem;
+    }
+}

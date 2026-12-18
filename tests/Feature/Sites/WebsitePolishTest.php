@@ -89,7 +89,7 @@ it('keeps one set of brand colours for the website and the brand kit, one logo, 
     $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'colors' => ['primary' => '#0F4C81', 'accent' => '#00A86B']])->assertRedirect();
     expect($this->site->fresh()->brand)->toMatchArray(['primary' => '#0f4c81', 'accent' => '#00a86b']);
     $html = (string) $this->get('http://acme.rightally.site/')->getContent();
-    expect($html)->toContain('--accent: #00a86b')->toContain('site.css?v=44');
+    expect($html)->toContain('--accent: #00a86b')->toContain('site.css?v=45');
     expect((string) file_get_contents(public_path('site-assets/site.css')))->toContain(".section-title::after {\n    content: '';\n    display: block;\n    width: 3rem;");
 
     $this->actingAs($this->owner)->patch('/settings/website', ['info' => ['phone' => '12345678901234']])->assertSessionHasErrors('info.phone');

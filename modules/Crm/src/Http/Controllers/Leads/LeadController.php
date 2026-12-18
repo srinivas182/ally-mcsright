@@ -27,6 +27,8 @@ use Modules\Crm\Leads\SpeedToLead;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
 use Modules\Crm\Models\RoutingRule;
+use Modules\Sites\Models\Site;
+use Modules\Sites\Visitors\SiteLeads;
 
 /** Leads screens (specs/grow/04): incoming leads with speed figures, and the sources and routing settings. */
 final class LeadController
@@ -135,6 +137,14 @@ final class LeadController
     public function settings(Request $request, LeadRouting $routing, SpeedToLead $speed): Response
     {
         abort_unless(CrmAccess::manager(self::user($request)), 403);
+        // QA 17 Dec (Lakshmi B066): a brokerage with a website already has its website form and chat as lead sources,
+        // listed from day one (they used to appear only after the first lead).
+        if (class_exists(SiteLeads::class) && Site::query()->where('kind', 'brokerage')->exists()) {
+            rescue(function (): void {
+                SiteLeads::source('Website', 'Contact us');
+                SiteLeads::source('Ally chat', 'Website assistant');
+            }, null, true);
+        }
 
         return Inertia::render('crm/leads/settings', [
             'sources' => LeadSource::query()->orderBy('name')->get()->map(fn (LeadSource $s): array => [

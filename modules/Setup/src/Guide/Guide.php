@@ -172,10 +172,11 @@ final class Guide
         $db = DB::connection(Connections::cell());
         $tenant = $this->tenants->id();
         $steps = [
-            ['key' => 'plan', 'label' => 'A commission plan is published', 'done' => PlanVersion::query()->whereNotNull('published_at')->exists(), 'href' => '/compensation/plans'],
+            // QA 17 Dec (Lakshmi B064): the starter plan RightAlly sets up doesn't count; one the broker published does.
+            ['key' => 'plan', 'label' => 'A commission plan is published', 'done' => PlanVersion::query()->whereNotNull('published_at')->whereNotNull('published_by')->exists(), 'href' => '/compensation/plans'],
             ['key' => 'people', 'label' => 'Your people are brought in', 'done' => $db->table('crm_contacts')->where('tenant_id', $tenant)->exists(), 'href' => '/setup/import'],
             ['key' => 'agents', 'label' => 'Your agents are invited', 'done' => User::query()->where('kind', UserKind::Agent)->exists()
-                || $db->table('invitations')->where('tenant_id', $tenant)->where('kind', 'agent')->exists(), 'href' => '/setup/import'],
+                || $db->table('invitations')->where('tenant_id', $tenant)->where('kind', 'agent')->exists(), 'href' => '/users'], // B064: Invite, not Bring your old files
             ['key' => 'leads', 'label' => 'New leads have somewhere to go', 'done' => RoutingRule::query()->where('active', true)->exists(), 'href' => '/leads/settings'],
             ['key' => 'website', 'label' => 'Your website is live', 'done' => Site::query()->where('kind', 'brokerage')->where('status', 'live')->exists(), 'href' => '/settings/website'],
             ['key' => 'deal', 'label' => 'Your first deal is in RightAlly', 'done' => $db->table('tx_deals')->where('tenant_id', $tenant)->exists(), 'href' => '/deals'],

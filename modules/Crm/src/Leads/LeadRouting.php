@@ -292,7 +292,8 @@ final class LeadRouting
 
         if ($lead->status === 'assigned' && $previous !== null) {
             if ($lead->contact !== null) {
-                $this->timeline->system($lead->contact, "No response within {$s['respond_minutes']} minutes; lead moved on");
+                // QA 17 Dec (Lakshmi B068): "1 minute", not "1 minutes".
+                $this->timeline->system($lead->contact, 'No response within '.$s['respond_minutes'].' minute'.($s['respond_minutes'] === 1 ? '' : 's').'; lead moved on');
             }
             $old = User::query()->find($previous);
             if ($old !== null) {

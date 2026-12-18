@@ -69,7 +69,11 @@ final class Chrome
             }
         } else {
             $pages = SitePage::query()->where('site_id', $site->id)->where('status', 'published')->where('in_menu', true)->orderBy('position')->get(['path', 'title']);
+            $hasPosts = SitePost::query()->where('site_id', $site->id)->live()->exists();
             foreach ($pages as $p) {
+                if ($p->path === '/blog' && ! $hasPosts) {
+                    continue; // QA 17 Dec (Dinakar FB-9): no Blog in the menu until there is a post to read
+                }
                 $menu[] = ['path' => $p->path, 'title' => $p->title];
                 if ($p->path === '/') {
                     $menu[] = ['path' => '/homes', 'title' => 'Homes for sale'];
@@ -83,7 +87,7 @@ final class Chrome
                 $at = array_search('/homes', array_column($menu, 'path'), true);
                 array_splice($menu, (int) $at + 1, 0, [['path' => '/home-value', 'title' => 'Home value']]);
             }
-            if (SitePost::query()->where('site_id', $site->id)->live()->exists()) {
+            if ($hasPosts && ! in_array('/blog', array_column($menu, 'path'), true)) {
                 $menu[] = ['path' => '/blog', 'title' => 'Blog'];
             }
         }

@@ -52,6 +52,7 @@ type Contact = {
     company_name: string | null;
     origin: 'personal' | 'company';
     source: string;
+    source_detail?: string | null;
     lifecycle: string;
     owner: string | null;
     owner_user_id: number | null;
@@ -705,8 +706,14 @@ export default function ContactShow({
                                     ? 'Personal sphere'
                                     : 'Company contact'}
                             </Badge>
-                            <span className="capitalize">
-                                Source: {label(contact.source)}
+                            <span>
+                                Source:{' '}
+                                <span className="capitalize">
+                                    {label(contact.source)}
+                                </span>
+                                {contact.source_detail &&
+                                    contact.source_detail !== 'Website' &&
+                                    ` · ${contact.source_detail}`}
                             </span>
                             {contact.owner && (
                                 <span>· Owner: {contact.owner}</span>
