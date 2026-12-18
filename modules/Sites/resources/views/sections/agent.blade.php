@@ -129,6 +129,8 @@
                 @if ($ownTel !== '')<a href="sms:{{ $tel }}">{!! $textIcon !!}<span>Text</span></a>@endif
             @endif
             @if ($email !== '')<a href="mailto:{{ $email }}" @class(['agent-dock-main' => $tel === ''])>{!! $mailIcon !!}<span>Email</span></a>@endif
+            {{-- QA 16 Dec (Lakshmi F9): "Save contact" in the phone bar too, not only further down the page. --}}
+            @if (($a['slug'] ?? '') !== '')<a href="/agents/{{ $a['slug'] }}/card.vcf" download><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h11.1a6 6 0 0 1-.1-1 6 6 0 0 1 1.1-3.5A12 12 0 0 0 12 14zm6 0v3h-3v2h3v3h2v-3h3v-2h-3v-3z"/></svg><span>Save</span></a>@endif
         </nav>
     @endif
 </section>

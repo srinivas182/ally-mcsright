@@ -718,10 +718,18 @@ function SourceRow({ source: s }: { source: Source }) {
                 </span>
                 {s.licence && (
                     <Badge
+                        // QA 16 Dec (Deeksha B017): waiting is normal, so it is amber, not red.
                         variant={
                             s.licence.status === 'active'
                                 ? 'outline'
-                                : 'destructive'
+                                : s.licence.status === 'pending'
+                                  ? 'secondary'
+                                  : 'destructive'
+                        }
+                        className={
+                            s.licence.status === 'pending'
+                                ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100'
+                                : undefined
                         }
                     >
                         {statusText[s.licence.status] ?? s.licence.status}

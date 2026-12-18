@@ -168,3 +168,11 @@ it('lists every license at the brokerage with its expiry date, the soonest first
     expect((string) $csv)->toContain('"Jamie R Doe",Agent,TX,"0700009",2026-06-20,19,no,state');
     $this->actingAs($this->agent)->get('/roster/licenses')->assertForbidden();
 });
+
+it('names the owner on the brokerage license line when the owner entered the same number (QA 16 Dec B015)', function (): void {
+    app(BrokerageLicences::class)->save('TX', '0611111', 'Lone Star QA Realty', 'active', '2027-03-31');
+    $this->roster->add($this->owner, 'licence', ['state_code' => 'tx', 'number' => '0611111', 'expires_on' => '2027-03-31'], $this->owner);
+    $this->actingAs($this->owner)->get('/roster/licenses')->assertInertia(fn (Assert $p) => $p
+        ->where('rows', fn ($rows) => collect($rows)->where('number', '0611111')->count() === 1
+            && collect($rows)->contains(fn ($r) => $r['who'] === $this->owner->name && $r['role'] === 'Owner' && $r['number'] === '0611111')));
+});

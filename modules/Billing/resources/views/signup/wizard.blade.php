@@ -68,7 +68,7 @@
                     <label>Owner's name<input type="text" name="owner_name" required maxlength="120" value="{{ $v('owner_name') }}" autocomplete="name" @error('owner_name') aria-invalid="true" @enderror>
                         @error('owner_name')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                     {{-- Broker feedback (Dec 2026): the name people know you by, when it isn't the one on your license. --}}
-                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> The owner's name above is how people know them, not the name on the license. We take the legal name from the license for taxes and records, so there is nothing else to type.</label>
+                    <label class="check"><input type="checkbox" name="other_name" value="1" @checked($v('other_name'))> Tick this only if the owner goes by a different name than the one on their license (for example "Bob" instead of "Robert"). We still take the legal name from the license for taxes and records, so there is nothing else to type.</label>
                     <label>Owner's email (the sign-in link goes here)<input type="email" name="owner_email" required maxlength="190" value="{{ $v('owner_email') }}" autocomplete="email" @error('owner_email') aria-invalid="true" @enderror>
                         @error('owner_email')<span class="error" role="alert">{{ $message }}</span>@enderror</label>
                 @endif
@@ -159,6 +159,8 @@
             </dl>
             <p class="card pay-today">You pay today: {{ $usd($review['price_cents']) }}@if ($review['extra_cents'] > 0) + {{ $usd($review['extra_cents']) }} a month for {{ count($review['boards']) - 1 }} extra MLS board{{ count($review['boards']) > 2 ? 's' : '' }}@endif. Taxes may apply.</p>
             <label class="check"><input type="checkbox" name="terms" value="1" @checked(old('terms'))> <span>{{ $solo ? 'I agree to pay the price shown each month or year until I cancel.' : 'I can sign up this brokerage, and I agree to pay the price shown each month or year until I cancel.' }} Read the <a href="https://{{ ((array) config('marketing.hosts'))[0] ?? 'rightally.app' }}/terms" target="_blank" rel="noopener">terms of use</a>.</span></label>
+            {{-- QA 16 Dec (Dinakar FB-3): the message sits right under the box to tick. --}}
+            @error('terms')<span class="error" role="alert">{{ $message }}</span>@enderror
             @if (! $solo)@include('core::bot-check', ['bot' => app(\Modules\Core\Security\BotProtection::class)->widget()])@endif
             <div class="step-actions">
                 <a class="btn ghost" href="{{ $base }}?step=3#signup">Back</a>

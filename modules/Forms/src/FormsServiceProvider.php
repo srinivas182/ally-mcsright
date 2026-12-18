@@ -13,6 +13,7 @@ use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
+use Modules\Core\Notices\NoticeTypes;
 use Modules\Transactions\DealIq\FormDrafter;
 
 final class FormsServiceProvider extends ServiceProvider
@@ -32,6 +33,8 @@ final class FormsServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        // QA 16 Dec (Lakshmi B043): shown in the bell, and can be turned off like other notices.
+        $this->app->make(NoticeTypes::class)->register(Contracts\FormsMissingMail::class, 'Forms an agent needs that the brokerage has not added', 'Deals');
         if ($this->app->runningInConsole()) {
             $this->commands([Console\SigningReminders::class, Console\SealKey::class, Console\SyncLibraries::class, Console\TrecSetup::class]);
         }

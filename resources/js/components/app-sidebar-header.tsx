@@ -27,9 +27,13 @@ export function AppSidebarHeader({
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
             </div>
-            <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2 md:flex-none">
-                <ShowMe />
-                <TextSizeButton />
+            {/* QA 16 Dec (Dinakar BUG-009): on a narrow top bar the two least-used buttons step aside, and as a last resort
+                the row scrolls sideways, so Visit website and Notifications always stay reachable. */}
+            <div className="ml-auto flex min-w-0 flex-1 [scrollbar-width:none] items-center justify-end gap-1 overflow-x-auto sm:gap-2 md:flex-none">
+                <div className="hidden items-center gap-1 sm:gap-2 @2xl/topbar:flex">
+                    <ShowMe />
+                    <TextSizeButton />
+                </div>
                 <ViewSwitch />
                 <CommandBar />
                 <HelpMe inHeader />

@@ -210,7 +210,7 @@ it('is "Ask RightAlly" with a built-in illustration by default, and brokers can 
     Storage::fake('public');
     AillySettings::save($this->site->fresh(), ['enabled' => true], $this->owner);
     $html = (string) $this->get($this->web.'/')->getContent();
-    expect($html)->toContain('data-ailly="Ask RightAlly"')->toContain('<svg class="ailly-avatar"')->toContain('data-ailly-mic');
+    expect($html)->toContain('data-ailly="Ask Acme Realty"')->toContain('<svg class="ailly-avatar"')->toContain('data-ailly-mic');
     // A brokerage still on the earlier default gets the new one; the greeting reads naturally.
     AillySettings::save($this->site->fresh(), ['enabled' => true, 'name' => 'Ask Ally'], $this->owner);
     expect(AillySettings::for($this->site->fresh())['name'])->toBe('Ask RightAlly')

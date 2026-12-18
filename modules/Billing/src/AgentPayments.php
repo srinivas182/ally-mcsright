@@ -14,6 +14,7 @@ use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\Models\AgentPlan;
 use Modules\Billing\Models\AgentSubscription;
 use Modules\Billing\Signup\Signups;
+use Modules\Billing\Support\ProductName;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
@@ -51,7 +52,7 @@ final class AgentPayments
         $price = $this->pricing->priceFor($plan);
         app(AuditLogger::class)->record('billing.checkout.started', metadata: ['plan' => $plan->key, 'price_cents' => $price], label: $agent->name);
 
-        return $this->gateway->subscriptionCheckout($agent->email, "RightAlly {$plan->name} — ".$this->tenants->current()->name, $price, 'month',
+        return $this->gateway->subscriptionCheckout($agent->email, ProductName::for($plan->name, $this->tenants->current()->name), $price, 'month',
             $returnBase.$successPath, $returnBase.$cancelPath,
             ['tenant_id' => (string) $this->tenants->id(), 'user_id' => (string) $agent->id, 'agent_plan_id' => (string) $plan->id, 'price_cents' => (string) $price],
             $this->settings->automaticTax());

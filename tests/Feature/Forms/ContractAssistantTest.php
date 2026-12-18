@@ -18,6 +18,7 @@ use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Crm\Inbox\Inbox;
 use Modules\Forms\Contracts\ContractByText;
 use Modules\Forms\Contracts\ContractInterview;
+use Modules\Forms\Contracts\FormsMissingMail;
 use Modules\Forms\Contracts\TexasResale;
 use Modules\Forms\Packets;
 use Modules\Forms\Templates;
@@ -326,4 +327,11 @@ it('writes Mississippi listing agreements and leases with the commission\'s form
     $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '3 Oak Ct', 'city' => 'Madison', 'state_code' => 'MS', 'price' => '290000']);
     $buyer = Deal::query()->latest('id')->firstOrFail();
     $this->actingAs($this->agent)->get('/forms/deals/'.$buyer->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false));
+});
+
+it('lets the agent tell the broker which forms are missing (QA 16 Dec B043)', function (): void {
+    $this->actingAs($this->other)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertNotFound(); // other agents' deals are not even found
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertSessionHas('toast');
+    Notification::assertSentTo($this->owner, FormsMissingMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->forms !== []);
+    Notification::assertNotSentTo($this->other, FormsMissingMail::class);
 });

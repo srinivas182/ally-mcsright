@@ -37,6 +37,8 @@ function boardFields(string $code, string $name): array
 
 it('lets a brokerage ask for a missing board, and HQ add it and open it, emailing everyone who asked', function (): void {
     $ask = ['name' => 'Golden Spread Association of Realtors', 'state' => 'TX', 'website' => 'https://example.org'];
+    // QA 16 Dec (Deeksha B016): a name made only of symbols is refused, and nothing is saved.
+    $this->actingAs($this->owner)->post('http://acme.rightally.app/settings/mls/requests', ['name' => '!!!', 'state' => 'TX'])->assertSessionHasErrors('name');
     $this->actingAs($this->owner)->post('http://acme.rightally.app/settings/mls/requests', $ask)->assertSessionHasNoErrors();
     $this->actingAs($this->owner)->post('http://acme.rightally.app/settings/mls/requests', $ask)->assertSessionHasNoErrors(); // the same again: one request
     $this->actingAs($this->oakOwner)->post('http://oak.rightally.app/settings/mls/requests', ['name' => 'golden spread association of realtors', 'state' => 'TX'])->assertSessionHasNoErrors();
