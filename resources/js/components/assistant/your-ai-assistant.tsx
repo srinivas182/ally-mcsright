@@ -6,9 +6,14 @@ import {
     SparklesIcon,
     XIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AnswerFeedback } from '@/components/ai/answer-feedback';
+import {
+    ALLY_MENU_HINTS,
+    ALLY_PAGE_HINTS,
+} from '@/components/assistant/ally-hints';
+import { useCurrentMenu } from '@/components/menu/current-menu';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm, postJson } from '@/lib/http';
@@ -42,6 +47,91 @@ const show = (v: unknown): string =>
               typeof v === 'boolean'
             ? String(v)
             : '';
+
+/**
+ * UX2: a question to try on this page, the first time it is opened in this visit (closed for the rest of the visit).
+ * Wide screens only: on phones the button stays alone so it never covers the page.
+ */
+function usePageHint(): { hint: string | null; closeHint: () => void } {
+    const { group, item } = useCurrentMenu();
+    const { tenant } = usePage().props;
+    const href = item?.href ?? null;
+    const text =
+        tenant?.isHq || !group
+            ? null
+            : ((href ? ALLY_PAGE_HINTS[href] : undefined) ??
+              ALLY_MENU_HINTS[group.key ?? group.label] ??
+              null);
+    const key = `ally-hint:${href ?? ''}`;
+    const [closed, setClosed] = useState<string[]>([]);
+    // Read once per page, so the tip stays while the page is open.
+    const seen = useMemo(() => {
+        if (typeof window === 'undefined') {
+            return true;
+        }
+        try {
+            return window.sessionStorage.getItem(key) === '1';
+        } catch {
+            return false;
+        }
+    }, [key]);
+    useEffect(() => {
+        if (text === null || seen) {
+            return;
+        }
+        // Counted as seen once shown, so it shows once per page in a visit.
+        const t = window.setTimeout(() => {
+            try {
+                window.sessionStorage.setItem(key, '1');
+            } catch {
+                // Private windows can refuse storage; the hint then shows on each visit.
+            }
+        }, 1500);
+
+        return () => window.clearTimeout(t);
+    }, [key, seen, text]);
+
+    return {
+        hint: text !== null && !seen && !closed.includes(key) ? text : null,
+        closeHint: () => {
+            setClosed((c) => [...c, key]);
+            try {
+                window.sessionStorage.setItem(key, '1');
+            } catch {
+                // See above.
+            }
+        },
+    };
+}
+
+function AllyHint({
+    text,
+    onAsk,
+    onClose,
+}: {
+    text: string;
+    onAsk: () => void;
+    onClose: () => void;
+}) {
+    return (
+        <div className="fixed right-4 bottom-[4.5rem] z-40 hidden max-w-[19rem] items-start gap-2 rounded-2xl rounded-br-md border bg-background p-3 shadow-lg md:flex">
+            <button type="button" onClick={onAsk} className="grid text-left">
+                <span className="text-sm font-semibold">Ask Ally</span>
+                <span className="text-sm text-muted-foreground">
+                    Try: "{text}"
+                </span>
+            </button>
+            <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close this tip"
+                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+                <XIcon className="size-4" aria-hidden="true" />
+            </button>
+        </div>
+    );
+}
 
 /**
  * "Your AI Assistant" (specs/know/03): bottom-right on every back-office page; also Ctrl/⌘ J. Type or speak.
@@ -98,6 +188,7 @@ export function YourAiAssistant() {
     const [handedOff, setHandedOff] = useState<string | null>(null);
     const loaded = useRef(false);
     const end = useRef<HTMLDivElement | null>(null);
+    const { hint, closeHint } = usePageHint();
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -220,28 +311,42 @@ export function YourAiAssistant() {
     if (!open) {
         // MN3: one button for typing and talking: the left part opens the assistant, the microphone starts listening.
         return (
-            <div className="fixed right-4 bottom-20 z-40 flex items-center overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg md:bottom-4">
-                <button
-                    type="button"
-                    className="flex h-11 items-center gap-2 pr-3 pl-4 font-medium hover:bg-primary-foreground/10"
-                    onClick={() => setOpen(true)}
-                    aria-label="Open Your AI Assistant (Ctrl J)"
-                >
-                    <SparklesIcon aria-hidden="true" className="size-4" />
-                    <span className="hidden sm:inline">Your AI Assistant</span>
-                </button>
-                <button
-                    type="button"
-                    className="flex h-11 items-center border-l border-primary-foreground/25 pr-4 pl-3 hover:bg-primary-foreground/10"
-                    onClick={() =>
-                        window.dispatchEvent(new Event('assistant:listen'))
-                    }
-                    aria-label="Talk to Your AI Assistant"
-                    title="Talk to Your AI Assistant"
-                >
-                    <MicIcon aria-hidden="true" className="size-5" />
-                </button>
-            </div>
+            <>
+                {hint && (
+                    <AllyHint
+                        text={hint}
+                        onAsk={() => {
+                            setText(hint);
+                            setOpen(true);
+                        }}
+                        onClose={closeHint}
+                    />
+                )}
+                <div className="fixed right-4 bottom-20 z-40 flex items-center overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg md:bottom-4">
+                    <button
+                        type="button"
+                        className="flex h-11 items-center gap-2 pr-3 pl-4 font-medium hover:bg-primary-foreground/10"
+                        onClick={() => setOpen(true)}
+                        aria-label="Open Your AI Assistant (Ctrl J)"
+                    >
+                        <SparklesIcon aria-hidden="true" className="size-4" />
+                        <span className="hidden sm:inline">
+                            Your AI Assistant
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        className="flex h-11 items-center border-l border-primary-foreground/25 pr-4 pl-3 hover:bg-primary-foreground/10"
+                        onClick={() =>
+                            window.dispatchEvent(new Event('assistant:listen'))
+                        }
+                        aria-label="Talk to Your AI Assistant"
+                        title="Talk to Your AI Assistant"
+                    >
+                        <MicIcon aria-hidden="true" className="size-5" />
+                    </button>
+                </div>
+            </>
         );
     }
 

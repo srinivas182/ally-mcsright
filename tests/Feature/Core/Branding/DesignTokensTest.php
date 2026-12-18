@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Modules\Core\Branding\BrandColourSource;
 use Modules\Core\Branding\TenantTheme;
+use Modules\Core\Branding\ThemeBuilder;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 
@@ -19,12 +20,12 @@ it('generates light and dark variables for every semantic token', function (): v
     }
 });
 
-it('applies no tenant accent until a brand color is set', function (): void {
+it('gives a brokerage RightAlly\'s deep blue look until it sets a brand color, and HQ none (UX2)', function (): void {
     expect(app(TenantTheme::class)->css())->toBeNull();
 
     app(TenantContext::class)->set(Tenant::factory()->create());
 
-    expect(app(TenantTheme::class)->css())->toBeNull();
+    expect(app(TenantTheme::class)->css())->toContain('--sidebar: '.app(ThemeBuilder::class)->backOffice(TenantTheme::DEFAULT_COLOUR)->light['sidebar'].';');
 });
 
 it('injects the tenant accent into the page when a brand color is set', function (): void {
@@ -39,7 +40,8 @@ it('injects the tenant accent into the page when a brand color is set', function
 
     $css = app(TenantTheme::class)->css();
 
+    // UX2: RightAlly's deep blue menu and grey page, with the brokerage's colour on buttons and highlights.
     expect($css)->toContain(':root {')
-        ->and($css)->toContain('--primary: oklch(')
-        ->and($css)->not->toContain('--background');
+        ->and($css)->toContain('--primary: '.app(ThemeBuilder::class)->backOfficeAccent('#B91C1C')->light['primary'].';')
+        ->and($css)->toContain('--background: ');
 });

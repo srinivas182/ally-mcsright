@@ -102,7 +102,7 @@ export function MorePanel({
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             placeholder="Search these pages"
-                            className="h-full flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
+                            className="h-full flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none"
                         />
                     </label>
                 </SheetHeader>

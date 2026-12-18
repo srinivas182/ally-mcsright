@@ -10,6 +10,7 @@ use Modules\Core\Branding\OfficeBrandSource;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
+use Modules\Sites\SiteSetup;
 
 /**
  * BR2: a brokerage's back office takes its brand from its website settings (Settings › Website): the brand colour,
@@ -38,10 +39,13 @@ final class SiteOfficeBrand implements OfficeBrandSource
             $mode = in_array($brand['office'] ?? null, OfficeBrand::MODES, true) ? $brand['office'] : 'full';
             $primary = is_string($brand['primary'] ?? null) && preg_match('/^#[0-9a-f]{6}$/i', $brand['primary']) === 1 ? strtolower($brand['primary']) : null;
 
-            return ['primary' => $primary, 'logo' => is_string($brand['logo_url'] ?? null) ? $brand['logo_url'] : null, 'photo' => $photo, 'mode' => $mode];
+            $pick = fn (string $key): string => in_array($brand[$key] ?? null, SiteSetup::LOOK[$key], true) ? $brand[$key] : SiteSetup::LOOK[$key][0];
+
+            return ['primary' => $primary, 'logo' => is_string($brand['logo_url'] ?? null) ? $brand['logo_url'] : null, 'photo' => $photo, 'mode' => $mode,
+                'menu' => $pick('menu'), 'letters' => $pick('letters'), 'text' => $pick('text')];
         });
 
-        return $data === [] ? null : new OfficeBrand($data['primary'], $data['logo'], $data['photo'], $data['mode']);
+        return $data === [] ? null : new OfficeBrand($data['primary'], $data['logo'], $data['photo'], $data['mode'], $data['menu'], $data['letters'], $data['text']);
     }
 
     public static function forget(int $tenantId): void
@@ -51,6 +55,6 @@ final class SiteOfficeBrand implements OfficeBrandSource
 
     private static function key(int $tenantId): string
     {
-        return "office-brand:{$tenantId}";
+        return "office-brand:v2:{$tenantId}"; // UX2: v2 holds the back office look too
     }
 }

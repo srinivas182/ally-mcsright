@@ -17,5 +17,9 @@ final readonly class OfficeBrand
         public ?string $logo,
         public ?string $photo,
         public string $mode = 'full',
+        // UX2: the back office look: menu style (dark, soft, light), letters (modern, classic, friendly), text size (normal, large, xl).
+        public string $menu = 'dark',
+        public string $letters = 'modern',
+        public string $text = 'normal',
     ) {}
 }
