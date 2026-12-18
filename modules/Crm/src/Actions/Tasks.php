@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Deals\BuyerAgreementGuard;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\CrmAccess;
 use Modules\Crm\Events\TaskCompleted;
@@ -129,7 +130,8 @@ final class Tasks
      */
     private function dueAt(?string $quick, ?string $exact, User $by): CarbonImmutable
     {
-        $tz = $by->timezone !== null && $by->timezone !== '' ? $by->timezone : 'America/New_York';
+        // QA 16 Dec (Lakshmi B037): no time zone of their own: the brokerage's (Houston is Central), not Eastern.
+        $tz = $by->timezone !== null && $by->timezone !== '' ? $by->timezone : (string) (app(TenantContext::class)->current()->timezone ?: 'America/Chicago');
         $now = CarbonImmutable::now($tz);
 
         $local = match ($quick) {

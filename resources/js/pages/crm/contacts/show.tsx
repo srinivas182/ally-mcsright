@@ -139,6 +139,20 @@ type Props = {
     agents: { id: number; name: string }[];
     lifecycles: string[];
     savedSearches: SavedSearchRow[];
+    website?: {
+        stats: {
+            homes_viewed: number;
+            searches: number;
+            favourites: number;
+            visits: number;
+        };
+        events: {
+            at: string;
+            type: string;
+            text: string;
+            url: string | null;
+        }[];
+    } | null;
     relations: string[];
     calls: Calls;
     checks: Checks;
@@ -626,6 +640,7 @@ export default function ContactShow({
     agents,
     lifecycles,
     savedSearches,
+    website,
     calls,
     checks,
 }: Props) {
@@ -902,6 +917,55 @@ export default function ContactShow({
                                     searches={savedSearches}
                                     canEmail={contact.emails.length > 0}
                                 />
+                                {/* QA 16 Dec (Lakshmi B021): the homes they looked at and saved, from the invite or any sign-in. */}
+                                <section className="grid gap-2 rounded-lg border p-4 text-sm">
+                                    <h3 className="font-medium">
+                                        On your website
+                                    </h3>
+                                    {website && website.events.length > 0 ? (
+                                        <>
+                                            <p className="text-muted-foreground">
+                                                {website.stats.homes_viewed}{' '}
+                                                home(s) viewed ·{' '}
+                                                {website.stats.favourites} saved
+                                                · {website.stats.searches}{' '}
+                                                search(es) ·{' '}
+                                                {website.stats.visits} visit(s)
+                                            </p>
+                                            <ul className="grid gap-1">
+                                                {website.events.map((e, i) => (
+                                                    <li key={i}>
+                                                        <span className="text-muted-foreground">
+                                                            {new Date(
+                                                                e.at,
+                                                            ).toLocaleString()}
+                                                            :{' '}
+                                                        </span>
+                                                        {e.url ? (
+                                                            <a
+                                                                className="underline"
+                                                                href={e.url}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                            >
+                                                                {e.text}
+                                                            </a>
+                                                        ) : (
+                                                            e.text
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </>
+                                    ) : (
+                                        <p className="text-muted-foreground">
+                                            Nothing yet. Once they open your
+                                            invite (or sign in on your website),
+                                            the homes they look at and save show
+                                            here.
+                                        </p>
+                                    )}
+                                </section>
                             </TabsContent>
                             {canManage && (
                                 <TabsContent value="details">

@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\AI\Models\AiFeatureRoute;
@@ -20,6 +21,7 @@ use Modules\Core\Messaging\VoiceCaller;
 use Modules\Core\Support\Connections;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Timeline;
+use Modules\Crm\Brief\CrmBriefItems;
 use Modules\Crm\Leads\Attribution;
 use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\LeadIntake;
@@ -27,9 +29,11 @@ use Modules\Crm\Leads\LeadRouting;
 use Modules\Crm\Leads\LeadSources;
 use Modules\Crm\Leads\PortalEmail;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\LeadSource;
 use Modules\Crm\Models\RoutingRule;
+use Modules\Crm\Models\Task;
 use Tests\Fixtures\FakeAiProvider;
 
 require_once __DIR__.'/../Contracts/contract-helpers.php';
@@ -346,4 +350,27 @@ it('emails the broker about leads that go to the lead pond, and copies owners an
     // Agents cannot turn copies on for themselves.
     $this->actingAs($this->ann)->post('/leads/alerts', ['texts' => false, 'calls' => false, 'copy_all' => true]);
     expect(DB::connection(Connections::cell())->table('crm_lead_alert_prefs')->where('user_id', $this->ann->id)->value('copy_all'))->toBeFalsy();
+});
+
+it('reads "The Reeds (QA test)" as a family, finds contacts by full name, and lists a new lead once on Today with its booked call (QA 16 Dec, Lakshmi B027, B035, B037, B038)', function (): void {
+    $source = $this->sources->create(['name' => 'Site', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+    $lead = app(LeadIntake::class)->receive($source, ['name' => 'The Reeds (QA test)', 'email' => 'reeds@x.test'], assignTo: $this->ann);
+    expect($lead->contact->first_name)->toBe('')->and($lead->contact->last_name)->toBe('Reeds');
+    $mrs = app(LeadIntake::class)->receive($source, ['name' => 'Mrs Lee', 'email' => 'lee@x.test']);
+    expect([$mrs->contact->first_name, $mrs->contact->last_name])->toBe(['', 'Lee']);
+
+    $found = fn (string $q): array => collect(collect($this->actingAs($this->owner)->getJson('/search?q='.urlencode($q))->json('groups'))->firstWhere('key', 'contacts')['items'] ?? [])->pluck('title')->all();
+    expect($found('The Reeds'))->not->toBe([])->and($found('Reeds'))->not->toBe([]);
+
+    // A reply waiting on the same new lead is not listed again; the wait reads "… ago".
+    Conversation::query()->updateOrCreate(['contact_id' => $lead->contact_id], ['assigned_user_id' => $this->ann->id, 'needs_reply_since' => now()->subMinutes(5), 'reply_token' => Str::random(32)]);
+    $titles = array_column(CrmBriefItems::items($this->ann), 'title');
+    expect(collect($titles)->filter(fn (string $t): bool => str_contains($t, 'Reeds'))->count())->toBe(1);
+
+    // Reminders without a time zone of their own use the brokerage's, not Eastern.
+    $this->tenant->forceFill(['timezone' => 'America/Chicago'])->save();
+    $this->ann->forceFill(['timezone' => null])->save();
+    $this->actingAs($this->ann)->post('/tasks', ['contact' => $lead->contact->ulid, 'title' => 'Call back', 'type' => 'follow_up', 'due' => 'tomorrow']);
+    $due = Task::query()->latest('id')->value('due_at');
+    expect(CarbonImmutable::parse($due, 'UTC')->setTimezone('America/Chicago')->format('H:i'))->toBe('09:00');
 });
