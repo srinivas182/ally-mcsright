@@ -89,9 +89,11 @@ final class NavigationRegistry
      *
      * @var array<string, array{0: string, 1: string}>
      */
-    private const AGENT_PLACES = ['/agent' => ['Dashboard', ''], '/my-money' => ['Money', ''], '/my-plan' => ['Money', ''], '/revenue-share' => ['Money', ''],
-        '/my-network' => ['Money', ''], '/my-network/tree' => ['Money', ''], '/plans' => ['Money', 'Your plan'], '/roster/me' => ['Team', ''], '/policies' => ['Team', ''],
-        '/directory' => ['Team', ''], '/settings/my-website' => ['Website & IDX', ''], '/my-blog' => ['Website & IDX', '']];
+    private const AGENT_PLACES = ['/agent' => ['Dashboard', ''], '/tasks' => ['Dashboard', ''], '/chat' => ['Dashboard', ''], '/insights/me' => ['Dashboard', ''],
+        '/insights/plan' => ['Dashboard', ''], '/my-money' => ['Money', ''], '/my-plan' => ['Money', ''], '/revenue-share' => ['Money', ''],
+        '/my-network' => ['Money', ''], '/my-network/tree' => ['Money', ''], '/plans' => ['Money', 'Your plan'], '/learn' => ['Team', ''], '/roster/me' => ['Team', ''],
+        '/policies' => ['Team', ''], '/directory' => ['Team', ''], '/help' => ['Team', ''], '/settings/my-website' => ['Website & IDX', ''], '/my-blog' => ['Website & IDX', ''],
+        '/settings/blog-writer' => ['Website & IDX', '']];
 
     /** UX2: at most this many pages always show under a main menu; any more go under "More…". */
     private const SHOWN = 5;
@@ -221,8 +223,12 @@ final class NavigationRegistry
 
     /** MN3: an agent's own wording. */
     private const AGENT_TITLES = ['/deals' => 'My transactions', '/deals/listings' => 'My listings',
-        // AG1b: the agent's My commissions tabs, named for what is on them.
-        '/my-network' => 'Overview', '/my-money' => 'Payouts and bank', '/my-plan' => 'My commission plan', '/plans' => 'My subscription'];
+        // UX2 (sprint 5): an agent's money pages, named for what is on them.
+        '/my-network' => 'My network', '/my-network/tree' => 'My network tree', '/my-money' => 'My money', '/my-plan' => 'My commission plan', '/plans' => 'My subscription',
+        '/settings/my-website' => 'My page', '/insights/me' => 'My numbers'];
+
+    /** UX2 (sprint 5): an agent's main menus, in an agent's words (the key stays the same for guides and icons). */
+    private const AGENT_LABELS = ['Website & IDX' => 'My website', 'Team' => 'Learn and help', 'Money' => 'My money'];
 
     /** UX2: the order of the main menus. */
     private const TENANT_ORDER = ['Dashboard', 'CRM', 'Transactions', 'Marketing', 'Website & IDX', 'Team', 'Money', 'Settings'];
@@ -345,7 +351,7 @@ final class NavigationRegistry
             }
             $label = (string) $label;
             // MN3: `key` stays in English (the help guide and icons use it); `label` may be translated.
-            $out[] = ['key' => $label, 'label' => $label, 'items' => $items];
+            $out[] = ['key' => $label, 'label' => $agent ? (self::AGENT_LABELS[$label] ?? $label) : $label, 'items' => $items];
         }
 
         // Simple mode (SM1): a short menu of the pages used most, from the pages this person can open.

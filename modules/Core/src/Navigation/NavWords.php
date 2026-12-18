@@ -18,6 +18,8 @@ final class NavWords
         'Home' => 'Inicio', 'Leads and clients' => 'Prospectos y clientes', 'Listings' => 'Propiedades', 'Marketing' => 'Mercadeo', 'Deals' => 'Operaciones',
         'Money' => 'Dinero', 'Reports' => 'Informes', 'Team' => 'Equipo',
         // MN3: the main menus.
+        // UX2 (sprint 5): an agent's main menus.
+        'My website' => 'Mi sitio web', 'Learn and help' => 'Aprender y ayuda', 'My money' => 'Mi dinero',
         'Dashboard' => 'Panel', 'CRM' => 'CRM', 'Website & IDX' => 'Sitio web e IDX', 'Agents' => 'Agentes', 'Commissions' => 'Comisiones', 'My commissions' => 'Mis comisiones',
         'Accounting' => 'Contabilidad', 'Training' => 'Capacitación',
         // MN2
@@ -36,7 +38,7 @@ final class NavWords
 
     public const ES = [
         // UX2
-        'Designs' => 'Diseños', 'Landing pages' => 'Páginas de aterrizaje', 'Brand and colors' => 'Marca y colores',
+        'My network tree' => 'Árbol de mi red', 'My page' => 'Mi página', 'Designs' => 'Diseños', 'Landing pages' => 'Páginas de aterrizaje', 'Brand and colors' => 'Marca y colores',
         // MN3
         'All transactions' => 'Todas las transacciones', 'Compliance review' => 'Revisión de cumplimiento', 'Checklists' => 'Listas de verificación', 'Forms and e-sign' => 'Formularios y firma',
         'Campaigns' => 'Campañas', 'Movewise leads' => 'Prospectos de Movewise', 'Database health' => 'Salud de la base de datos', 'MLS search' => 'Búsqueda MLS', 'My listings' => 'Mis propiedades',

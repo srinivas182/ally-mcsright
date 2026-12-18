@@ -2,12 +2,17 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 
 import { type BriefItem, DailyBrief } from '@/components/brief/daily-brief';
+import { DashboardTop } from '@/components/dashboard/dashboard-top';
+import { type Need } from '@/components/dashboard/needs-today';
+import {
+    type NumberChoices,
+    type NumberTile,
+} from '@/components/dashboard/your-numbers';
 import { SponsorLink } from '@/components/recruiting/sponsor-link';
 import { MlsIdCard, type MlsIdData } from '@/components/roster/mls-id-card';
 import { PushAlerts } from '@/components/push-alerts';
 import { PageScore, type PageScoreData } from '@/components/page-score';
 import { Button } from '@/components/ui/button';
-import { WelcomeHero } from '@/components/welcome-hero';
 import { YourWeek, type WeekData } from '@/components/your-week';
 
 type Props = {
@@ -21,6 +26,9 @@ type Props = {
     bringContacts?: boolean;
     pageScore?: PageScoreData | null;
     week?: WeekData | null;
+    needs?: Need[];
+    numbers?: NumberTile[];
+    numberChoices?: NumberChoices | null;
 };
 
 /** Dec 2026: a new agent's first step: their contacts, from the CRM they use now or a spreadsheet. */
@@ -70,7 +78,7 @@ const NUMBERS: Record<string, string> = {
     '/insights/reports': 'Ready-made reports you can download or email.',
 };
 
-function YourNumbers() {
+function NumberPages() {
     const { navigation } = usePage().props;
     const items = navigation
         .flatMap((g) => g.items)
@@ -80,9 +88,9 @@ function YourNumbers() {
     }
 
     return (
-        <section aria-labelledby="your-numbers" className="grid gap-3">
-            <h2 id="your-numbers" className="text-lg font-semibold">
-                Your numbers
+        <section aria-labelledby="number-pages" className="grid gap-3">
+            <h2 id="number-pages" className="text-lg font-semibold">
+                Reports for you
             </h2>
             <div className="grid gap-3 md:grid-cols-3">
                 {items.map((i) => (
@@ -122,18 +130,25 @@ export default function AgentHome({
     bringContacts = false,
     pageScore = null,
     week = null,
+    needs = [],
+    numbers = [],
+    numberChoices = null,
 }: Props) {
     return (
         <>
             <Head title="Today" />
             <div className="flex flex-col gap-6 p-4 md:p-8">
-                <WelcomeHero
+                {/* UX2: the same top as the owner's dashboard, for the agent's own work. */}
+                <DashboardTop
                     firstName={firstName}
-                    line={
+                    note={
                         assisting
                             ? `You're working for ${assisting}. Here is what needs doing today.`
-                            : 'Here is what needs you today: new leads, follow-ups and deals.'
+                            : null
                     }
+                    needs={needs}
+                    numbers={numbers}
+                    numberChoices={numberChoices}
                 />
                 {bringContacts && <BringContacts />}
                 <PushAlerts />
@@ -147,7 +162,7 @@ export default function AgentHome({
                 {pageScore && <PageScore data={pageScore} />}
                 {joinLink && <SponsorLink url={joinLink} />}
                 {week && <YourWeek week={week} />}
-                <YourNumbers />
+                <NumberPages />
             </div>
         </>
     );

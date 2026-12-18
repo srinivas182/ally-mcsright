@@ -75,3 +75,9 @@ it('counts one agent, previews, changes, orders and takes numbers off', function
     $this->actingAs($this->owner)->delete("/dashboard/numbers/{$ids[1]}")->assertRedirect();
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->count('numbers', 1)->where('numbers.0.measure', 'new_leads'));
 });
+
+it('gives an agent the same top on their home: what needs them and their own numbers (sprint 5)', function (): void {
+    $this->actingAs($this->ann)->get('/agent')->assertInertia(fn (Assert $p) => $p->component('agent/home')
+        ->has('needs')->where('numbers.0.measure', 'deals_closed')->where('numbers.0.value', 2)->where('numberChoices.canShare', false)
+        ->where('navigation.4.label', 'My website')->where('navigation.5.label', 'Learn and help')->where('navigation.6.label', 'My money'));
+});

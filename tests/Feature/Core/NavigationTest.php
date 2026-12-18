@@ -23,8 +23,8 @@ it('shows owners the dashboard, people and finance', function (): void {
 });
 
 it('shows agents only their own pages', function (): void {
-    expect(menuFor(User::factory()->create()))->toBe(['Today', 'Tasks', 'Team chat', 'Business planner', 'Reports', 'My numbers', 'Call list', 'Game plan', 'Contacts', 'Leads', 'Messages', 'Pipeline', 'Appointments', 'Prospector', 'Referral network', 'Movewise leads', 'Database health', 'My transactions', 'My listings', 'Vendors', 'Playbooks', 'MLS search', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'Campaigns', 'Social posts', 'Designs', 'Ads', 'Postcards', 'Landing pages', 'Reviews', 'Marketing check', 'My website', 'My blog', 'AI blog writer', 'My licenses and onboarding', 'Policies', 'Directory', 'Training', 'Payouts and bank', 'My commission plan', 'Revenue share', 'Overview', 'Network tree', 'Brand and colors', 'Apps', 'RightAlly credits', 'My availability', 'My assistants', 'Help', 'Suggest an idea'])
-        ->and(menuFor(User::factory()->assistantOf(User::factory()->create())->create()))->toBe(['Today', 'Tasks', 'Team chat', 'Call list', 'Contacts', 'Messages', 'Pipeline', 'My transactions', 'MLS search', 'Campaigns', 'Policies', 'Training', 'Help', 'Suggest an idea']);
+    expect(menuFor(User::factory()->create()))->toBe(['Today', 'Tasks', 'Team chat', 'My numbers', 'Business planner', 'Reports', 'Call list', 'Game plan', 'Contacts', 'Leads', 'Messages', 'Pipeline', 'Appointments', 'Prospector', 'Referral network', 'Movewise leads', 'Database health', 'My transactions', 'My listings', 'Vendors', 'Playbooks', 'MLS search', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'Campaigns', 'Social posts', 'Designs', 'Ads', 'Postcards', 'Landing pages', 'Reviews', 'Marketing check', 'My page', 'My blog', 'AI blog writer', 'Training', 'My licenses and onboarding', 'Policies', 'Directory', 'Help', 'My money', 'My commission plan', 'Revenue share', 'My network', 'My network tree', 'Brand and colors', 'Apps', 'RightAlly credits', 'My availability', 'My assistants', 'Suggest an idea'])
+        ->and(menuFor(User::factory()->assistantOf(User::factory()->create())->create()))->toBe(['Today', 'Tasks', 'Team chat', 'Call list', 'Contacts', 'Messages', 'Pipeline', 'My transactions', 'MLS search', 'Campaigns', 'Training', 'Policies', 'Help', 'Suggest an idea']);
 });
 
 it('shows staff the dashboard but not owner-only pages', function (): void {
@@ -60,7 +60,9 @@ it('lets modules add items, grouped and ordered', function (): void {
     $groups = app(NavigationRegistry::class)->for(User::factory()->create());
 
     // UX2: a brokerage's menu is its main menus; a page not placed yet goes to Settings › More, so nothing disappears.
-    expect(array_column($groups, 'label'))->toBe(['Dashboard', 'CRM', 'Transactions', 'Marketing', 'Website & IDX', 'Team', 'Money', 'Settings'])
+    // Sprint 5: an agent's menus are named in an agent's words; the keys stay the same.
+    expect(array_column($groups, 'label'))->toBe(['Dashboard', 'CRM', 'Transactions', 'Marketing', 'My website', 'Learn and help', 'My money', 'Settings'])
+        ->and(array_column($groups, 'key'))->toBe(['Dashboard', 'CRM', 'Transactions', 'Marketing', 'Website & IDX', 'Team', 'Money', 'Settings'])
         ->and($groups[1]['items'][0]['title'])->toBe('Contacts')
         ->and(end($groups)['items'])->toContain(['title' => 'Open houses', 'href' => '/open-houses', 'icon' => 'users', 'mobile' => false, 'more' => 'Other pages']);
 });

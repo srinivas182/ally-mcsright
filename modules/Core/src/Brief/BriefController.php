@@ -92,6 +92,10 @@ final class BriefController
         $for = $user->assistedAgent ?? $user;
 
         return Inertia::render('agent/home', ['firstName' => $user->first_name, 'assisting' => $user->assistedAgent?->name, 'brief' => $briefs->for($for),
+            // UX2 (sprint 5): the same top as the owner's dashboard, for the agent's own work.
+            'needs' => app(NavigationRegistry::class)->waiting($user),
+            'numbers' => class_exists(DashboardNumbers::class) ? rescue(fn (): array => app(DashboardNumbers::class)->for($for), [], true) : [],
+            'numberChoices' => class_exists(DashboardNumbers::class) && $user->assistedAgent === null ? self::numberChoices($user) : null,
             'briefEmail' => self::emailOn($briefs, $user),
             // SX6: the morning text with today's list (the CRM's; the agent's own opt-in).
             'morningText' => class_exists(MorningList::class) && $user->assistedAgent === null ? app(MorningList::class)->textOn($user) : null,
