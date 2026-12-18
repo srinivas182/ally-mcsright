@@ -304,8 +304,18 @@ export default function FormLibraries({
                                 </>
                             )}
                             <Button size="sm" disabled={connect.processing}>
-                                Connect
+                                {connect.processing ? 'Connecting…' : 'Connect'}
                             </Button>
+                            {/* QA 16 Dec (Lakshmi B043): say that it is working; fetching a library's forms takes a while. */}
+                            {connect.processing && (
+                                <span
+                                    role="status"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Fetching the library&apos;s forms. This can
+                                    take up to half a minute.
+                                </span>
+                            )}
                         </form>
                         {Object.values(connect.errors)[0] && (
                             <p role="alert" className="text-destructive">

@@ -9,8 +9,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
+use Modules\Forms\Contracts\FormsMissingMail;
 use Modules\Forms\Templates;
 use Modules\Transactions\Models\Deal;
 
@@ -49,6 +51,28 @@ final class ContractController
         $ulid = $this->interview->prepare($deal, self::user($request));
 
         return redirect("/forms/packets/{$ulid}");
+    }
+
+    /** QA 16 Dec (Lakshmi B043): the agent tells the broker which forms are missing (whoever manages forms is told). */
+    public function askForForms(Request $request, Deal $deal): RedirectResponse
+    {
+        $user = self::user($request);
+        abort_unless($deal->agent_user_id === $user->id || $deal->agent_user_id === $user->assisted_user_id || Templates::manages($user), 403);
+        abort_unless(ContractInterview::supports($deal), 404);
+        $forms = array_values(array_map(fn (array $f): string => (string) $f['name'], array_filter($this->interview->summary($deal)['forms'], fn (array $f): bool => $f['template'] === null)));
+        if ($forms === []) {
+            return back()->with('toast', ['type' => 'success', 'message' => 'All the forms are in the brokerage\'s forms now.']);
+        }
+        $sent = 0;
+        foreach (User::query()->where('status', UserStatus::Active)->whereKeyNot($user->id)->limit(500)->get() as $u) {
+            if (Templates::manages($u)) {
+                rescue(fn () => $u->notify(new FormsMissingMail($user->name, (string) $deal->street, $forms)), null, true);
+                $sent++;
+            }
+        }
+
+        return back()->with('toast', ['type' => 'success', 'message' => $sent > 0 ? 'Your broker has been told which forms to add. Your answers are saved.'
+            : 'Nobody at your brokerage manages forms yet. Please tell your broker.']);
     }
 
     /** CA3: the agent sends the contract to the broker. */

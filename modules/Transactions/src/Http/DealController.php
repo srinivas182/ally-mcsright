@@ -20,11 +20,13 @@ use Modules\Core\Access\Fields;
 use Modules\Core\Access\Permissions;
 use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
 use Modules\Core\Undo\Undo;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
 use Modules\Transactions\Cdas;
+use Modules\Transactions\CloseRequestedMail;
 use Modules\Transactions\Closing\Appointments;
 use Modules\Transactions\Closing\Vendors;
 use Modules\Transactions\Compliance\ComplianceScan;
@@ -264,6 +266,26 @@ final class DealController
         ]);
 
         return back();
+    }
+
+    /** QA 16 Dec (Lakshmi B026): the agent can't close a deal (the brokerage checks it first), so they ask for it to be closed. */
+    public function askToClose(Request $request, Deal $deal): RedirectResponse
+    {
+        $user = $this->authorise($request, $deal);
+        abort_if($deal->status !== 'under_contract', 422, 'Only a deal under contract can be closed.');
+        $data = $request->validate(['closed_on' => ['required', 'date', 'before_or_equal:today'], 'note' => ['nullable', 'string', 'max:300']]);
+        $on = CarbonImmutable::parse((string) $data['closed_on'])->format('M j, Y');
+        $sent = 0;
+        foreach (User::query()->where('status', UserStatus::Active)->whereKeyNot($user->id)->limit(500)->get() as $u) {
+            if (self::reviewer($u)) {
+                rescue(fn () => $u->notify(new CloseRequestedMail($user->name, (string) $deal->street, $on, trim((string) ($data['note'] ?? '')), (string) $deal->ulid)), null, true);
+                $sent++;
+            }
+        }
+
+        return back()->with('toast', ['type' => 'success', 'message' => $sent > 0
+            ? 'Sent. Your broker checks the documents and closes the deal; you will see it here once it is closed.'
+            : 'There is nobody at your brokerage who can close deals yet. Please tell your broker.']);
     }
 
     public function upload(Request $request, Deal $deal, Documents $documents): RedirectResponse

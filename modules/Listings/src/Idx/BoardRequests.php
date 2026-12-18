@@ -34,11 +34,12 @@ final class BoardRequests
     public function ask(int $tenantId, array $input, User $by): string
     {
         $data = Validator::make($input, [
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            // QA 16 Dec (Deeksha B016): a board name needs at least two letters ("!!!" is refused).
+            'name' => ['required', 'string', 'min:3', 'max:120', 'regex:/\pL.*\pL/u'],
             'state' => ['required', Rule::in($this->db()->table('idx_states')->pluck('code')->all())],
             'website' => ['nullable', 'url:https,http', 'max:255'],
             'note' => ['nullable', 'string', 'max:500'],
-        ], ['state.in' => 'Choose the state.'])->validate();
+        ], ['state.in' => 'Choose the state.', 'name.regex' => 'Type the board\'s real name, for example Houston Association of Realtors.'])->validate();
         $mine = $this->db()->table('idx_board_requests')->where('tenant_id', $tenantId)->where('status', 'open');
         if ($mine->clone()->count() >= self::OPEN_LIMIT) {
             throw ValidationException::withMessages(['name' => 'You already have '.self::OPEN_LIMIT.' boards waiting. We will email you as each one opens.']);

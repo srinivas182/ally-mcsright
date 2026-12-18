@@ -434,9 +434,22 @@ function Summary({
                             .
                         </p>
                     ) : (
-                        <p className="text-sm">
-                            Ask your broker to add these forms to the
-                            brokerage&apos;s forms. Your answers are saved.
+                        <p className="flex flex-wrap items-center gap-2 text-sm">
+                            Your broker adds these forms once for everyone. Your
+                            answers are saved.
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    router.post(
+                                        `/forms/deals/${deal.ulid}/contract/ask-for-forms`,
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Tell my broker
+                            </Button>
                         </p>
                     ))}
             </div>

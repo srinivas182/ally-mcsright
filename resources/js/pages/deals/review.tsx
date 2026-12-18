@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 
 type Props = {
@@ -175,6 +176,7 @@ export default function ReviewQueue({ sla_hours, items }: Props) {
                                 >
                                     Approve
                                 </Button>
+                                <FixButton ulid={i.ulid} />
                                 <Button size="sm" variant="outline" asChild>
                                     <Link href={`/deals/${i.deal}`}>Open</Link>
                                 </Button>
@@ -190,3 +192,44 @@ export default function ReviewQueue({ sla_hours, items }: Props) {
 ReviewQueue.layout = {
     breadcrumbs: [{ title: 'Review queue', href: '/deals/review' }],
 };
+
+/** QA 16 Dec (Lakshmi F11): ask for a fix straight from the queue, with what to fix (the agent is told at once). */
+function FixButton({ ulid }: { ulid: string }) {
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState('');
+    if (!open) {
+        return (
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Needs a fix
+            </Button>
+        );
+    }
+
+    return (
+        <span className="flex w-full flex-wrap items-center gap-2">
+            <Input
+                aria-label="What to fix"
+                placeholder="What to fix, for example: buyer initials missing on page 4"
+                className="min-w-0 flex-1"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+            />
+            <Button
+                size="sm"
+                disabled={reason.trim().length < 5}
+                onClick={() =>
+                    router.post(
+                        `/deals/items/${ulid}/review`,
+                        { action: 'fix', reason },
+                        { preserveScroll: true },
+                    )
+                }
+            >
+                Send to the agent
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+            </Button>
+        </span>
+    );
+}

@@ -16,6 +16,7 @@ use Modules\Billing\Gateway\PaymentGateway;
 use Modules\Billing\GoLive\GoLive;
 use Modules\Billing\Models\Package;
 use Modules\Billing\PaymentSettings;
+use Modules\Billing\Support\ProductName;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Actions\ManageInvitations;
 use Modules\Core\Identity\Enums\UserKind;
@@ -162,7 +163,7 @@ final class Signups
         $price = $row->interval === 'year' ? $package->yearly_cents : $package->monthly_cents;
         DB::connection(Connections::control())->table('signups')->where('id', $row->id)->update(['status' => 'pending', 'updated_at' => now()]);
 
-        return $this->gateway->subscriptionCheckout((string) $row->owner_email, "RightAlly {$package->name} — ".$row->brokerage, $price, (string) $row->interval,
+        return $this->gateway->subscriptionCheckout((string) $row->owner_email, ProductName::for($package->name, (string) $row->brokerage), $price, (string) $row->interval,
             $returnBase.'/start/welcome/'.$row->ulid, $returnBase.($row->type === 'solo' ? '/agents' : '/start').'?cancelled=1',
             ['kind' => 'signup', 'signup' => (string) $row->ulid, 'package_id' => (string) $package->id, 'interval' => (string) $row->interval, 'price_cents' => (string) $price],
             $this->settings->automaticTax());

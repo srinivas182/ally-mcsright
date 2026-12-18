@@ -15,6 +15,7 @@ use Modules\Compensation\Models\Calculation;
 use Modules\Compensation\RevenueShare\Sponsorships;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Transactions\FixRequestedMail;
+use Modules\Transactions\CloseRequestedMail;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
 use Modules\Transactions\Models\Item;
@@ -149,4 +150,16 @@ it('needs a reason when a deal falls through, and shows the brokerage an SLA rev
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'fell_through'])->assertSessionHasErrors('reason');
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'fell_through', 'reason' => 'Buyer financing denied'])->assertSessionHasNoErrors();
     expect($deal->fresh()?->status)->toBe('fell_through');
+});
+
+it('lets the agent ask the brokerage to close a deal under contract (QA 16 Dec B026)', function (): void {
+    Notification::fake();
+    $deal = newDeal();
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString()])->assertStatus(422);
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'under_contract', 'price' => '410000', 'gci' => '12300', 'contract_date' => '2026-06-01', 'closing_date' => '2026-07-01']);
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->addDay()->toDateString()])->assertSessionHasErrors('closed_on');
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString(), 'note' => 'Funded today'])->assertSessionHas('toast');
+    Notification::assertSentTo($this->owner, CloseRequestedMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->note === 'Funded today');
+    Notification::assertNotSentTo($this->agent, CloseRequestedMail::class);
+    expect($deal->fresh()?->status)->toBe('under_contract');
 });

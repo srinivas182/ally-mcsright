@@ -590,6 +590,21 @@ export default function ShowDeal({
                         )}
                     </form>
                 )}
+                {/* QA 16 Dec (Lakshmi F12): where to record the title company's payment, from the deal itself. */}
+                {['under_contract', 'closed'].includes(deal.status) &&
+                    reviewer && (
+                        <p className="text-sm">
+                            <Link
+                                href="/finance/receipts"
+                                className="underline underline-offset-4"
+                            >
+                                Record the title company&apos;s payment
+                            </Link>{' '}
+                            <span className="text-muted-foreground">
+                                (Finance › Money received)
+                            </span>
+                        </p>
+                    )}
                 {['pre_contract', 'under_contract'].includes(deal.status) && (
                     <section className="flex flex-wrap items-center gap-2 rounded-lg border p-4 text-sm">
                         {deal.status === 'under_contract' &&
@@ -602,6 +617,37 @@ export default function ShowDeal({
                                     Close the deal
                                 </Button>
                             )}
+                        {/* QA 16 Dec (Lakshmi B026): the agent tells the brokerage it closed; the brokerage checks and closes it. */}
+                        {deal.status === 'under_contract' && !reviewer && (
+                            <form
+                                className="flex w-full flex-wrap items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    router.post(
+                                        `/deals/${deal.ulid}/ask-to-close`,
+                                        { closed_on: closedOn },
+                                        { preserveScroll: true },
+                                    );
+                                }}
+                            >
+                                <label className="grid gap-1">
+                                    <span className="text-xs">
+                                        It closed on
+                                    </span>
+                                    <Input
+                                        type="date"
+                                        max={today}
+                                        value={closedOn}
+                                        onChange={(e) =>
+                                            setClosedOn(e.target.value)
+                                        }
+                                    />
+                                </label>
+                                <Button type="submit" disabled={!closedOn}>
+                                    Ask my broker to close it
+                                </Button>
+                            </form>
+                        )}
                         {deal.status === 'under_contract' &&
                             reviewer &&
                             confirmClose && (

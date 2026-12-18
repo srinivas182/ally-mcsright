@@ -32,7 +32,12 @@ final class PageTipsBriefItems
             return [];
         }
 
-        return Cache::remember('page-tips:'.$user->tenant_id.':'.$user->id.':'.now()->format('YmdH'), 3600, fn (): array => array_slice(self::tips($user), 0, 2));
+        // QA 16 Dec (Lakshmi F8): the page's status and last change are in the key, so "Turn on your own page" goes the
+        // moment the page is live instead of staying up to an hour.
+        $site = Site::query()->where('kind', 'agent')->where('user_id', $user->id)->first(['status', 'updated_at']);
+        $state = $site === null ? 'none' : $site->status.($site->updated_at?->getTimestamp() ?? 0);
+
+        return Cache::remember('page-tips:'.$user->tenant_id.':'.$user->id.':'.$state.':'.now()->format('YmdH'), 3600, fn (): array => array_slice(self::tips($user), 0, 2));
     }
 
     /** @return list<array<string, mixed>> */

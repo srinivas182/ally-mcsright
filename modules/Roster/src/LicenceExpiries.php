@@ -38,7 +38,7 @@ final class LicenceExpiries
         $ownerNamed = fn (?string $holder): ?User => $holder === null ? null
             : $owners->first(fn (User $o): bool => mb_strtolower(trim($o->name)) === mb_strtolower(trim($holder)));
         foreach ($brokerage as $l) {
-            $seen[$l['state'].':'.ServiceVerifier::norm($l['number'])] = true;
+            $seen[strtoupper($l['state']).':'.ServiceVerifier::norm($l['number'])] = count($rows);
             $owner = $ownerNamed($l['holder']);
             $rows[] = $owner !== null
                 ? $this->row($owner->name, null, 'Owner', $l['state'], $l['number'], $l['expires_on'], true, 'brokerage', $today)
@@ -73,10 +73,18 @@ final class LicenceExpiries
                     $source = $expires !== null ? 'state' : 'entered';
                 }
                 if ($state !== null && isset($seen[$state.':'.ServiceVerifier::norm($number)])) {
-                    continue; // already listed (an owner's license kept as the brokerage's)
+                    // Already listed (an owner's license kept as the brokerage's). QA 16 Dec (Lakshmi B015): when the owner
+                    // entered the same number as the brokerage's, that line carries the owner's name, so they are never missing.
+                    $at = $seen[$state.':'.ServiceVerifier::norm($number)];
+                    if ($role === 'Owner' && $rows[$at]['role'] === 'Brokerage') {
+                        $rows[$at]['who'] = $agent->name;
+                        $rows[$at]['role'] = 'Owner';
+                    }
+
+                    continue;
                 }
                 if ($state !== null) {
-                    $seen[$state.':'.ServiceVerifier::norm($number)] = true;
+                    $seen[$state.':'.ServiceVerifier::norm($number)] = count($rows);
                 }
                 $rows[] = $this->row($agent->name, $role === 'Owner' ? null : $agent->ulid, $role, $state, $number, $expires, true, $source, $today);
             }
@@ -91,7 +99,7 @@ final class LicenceExpiries
                 if (isset($seen[$key])) {
                     continue;
                 }
-                $seen[$key] = true;
+                $seen[$key] = count($rows);
                 $rows[] = $this->row(self::readable((string) ($r->full_name ?? '')), null, 'Agent', strtoupper($l['state']), self::shown($l['state'], (string) $r->number),
                     $r->expires_on !== null ? substr((string) $r->expires_on, 0, 10) : null, false, 'state', $today);
             }
