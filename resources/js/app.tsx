@@ -25,6 +25,8 @@ const ACCOUNT_PAGES = [
     'settings/security',
     'settings/appearance',
     'settings/data-export',
+    // QA 17 Dec (Dinakar BUG-017): API and partner apps is in the same menu, so it keeps it.
+    'api/developer',
 ];
 
 void createInertiaApp({
