@@ -21,6 +21,7 @@ use Modules\Billing\Models\PlanPrice;
 use Modules\Billing\Pricing;
 use Modules\Billing\ProductFeatures;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 
@@ -86,7 +87,12 @@ final class BillingController
             // B4: the package's covered seats and who has them.
             'covered' => app(CoveredSeats::class)->summary() + ['agents' => AgentSubscription::query()->where('covered', true)->whereIn('status', ['active', 'grace'])->get()
                 ->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'), 'name' => (string) User::query()->find($s->user_id)?->name,
-                    'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name')])->values()],
+                    'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name')])->values(),
+                // QA 17 Dec (Deeksha B026): seats held by invitations not accepted yet, so the count adds up.
+                'invited' => Invitation::query()->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->get()
+                    ->filter(fn ($i): bool => is_string($i->extras['seat'] ?? null))->map(fn ($i): array => ['ulid' => (string) $i->ulid,
+                        'name' => trim($i->first_name.' '.$i->last_name) ?: (string) $i->email, 'email' => (string) $i->email,
+                        'plan' => (string) AgentPlan::query()->where('ulid', (string) ($i->extras['seat'] ?? ''))->value('name')])->values()],
             // QA 16 Dec (Lakshmi B045): the plans the brokerage pays for, in whole (sponsored) or in part (subsidy).
             'paidByBrokerage' => AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where(fn ($q) => $q->where('sponsored', true)->orWhere('subsidy_cents', '>', 0))
                 ->where('covered', false)->get()->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'),

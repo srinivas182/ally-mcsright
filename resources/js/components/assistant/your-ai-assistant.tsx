@@ -51,6 +51,18 @@ const show = (v: unknown): string =>
 export function YourAiAssistant() {
     const page = usePage();
     const [open, setOpen] = useState(false);
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [open]);
     const [turns, setTurns] = useState<Turn[]>([]);
     const [conversation, setConversation] = useState<string | null>(null);
     const [text, setText] = useState('');
@@ -243,13 +255,13 @@ export function YourAiAssistant() {
                     <SparklesIcon aria-hidden="true" className="size-4" />
                     Your AI Assistant
                 </p>
+                {/* QA 17 Dec (Deeksha B028): a Close button with its word (an icon alone was missed), and Esc closes too. */}
                 <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Close"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setOpen(false)}
                 >
-                    <XIcon />
+                    <XIcon aria-hidden="true" /> Close
                 </Button>
             </header>
             <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">

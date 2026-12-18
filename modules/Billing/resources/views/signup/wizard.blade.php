@@ -90,7 +90,7 @@
         @csrf
         @include('billing::signup.plans', ['number' => 2, 'label' => $solo ? 'Plan' : 'Package'])
         <div class="step-actions">
-            <a class="btn ghost" href="{{ $base }}?step=1#signup">Back</a>
+            <button class="btn ghost" type="submit" name="back" value="1">Back</button>
             <button class="btn" type="submit">Continue to {{ mb_strtolower($steps[3]) }}</button>
         </div>
     </form>

@@ -23,6 +23,7 @@ export function MediaPicker({
     onUploaded,
     label = 'Image',
     site,
+    ownOnly = false,
 }: {
     value: string | null;
     media: MediaItem[];
@@ -30,7 +31,10 @@ export function MediaPicker({
     onUploaded: (m: MediaItem) => void;
     label?: string;
     site?: string;
+    /** QA 17 Dec (Dinakar BUG-019, FB-19): a person's own photo: no demo (house) photos and no pasted links. */
+    ownOnly?: boolean;
 }) {
+    media = ownOnly ? media.filter((m) => !m.demo) : media;
     const [open, setOpen] = useState(false);
     const [alt, setAlt] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -171,16 +175,18 @@ export function MediaPicker({
                             {busy ? 'Uploading…' : 'Upload'}
                         </Button>
                     </div>
-                    <Input
-                        aria-label="Or paste an image link"
-                        placeholder="Or paste an https image link"
-                        onBlur={(e) => {
-                            if (e.target.value.startsWith('https://')) {
-                                onChange(e.target.value);
-                                setOpen(false);
-                            }
-                        }}
-                    />
+                    {!ownOnly && (
+                        <Input
+                            aria-label="Or paste an image link"
+                            placeholder="Or paste an https image link"
+                            onBlur={(e) => {
+                                if (e.target.value.startsWith('https://')) {
+                                    onChange(e.target.value);
+                                    setOpen(false);
+                                }
+                            }}
+                        />
+                    )}
                     {error && (
                         <p className="text-xs text-destructive">{error}</p>
                     )}

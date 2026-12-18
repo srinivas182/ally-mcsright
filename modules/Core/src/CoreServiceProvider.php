@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Modules\Core\Access\HqAccess;
 use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Access\Permissions;
@@ -53,6 +54,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Events\ImpersonationStarted;
 use Modules\Core\Identity\Events\ImpersonationStopped;
 use Modules\Core\Identity\Events\RepeatedLoginFailures;
+use Modules\Core\Identity\Http\Controllers\ResetLinkController;
 use Modules\Core\Identity\Impersonation;
 use Modules\Core\Identity\Security\SignInSecurity;
 use Modules\Core\Identity\Security\TrustedDevices;
@@ -259,6 +261,8 @@ final class CoreServiceProvider extends ServiceProvider
      */
     private function registerIdentity(): void
     {
+        // QA 17 Dec (B049): "Forgot your password?" also re-sends an open invitation, and never says whether an email exists.
+        $this->app->bind(PasswordResetLinkController::class, ResetLinkController::class);
         Auth::provider('tenant-eloquent', function (Application $app, array $config): TenantUserProvider {
             return new TenantUserProvider($app->make(Hasher::class), (string) $config['model'], $app->make(TenantContext::class));
         });
