@@ -281,6 +281,25 @@ final class NavigationRegistry
         }
     }
 
+    /**
+     * UX2: what is waiting for this person on the pages they may open (new leads, files to review…), most first.
+     *
+     * @return list<array{href: string, count: int}>
+     */
+    public function waiting(User $user): array
+    {
+        $out = [];
+        foreach ($this->visible($user) as $item) {
+            $n = $this->badgeFor($user, $item->href);
+            if ($n !== null && $n > 0) {
+                $out[] = ['href' => $item->href, 'count' => $n];
+            }
+        }
+        usort($out, fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+
+        return $out;
+    }
+
     public function add(NavItem $item): void
     {
         $this->items[] = $item;

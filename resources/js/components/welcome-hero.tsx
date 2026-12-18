@@ -2,7 +2,10 @@ import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 /** QA 17 Dec (Deeksha B033): the hour where the person works (their saved time zone), not where the browser is. */
-function localHour(now: Date, timeZone: string | null | undefined): number {
+export function localHour(
+    now: Date,
+    timeZone: string | null | undefined,
+): number {
     if (!timeZone) {
         return now.getHours();
     }
@@ -21,7 +24,7 @@ function localHour(now: Date, timeZone: string | null | undefined): number {
     }
 }
 
-function greeting(hour: number): string {
+export function greeting(hour: number): string {
     if (hour < 12) {
         return 'Good morning';
     }
