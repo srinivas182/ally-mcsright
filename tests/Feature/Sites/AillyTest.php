@@ -17,6 +17,7 @@ use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Core\Support\Connections;
 use Modules\Crm\Leads\LeadAlert;
+use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Lead;
 use Modules\Listings\Access\MlsAccess;
 use Modules\Listings\Feed\FakeResoFeed;
@@ -329,4 +330,24 @@ it('carries what the visitor asked for to the homes page, so "Save a search" sav
     expect(aillySay($c, 'Thanks')->json('search_url'))->toBeNull();
     expect(Assistant::searchUrl(['near' => ['place' => 'me', 'miles' => 3]]))->toBeNull()
         ->and(Assistant::searchUrl(['near' => ['place' => '77081'], 'min_price' => 300000]))->toBe('/homes?q=77081&min_price=300000');
+});
+
+it('makes a lead from the name, phone and email a visitor types in the chat, without asking again (QA 17 Dec B046)', function (): void {
+    expect(Assistant::detailsIn('I want a 3 bed home under $450,000. I\'m Ally Lead QA, 713-555-0199, Ally.Lead@Example.com'))
+        ->toBe(['name' => 'Ally Lead QA', 'email' => 'ally.lead@example.com', 'phone' => '7135550199'])
+        ->and(Assistant::detailsIn('Homes under 450000 with 3 beds please'))->toBeNull()
+        ->and(Assistant::detailsIn('call me on (713) 555 0142'))->toBe(['name' => '', 'email' => '', 'phone' => '7135550142']);
+
+    $c = aillyChat();
+    aillyReplies(['reply' => 'Bellaire has lovely 3 bedroom homes.']);
+    $r = aillySay($c, 'I want to buy a 3 bed home in Bellaire. Please have an agent call me. I\'m Ally Lead QA, 713-555-0199, ally.lead@example.com')->assertOk();
+    expect($r->json('reply'))->toStartWith('Thanks, Ally! I\'ve passed your details to an agent.')->and($r->json('needs_contact'))->toBeFalse();
+    $lead = Lead::query()->sole();
+    $contact = Contact::query()->findOrFail($lead->contact_id);
+    expect($contact->first_name)->toBe('Ally')->and($contact->primary_email)->toBe('ally.lead@example.com');
+
+    // Typing them again does not make a second lead.
+    aillyReplies(['reply' => 'Sure.']);
+    aillySay($c, 'Again: 713-555-0199')->assertOk();
+    expect(Lead::query()->count())->toBe(1);
 });

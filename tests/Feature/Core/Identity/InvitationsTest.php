@@ -186,3 +186,14 @@ it('accepts passwords of 8 characters, not 7 (owner, 11 Dec 2026)', function ():
     $this->post('/invitations/'.$token, $base + ['password' => 'Seven77', 'password_confirmation' => 'Seven77'])->assertSessionHasErrors('password');
     $this->post('/invitations/'.$token, $base + ['password' => 'Eight888', 'password_confirmation' => 'Eight888'])->assertSessionHasNoErrors();
 });
+
+it('opens the invitation, not the owner\'s account, when the owner is signed in on the same browser (QA 17 Dec B025)', function (): void {
+    $token = inviteAndGetToken();
+    $this->actingAs($this->owner)->get('/invitations/'.$token)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('auth/accept-invitation')->where('signedInAs', $this->owner->name));
+    $this->actingAs($this->owner)->post('/invitations/'.$token, [
+        'first_name' => 'Nia', 'last_name' => 'Agent',
+        'password' => 'a-long-secure-password', 'password_confirmation' => 'a-long-secure-password',
+    ])->assertRedirect('/agent');
+    $this->assertAuthenticatedAs(User::query()->where('email', 'new.agent@example.com')->sole());
+});

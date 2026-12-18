@@ -14,6 +14,7 @@ type Props = {
     lastName: string;
     tenantName: string;
     kind: string;
+    signedInAs: string | null;
 };
 
 export default function AcceptInvitation(props: Props) {
@@ -45,6 +46,16 @@ export default function AcceptInvitation(props: Props) {
                     </dd>
                 </div>
             </dl>
+            {props.signedInAs && (
+                <p
+                    role="status"
+                    className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+                >
+                    {props.signedInAs} is signed in on this browser. When you
+                    accept, {props.signedInAs} is signed out and your own
+                    account opens.
+                </p>
+            )}
             <form
                 className="flex flex-col gap-6"
                 onSubmit={(event) => {
