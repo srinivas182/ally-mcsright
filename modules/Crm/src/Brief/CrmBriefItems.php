@@ -64,7 +64,7 @@ final class CrmBriefItems
         // QA 16 Dec (Lakshmi B027): a new lead's first message is already "Answer X, a new lead": not listed twice.
         $newLeadContacts = array_map(fn (array $i): string => (string) $i['url'], $items);
         foreach (Conversation::query()->where('assigned_user_id', $user->id)->whereNotNull('needs_reply_since')->with('contact')->orderBy('needs_reply_since')->limit(10)->get() as $conv) {
-            if ($conv->contact === null || in_array('/contacts/'.$conv->contact->ulid, $newLeadContacts, true)) {
+            if (in_array('/contacts/'.$conv->contact->ulid, $newLeadContacts, true)) {
                 continue;
             }
             $items[] = ['key' => 'reply:'.$conv->id, 'title' => 'Reply to '.$conv->contact->name, 'why' => 'They wrote '.self::ago((int) $conv->needs_reply_since?->diffInMinutes($now)).' ago and are waiting for you.',
