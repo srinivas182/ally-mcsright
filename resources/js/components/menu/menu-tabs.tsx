@@ -214,7 +214,8 @@ export function MenuTabs() {
     // the top says where you are and what the page is for, with buttons for the pages that open from inside it.
     if (!hq && item) {
         const crumbs = [
-            group.label,
+            // A page named like its menu (Dashboard › Dashboard) shows the name once.
+            ...(group.label !== item.title || inside ? [group.label] : []),
             ...(item.more && !inside ? ['More'] : []),
             ...(inside ? [item.title] : []),
         ];

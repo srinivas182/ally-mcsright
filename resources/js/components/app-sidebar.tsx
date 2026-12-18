@@ -59,7 +59,7 @@ export function AppSidebar() {
                                         ) : (
                                             <span
                                                 aria-hidden="true"
-                                                className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${tenant?.branded ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-gradient-to-b from-[#2A6BFF] to-[#0B3FB8] text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_4px_10px_-4px_rgb(21_93_252/0.8)]'}`}
+                                                className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${tenant?.branded || tenant?.isHq === false ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-gradient-to-b from-[#2A6BFF] to-[#0B3FB8] text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_4px_10px_-4px_rgb(21_93_252/0.8)]'}`}
                                             >
                                                 {initials(name)}
                                             </span>

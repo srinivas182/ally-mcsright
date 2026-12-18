@@ -105,6 +105,26 @@ final class WebsiteSettingsController
         return back();
     }
 
+    /**
+     * UX2 (owner's design, Dec 2026): Brand and colors › Back office look. The main colour (shared with the website
+     * and the brand kit), how far it goes, the menu style, the letters and the text size, for everyone in the
+     * brokerage. Owners and website managers only.
+     */
+    public function look(Request $request, SiteSetup $sites): RedirectResponse
+    {
+        $user = self::manager($request);
+        $data = $request->validate(['primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'office' => ['nullable', 'in:full,accent,off'],
+            'menu' => ['nullable', 'in:'.implode(',', SiteSetup::LOOK['menu'])], 'letters' => ['nullable', 'in:'.implode(',', SiteSetup::LOOK['letters'])],
+            'text' => ['nullable', 'in:'.implode(',', SiteSetup::LOOK['text'])]]);
+        $sites->look(self::site($sites), array_filter($data, fn ($v): bool => is_string($v)), $user);
+        if (is_string($data['primary'] ?? null) && class_exists(BrandKits::class)) {
+            app(BrandKits::class)->useWebsiteColors(['primary' => $data['primary']]);
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Everyone in your brokerage now sees the new look.']);
+
+        return back();
+    }
+
     public function publish(Request $request, SiteSetup $sites): RedirectResponse
     {
         $user = self::manager($request);
