@@ -11,6 +11,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\Phone;
 
 /*
 | Broker feedback (Dec 2026): a complete profile in about five minutes, with a reminder bar until it's done.
@@ -78,4 +79,13 @@ it('makes studio versions of the photo from the cut-out, without touching the pe
     $this->actingAs($this->agent)->post('/profile/finish/headshot', ['choice' => 'original'])->assertSessionHasNoErrors();
     $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('photo', $original));
     $this->actingAs($this->agent)->post('/profile/finish/headshot', ['choice' => 'nope'])->assertSessionHasErrors('choice');
+});
+
+it('takes only a real US phone and keeps it as (713) 555-0142 everywhere (QA 16 Dec, Deeksha B018, B021; Lakshmi B040)', function (): void {
+    $this->actingAs($this->agent)->post('/profile/finish', ['phone' => '12457878787788787878'])->assertSessionHasErrors(['phone' => Phone::MESSAGE]);
+    $this->actingAs($this->agent)->post('/profile/finish', ['phone' => '+17135550172'])->assertSessionHasNoErrors();
+    $this->actingAs($this->agent)->get('/profile/finish')->assertInertia(fn (Assert $p) => $p->where('details.phone', '(713) 555-0172'));
+    expect(Phone::format('7135550172'))->toBe('(713) 555-0172')
+        ->and(Phone::format('Call the office'))->toBe('Call the office') // not a number: left as typed
+        ->and(Phone::isUs('(555) 012-3456'))->toBeFalse();
 });

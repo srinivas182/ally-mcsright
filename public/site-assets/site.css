@@ -932,6 +932,17 @@ html.nav-tight .header-row {
     font-size: clamp(1.9rem, 3.4vw, 3rem);
     margin-bottom: 1.6rem;
 }
+/* QA 16 Dec (Deeksha B022): the accent color shows in every design: a short line under each section title. Designs
+   with their own line (Aurum, Heritage, Signature, centered titles) keep theirs, as they come later. */
+.section-title::after {
+    content: '';
+    display: block;
+    width: 3rem;
+    height: 3px;
+    margin-top: 0.7rem;
+    border-radius: 2px;
+    background: var(--accent);
+}
 .theme-aurum .section-title {
     font-weight: 500;
 }

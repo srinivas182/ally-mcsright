@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Camera, Check, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -40,6 +40,9 @@ export default function FinishProfile({
     photoTool: boolean;
 }) {
     const first = name.split(' ')[0] ?? name;
+    const isOwner =
+        (usePage().props as { auth?: { user?: { kind?: string } } }).auth?.user
+            ?.kind === 'owner';
 
     return (
         <>
@@ -93,9 +96,31 @@ export default function FinishProfile({
                 />
                 <DetailsStep details={details} />
                 <BioStep bio={details.bio} first={first} />
+                {/* QA 16 Dec (Dinakar FB-5): the brokerage's logo and colours are part of getting set up. */}
+                {isOwner && (
+                    <section className="grid gap-2 rounded-lg border p-4 text-sm">
+                        <h2 className="text-lg font-medium">
+                            Your brokerage's logo and colors
+                        </h2>
+                        <p className="text-muted-foreground">
+                            Set once in the brand kit and used on your website,
+                            sign-in page, emails, business cards and designs.
+                        </p>
+                        <div>
+                            <Button asChild variant="outline">
+                                <a href="/studio/brand">Open the brand kit</a>
+                            </Button>
+                        </div>
+                    </section>
+                )}
                 {percent >= 100 && (
                     <p className="rounded-md bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-                        All done, {first}. Your profile is complete.
+                        All done, {first}. Your profile is complete. Change
+                        anything above at any time: it updates your email
+                        signature
+                        {isOwner ? '' : ', your page on the website'} and your
+                        business card. You can always come back here from
+                        Settings › Profile.
                     </p>
                 )}
             </div>
@@ -398,7 +423,7 @@ function DetailsStep({ details }: { details: Details }) {
             'phone',
             'Your phone',
             '(713) 555-0142',
-            'The number clients should call.',
+            'Your own number, for your page, email signature and business card. The office phone on the brokerage website is set in Website builder.',
         ],
         [
             'areas',

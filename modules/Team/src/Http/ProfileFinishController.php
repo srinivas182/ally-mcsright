@@ -13,6 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Ads\Studio\BrandKits;
 use Modules\Ads\Studio\StudioHeadshots;
+use Modules\Core\Support\Phone;
 use Modules\Team\Profile\ProfileFinish;
 
 /** Broker feedback (Dec 2026): "Finish your profile" in under five minutes. */
@@ -44,9 +45,12 @@ final class ProfileFinishController
         $user = self::person($request);
         $data = $request->validate([
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:min_width=400,min_height=400'],
-            'title' => ['nullable', 'string', 'max:60'], 'phone' => ['nullable', 'string', 'max:30'], 'bio' => ['nullable', 'string', 'max:1500'],
+            'title' => ['nullable', 'string', 'max:60'], 'phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'bio' => ['nullable', 'string', 'max:1500'],
             'areas' => ['nullable', 'string', 'max:200'], 'instagram' => ['nullable', 'string', 'max:60'], 'booking_url' => ['nullable', 'string', 'max:300'],
         ], ['photo.dimensions' => 'Use a photo at least 400 pixels wide and tall.', 'photo.image' => 'Use a JPG, PNG or WebP photo.']);
+        if (isset($data['phone'])) {
+            $data['phone'] = Phone::format((string) $data['phone']);
+        }
         $details = array_filter(array_intersect_key($data, array_flip(['title', 'phone', 'bio', 'areas', 'instagram', 'booking_url'])), fn ($v, string $k): bool => $request->exists($k), ARRAY_FILTER_USE_BOTH);
         $profile->save($user, array_map(fn ($v): string => (string) $v, $details), $request->file('photo'));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved.']);

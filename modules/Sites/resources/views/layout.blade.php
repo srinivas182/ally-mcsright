@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=42">
+    <link rel="stylesheet" href="/site-assets/site.css?v=43">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
@@ -52,7 +52,7 @@
         </nav>
         @endif
         {{-- FT1: the phone number (or "Contact us" until there is one) and, on full websites, visitor sign-in, on the right. --}}
-        @php($callPhone = ($chrome['agent']['phone'] ?? '') !== '' ? $chrome['agent']['phone'] : (string) ($site->info['phone'] ?? ''))
+        @php($callPhone = \Modules\Core\Support\Phone::format(($chrome['agent']['phone'] ?? '') !== '' ? $chrome['agent']['phone'] : (string) ($site->info['phone'] ?? '')))
         <div class="header-actions">
             @if (! empty($callPhone))
                 <a class="btn btn-ghost header-call" href="tel:{{ preg_replace('/[^0-9+]/', '', $callPhone) }}" aria-label="Call {{ $callPhone }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>{{ $callPhone }}</span></a>
@@ -66,7 +66,7 @@
 @yield('content')
 <footer class="site-footer">
     {{-- FT1: who they are and how to reach them, the pages, then the legal notices and the small print. --}}
-    @php($footerPhone = (string) ($site->info['phone'] ?? ''))
+    @php($footerPhone = \Modules\Core\Support\Phone::format((string) ($site->info['phone'] ?? '')))
     <div class="wrap footer-top">
         <div class="footer-brand">
             @if ($chrome['agent'])
@@ -97,7 +97,7 @@
         </div>
         <div class="footer-col footer-contact">
             <p class="footer-head">Contact</p>
-            @if ($chrome['agent'] && $chrome['agent']['phone'])<p><a href="tel:{{ preg_replace('/[^0-9+]/', '', $chrome['agent']['phone']) }}">{{ $chrome['agent']['phone'] }}</a></p>
+            @if ($chrome['agent'] && $chrome['agent']['phone'])<p><a href="tel:{{ preg_replace('/[^0-9+]/', '', $chrome['agent']['phone']) }}">{{ \Modules\Core\Support\Phone::format($chrome['agent']['phone']) }}</a></p>
             @elseif ($footerPhone !== '')<p><a href="tel:{{ preg_replace('/[^0-9+]/', '', $footerPhone) }}">{{ $footerPhone }}</a></p>@endif
             @if ($chrome['agent'] && $chrome['agent']['email'])<p><a href="mailto:{{ $chrome['agent']['email'] }}">{{ $chrome['agent']['email'] }}</a></p>
             @elseif (! empty($site->info['email']))<p><a href="mailto:{{ $site->info['email'] }}">{{ $site->info['email'] }}</a></p>@endif

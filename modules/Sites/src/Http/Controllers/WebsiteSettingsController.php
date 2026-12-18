@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Ads\Studio\BrandKits;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Sites\AgentSites;
@@ -73,7 +75,7 @@ final class WebsiteSettingsController
     {
         $user = self::manager($request);
         $data = $request->validate(['template' => ['required', 'string', Rule::in(array_keys((array) config('sites.templates')))],
-            'info' => ['nullable', 'array'], 'info.tagline' => ['nullable', 'string', 'max:200'], 'info.phone' => ['nullable', 'string', 'max:30'], 'info.email' => ['nullable', 'email', 'max:150'],
+            'info' => ['nullable', 'array'], 'info.tagline' => ['nullable', 'string', 'max:200'], 'info.phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'info.email' => ['nullable', 'email', 'max:150'],
             'info.city' => ['nullable', 'string', 'max:80'], 'info.state' => ['nullable', 'string', 'size:2'], 'info.area' => ['nullable', 'string', 'max:120']]);
         $sites->create($data['template'], $data['info'] ?? [], $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Your website is ready. Review it, then publish when you are happy.']);
@@ -87,13 +89,17 @@ final class WebsiteSettingsController
         $site = self::site($sites);
         $data = $request->validate(['template' => ['nullable', 'string'], 'ai_crawlers' => ['nullable', 'boolean'],
             'info' => ['nullable', 'array'], 'info.name' => ['nullable', 'string', 'max:120'], 'info.tagline' => ['nullable', 'string', 'max:200'], 'info.about' => ['nullable', 'string', 'max:3000'],
-            'info.email' => ['nullable', 'email', 'max:150'], 'info.phone' => ['nullable', 'string', 'max:30'], 'info.social' => ['nullable', 'array'], 'info.social.*' => ['nullable', 'string', 'max:290'],
+            'info.email' => ['nullable', 'email', 'max:150'], 'info.phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'info.social' => ['nullable', 'array'], 'info.social.*' => ['nullable', 'string', 'max:290'],
             'info.privacy' => ['nullable', 'string', 'max:20000'],
             'brand' => ['nullable', 'array'], 'brand.primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'brand.accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'brand.logo_url' => ['nullable', 'url:https', 'max:490'], 'brand.hero_image' => ['nullable', 'url:https', 'max:490'], 'brand.office' => ['nullable', 'in:full,accent,off'],
             'settings' => ['nullable', 'array'], 'settings.signup_after' => ['nullable', 'integer', 'min:0', 'max:20'],
             'seo' => ['nullable', 'array'], 'seo.title_suffix' => ['nullable', 'string', 'max:60'], 'seo.description' => ['nullable', 'string', 'max:300']]);
         $sites->update($site, $data, $user);
+        // QA 16 Dec (Deeksha B022, B024): one set of brand colours for the website and the brand kit.
+        if (isset($data['brand']) && class_exists(BrandKits::class)) {
+            app(BrandKits::class)->useWebsiteColors(array_map('strval', array_intersect_key((array) $data['brand'], ['primary' => 1, 'accent' => 1])));
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Website saved.']);
 
         return back();

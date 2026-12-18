@@ -90,6 +90,25 @@ final class BrandKits
         ];
     }
 
+    /**
+     * QA 16 Dec (Deeksha B022, B024): the website builder's brand and accent colours are the brokerage brand kit's too,
+     * so the website, designs, email signature and business card use one set.
+     *
+     * @param  array<string, string>  $colors  primary and/or accent, "#rrggbb"
+     */
+    public function useWebsiteColors(array $colors): void
+    {
+        $colors = array_filter(array_intersect_key($colors, ['primary' => 1, 'accent' => 1]), fn (string $c): bool => preg_match('/^#[0-9a-fA-F]{6}$/', $c) === 1);
+        if ($colors === []) {
+            return;
+        }
+        $row = $this->row(null);
+        $merged = array_merge($this->json($row->colors ?? null) ?? self::DEFAULT_COLORS, $colors);
+        $db = DB::connection(Connections::cell())->table('studio_brand_kits');
+        $row !== null ? (clone $db)->where('tenant_id', $this->tenants->id())->whereNull('user_id')->update(['colors' => json_encode($merged), 'updated_at' => now()])
+            : $db->insert(['tenant_id' => $this->tenants->id(), 'user_id' => null, 'colors' => json_encode($merged), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
     /** A title that suggests running the brokerage (not allowed for sales agents in advertising). */
     public static function titleImpliesBrokerage(string $title): bool
     {
@@ -208,10 +227,11 @@ final class BrandKits
         // UX1: one logo for the brokerage. A new logo here also becomes the website's logo (and so the back office's).
         // QA 15 Dec (Lakshmi B006): a main or accent colour the owner changed here becomes the website's too (buttons,
         // links). Colours left as they were don't touch the website, so its design keeps its own until the owner picks.
-        $before = $this->json($row->colors ?? null) ?? self::DEFAULT_COLORS;
+        // QA 16 Dec (Lakshmi B006 retest): every colour the owner chose (not RightAlly's starting one) is the website's,
+        // on every save, so a colour picked before this sync existed still reaches the website.
         $after = isset($values['colors']) ? (array) (json_decode((string) $values['colors'], true) ?: []) : [];
         $changed = $for === null ? array_filter(['primary' => $after['primary'] ?? null, 'accent' => $after['accent'] ?? null],
-            fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper((string) ($before[$k] ?? '')), ARRAY_FILTER_USE_BOTH) : [];
+            fn (?string $c, string $k): bool => $c !== null && strtoupper($c) !== strtoupper(self::DEFAULT_COLORS[$k]), ARRAY_FILTER_USE_BOTH) : [];
         if ($for === null && (isset($values['logo_path']) || $changed !== [])) {
             $site = Site::query()->where('kind', 'brokerage')->first();
             if ($site !== null) {

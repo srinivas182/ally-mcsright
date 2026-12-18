@@ -13,6 +13,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Listings\Idx\Subscriptions;
@@ -119,7 +120,7 @@ final class MyWebsiteController
     {
         $user = self::user($request);
         $data = $request->validate(['name' => ['nullable', 'string', 'max:120'], 'tagline' => ['nullable', 'string', 'max:160'], 'bio' => ['nullable', 'string', 'max:4000'],
-            'phone' => ['nullable', 'string', 'max:30'], 'email' => ['nullable', 'email', 'max:150'], 'areas' => ['nullable', 'string', 'max:200'], 'languages' => ['nullable', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'email' => ['nullable', 'email', 'max:150'], 'areas' => ['nullable', 'string', 'max:200'], 'languages' => ['nullable', 'string', 'max:120'],
             'photo' => ['nullable', 'string', 'size:26'], 'template' => ['nullable', 'string'], 'brand' => ['nullable', 'array'],
             'brand.primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'brand.accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'ailly_name' => ['nullable', 'string', 'max:30'], 'ailly_photo' => ['nullable', 'string', 'size:26'],

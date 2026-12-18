@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Modules\Ads\Studio\BrandKits;
 use Modules\Core\Support\Connections;
 use Modules\Sites\SiteSetup;
 
@@ -77,4 +78,19 @@ it('lists "Agent login" with the footer resources and credits RightAlly in the a
     $html = (string) $this->get('http://acme.rightally.site/')->assertOk()->getContent();
     expect($html)->toContain('<li><a href="/backoffice" rel="nofollow">Agent login</a></li>')
         ->toContain('class="ailly-foot"')->toContain('>RightAlly</a>');
+});
+
+it('keeps one set of brand colours for the website and the brand kit, one logo, and an office phone that is a real number (QA 16 Dec, Deeksha B021, B022, B024; Lakshmi B006)', function (): void {
+    // Website builder → brand kit.
+    $this->actingAs($this->owner)->patch('/settings/website', ['brand' => ['primary' => '#8B0000', 'accent' => '#00A86B']])->assertSessionHasNoErrors();
+    expect(app(BrandKits::class)->forUser($this->owner)['colors'])->toMatchArray(['primary' => '#8B0000', 'accent' => '#00A86B']);
+    // A colour chosen in the brand kit reaches the website on every save, even when it is the same as last time.
+    $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'colors' => ['primary' => '#0F4C81', 'accent' => '#00A86B']])->assertRedirect();
+    $this->actingAs($this->owner)->post('/studio/brand', ['for' => 'brokerage', 'colors' => ['primary' => '#0F4C81', 'accent' => '#00A86B']])->assertRedirect();
+    expect($this->site->fresh()->brand)->toMatchArray(['primary' => '#0f4c81', 'accent' => '#00a86b']);
+    $html = (string) $this->get('http://acme.rightally.site/')->getContent();
+    expect($html)->toContain('--accent: #00a86b')->toContain('site.css?v=43');
+    expect((string) file_get_contents(public_path('site-assets/site.css')))->toContain(".section-title::after {\n    content: '';\n    display: block;\n    width: 3rem;");
+
+    $this->actingAs($this->owner)->patch('/settings/website', ['info' => ['phone' => '12345678901234']])->assertSessionHasErrors('info.phone');
 });

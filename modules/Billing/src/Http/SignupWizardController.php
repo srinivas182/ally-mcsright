@@ -19,6 +19,7 @@ use Modules\Billing\Signup\LicenceCheck;
 use Modules\Billing\Signup\Signups;
 use Modules\Core\Security\BotProtection;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\Phone;
 use Modules\Sites\Content\DemoPhotos;
 use Modules\Sites\Content\StarterSite;
 use Modules\Sites\Support\Designs;
@@ -279,10 +280,7 @@ final class SignupWizardController
     /** A US phone number: 10 digits (an optional leading 1), area code and exchange not starting with 0 or 1. */
     public static function usPhone(string $phone): bool
     {
-        $digits = (string) preg_replace('/\D/', '', $phone);
-        $digits = strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
-
-        return preg_match('/^[2-9]\d{2}[2-9]\d{6}$/', $digits) === 1 && preg_match('/^[0-9 ()+.\-]{7,30}$/', $phone) === 1;
+        return Phone::isUs($phone);
     }
 
     private static function key(string $type): string
