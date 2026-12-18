@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { GuidePanel, useGuide } from '@/components/menu/guide-panel';
@@ -108,7 +108,7 @@ function useFit(count: number) {
  */
 export function MenuTabs() {
     const { simple, tenant } = usePage().props;
-    const { group, item } = useCurrentMenu();
+    const { group, item, inside } = useCurrentMenu();
     // HQ4: the HQ console has its own guides, tips and AI markers (keyed "HQ <menu>").
     const hq = tenant?.isHq === true;
     const menuKey = group ? (group.key ?? group.label) : null;
@@ -152,6 +152,150 @@ export function MenuTabs() {
     const hint = item
         ? (hq ? HQ_PAGE_HINTS : PAGE_HINTS)[item.href]
         : undefined;
+
+    const helpers = (
+        <>
+            {hint?.ai && (
+                <AiMarker
+                    hq={hq}
+                    ai={hint.ai}
+                    onWatch={() => {
+                        setStart({ lesson: hint.ai?.lesson });
+                        setOpen(true);
+                    }}
+                    onCall={() => {
+                        setStart({ calling: true });
+                        setOpen(true);
+                    }}
+                />
+            )}
+            {guide.guide && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setStart({});
+                        setOpen(true);
+                    }}
+                    aria-label={guide.guide.title}
+                    className="my-2 inline-flex shrink-0 items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary-ink hover:bg-primary/10"
+                >
+                    <span
+                        aria-hidden="true"
+                        className="relative grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground"
+                    >
+                        ?
+                        {guide.autoOpen && (
+                            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" />
+                        )}
+                    </span>
+                    <span className="hidden sm:inline">
+                        {guide.guide.title}
+                    </span>
+                </button>
+            )}
+        </>
+    );
+    const panel = guide.guide && (
+        <GuidePanel
+            guide={guide.guide}
+            menuKey={hq ? `${HQ_PREFIX}${menuKey}` : (menuKey ?? '')}
+            open={panelOpen}
+            start={start}
+            onOpenChange={(o) => {
+                setOpen(o);
+                if (!o) {
+                    guide.markSeen();
+                }
+            }}
+        />
+    );
+
+    // UX2 (owner's design, Dec 2026): a brokerage page has no row of tabs (its pages are in the left menu). Instead
+    // the top says where you are and what the page is for, with buttons for the pages that open from inside it.
+    if (!hq && item) {
+        const crumbs = [
+            group.label,
+            ...(item.more && !inside ? ['More'] : []),
+            ...(inside ? [item.title] : []),
+        ];
+        const about = inside ? inside.about : item.about;
+
+        return (
+            <div className="border-b bg-background px-4 md:px-6">
+                <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1 py-2.5">
+                        <nav
+                            aria-label="Where you are"
+                            className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
+                        >
+                            {crumbs.map((c, n) => (
+                                <span
+                                    key={`${c}-${n}`}
+                                    className="inline-flex items-center gap-1"
+                                >
+                                    {n === crumbs.length - 1 && inside ? (
+                                        <Link
+                                            href={item.href}
+                                            className="hover:text-foreground hover:underline"
+                                        >
+                                            {c}
+                                        </Link>
+                                    ) : (
+                                        c
+                                    )}
+                                    <ChevronRight
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                            ))}
+                            <span
+                                className="font-semibold text-foreground"
+                                aria-current="page"
+                            >
+                                {inside ? inside.title : item.title}
+                            </span>
+                        </nav>
+                        {about && (
+                            <p className="mt-0.5 text-[15px] text-muted-foreground">
+                                {about}
+                            </p>
+                        )}
+                    </div>
+                    {helpers}
+                </div>
+                {(item.inside ?? []).length > 0 && (
+                    <div
+                        className="flex flex-wrap gap-2 pb-3"
+                        aria-label={`Also in ${item.title}`}
+                    >
+                        {(item.inside ?? []).map((p) => {
+                            const on = inside?.href === p.href;
+
+                            return (
+                                <Link
+                                    key={p.href}
+                                    href={p.href}
+                                    prefetch
+                                    title={p.about}
+                                    aria-current={on ? 'page' : undefined}
+                                    className={`inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-semibold ${
+                                        on
+                                            ? 'border-primary bg-primary/10 text-primary-ink'
+                                            : 'bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                                    }`}
+                                >
+                                    {p.title}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
+                {hint?.tip && <PageTip id={item.href} text={hint.tip} />}
+                {panel}
+            </div>
+        );
+    }
 
     return (
         <div className="border-b bg-background px-4 md:px-6">
@@ -224,60 +368,10 @@ export function MenuTabs() {
                         </DropdownMenu>
                     )}
                 </nav>
-                {hint?.ai && (
-                    <AiMarker
-                        hq={hq}
-                        ai={hint.ai}
-                        onWatch={() => {
-                            setStart({ lesson: hint.ai?.lesson });
-                            setOpen(true);
-                        }}
-                        onCall={() => {
-                            setStart({ calling: true });
-                            setOpen(true);
-                        }}
-                    />
-                )}
-                {guide.guide && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setStart({});
-                            setOpen(true);
-                        }}
-                        aria-label={guide.guide.title}
-                        className="my-2 inline-flex shrink-0 items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary-ink hover:bg-primary/10"
-                    >
-                        <span
-                            aria-hidden="true"
-                            className="relative grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground"
-                        >
-                            ?
-                            {guide.autoOpen && (
-                                <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" />
-                            )}
-                        </span>
-                        <span className="hidden sm:inline">
-                            {guide.guide.title}
-                        </span>
-                    </button>
-                )}
+                {helpers}
             </div>
             {hint?.tip && item && <PageTip id={item.href} text={hint.tip} />}
-            {guide.guide && (
-                <GuidePanel
-                    guide={guide.guide}
-                    menuKey={hq ? `${HQ_PREFIX}${menuKey}` : (menuKey ?? '')}
-                    open={panelOpen}
-                    start={start}
-                    onOpenChange={(o) => {
-                        setOpen(o);
-                        if (!o) {
-                            guide.markSeen();
-                        }
-                    }}
-                />
-            )}
+            {panel}
         </div>
     );
 }

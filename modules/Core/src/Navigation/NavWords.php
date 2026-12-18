@@ -27,9 +27,16 @@ final class NavWords
 
     /** MN3: section labels inside a main menu. */
     public const SECTIONS = ['Money in and out' => 'Dinero que entra y sale', 'Books' => 'Libros contables', 'Trust, tax and audit' => 'Fideicomiso, impuestos y auditoría',
-        'Brokerage' => 'Correduría', 'Billing' => 'Facturación', 'Compliance' => 'Cumplimiento', 'Apps' => 'Aplicaciones', 'Getting started' => 'Primeros pasos', 'My account' => 'Mi cuenta', 'More' => 'Más'];
+        'Brokerage' => 'Correduría', 'Billing' => 'Facturación', 'Compliance' => 'Cumplimiento', 'Apps' => 'Aplicaciones', 'Getting started' => 'Primeros pasos', 'My account' => 'Mi cuenta', 'More' => 'Más',
+        // UX2: the groups under "More…".
+        'Reports' => 'Informes', 'Daily work' => 'Trabajo diario', 'Find more people' => 'Encontrar más personas', 'Keep it clean' => 'Mantener en orden', 'Setup' => 'Configuración',
+        'Keep files safe' => 'Archivos seguros', 'Helpers' => 'Ayudantes', 'Listing tools' => 'Herramientas de propiedades', 'More ways to reach people' => 'Más formas de llegar',
+        'Check and improve' => 'Revisar y mejorar', 'More for your site' => 'Más para tu sitio', 'Your own page' => 'Tu propia página', 'People' => 'Personas', 'Recruiting' => 'Reclutamiento',
+        'Commissions' => 'Comisiones', 'Your own money' => 'Tu dinero', 'Your plan' => 'Tu plan', 'Other pages' => 'Otras páginas', 'More pages' => 'Más páginas'];
 
     public const ES = [
+        // UX2
+        'Designs' => 'Diseños', 'Landing pages' => 'Páginas de aterrizaje', 'Brand and colors' => 'Marca y colores',
         // MN3
         'All transactions' => 'Todas las transacciones', 'Compliance review' => 'Revisión de cumplimiento', 'Checklists' => 'Listas de verificación', 'Forms and e-sign' => 'Formularios y firma',
         'Campaigns' => 'Campañas', 'Movewise leads' => 'Prospectos de Movewise', 'Database health' => 'Salud de la base de datos', 'MLS search' => 'Búsqueda MLS', 'My listings' => 'Mis propiedades',
@@ -66,8 +73,8 @@ final class NavWords
     /**
      * The menu in the person's language (English stays as it is).
      *
-     * @param  list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string}>}>  $menu
-     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string}>}>
+     * @param  list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int, more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}>}>  $menu
+     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int, more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}>}>
      */
     public static function translate(array $menu, string $locale): array
     {
@@ -76,7 +83,8 @@ final class NavWords
         }
 
         return array_map(fn (array $group): array => ['label' => self::GROUPS[$group['label']] ?? $group['label'],
-            'items' => array_map(fn (array $i): array => ['title' => self::ES[$i['title']] ?? $i['title']] + (isset($i['section']) ? ['section' => self::SECTIONS[$i['section']] ?? $i['section']] : []) + $i,
+            'items' => array_map(fn (array $i): array => ['title' => self::ES[$i['title']] ?? $i['title']] + (isset($i['section']) ? ['section' => self::SECTIONS[$i['section']] ?? $i['section']] : [])
+                + (isset($i['more']) ? ['more' => self::SECTIONS[$i['more']] ?? $i['more']] : []) + $i,
                 $group['items'])] + $group, $menu);
     }
 }

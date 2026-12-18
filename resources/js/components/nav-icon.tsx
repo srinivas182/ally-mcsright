@@ -1,4 +1,6 @@
 import {
+    Globe,
+    Palette,
     Image as ImageIcon,
     MessageSquare,
     Search,
@@ -73,6 +75,8 @@ import {
 
 /** Icons the server may name for menu items. Unknown names fall back to a dot. */
 const icons: Record<string, LucideIcon> = {
+    palette: Palette,
+    globe: Globe,
     map: MapIcon,
     truck: Truck,
     search: Search,

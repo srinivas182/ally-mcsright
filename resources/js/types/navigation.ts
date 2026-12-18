@@ -23,6 +23,12 @@ export type ServerNavItem = {
     section?: string;
     /** HQ3: how many things are waiting (Today › To do). */
     badge?: number;
+    /** UX2: the group under "More…" (none = always showing in the menu). */
+    more?: string;
+    /** UX2: one plain line on what the page is for. */
+    about?: string;
+    /** UX2: pages that open from inside this one. */
+    inside?: { title: string; href: string; about: string }[];
 };
 
 /** `key` is the menu's English name (guides and icons use it); `label` may be translated. */

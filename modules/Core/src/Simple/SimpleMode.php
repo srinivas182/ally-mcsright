@@ -102,8 +102,8 @@ final class SimpleMode
     /**
      * The short menu from the person's full menu (never a page they could not open).
      *
-     * @param  list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string}>}>  $full
-     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string}>}>
+     * @param  list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int, more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}>}>  $full
+     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int, more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}>}>
      */
     public static function menu(array $full, string $locale): array
     {
