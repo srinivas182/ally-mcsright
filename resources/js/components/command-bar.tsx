@@ -1,7 +1,8 @@
 import { router, usePage } from '@inertiajs/react';
-import { SearchIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, SparklesIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { VoiceButton } from '@/components/crm/voice-button';
 import { NavIcon } from '@/components/nav-icon';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +21,59 @@ import {
 } from '@/components/ui/dialog';
 import { shellWords } from '@/lib/shell-words';
 
+/** UX2: things to do straight from search, each shown only when its page is in this person's menu. */
+const ACTIONS: { title: string; href: string; page: string; words: string }[] =
+    [
+        {
+            title: 'Add a contact',
+            href: '/contacts',
+            page: '/contacts',
+            words: 'add new contact person client',
+        },
+        {
+            title: 'Add a lead',
+            href: '/leads',
+            page: '/leads',
+            words: 'add new lead enquiry assign',
+        },
+        {
+            title: 'Start a deal',
+            href: '/deals',
+            page: '/deals',
+            words: 'start new deal transaction offer contract',
+        },
+        {
+            title: 'Add a task',
+            href: '/tasks',
+            page: '/tasks',
+            words: 'add new task todo reminder',
+        },
+        {
+            title: 'Make a design',
+            href: '/studio/create',
+            page: '/studio',
+            words: 'make new design flyer graphic post',
+        },
+        {
+            title: 'New automation',
+            href: '/automations/new',
+            page: '/automations',
+            words: 'new automation follow up drip',
+        },
+        {
+            title: 'New ad',
+            href: '/ads/new',
+            page: '/ads',
+            words: 'new ad advert facebook google',
+        },
+        {
+            title: 'Write a blog post',
+            href: '/settings/website/blog/new',
+            page: '/settings/website/blog',
+            words: 'write new blog post article',
+        },
+    ];
+
 type Group = {
     key: string;
     label: string;
@@ -32,7 +86,7 @@ type Group = {
  * menu ("System"), a former name or an everyday word ("watchtower"), and the tabs and sections inside pages.
  */
 export function CommandBar() {
-    const { navigation, simple } = usePage().props;
+    const { navigation, simple, tenant } = usePage().props;
     const w = shellWords(simple?.locale);
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -93,12 +147,41 @@ export function CommandBar() {
                 ...group,
                 items: group.items.filter(
                     (item) =>
-                        (q === '' || item.title.toLowerCase().includes(q)) &&
+                        (q === '' ||
+                            item.title.toLowerCase().includes(q) ||
+                            (item.about ?? '').toLowerCase().includes(q)) &&
                         !found.has(item.href),
                 ),
             }))
             .filter((group) => group.items.length > 0);
     }, [navigation, query, groups]);
+
+    // UX2: actions whose words match what was typed or said.
+    const actions = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        if (q.length < 2) {
+            return [];
+        }
+        const mine = new Set(
+            navigation.flatMap((g) => g.items.map((i) => i.href)),
+        );
+
+        return ACTIONS.filter(
+            (a) =>
+                mine.has(a.page) &&
+                (a.title.toLowerCase().includes(q) ||
+                    q.split(/\s+/).every((w) => a.words.includes(w))),
+        ).slice(0, 3);
+    }, [navigation, query]);
+
+    const askAlly = () => {
+        const text = query.trim();
+        setOpen(false);
+        setQuery('');
+        window.dispatchEvent(
+            new CustomEvent('assistant:ask', { detail: text }),
+        );
+    };
 
     const go = (href: string) => {
         setOpen(false);
@@ -133,12 +216,19 @@ export function CommandBar() {
                         {w.searchHint}
                     </DialogDescription>
                     <Command shouldFilter={false}>
-                        <CommandInput
-                            placeholder={w.searchPlaceholder}
-                            value={query}
-                            onValueChange={setQuery}
-                            className="text-base"
-                        />
+                        <div className="flex items-center gap-1 border-b pr-2 [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:border-b-0">
+                            <CommandInput
+                                placeholder={w.searchPlaceholder}
+                                value={query}
+                                onValueChange={setQuery}
+                                className="text-base"
+                            />
+                            {/* UX2: say it instead of typing (the recording becomes text, never stored). */}
+                            <VoiceButton
+                                label="Say what you are looking for"
+                                onText={(t) => setQuery(t)}
+                            />
+                        </div>
                         <CommandList>
                             {loading && groups.length === 0 && (
                                 <p
@@ -150,13 +240,31 @@ export function CommandBar() {
                             )}
                             {!loading &&
                                 pages.length === 0 &&
-                                groups.length === 0 && (
+                                groups.length === 0 &&
+                                actions.length === 0 && (
                                     <CommandEmpty>
                                         {query.trim().length < 2
                                             ? w.typeMore
                                             : w.nothing}
                                     </CommandEmpty>
                                 )}
+                            {actions.length > 0 && (
+                                <CommandGroup heading="Do it">
+                                    {actions.map((a) => (
+                                        <CommandItem
+                                            key={a.title}
+                                            value={`do:${a.title}`}
+                                            onSelect={() => go(a.href)}
+                                        >
+                                            <PlusIcon
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                            {a.title}
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            )}
                             {groups.map((group) => (
                                 <CommandGroup
                                     key={group.key}
@@ -204,6 +312,28 @@ export function CommandBar() {
                                     ))}
                                 </CommandGroup>
                             ))}
+                            {query.trim().length >= 3 && !tenant?.isHq && (
+                                <CommandGroup heading="Not finding it?">
+                                    <CommandItem
+                                        value="ask-ally"
+                                        onSelect={askAlly}
+                                    >
+                                        <SparklesIcon
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        <span className="grid">
+                                            <span>
+                                                Ask Ally: "{query.trim()}"
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                Ally answers, or takes you to
+                                                the right page
+                                            </span>
+                                        </span>
+                                    </CommandItem>
+                                </CommandGroup>
+                            )}
                         </CommandList>
                     </Command>
                 </DialogContent>

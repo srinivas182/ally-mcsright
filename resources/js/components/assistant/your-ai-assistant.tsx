@@ -204,11 +204,21 @@ export function YourAiAssistant() {
             setOpen(true);
             setListen((n) => n + 1);
         };
+        // UX2: search's "Ask Ally" opens the assistant with the words typed or said.
+        const onAsk = (e: Event) => {
+            const t = (e as CustomEvent<string>).detail;
+            if (typeof t === 'string' && t !== '') {
+                setText(t);
+            }
+            setOpen(true);
+        };
         window.addEventListener('keydown', onKey);
+        window.addEventListener('assistant:ask', onAsk);
         window.addEventListener('assistant:open', onOpen);
         window.addEventListener('assistant:listen', onListen);
         return () => {
             window.removeEventListener('keydown', onKey);
+            window.removeEventListener('assistant:ask', onAsk);
             window.removeEventListener('assistant:open', onOpen);
             window.removeEventListener('assistant:listen', onListen);
         };
