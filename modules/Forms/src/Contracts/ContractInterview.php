@@ -34,15 +34,53 @@ final class ContractInterview
      * Mississippi Real Estate Commission publishes (Working With a Real Estate Broker, and the Property Condition
      * Disclosure Statement). Mississippi buyer offers wait for the owner's choice of purchase form.
      */
-    public const STATES = ['TX' => ['buyer', 'listing', 'lease'], 'MS' => ['listing', 'lease']];
+    public const STATES = ['TX' => ['buyer', 'listing', 'lease'], 'FL' => ['buyer', 'listing', 'lease'], 'IL' => ['buyer', 'listing', 'lease'], 'MS' => ['buyer', 'listing', 'lease']];
+
+    /**
+     * Dec 2026 (owner: Texas, Florida, Mississippi, Illinois/Chicago): each state's buyer offer. Texas uses TREC's free
+     * forms, added for every Texas brokerage. The others use their Realtor association's forms, which RightAlly never
+     * ships: each brokerage uploads its own licensed copies once, guided by STATE_GUIDE.
+     */
+    public const BUYER_SETS = ['TX' => TexasResale::class, 'FL' => FloridaPurchase::class, 'IL' => IllinoisPurchase::class, 'MS' => MississippiPurchase::class];
+
+    /**
+     * Where a brokerage gets each state's forms, shown to the agent and sent to the broker when a form is missing.
+     *
+     * @var array<string, array{state: string, where: string, steps: list<string>}>
+     */
+    public const STATE_GUIDE = [
+        'TX' => ['state' => 'Texas', 'where' => 'TREC\'s forms are added for you every day. Listing agreements and leases are your brokerage\'s own.',
+            'steps' => ['TREC forms: nothing to do. If one is missing, open Forms › Association libraries and connect TREC.', 'Listing agreement or lease: upload your brokerage\'s own once under Forms › Templates.']],
+        'FL' => ['state' => 'Florida', 'where' => 'Florida Realtors members get the Florida Realtors/Florida Bar forms through their membership (Form Simplicity).',
+            'steps' => ['Download the "AS IS" and the standard Residential Contract For Sale And Purchase, and the riders you use (condominium, homeowners\' association, FHA/VA, sale of buyer\'s property).',
+                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+        'IL' => ['state' => 'Illinois', 'where' => 'Members get the Multi-Board Residential Real Estate Contract (8.0) from their board, for example the Chicago Association of REALTORS.',
+            'steps' => ['Download the Multi-Board Residential Real Estate Contract (or your board\'s own purchase contract).',
+                'Also keep blank copies of the Residential Real Property Disclosure Report and the Disclosure of Information on Radon Hazards; sellers fill them in.',
+                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+        'MS' => ['state' => 'Mississippi', 'where' => 'Mississippi REALTORS members get the standard forms (F1 Contract for the Sale and Purchase of Real Estate) through their membership. The Commission\'s forms are free at mrec.ms.gov.',
+            'steps' => ['Download the F1 Contract for the Sale and Purchase of Real Estate from Mississippi REALTORS.',
+                'Download Working With a Real Estate Broker and the Property Condition Disclosure Statement from mrec.ms.gov.',
+                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+    ];
 
     /**
      * Forms a state's commission requires, added to the packet the assistant prepares (matched by name in the
      * brokerage's forms, like the rest).
      *
-     * @var array<string, array<string, list<array{name: string, why: string, match: list<string>}>>>
+     * @var array<string, array<string, list<array{name: string, why: string, match: list<string>, optional?: bool}>>>
      */
     public const STATE_FORMS = [
+        'FL' => [
+            'listing' => [
+                ['name' => 'Brokerage relationship disclosure (transaction broker notice)', 'why' => 'Florida law requires the brokerage relationship disclosure before or when the listing agreement is signed. Attach it if you use a separate form.',
+                    'match' => ['transaction broker notice', 'brokerage relationship disclosure'], 'optional' => true],
+            ],
+            'buyer' => [
+                ['name' => 'Brokerage relationship disclosure (transaction broker notice)', 'why' => 'Florida law requires it before you show homes or sign an offer. Attach it if you use a separate form.',
+                    'match' => ['transaction broker notice', 'brokerage relationship disclosure'], 'optional' => true],
+            ],
+        ],
         'MS' => [
             'listing' => [
                 ['name' => 'Working With a Real Estate Broker (MREC agency disclosure)', 'why' => 'The Mississippi Real Estate Commission requires it before a listing agreement is signed.', 'match' => ['working with a real estate broker', 'wwreb']],
@@ -64,17 +102,31 @@ final class ContractInterview
 
     public static function supports(Deal $deal): bool
     {
-        return isset(self::SETS[$deal->type]) && in_array($deal->type, self::STATES[strtoupper((string) $deal->state_code)] ?? [], true);
+        return isset(self::SETS[$deal->type]) && ($deal->type !== 'buyer' || isset(self::BUYER_SETS[strtoupper((string) $deal->state_code)])) && in_array($deal->type, self::STATES[strtoupper((string) $deal->state_code)] ?? [], true);
     }
 
     /**
      * The question set for a deal.
      *
-     * @return class-string<TexasResale|OwnListing|OwnLease>
+     * @return class-string<TexasResale|FloridaPurchase|IllinoisPurchase|MississippiPurchase|OwnListing|OwnLease>
      */
     public static function set(Deal $deal): string
     {
+        if ($deal->type === 'buyer') {
+            return self::BUYER_SETS[strtoupper((string) $deal->state_code)] ?? TexasResale::class;
+        }
+
         return self::SETS[$deal->type] ?? TexasResale::class;
+    }
+
+    /**
+     * Where the brokerage gets this state's forms (for the agent's page and the broker's notice).
+     *
+     * @return array{state: string, where: string, steps: list<string>}|null
+     */
+    public static function guide(Deal $deal): ?array
+    {
+        return self::STATE_GUIDE[strtoupper((string) $deal->state_code)] ?? null;
     }
 
     /**
@@ -85,7 +137,7 @@ final class ContractInterview
     public static function allQuestions(): array
     {
         $out = [];
-        foreach (self::SETS as $set) {
+        foreach ([...array_values(self::SETS), ...array_values(self::BUYER_SETS)] as $set) {
             foreach ($set::questions() as $q) {
                 $out[$q['key']] ??= $q;
             }
@@ -142,7 +194,7 @@ final class ContractInterview
      * The plain summary, things that look wrong, and the forms the answers call for (found in the brokerage's library
      * or missing).
      *
-     * @return array{lines: list<array{group: string, label: string, value: string, key: string}>, warnings: list<string>, blanks: list<string>, forms: list<array{name: string, why: string, template: string|null}>}
+     * @return array{lines: list<array{group: string, label: string, value: string, key: string}>, warnings: list<string>, blanks: list<string>, forms: list<array{name: string, why: string, template: string|null, optional: bool}>}
      */
     public function summary(Deal $deal): array
     {
@@ -183,7 +235,9 @@ final class ContractInterview
         $missing = [];
         foreach ($summary['forms'] as $f) {
             if ($f['template'] === null) {
-                $missing[] = $f['name'];
+                if (! $f['optional']) { // Dec 2026: a seller's disclosure is attached when the brokerage has it
+                    $missing[] = $f['name'];
+                }
             } else {
                 $templates[] = $f['template'];
             }
@@ -410,16 +464,21 @@ final class ContractInterview
         $w = [];
         $db = DB::connection(Connections::cell());
         $texas = strtoupper((string) $deal->state_code) === 'TX';
-        $agreement = $deal->type !== 'buyer' || ! $texas ? true : $db->table('form_packets')->join('form_packet_forms', 'form_packet_forms.packet_id', '=', 'form_packets.id')
+        $agreement = $deal->type !== 'buyer' ? true : $db->table('form_packets')->join('form_packet_forms', 'form_packet_forms.packet_id', '=', 'form_packets.id')
             ->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')
             ->where('form_packets.deal_id', $deal->id)->where('form_packets.status', 'completed')
             ->where(fn ($q) => $q->where('form_templates.name', 'like', '%buyer%representation%')->orWhere('form_templates.name', 'like', '%buyer%agreement%'))->exists();
         if (! $agreement) {
-            $w[] = 'No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.';
+            $w[] = $texas ? 'No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.'
+                : 'No signed buyer agreement is on this deal. MLS rules (since August 2024) require a written agreement with the buyer before you show homes.';
         }
         if ($deal->paired_deal_id !== null) {
-            $w[] = $texas ? 'Your brokerage is on both sides of this sale: add the intermediary consent and tell your broker.'
-                : 'Your brokerage is on both sides of this sale: both clients must sign the dual agency consent (on the Working With a Real Estate Broker form). Tell your broker.';
+            $w[] = match (strtoupper((string) $deal->state_code)) {
+                'TX' => 'Your brokerage is on both sides of this sale: add the intermediary consent and tell your broker.',
+                'FL' => 'Your brokerage is on both sides of this sale: in Florida you work as a transaction broker for both. Check the brokerage relationship disclosure with your broker.',
+                'IL' => 'Your brokerage is on both sides of this sale: Illinois requires both clients\' written consent to dual agency. Tell your broker.',
+                default => 'Your brokerage is on both sides of this sale: both clients must sign the dual agency consent (on the Working With a Real Estate Broker form). Tell your broker.',
+            };
         }
         try {
             $status = $deal->mls_number !== null && $deal->mls_number !== '' ? Listing::query()->where('listing_id', $deal->mls_number)->value('standard_status') : null;
@@ -436,8 +495,8 @@ final class ContractInterview
     /**
      * The forms the answers call for, each matched to an active template in the brokerage's library by its name.
      *
-     * @param  list<array{name: string, why: string, match: list<string>, exclude?: list<string>}>  $wanted
-     * @return list<array{name: string, why: string, template: string|null}>
+     * @param  list<array{name: string, why: string, match: list<string>, exclude?: list<string>, optional?: bool}>  $wanted
+     * @return list<array{name: string, why: string, template: string|null, optional: bool}>
      */
     private static function templatesFor(array $wanted): array
     {
@@ -459,7 +518,7 @@ final class ContractInterview
 
                 return false;
             });
-            $out[] = ['name' => $f['name'], 'why' => $f['why'], 'template' => $hit !== null ? (string) $hit->ulid : null];
+            $out[] = ['name' => $f['name'], 'why' => $f['why'], 'template' => $hit !== null ? (string) $hit->ulid : null, 'optional' => (bool) ($f['optional'] ?? false)];
         }
 
         return $out;
@@ -471,7 +530,7 @@ final class ContractInterview
             throw ValidationException::withMessages(['deal' => 'Only the deal\'s agent (or the office) can write its contract.']);
         }
         if (! self::supports($deal)) {
-            throw ValidationException::withMessages(['deal' => 'The contract assistant writes Texas buyer offers, listing agreements and leases, and Mississippi listing agreements and leases, for now.']);
+            throw ValidationException::withMessages(['deal' => 'The contract assistant writes buyer offers, listing agreements and leases in Texas, Florida, Illinois and Mississippi, for now.']);
         }
     }
 }

@@ -35,6 +35,7 @@ final class ContractController
             'manages' => Templates::manages($user),
             'interview' => ContractInterview::supports($deal) ? $this->interview->state($deal) : null,
             'summary' => ContractInterview::supports($deal) ? $this->interview->summary($deal) : null,
+            'guide' => ContractInterview::guide($deal), // Dec 2026: where this state's forms come from
         ]);
     }
 
@@ -59,14 +60,14 @@ final class ContractController
         $user = self::user($request);
         abort_unless($deal->agent_user_id === $user->id || $deal->agent_user_id === $user->assisted_user_id || Templates::manages($user), 403);
         abort_unless(ContractInterview::supports($deal), 404);
-        $forms = array_values(array_map(fn (array $f): string => (string) $f['name'], array_filter($this->interview->summary($deal)['forms'], fn (array $f): bool => $f['template'] === null)));
+        $forms = array_values(array_map(fn (array $f): string => (string) $f['name'], array_filter($this->interview->summary($deal)['forms'], fn (array $f): bool => $f['template'] === null && ! $f['optional'])));
         if ($forms === []) {
             return back()->with('toast', ['type' => 'success', 'message' => 'All the forms are in the brokerage\'s forms now.']);
         }
         $sent = 0;
         foreach (User::query()->where('status', UserStatus::Active)->whereKeyNot($user->id)->limit(500)->get() as $u) {
             if (Templates::manages($u)) {
-                rescue(fn () => $u->notify(new FormsMissingMail($user->name, (string) $deal->street, $forms)), null, true);
+                rescue(fn () => $u->notify(new FormsMissingMail($user->name, (string) $deal->street, $forms, ContractInterview::guide($deal))), null, true);
                 $sent++;
             }
         }

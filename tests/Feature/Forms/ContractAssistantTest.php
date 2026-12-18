@@ -14,6 +14,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Compensation\Actions\ManagePlans;
 use Modules\Compensation\Enums\PlanType;
 use Modules\Core\Mcp\McpToolbox;
+use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Crm\Inbox\Inbox;
 use Modules\Forms\Contracts\ContractByText;
@@ -125,8 +126,8 @@ it('reads the offer back, flags what looks wrong, picks the TREC addenda and fil
         ->and($values['f9'] ?? '')->toBe('')->and($values['f10'])->not->toBe('');
 });
 
-it('only writes Texas buyer contracts for now', function (): void {
-    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '1 Ocean Dr', 'city' => 'Miami', 'state_code' => 'FL', 'price' => '500000']);
+it('only writes contracts in Texas, Florida, Illinois and Mississippi for now', function (): void {
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '1 Ocean Ave', 'city' => 'Santa Monica', 'state_code' => 'CA', 'price' => '500000']);
     $fl = Deal::query()->latest('id')->firstOrFail();
     $this->actingAs($this->agent)->get('/forms/deals/'.$fl->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false)->where('interview', null));
     $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/answer', ['key' => 'price', 'value' => '1'])->assertSessionHasErrors('deal');
@@ -309,7 +310,7 @@ it('writes listing agreements and leases on the brokerage\'s own forms; the fee 
     expect(app(ContractInterview::class)->summary($lease->fresh())['forms'][0]['template'])->not->toBeNull();
 });
 
-it('writes Mississippi listing agreements and leases with the commission\'s forms, but not Mississippi buyer offers yet (beta, Dec 2026)', function (): void {
+it('writes Mississippi listing agreements and leases with the commission\'s forms (beta, Dec 2026)', function (): void {
     $this->actingAs($this->agent)->post('/deals', ['type' => 'listing', 'street' => '5 Magnolia Dr', 'city' => 'Ridgeland', 'state_code' => 'MS', 'price' => '310000']);
     $listing = Deal::query()->latest('id')->firstOrFail();
     $this->actingAs($this->agent)->get('/forms/deals/'.$listing->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', true)->where('interview.name', 'Listing agreement'));
@@ -324,9 +325,6 @@ it('writes Mississippi listing agreements and leases with the commission\'s form
     $lease = Deal::query()->latest('id')->firstOrFail();
     expect(array_column(app(ContractInterview::class)->summary($lease)['forms'], 'name'))->toBe(['Your residential lease', 'Working With a Real Estate Broker (MREC agency disclosure)']);
 
-    $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '3 Oak Ct', 'city' => 'Madison', 'state_code' => 'MS', 'price' => '290000']);
-    $buyer = Deal::query()->latest('id')->firstOrFail();
-    $this->actingAs($this->agent)->get('/forms/deals/'.$buyer->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', false));
 });
 
 it('lets the agent tell the broker which forms are missing (QA 16 Dec B043)', function (): void {
@@ -334,4 +332,58 @@ it('lets the agent tell the broker which forms are missing (QA 16 Dec B043)', fu
     $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertSessionHas('toast');
     Notification::assertSentTo($this->owner, FormsMissingMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->forms !== []);
     Notification::assertNotSentTo($this->other, FormsMissingMail::class);
+});
+
+it('writes Florida, Illinois and Mississippi buyer offers on the brokerage\'s uploaded association forms, with a guide when one is missing (owner, Dec 2026)', function (): void {
+    $deal = function (string $state, string $city): Deal {
+        $this->actingAs($this->agent)->post('/deals', ['type' => 'buyer', 'street' => '1 Main St', 'city' => $city, 'state_code' => $state, 'price' => '400000']);
+
+        return Deal::query()->latest('id')->firstOrFail();
+    };
+    $answer = function (Deal $d, array $answers): void {
+        foreach ($answers as $k => $v) {
+            $this->actingAs($this->agent)->post('/forms/deals/'.$d->ulid.'/contract/answer', ['key' => $k, 'value' => $v])->assertSessionHasNoErrors();
+        }
+    };
+    $common = ['property_kind' => 'condo', 'buyers' => 'Ana Ruiz', 'price' => '400000', 'financing' => 'fha', 'down_payment' => '14000', 'earnest_money' => '10000',
+        'title_company' => 'Sunshine Title', 'seller_contribution' => '0', 'closing_date' => '2027-02-26', 'loan_days' => '30', 'year_built' => '1970', 'other_sale' => 'yes', 'warranty' => '0'];
+
+    // Florida: the "AS IS" contract with the riders the answers call for; nothing is shipped by RightAlly.
+    $fl = $deal('FL', 'Tampa');
+    $this->actingAs($this->agent)->get('/forms/deals/'.$fl->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', true)
+        ->where('interview.name', 'Buyer contract (Florida)')->where('guide.state', 'Florida'));
+    $answer($fl, $common + ['contract_form' => 'as_is', 'additional_deposit' => '0', 'inspection_days' => '15']);
+    $forms = app(ContractInterview::class)->summary($fl->fresh())['forms'];
+    expect(array_column($forms, 'name'))->toBe(['"AS IS" Residential Contract For Sale And Purchase (Florida Realtors/Florida Bar)', 'Condominium rider', 'FHA/VA financing rider',
+        'Sale of Buyer\'s Property rider', 'Lead-based paint disclosure', 'Brokerage relationship disclosure (transaction broker notice)'])
+        ->and(collect($forms)->firstWhere('name', 'Brokerage relationship disclosure (transaction broker notice)')['optional'])->toBeTrue();
+    // Missing forms: the broker gets the list and Florida's guide.
+    $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/ask-for-forms')->assertSessionHas('toast');
+    Notification::assertSentTo($this->owner, FormsMissingMail::class, fn ($n): bool => ($n->guide['state'] ?? null) === 'Florida'
+        && ! in_array('Brokerage relationship disclosure (transaction broker notice)', $n->forms, true));
+    // Once uploaded (matched by name, not the standard contract), the contract is made: the optional notice does not hold it up.
+    caTemplate($this, 'FR/BAR Residential Contract For Sale And Purchase');
+    caTemplate($this, 'FR/BAR AS IS Residential Contract For Sale And Purchase', ['contract.price', 'contract.additional_deposit', 'contract.inspection_days']);
+    foreach (['Condominium Rider', 'FHA/VA Financing Rider', 'Sale of Buyer\'s Property Rider', 'Lead-Based Paint Disclosure'] as $name) {
+        caTemplate($this, $name);
+    }
+    $forms = app(ContractInterview::class)->summary($fl->fresh())['forms'];
+    expect(DB::connection(Connections::cell())->table('form_templates')->where('ulid', $forms[0]['template'])->value('name'))->toBe('FR/BAR AS IS Residential Contract For Sale And Purchase');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/prepare')->assertSessionHasNoErrors()->assertRedirect();
+    expect(ContractInterview::fieldValues($fl->fresh()))->toMatchArray(['contract.price' => '400,000.00', 'contract.inspection_days' => '15']);
+
+    // Illinois (Chicago): the Multi-Board contract; the seller's disclosures attach when the brokerage has them.
+    $il = $deal('IL', 'Chicago');
+    $answer($il, array_diff_key($common, ['warranty' => 0]) + ['additional_deposit' => '0', 'possession_date' => '2027-02-26', 'inspection' => 'yes']);
+    $forms = app(ContractInterview::class)->summary($il->fresh())['forms'];
+    expect(array_column($forms, 'name'))->toContain('Multi-Board Residential Real Estate Contract (or your board\'s purchase contract)', 'Residential Real Property Disclosure Report')
+        ->and(collect($forms)->where('optional', true)->pluck('name')->all())->toBe(['Residential Real Property Disclosure Report', 'Disclosure of Information on Radon Hazards']);
+    $summary = app(ContractInterview::class)->summary($il->fresh());
+    expect($summary['warnings'])->toContain('No signed buyer agreement is on this deal. MLS rules (since August 2024) require a written agreement with the buyer before you show homes.');
+
+    // Mississippi: the REALTORS F1 contract and the Commission's Working With a Real Estate Broker.
+    $ms = $deal('MS', 'Jackson');
+    $this->actingAs($this->agent)->get('/forms/deals/'.$ms->ulid.'/contract')->assertInertia(fn (Assert $p) => $p->where('supported', true)->where('interview.name', 'Buyer contract (Mississippi)'));
+    $answer($ms, $common + ['inspection_days' => '10']);
+    expect(array_column(app(ContractInterview::class)->summary($ms->fresh())['forms'], 'name'))->toContain('Contract for the Sale and Purchase of Real Estate (Mississippi REALTORS F1)', 'Working With a Real Estate Broker (MREC agency disclosure)');
 });
