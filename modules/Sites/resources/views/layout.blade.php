@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ $design['theme'] ?? '#ffffff' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ $design['css'] ?? 'family=Inter:wght@400;500;600;700' }}&display=swap">
-    <link rel="stylesheet" href="/site-assets/site.css?v=43">
+    <link rel="stylesheet" href="/site-assets/site.css?v=45">
     @stack('head')
     <style>:root{--brand: {{ $chrome['brand']['primary'] ?? '#1d4ed8' }};--accent: {{ $chrome['brand']['accent'] ?? '#0f172a' }};}</style>
     <script type="application/ld+json">{!! $seo['jsonld'] !!}</script>
@@ -38,7 +38,8 @@
             </a>
         @else
             <a class="brand" href="/" aria-label="{{ $site->displayName() }} home">
-                @if (! empty($site->brand['logo_url']))<img src="{{ $site->brand['logo_url'] }}" alt="{{ $site->displayName() }}" height="40">@else<span>{{ $site->displayName() }}</span>@endif
+                {{-- QA 17 Dec (Lakshmi B056): over a dark photo the light logo shows, or the logo gets a light backing. --}}
+                @if (! empty($site->brand['logo_url']))<img class="logo-main" src="{{ $site->brand['logo_url'] }}" alt="{{ $site->displayName() }}" height="40">@if (! empty($site->brand['logo_dark_url']))<img class="logo-on-dark" src="{{ $site->brand['logo_dark_url'] }}" alt="" aria-hidden="true" height="40">@endif @else<span>{{ $site->displayName() }}</span>@endif
             </a>
         @endif
         @if (! ($landing ?? false))

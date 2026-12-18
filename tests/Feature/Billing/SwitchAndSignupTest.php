@@ -656,3 +656,16 @@ it('keeps your own address when you go back, needs a state and a real US phone, 
     // Lakshmi B009: no internal codes in what people read.
     expect(ProductFeatures::all()['content.blog'])->toBe('AI blog writer');
 });
+
+it('keeps the alias tick and Yearly on Back, and refuses an email that already runs an active brokerage (QA 17 Dec B050, B051)', function (): void {
+    signupStep1(['other_name' => '1']);
+    $this->post(RA.'/start/step/package', ['package' => $this->package->ulid, 'interval' => 'year', 'back' => '1'])->assertRedirect('/start?step=1#signup');
+    expect(control()->table('signups')->sole()->interval)->toBe('year');
+    $this->get(RA.'/start?step=1')->assertOk()->assertSee('name="other_name" value="1" checked', false);
+    $this->get(RA.'/start?step=2')->assertOk()->assertSee('name="interval" value="year" checked', false);
+
+    $acme = Tenant::query()->where('status', 'active')->where('type', '!=', 'hq')->first() ?? $this->onTenantHost('acme');
+    app(TenantContext::class)->runAs($acme, fn () => User::factory()->owner()->create(['email' => 'busy@owner.test']));
+    $this->post(RA.'/start/step/about', ['brokerage' => 'Elm Realty', 'slug' => 'elm-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'Busy@Owner.test',
+        'state' => 'TX', 'agents' => 3, 'phone' => '(713) 555-0142', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']])->assertSessionHasErrors('owner_email');
+});

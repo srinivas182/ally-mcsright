@@ -157,6 +157,6 @@ export default function Login({
 }
 
 Login.layout = {
-    title: 'Welcome back',
-    description: 'Log in with your email and password.',
+    title: 'Sign in',
+    description: 'Sign in with your email and password.',
 };

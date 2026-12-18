@@ -1,4 +1,25 @@
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+
+/** QA 17 Dec (Deeksha B033): the hour where the person works (their saved time zone), not where the browser is. */
+function localHour(now: Date, timeZone: string | null | undefined): number {
+    if (!timeZone) {
+        return now.getHours();
+    }
+    try {
+        return (
+            Number(
+                new Intl.DateTimeFormat('en-US', {
+                    hour: 'numeric',
+                    hourCycle: 'h23',
+                    timeZone,
+                }).format(now),
+            ) % 24
+        );
+    } catch {
+        return now.getHours();
+    }
+}
 
 function greeting(hour: number): string {
     if (hour < 12) {
@@ -22,6 +43,9 @@ export function WelcomeHero({
     children?: ReactNode;
 }) {
     const now = new Date();
+    const timeZone = (
+        usePage().props as { auth?: { user?: { timezone?: string | null } } }
+    ).auth?.user?.timezone;
     const today = now.toLocaleDateString(undefined, {
         weekday: 'long',
         month: 'long',
@@ -48,7 +72,7 @@ export function WelcomeHero({
             <div className="relative">
                 <p className="text-sm font-medium text-[#9FB2DE]">{today}</p>
                 <h1 className="mt-1 text-[1.85rem] leading-tight font-semibold tracking-[-0.02em] md:text-[2.25rem]">
-                    {greeting(now.getHours())}, {firstName}
+                    {greeting(localHour(now, timeZone))}, {firstName}
                 </h1>
                 {line && (
                     <p className="mt-2 max-w-2xl text-[1.02rem] text-[#C9D6F5]">

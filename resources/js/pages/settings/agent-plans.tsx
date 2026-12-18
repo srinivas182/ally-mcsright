@@ -42,6 +42,7 @@ type Props = {
         left: number;
         plans: { ulid: string; name: string; price_cents: number }[];
         agents: { ulid: string; name: string; plan: string }[];
+        invited?: { ulid: string; name: string; email: string; plan: string }[];
     };
     paidByBrokerage?: {
         ulid: string;
@@ -278,6 +279,14 @@ export default function AgentPlans({
                             });
                         }}
                     >
+                        {/* QA 17 Dec (Deeksha B027): how long it runs, how it is billed and how to stop it. */}
+                        <p className="w-full text-muted-foreground">
+                            Runs every month until you stop it under &quot;Plans
+                            your brokerage pays for&quot;. It is added to your
+                            monthly RightAlly invoice. If the agent pays by card
+                            now, their own payments stop at the end of the month
+                            they paid for (no refund for that month).
+                        </p>
                         Sponsor an agent (the brokerage pays their whole plan):
                         <select
                             aria-label="Agent to sponsor"
@@ -330,6 +339,12 @@ export default function AgentPlans({
                             });
                         }}
                     >
+                        <p className="w-full text-muted-foreground">
+                            Runs every month until you set it to $0 or stop it
+                            under &quot;Plans your brokerage pays for&quot;. The
+                            agent pays the rest by card; your part is added to
+                            your monthly RightAlly invoice.
+                        </p>
                         Pay part of an agent's plan: $
                         <input
                             aria-label="Subsidy per month ($)"
@@ -493,6 +508,40 @@ function CoveredSeats({
                                 }
                             >
                                 Take the seat back
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {(covered.invited ?? []).length > 0 && (
+                <ul
+                    className="grid gap-2"
+                    aria-label="Seats held by invitations"
+                >
+                    {(covered.invited ?? []).map((a) => (
+                        <li
+                            key={a.ulid}
+                            className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2"
+                        >
+                            <span className="font-medium">{a.name}</span>
+                            <Badge variant="outline">{a.plan}</Badge>
+                            <span className="text-muted-foreground">
+                                Invited, not joined yet: the seat is kept for
+                                them.
+                            </span>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className="ml-auto text-destructive"
+                                onClick={() =>
+                                    router.post(
+                                        `/users/invitations/${a.ulid}/revoke`,
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Cancel the invitation and free the seat
                             </Button>
                         </li>
                     ))}

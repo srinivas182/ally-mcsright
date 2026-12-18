@@ -116,8 +116,10 @@ export default function AuthBrandLayout({
                         </div>
                     </div>
                     <p className="mt-6 text-center text-sm text-muted-foreground">
-                        Need help signing in? Ask your broker, or the person who
-                        invited you.
+                        Need help signing in? Use &quot;Forgot your
+                        password?&quot;, or ask the person who invited you.
+                        Brokerage owners can reply to any RightAlly email for
+                        help.
                     </p>
                 </div>
             </main>

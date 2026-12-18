@@ -33,8 +33,9 @@ final class ProfileFinishController
         $s = $profile->status($user);
         $d = $s['kit']['details'];
 
+        // QA 17 Dec (B065, B057): the phone given at sign-up is filled in, shown formatted.
         return Inertia::render('profile/finish', ['percent' => $s['percent'], 'items' => $s['items'], 'photo' => $s['kit']['headshot'],
-            'details' => ['title' => $d['title'] ?? '', 'phone' => $d['phone'] ?? '', 'bio' => $d['bio'] ?? '', 'areas' => $d['areas'] ?? '',
+            'details' => ['title' => $d['title'] ?? '', 'phone' => Phone::format((string) (($d['phone'] ?? '') !== '' ? $d['phone'] : ($user->phone ?? ''))), 'bio' => $d['bio'] ?? '', 'areas' => $d['areas'] ?? '',
                 'instagram' => $d['instagram'] ?? '', 'booking_url' => $d['booking_url'] ?? ''], 'name' => $d['display_name'] ?? $user->name,
             // Dec 2026: studio versions of the photo to pick from (when the photo tool is on).
             'studio' => rescue(fn (): array => app(StudioHeadshots::class)->options($user), [], false), 'photoTool' => app(BrandKits::class)->cutoutReady()]);

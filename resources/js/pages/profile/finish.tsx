@@ -8,7 +8,7 @@ import { HelpTip } from '@/components/ui/help-tip';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 
-type Item = { key: string; label: string; done: boolean };
+type Item = { key: string; label: string; done: boolean; optional?: boolean };
 type Details = {
     title: string;
     phone: string;
@@ -56,7 +56,8 @@ export default function FinishProfile({
                     <div className="flex items-center justify-between text-sm">
                         <span className="font-medium">{percent}% done</span>
                         <span className="text-muted-foreground">
-                            {items.filter((i) => !i.done).length} left
+                            {items.filter((i) => !i.done && !i.optional).length}{' '}
+                            left
                         </span>
                     </div>
                     <div

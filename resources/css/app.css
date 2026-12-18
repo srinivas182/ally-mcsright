@@ -383,3 +383,20 @@ html[data-motion='reduce'] *::after {
         color: color-mix(in oklab, var(--primary) 70%, white);
     }
 }
+
+/* QA 17 Dec (Dinakar BUG-016, BUG-015): on a phone, long words and button labels wrap instead of being cut off or
+   pushing the page sideways. */
+@media (max-width: 640px) {
+    #main-content [data-slot='button'] {
+        white-space: normal;
+        height: auto;
+        min-height: 2.25rem;
+        text-align: center;
+    }
+    #main-content :where(input, select, textarea) {
+        max-width: 100%;
+    }
+    #main-content :where(p, li, label, h1, h2, h3, dd, dt, td, th, span, a) {
+        overflow-wrap: anywhere;
+    }
+}

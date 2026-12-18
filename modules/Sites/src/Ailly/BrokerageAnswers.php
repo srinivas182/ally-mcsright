@@ -79,7 +79,7 @@ final class BrokerageAnswers
             return null;
         }
         foreach ($this->rows() as $a) {
-            $theirs = array_values(array_filter(explode(' ', (string) $a->keywords)));
+            $theirs = array_values(array_unique(array_map(fn (string $w): string => self::SAME[$w] ?? $w, array_filter(explode(' ', (string) $a->keywords)))));
             // Every meaningful word of the broker's question is in the visitor's (e.g. "office hours" in "when is your office open, hours?").
             $covered = count($theirs) >= 2 && array_diff($theirs, $words) === [] && count($words) <= count($theirs) + 3;
             if ($covered || self::similar($words, $theirs)) {
@@ -140,10 +140,18 @@ final class BrokerageAnswers
             ->orderBy('id')->get()->all());
     }
 
+    /**
+     * QA 17 Dec (Lakshmi B053): words that ask the same thing, so "When is your office open?" finds the broker's
+     * "What are your office hours?" answer (word for word, free) instead of a paid AI answer.
+     */
+    private const SAME = ['open' => 'hours', 'opens' => 'hours', 'opening' => 'hours', 'hrs' => 'hours', 'hour' => 'hours',
+        'located' => 'address', 'location' => 'address', 'directions' => 'address'];
+
     /** @return list<string> the meaningful words, normalised and sorted */
     public static function words(string $text): array
     {
-        $words = array_values(array_unique(array_filter(explode(' ', Assistant::normalise($text)), fn (string $w): bool => $w !== '' && ! in_array($w, self::STOP, true))));
+        $words = array_values(array_unique(array_map(fn (string $w): string => self::SAME[$w] ?? $w,
+            array_filter(explode(' ', Assistant::normalise($text)), fn (string $w): bool => $w !== '' && ! in_array($w, self::STOP, true)))));
         sort($words);
 
         return $words;

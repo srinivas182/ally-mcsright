@@ -116,15 +116,18 @@ it('answers with the brokerage\'s own answers for free, and collects questions i
     $c = insChat();
     insSay($c, 'what time is your office open, hours?')->assertJson(['reply' => 'We are open 9am to 6pm, Monday to Saturday.']);
     expect($this->ai->requests)->toHaveCount(0);
+    // QA 17 Dec (B053): asked in other words, still the broker's answer, word for word and free.
+    insSay(insChat(), 'When is your office open?')->assertJson(['reply' => 'We are open 9am to 6pm, Monday to Saturday.']);
+    expect($this->ai->requests)->toHaveCount(0);
 
     insSay($c, 'Do you charge a buyer agency fee?', ['reply' => 'An agent can explain our fees on a quick call.', 'answered' => false, 'next_step' => 'book_call']);
     insSay(insChat(), 'do you charge a buyer agency fee', ['reply' => 'An agent can explain our fees.', 'answered' => false]);
     expect(json_encode($this->ai->requests[0]))->toContain('We are open 9am to 6pm');
 
     $this->actingAs($this->owner)->get('/settings/ailly')->assertInertia(fn (Assert $p) => $p->where('open_questions.0.times', 2)
-        ->where('answers.0.hits', 1)
+        ->where('answers.0.hits', 2)
         // FX9: a free (repeated) answer still counts as an answer in the chats list
-        ->where('conversations', fn ($c) => collect($c)->pluck('answers')->all() === [1, 2]));
+        ->where('conversations', fn ($c) => collect($c)->pluck('answers')->all() === [1, 1, 2]));
     $this->actingAs($this->owner)->post('/settings/ailly/answers', ['question' => 'Do you charge a buyer agency fee?', 'answer' => 'Our buyer agency fee is agreed with you up front.']);
     $this->actingAs($this->owner)->get('/settings/ailly')->assertInertia(fn (Assert $p) => $p->where('open_questions', [])->has('answers', 2));
 });

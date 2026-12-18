@@ -39,6 +39,7 @@ use Modules\Crm\Models\ContactScore;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Intent;
 use Modules\Crm\Models\Lead;
+use Modules\Crm\Models\LeadSource;
 use Modules\Crm\Models\Memory;
 use Modules\Crm\Models\Opportunity;
 use Modules\Crm\Models\PlanEnrollment;
@@ -387,6 +388,8 @@ final class ContactController
             'phone' => $c->primary_phone,
             'origin' => $c->origin->value,
             'source' => $c->source->value,
+            // QA 17 Dec (Dinakar BUG-020): which form brought them (Business card, Ally chat, Agent pages, Refer a friend).
+            'source_detail' => LeadSource::query()->whereKey(Lead::query()->where('contact_id', $c->id)->orderBy('id')->value('source_id'))->value('name'),
             'lifecycle' => $c->lifecycle->value,
             'owner_user_id' => $c->owner_user_id,
             'owner' => $c->owner_user_id !== null ? User::query()->whereKey($c->owner_user_id)->first()?->name : null,

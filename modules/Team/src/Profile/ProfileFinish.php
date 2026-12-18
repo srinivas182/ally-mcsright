@@ -37,8 +37,11 @@ final class ProfileFinish
         return $user->isKind(UserKind::Owner) || $user->isKind(UserKind::Agent);
     }
 
+    /** Items that are nice to have, not needed for 100%. */
+    private const OPTIONAL = ['booking_url'];
+
     /**
-     * @return array{percent: int, items: list<array{key: string, label: string, done: bool}>, kit: array<string, mixed>}
+     * @return array{percent: int, items: list<array{key: string, label: string, done: bool, optional: bool}>, kit: array<string, mixed>}
      */
     public function status(User $user): array
     {
@@ -46,11 +49,20 @@ final class ProfileFinish
         $d = $kit['details'];
         $items = [];
         foreach (self::ITEMS as $k => $label) {
-            $items[] = ['key' => $k, 'label' => $label, 'done' => $k === 'photo' ? $kit['headshot'] !== null : trim((string) ($d[$k] ?? '')) !== ''];
+            $items[] = ['key' => $k, 'label' => $label, 'done' => $k === 'photo' ? $kit['headshot'] !== null : trim((string) ($d[$k] ?? '')) !== '',
+                'optional' => in_array($k, self::OPTIONAL, true)];
         }
-        $n = count(array_filter($items, fn (array $i): bool => $i['done']));
+        // QA 17 Dec (Lakshmi B065): optional items (the meeting link) never hold the profile below 100%.
+        $needed = 0;
+        $done = 0;
+        foreach ($items as $i) {
+            if (! $i['optional']) {
+                $needed++;
+                $done += $i['done'] ? 1 : 0;
+            }
+        }
 
-        return ['percent' => (int) round($n * 100 / count($items)), 'items' => $items, 'kit' => $kit];
+        return ['percent' => (int) round($done * 100 / max(1, $needed)), 'items' => $items, 'kit' => $kit];
     }
 
     /** The percent, cached for the banner (cleared on every save). */

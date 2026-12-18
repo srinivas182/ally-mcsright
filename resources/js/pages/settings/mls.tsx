@@ -549,6 +549,29 @@ function BoardCard({
                     className="grid gap-4 sm:grid-cols-2"
                     onSubmit={(e) => {
                         e.preventDefault();
+                        // QA 17 Dec (Lakshmi B055): say what is missing here, before the password step (which used to
+                        // swallow the server's message).
+                        const missing = (
+                            [
+                                ['member_id', 'Type your MLS member ID.'],
+                                ['license_number', 'Type the license number.'],
+                                [
+                                    'managing_broker_name',
+                                    "Type the managing broker's full name.",
+                                ],
+                                [
+                                    'managing_broker_email',
+                                    "Type the managing broker's email.",
+                                ],
+                            ] as const
+                        ).filter(
+                            ([k]) => String(form.data[k] ?? '').trim() === '',
+                        );
+                        if (missing.length > 0) {
+                            form.clearErrors();
+                            missing.forEach(([k, m]) => form.setError(k, m));
+                            return;
+                        }
                         form.put(`/settings/mls/boards/${b.ulid}`, {
                             preserveScroll: true,
                             onSuccess: () => {
@@ -607,6 +630,7 @@ function BoardCard({
                     </FormField>
                     <FormField
                         label="Managing broker's full name"
+                        help="As on the broker license. This is a legal agreement."
                         error={form.errors.managing_broker_name}
                         required
                     >

@@ -5818,3 +5818,53 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     text-decoration: underline;
     text-underline-offset: 3px;
 }
+
+/* QA 17 Dec (Lakshmi B056): a logo over a dark header photo stays readable: the light logo when there is one,
+   otherwise the main logo on a light backing. */
+.brand .logo-on-dark {
+    display: none;
+}
+:is(
+        .hdr-overlay .site-header:not(.scrolled),
+        .hdr-centered:not(.nav-open) .site-header:not(.scrolled)
+    )
+    .brand:has(.logo-on-dark)
+    .logo-main {
+    display: none;
+}
+:is(
+        .hdr-overlay .site-header:not(.scrolled),
+        .hdr-centered:not(.nav-open) .site-header:not(.scrolled)
+    )
+    .brand
+    .logo-on-dark {
+    display: inline-block;
+}
+:is(
+        .hdr-overlay .site-header:not(.scrolled),
+        .hdr-centered:not(.nav-open) .site-header:not(.scrolled)
+    )
+    .brand:not(:has(.logo-on-dark))
+    .logo-main {
+    background: rgb(255 255 255 / 0.92);
+    padding: 4px 8px;
+    border-radius: 8px;
+    box-sizing: content-box;
+}
+
+/* QA 17 Dec (Dinakar BUG-012, BUG-013, FB-10): on phones and tablets the page never scrolls sideways, form text is
+   16px so Safari doesn't zoom in, and the chat button leaves the FAQ's + signs clear. */
+html,
+body {
+    overflow-x: clip;
+}
+@media (max-width: 1024px) {
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+    .faq details summary {
+        padding-right: 4.5rem;
+    }
+}

@@ -300,6 +300,7 @@ function Manage({
                 <h2 className="font-semibold">About you</h2>
                 <MediaPicker
                     label="Your photo"
+                    ownOnly
                     value={form.data.photo}
                     media={media}
                     site={site.ulid}
@@ -454,6 +455,7 @@ function Manage({
                         />
                         <MediaPicker
                             label="Assistant photo"
+                            ownOnly
                             value={form.data.ailly_photo}
                             media={media}
                             site={site.ulid}

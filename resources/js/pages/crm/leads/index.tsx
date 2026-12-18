@@ -197,7 +197,7 @@ export default function Leads({
                             title="No leads yet"
                             description={
                                 canManage
-                                    ? 'Add a lead source to start receiving leads.'
+                                    ? 'Leads from your website form and chat arrive here. Add other sources (Zillow, Facebook and more) under Lead sources and routing.'
                                     : 'New leads assigned to you appear here.'
                             }
                         />

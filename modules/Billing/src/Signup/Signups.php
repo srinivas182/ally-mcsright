@@ -357,7 +357,8 @@ final class Signups
         if (class_exists(SiteSetup::class)) {
             try {
                 $this->tenants->runAs($tenant, fn () => app(SiteSetup::class)->launch((string) ($signup->template ?? 'modern'),
-                    ['name' => (string) $signup->brokerage, 'email' => (string) $signup->owner_email, 'licence' => self::licenceLine($signup), 'phone' => (string) ($signup->phone ?? ''),
+                    // QA 17 Dec (Lakshmi B062): the owner's sign-in email is never published; they add a public one in the Website builder.
+                    ['name' => (string) $signup->brokerage, 'email' => '', 'licence' => self::licenceLine($signup), 'phone' => (string) ($signup->phone ?? ''),
                         'area' => self::marketArea((string) ($signup->idx_boards ?? '[]'), $signup->state),
                         'state' => self::marketState((string) ($signup->idx_boards ?? '[]'), $signup->state)], $holdWebsite ? 'draft' : 'live')); // TP2: its Explore cities; LV2: "coming soon" without a good licence
             } catch (Throwable $e) {

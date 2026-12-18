@@ -185,13 +185,13 @@
                     // QA 15 Dec (Lakshmi B012): every word as typed; the first and last names are marked right or wrong.
                     var shown = words.map(function (w, i) { return [w, i === 0 ? firstOk : (i === words.length - 1 && words.length > 1 ? lastOk : null)]; });
                     if (words.length < 2) shown.push(['', false]);
-                    shown.forEach(function (w) {
+                    shown.forEach(function (w, i) {
+                        if (i > 0) p.appendChild(document.createTextNode(' ')); // QA 17 Dec (B059): no space before the full stop
                         var s = document.createElement('span');
                         if (w[1] !== null) s.style.color = w[1] ? '#047857' : '#b91c1c';
                         if (w[1] === false) s.style.textDecoration = 'line-through';
                         s.textContent = w[0] || '(missing)';
                         p.appendChild(s);
-                        p.appendChild(document.createTextNode(' '));
                     });
                     p.appendChild(document.createTextNode('. '));
                 }

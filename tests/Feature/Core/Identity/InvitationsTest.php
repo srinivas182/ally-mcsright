@@ -197,3 +197,11 @@ it('opens the invitation, not the owner\'s account, when the owner is signed in 
     ])->assertRedirect('/agent');
     $this->assertAuthenticatedAs(User::query()->where('email', 'new.agent@example.com')->sole());
 });
+
+it('re-sends the set-password link from "Forgot your password?" before the password is set, and never says whether an email exists (QA 17 Dec B049)', function (): void {
+    inviteAndGetToken();
+    Notification::fake();
+    $this->post('/forgot-password', ['email' => 'New.Agent@Example.com'])->assertSessionHas('status', __('passwords.sent'))->assertSessionHasNoErrors();
+    Notification::assertSentOnDemand(InvitationNotification::class);
+    $this->post('/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHas('status', __('passwords.sent'))->assertSessionHasNoErrors();
+});

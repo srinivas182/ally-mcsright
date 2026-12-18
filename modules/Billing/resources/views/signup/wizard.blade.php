@@ -90,7 +90,7 @@
         @csrf
         @include('billing::signup.plans', ['number' => 2, 'label' => $solo ? 'Plan' : 'Package'])
         <div class="step-actions">
-            <a class="btn ghost" href="{{ $base }}?step=1#signup">Back</a>
+            <button class="btn ghost" type="submit" name="back" value="1">Back</button>
             <button class="btn" type="submit">Continue to {{ mb_strtolower($steps[3]) }}</button>
         </div>
     </form>
@@ -152,7 +152,9 @@
             <dl class="review">
                 <div><dt>{{ $solo ? 'You' : 'Brokerage' }}</dt><dd>{{ $draft->brokerage }}<br><span class="muted small">{{ $draft->owner_name }} · {{ $draft->owner_email }}{{ $draft->state ? ' · '.($signupStates[$draft->state] ?? $draft->state) : '' }}</span></dd><a href="{{ $base }}?step=1#signup">Change</a></div>
                 <div><dt>Address</dt><dd>{{ \Modules\Billing\Signup\Signups::websiteHost((string) $draft->slug) }}</dd><a href="{{ $base }}?step=1#signup">Change</a></div>
-                <div><dt>License</dt><dd>{{ collect((array) json_decode((string) ($draft->licences ?? '[]'), true))->map(fn ($l) => ($signupStates[$l['state']] ?? $l['state']).' '.$l['number'].match ($l['status'] ?? '') { 'active' => ' (confirmed)', 'expired' => ' (expired: no listings in this state until renewed)', 'inactive' => ' (inactive: no listings in this state until active)', 'new' => ' (new: we will check it with the state)', 'unchecked' => ' (we will check it with the state)', default => '' })->implode(', ') ?: 'Not given yet' }}</dd><a href="{{ $base }}?step=1#signup">Change</a></div>
+                <div><dt>Licenses</dt><dd>{{ collect((array) json_decode((string) ($draft->licences ?? '[]'), true))->map(fn ($l) => match ($l['kind'] ?? '') { 'company' => 'Company license: ', 'broker' => 'Broker license: ', default => '' }.($signupStates[$l['state']] ?? $l['state']).' '.$l['number'].match ($l['status'] ?? '') { 'active' => ' (confirmed)', 'expired' => ' (expired: no listings in this state until renewed)', 'inactive' => ' (inactive: no listings in this state until active)', 'new' => ' (new: we will check it with the state)', 'unchecked' => ' (we will check it with the state)', 'test' => ' (test license, confirmed)', default => '' })->implode('; ') ?: 'Not given yet' }}</dd><a href="{{ $base }}?step=1#signup">Change</a></div>
+                {{-- QA 17 Dec (Lakshmi B060): the office phone, as the website will show it. --}}
+                <div><dt>Office phone</dt><dd>{{ \Modules\Core\Support\Phone::format((string) ($draft->phone ?? '')) ?: 'Not given yet' }}</dd><a href="{{ $base }}?step=1#signup">Change</a></div>
                 <div><dt>MLS boards</dt><dd>@if ($review['boards'] === []) None: your website starts as a landing page, without listings. Add a board any time in Settings › MLS. @else {{ implode(', ', array_column($review['boards'], 'name')) }} @endif</dd><a href="{{ $base }}?step=1#signup">Change</a></div>
                 <div><dt>{{ $solo ? 'Plan' : 'Package' }}</dt><dd>{{ $review['package'] }}: {{ $usd($review['price_cents']) }} a {{ $review['interval'] }}</dd><a href="{{ $base }}?step=2#signup">Change</a></div>
                 <div><dt>Website design</dt><dd>{{ $review['boards'] === [] ? 'Landing page: ' : '' }}{{ $review['design'] }}</dd><a href="{{ $base }}?step=3#signup">Change</a></div>

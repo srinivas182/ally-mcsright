@@ -266,7 +266,10 @@ final class LeadRouting
         }
         $dayStart = $local->setTime(8, 0)->utc();
         $moved = 0;
-        foreach (Lead::query()->whereIn('status', Lead::OPEN)->whereNull('responded_at')->whereNotNull('assigned_at')->with('contact')->get() as $lead) {
+        // QA 17 Dec (Lakshmi B067): only leads a routing rule handed out move on. A lead that came to an agent's own
+        // card, page, sign or referral (or to the agent the person already has) stays with that agent, and a lead
+        // already with the broker (the fallback) has nowhere further to go.
+        foreach (Lead::query()->whereIn('status', Lead::OPEN)->whereNull('responded_at')->whereNotNull('assigned_at')->whereNotNull('rule_id')->with('contact')->get() as $lead) {
             $from = $lead->assigned_at !== null && $lead->assigned_at->gt($dayStart) ? $lead->assigned_at : $dayStart;
             if ($from->diffInMinutes(CarbonImmutable::now()) < $s['respond_minutes']) {
                 continue;
@@ -289,7 +292,8 @@ final class LeadRouting
 
         if ($lead->status === 'assigned' && $previous !== null) {
             if ($lead->contact !== null) {
-                $this->timeline->system($lead->contact, "No response within {$s['respond_minutes']} minutes; lead moved on");
+                // QA 17 Dec (Lakshmi B068): "1 minute", not "1 minutes".
+                $this->timeline->system($lead->contact, 'No response within '.$s['respond_minutes'].' minute'.($s['respond_minutes'] === 1 ? '' : 's').'; lead moved on');
             }
             $old = User::query()->find($previous);
             if ($old !== null) {

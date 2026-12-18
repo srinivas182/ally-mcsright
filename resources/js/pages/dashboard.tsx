@@ -35,8 +35,9 @@ export default function Dashboard({
                         >
                             <span className="grid gap-1.5">
                                 <span className="font-medium">
-                                    Finish setting up: {setup.done} of{' '}
-                                    {setup.total} done
+                                    {/* QA 17 Dec (Lakshmi B064): named like the page it opens, so it isn't mixed up with Guided setup. */}
+                                    Get set up: {setup.done} of {setup.total}{' '}
+                                    steps done
                                 </span>
                                 <span
                                     className="h-1.5 w-56 overflow-hidden rounded-full bg-white/15"
