@@ -141,7 +141,7 @@ it('links people as a household and relationships, only among visible contacts',
 });
 
 it('appears in the menu for brokerage users but not HQ staff', function (): void {
-    $this->actingAs($this->agentA)->get('/agent')->assertInertia(fn (Assert $page) => $page->where('navigation.0.items.1.title', 'Call list')->where('navigation.0.items.2.title', 'Game plan')->where('navigation.0.items.3.title', 'Tasks')->where('navigation.1.label', 'CRM')->where('navigation.1.items.0.title', 'Contacts')->where('navigation.1.items.1.title', 'Messages')->where('navigation.1.items.2.title', 'Pipeline')->where('navigation.1.items.3.title', 'Leads'));
+    $this->actingAs($this->agentA)->get('/agent')->assertInertia(fn (Assert $page) => $page->where('navigation.0.items.1.title', 'Tasks')->where('navigation.0.items.2.title', 'Team chat')->where('navigation.1.label', 'CRM')->where('navigation.1.items.0.title', 'Contacts')->where('navigation.1.items.1.title', 'Leads')->where('navigation.1.items.2.title', 'Messages')->where('navigation.1.items.3.title', 'Pipeline'));
 });
 
 it('shows one list of people by stage, with who is waiting for a reply and where their deal stands (owner, Dec 2026)', function (): void {

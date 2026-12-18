@@ -23,52 +23,176 @@ use Modules\Core\Switches\FeatureSwitches;
 final class NavigationRegistry
 {
     /**
-     * MN3: a brokerage's main menus, in the words brokers already use (CRM, Transactions, Commissions, Accounting…)
-     * and in the order they are used, daily first. Each main menu opens a page whose tabs are its pages; a section
-     * label groups tabs where a menu holds many (Accounting, Settings). Pages are placed by their address, so modules
-     * keep registering items as before; the order here is the order of the tabs.
+     * UX2 (owner's design, Dec 2026): a brokerage's main menus. Each opens in the left menu to show its everyday pages
+     * (the '' group, at most five); the rest sit under "More…", grouped, each with a one-line explanation. Pages are
+     * placed by their address, so modules keep registering items as before; the order here is the order shown.
      *
-     * @var array<string, array<string, list<string>>> menu => section ('' for none) => addresses
+     * @var array<string, array<string, list<string>>> menu => group ('' = always showing) => addresses
      */
     private const TENANT_MENUS = [
-        'Dashboard' => ['' => ['/dashboard', '/agent', '/today', '/engage', '/tasks', '/chat']],
-        // Owner's request (Dec 2026): the four used every day first (Contacts, Messages, Pipeline, Leads); the rest under More.
-        'CRM' => ['' => ['/contacts', '/inbox', '/opportunities', '/leads', '/appointments', '/outreach', '/movewise', '/automations', '/prospector', '/insights/database', '/network']],
-        'Listings' => ['' => ['/listings', '/deals/listings', '/pricing', '/listings/demand', '/list-iq']],
-        'Transactions' => ['' => ['/deals', '/deals/review', '/deals/risk', '/deals/compliance', '/forms/templates', '/deals/vendors', '/deals/money', '/deals/playbooks',
-            '/deals/bring-over-files', '/policies', '/settings/transactions']],
-        'Marketing' => ['' => ['/studio', '/social', '/ads', '/postcards', '/funnels', '/reviews', '/marketing-check', '/settings/brand-voice']],
-        'Website & IDX' => ['' => ['/settings/website', '/settings/my-website', '/my-blog', '/settings/website/blog', '/settings/blog-writer', '/settings/website/media', '/settings/website/areas',
-            '/settings/ailly', '/settings/mls']],
-        'Agents' => ['' => ['/users', '/roster', '/roster/licenses', '/recruiting', '/recruiting/join-page', '/recruiting/agents', '/recruiting/retention', '/engage/activity', '/learn', '/directory']],
-        'Commissions' => ['' => ['/compensation/plans', '/compensation/ranks', '/compensation/network', '/compensation/recruiters', '/compensation/revenue-share', '/finance/payouts', '/compensation/fees', '/compensation/simulator', '/compensation/credits']],
-        'My commissions' => ['' => ['/my-network', '/my-network/tree', '/my-money', '/my-plan', '/revenue-share', '/plans']], // AG1b: Overview first, each tab says what it holds
-        'Accounting' => [
-            'Money in and out' => ['/finance/receipts', '/finance/agent-billing', '/finance/invoices', '/finance/bills'],
+        'Dashboard' => [
+            '' => ['/dashboard', '/tasks', '/chat', '/insights', '/insights/plan'],
+            'Reports' => ['/insights/reports', '/insights/me', '/compensation/profitability'],
+            'Daily work' => ['/today', '/engage'],
+        ],
+        'CRM' => [
+            '' => ['/contacts', '/leads', '/inbox', '/opportunities', '/appointments'],
+            'Find more people' => ['/prospector', '/network', '/movewise'],
+            'Keep it clean' => ['/insights/database'],
+            'Setup' => ['/leads/settings', '/pipelines', '/settings/custom-fields'],
+        ],
+        'Transactions' => [
+            '' => ['/deals', '/deals/listings', '/deals/review', '/forms/templates', '/deals/money'],
+            'Keep files safe' => ['/deals/compliance', '/deals/risk', '/policies'],
+            'Helpers' => ['/deals/vendors', '/deals/playbooks', '/deals/bring-over-files'],
+            'Listing tools' => ['/listings', '/pricing', '/listings/demand', '/list-iq'],
+            'Setup' => ['/settings/transactions'],
+        ],
+        'Marketing' => [
+            '' => ['/outreach', '/automations', '/social', '/studio', '/ads'],
+            'More ways to reach people' => ['/postcards', '/funnels', '/reviews'],
+            'Check and improve' => ['/marketing-check'],
+            'Setup' => ['/settings/brand-voice'],
+        ],
+        'Website & IDX' => [
+            '' => ['/settings/website', '/settings/mls', '/settings/website/blog', '/settings/ailly', '/settings/website/media'],
+            'More for your site' => ['/settings/website/areas', '/settings/blog-writer'],
+            'Your own page' => ['/settings/my-website', '/my-blog'],
+        ],
+        'Team' => [
+            '' => ['/users', '/recruiting', '/roster/licenses', '/engage/activity', '/learn'],
+            'People' => ['/roster', '/directory', '/roster/me'],
+            'Recruiting' => ['/recruiting/join-page', '/recruiting/agents', '/recruiting/retention'],
+        ],
+        'Money' => [
+            '' => ['/compensation/plans', '/finance/payouts', '/compensation/revenue-share', '/compensation/network', '/finance/invoices'],
+            'Commissions' => ['/compensation/ranks', '/compensation/recruiters', '/compensation/simulator', '/compensation/credits', '/compensation/fees'],
+            'Money in and out' => ['/finance/bills', '/finance/receipts', '/finance/agent-billing'],
             'Books' => ['/finance/accounts', '/finance/journals', '/finance/adjustments', '/finance/bank', '/finance/periods', '/finance/books'],
             'Trust, tax and audit' => ['/finance/trust', '/finance/tax', '/finance/statements', '/finance/audit'],
+            'Your own money' => ['/my-money', '/my-plan', '/revenue-share', '/my-network', '/my-network/tree', '/plans'],
         ],
-        'Reports' => ['' => ['/insights', '/insights/me', '/insights/reports', '/compensation/profitability', '/insights/plan']],
-        'Training' => ['' => ['/learn', '/roster/me', '/policies', '/directory']],
         'Settings' => [
-            'Brokerage' => ['/settings/licences', '/settings/organisation', '/settings/roles', '/settings/features', '/settings/custom-fields', '/leads/settings', '/pipelines', '/settings/network'],
-            'Billing' => ['/settings/billing', '/settings/credits', '/settings/agent-plans', '/settings/partner', '/settings/refer'],
+            '' => ['/settings/organisation', '/studio/brand', '/settings/billing', '/apps'],
+            'Brokerage' => ['/settings/licences', '/settings/roles', '/settings/features', '/settings/network'],
+            'Billing' => ['/settings/credits', '/settings/agent-plans', '/settings/partner', '/settings/refer'],
             'Compliance' => ['/settings/fair-housing', '/settings/privacy', '/settings/approvals', '/settings/access-review', '/audit', '/settings/support-access'],
-            'Apps' => ['/apps', '/settings/services'],
+            'Apps' => ['/settings/services'],
             'Getting started' => ['/setup/guide', '/switch', '/setup/import', '/setup/library'],
             'My account' => ['/settings/availability', '/my-assistants', '/help', '/ideas'],
         ],
     ];
 
-    /** MN3: agents learn and earn in their own main menus (owners find these pages under Agents and Transactions). */
-    private const AGENT_MENUS = ['/learn' => 'Training', '/directory' => 'Training', '/policies' => 'Training', '/roster/me' => 'Training',
-        '/settings/my-website' => 'Marketing', '/my-blog' => 'Marketing', '/settings/blog-writer' => 'Marketing'];
+    /**
+     * UX2: an agent's own pages go where an agent looks for them (sprint 5 gives agents their own menu). Each is
+     * [menu, group]; '' = always showing.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const AGENT_PLACES = ['/agent' => ['Dashboard', ''], '/my-money' => ['Money', ''], '/my-plan' => ['Money', ''], '/revenue-share' => ['Money', ''],
+        '/my-network' => ['Money', ''], '/my-network/tree' => ['Money', ''], '/plans' => ['Money', 'Your plan'], '/roster/me' => ['Team', ''], '/policies' => ['Team', ''],
+        '/directory' => ['Team', ''], '/settings/my-website' => ['Website & IDX', ''], '/my-blog' => ['Website & IDX', '']];
+
+    /** UX2: at most this many pages always show under a main menu; any more go under "More…". */
+    private const SHOWN = 5;
+
+    /** UX2: one plain line under each page's name: what it is for (shown in "More…", at the top of the page and in search). */
+    private const ABOUT = [
+        '/dashboard' => 'What needs you today and your own numbers', '/agent' => 'Your day: what needs you and your own numbers', '/tasks' => 'Your to-do list',
+        '/chat' => 'Talk to your agents and staff', '/insights' => 'How the business is doing', '/insights/plan' => 'Your goals for the year',
+        '/insights/reports' => 'Every saved report in one place', '/insights/me' => 'Your own results', '/compensation/profitability' => 'What each agent earns the brokerage',
+        '/today' => 'Who to call today', '/engage' => 'Nudges that keep agents active',
+        '/contacts' => 'Everyone you know: past clients, buyers and sellers', '/leads' => 'New people who asked about a home', '/inbox' => 'Texts and emails in one place',
+        '/opportunities' => 'Who is close to buying or selling', '/appointments' => 'Showings and meetings', '/prospector' => 'Find homeowners likely to sell',
+        '/network' => 'Send and receive referrals', '/movewise' => 'Help clients plan their move', '/insights/database' => 'Missing details and old contacts',
+        '/leads/settings' => 'Who gets each new lead', '/pipelines' => 'The steps a deal goes through', '/settings/custom-fields' => 'Extra boxes on a contact',
+        '/deals' => 'Every sale from signed offer to closing day', '/deals/listings' => 'Homes you are selling', '/deals/review' => 'Files waiting for the broker to check',
+        '/forms/templates' => 'Fill in and sign contracts', '/deals/money' => 'Commissions due at closing', '/deals/compliance' => 'Checklists every deal must finish',
+        '/deals/risk' => 'Deals that may fall through', '/policies' => 'Office rules your agents agree to', '/deals/vendors' => 'Inspectors, lenders and title companies',
+        '/deals/playbooks' => 'Steps that repeat on every deal', '/deals/bring-over-files' => 'Move deals from your old system', '/listings' => 'Search homes on the MLS',
+        '/pricing' => 'Suggest a list price for a home', '/listings/demand' => 'How many buyers want a home like this', '/list-iq' => 'A quick value for any address',
+        '/settings/transactions' => 'Checklists, stages and who reviews',
+        '/outreach' => 'Emails and texts to many people', '/automations' => 'Messages that send themselves', '/social' => 'Facebook, Instagram and LinkedIn posts',
+        '/studio' => 'Flyers and graphics', '/ads' => 'Paid ads on Google and Facebook', '/postcards' => 'Printed mail', '/funnels' => 'One-page sites for an ad',
+        '/reviews' => 'Ask clients for reviews', '/marketing-check' => 'What to fix in your marketing', '/settings/brand-voice' => 'How your writing should sound',
+        '/settings/website' => 'Your brokerage website', '/settings/mls' => 'Show MLS homes on your website', '/settings/website/blog' => 'News and articles on your website',
+        '/settings/ailly' => 'The chat helper on your website', '/settings/website/media' => 'Pictures and videos for your website',
+        '/settings/website/areas' => 'A page for each area you serve', '/settings/blog-writer' => 'Writes blog posts for you', '/settings/my-website' => 'Your own agent page',
+        '/my-blog' => 'Your own blog posts',
+        '/users' => 'Everyone on your team', '/recruiting' => 'Agents you want to hire', '/roster/licenses' => 'Who is licensed and when it expires',
+        '/engage/activity' => 'Who is working their leads', '/learn' => 'Courses for your agents', '/roster' => 'Each agent\'s details and joining steps',
+        '/directory' => 'Find anyone in the office', '/roster/me' => 'Your licenses and joining steps', '/recruiting/join-page' => 'The page agents sign up on',
+        '/recruiting/agents' => 'Agents in your market', '/recruiting/retention' => 'Agents who may leave',
+        '/compensation/plans' => 'How each agent is paid', '/finance/payouts' => 'Pay agents after closing', '/compensation/revenue-share' => 'Share paid for bringing in agents',
+        '/compensation/network' => 'Who brought in whom', '/finance/invoices' => 'Bills you send', '/compensation/ranks' => 'Levels agents can reach',
+        '/compensation/recruiters' => 'Who brought in the most agents', '/compensation/simulator' => 'Try a plan before you use it', '/compensation/credits' => 'Bonuses and credits for agents',
+        '/compensation/fees' => 'Desk, transaction and other fees', '/finance/bills' => 'Bills you pay', '/finance/receipts' => 'Money you received',
+        '/finance/agent-billing' => 'Fees charged to agents', '/finance/accounts' => 'Your chart of accounts', '/finance/journals' => 'Journal entries',
+        '/finance/adjustments' => 'Corrections to the books', '/finance/bank' => 'Match your bank lines', '/finance/periods' => 'Close the month',
+        '/finance/books' => 'Send your books to QuickBooks or Xero', '/finance/trust' => 'Escrow money you hold', '/finance/tax' => '1099s and sales tax',
+        '/finance/statements' => 'Profit and loss, and balance sheet', '/finance/audit' => 'Files ready for an audit', '/my-money' => 'What you earned and your bank details',
+        '/my-plan' => 'How you are paid', '/revenue-share' => 'Your revenue share', '/my-network' => 'Agents you brought in', '/my-network/tree' => 'Your network as a tree',
+        '/plans' => 'Your RightAlly plan',
+        '/settings/organisation' => 'Name, address, offices and teams', '/studio/brand' => 'Logo, colors and how your pages look', '/settings/billing' => 'Your RightAlly plan and invoices',
+        '/apps' => 'Connect other tools', '/settings/licences' => 'Brokerage licenses', '/settings/roles' => 'Who can do what', '/settings/features' => 'Turn parts on and off, and seats',
+        '/settings/network' => 'Your referral settings', '/settings/credits' => 'Credits for AI and texting', '/settings/agent-plans' => 'What agents pay, and who sponsors whom',
+        '/settings/partner' => 'What you earn from partners', '/settings/refer' => 'Earn by referring other brokerages', '/settings/fair-housing' => 'Fair housing checks',
+        '/settings/privacy' => 'Requests to see or delete personal data', '/settings/approvals' => 'What needs a manager\'s OK', '/settings/access-review' => 'Who has access to what',
+        '/audit' => 'Who did what and when', '/settings/support-access' => 'Let RightAlly support help you', '/settings/services' => 'Paid add-on services',
+        '/setup/guide' => 'Step-by-step setup', '/switch' => 'Move from your old system', '/setup/import' => 'Bring in contacts and deals', '/setup/library' => 'Templates you can use now',
+        '/settings/availability' => 'When you take leads and calls', '/my-assistants' => 'People who work for you', '/help' => 'Guides and support', '/ideas' => 'Suggest an improvement',
+    ];
+
+    /**
+     * UX2: pages that open from inside another page (no menu entry of their own). Each is shown as a button at the top
+     * of its page and under it in "More…", only to people who may open that page.
+     *
+     * @var array<string, list<array{0: string, 1: string, 2: string}>> page => [title, address, what it is for]
+     */
+    private const INSIDE = [
+        '/insights' => [['Deal reports', '/insights/deals', 'Deals by month, agent and source'], ['Return on spend', '/insights/roi', 'What each lead source earns back']],
+        '/contacts' => [['Contacts board', '/contacts/board', 'Contacts as cards by stage'], ['Work list', '/contacts/work', 'Who to call today'],
+            ['Duplicates', '/contacts/duplicates', 'Merge contacts entered twice'], ['Ask about contacts', '/contacts/ask', 'Ask a question in plain words'],
+            ['Texting consent', '/contacts/texting-consent', 'Who agreed to get texts']],
+        '/leads' => [['Lead pond', '/contacts/pond', 'Unclaimed leads any agent can take'], ['Lead report', '/leads/report', 'Where leads come from and how fast agents answer'],
+            ['Follow-up plans', '/follow-up-plans', 'Automatic follow-up steps for new leads']],
+        '/network' => [['Outside referrals', '/network/outside', 'Referrals to agents outside your brokerage']],
+        '/appointments' => [['Coaching sessions', '/appointments/coaching', 'One-to-one coaching on the calendar']],
+        '/deals' => [['MLS check', '/deals/mls-check', 'Check a deal against the MLS']],
+        '/deals/risk' => [['Audit pack', '/deals/risk/audit-pack', 'Files ready for a state audit']],
+        '/forms/templates' => [['Form libraries', '/forms/libraries', 'Your association forms']],
+        '/pricing' => [['Buyer pricing', '/pricing/buyer', 'Price advice for buyers']],
+        '/outreach' => [['Calls', '/outreach/calls', 'Call lists and call notes'], ['Market reports', '/outreach/market-reports', 'Monthly market updates for clients'],
+            ['Homeowners', '/outreach/homeowners', 'Stay in touch with past buyers'], ['Business cards', '/outreach/cards', 'Digital business cards'],
+            ['Booking page', '/outreach/booking', 'Let clients book a time'], ['Email signature', '/outreach/signature', 'Your branded signature'],
+            ['Videos', '/outreach/videos', 'Video messages'], ['Content library', '/outreach/content', 'Ready-made posts and emails']],
+        '/automations' => [['Waiting for approval', '/automations/approvals', 'Messages to check before they go']],
+        '/studio' => [['Create a design', '/studio/create', 'Start a new flyer or graphic'], ['Content calendar', '/studio/calendar', 'What posts go out when'],
+            ['Autopilot', '/studio/autopilot', 'Posts made and scheduled for you'], ['Reels', '/studio/reels', 'Short videos'], ['Photos', '/studio/photos', 'Your photo library'],
+            ['Replies', '/studio/replies', 'Answer comments on your posts'], ['Results', '/studio/results', 'How your posts did'],
+            ['Review before posting', '/studio/review', 'Posts waiting for a check'], ['Styles', '/studio/styles', 'Your design styles'], ['Voice', '/studio/voice', 'How posts should sound']],
+        '/recruiting' => [['Recruiting campaigns', '/recruiting/campaigns', 'Messages to agents you want to hire'], ['Careers page', '/recruiting/careers', 'Your public careers page'],
+            ['My story', '/recruiting/my-story', 'Why agents should join you'], ['Agent referrals', '/recruiting/refer', 'Agents who refer other agents'],
+            ['Recruiting results', '/recruiting/results', 'Who joined and from where']],
+        '/roster/licenses' => [['MLS IDs', '/roster/mls-ids', 'Each agent\'s MLS ID']],
+        '/learn' => [['Training pods', '/learn/pods', 'Small study groups'], ['Practice', '/learn/practice', 'Role-play practice with Ally'],
+            ['Market training', '/learn/market', 'Local market lessons'], ['Manage courses', '/learn/manage', 'Add your own courses'], ['Launch plan', '/learn/launch', 'First 90 days for new agents']],
+        '/finance/tax' => [['File 1099s', '/finance/tax/tin-file', 'Send 1099s to the IRS']],
+        '/settings/ailly' => [['Assistant history', '/settings/ailly/audit', 'Chats your website assistant had']],
+        '/apps' => [['API', '/settings/api', 'Keys for developers'], ['Texting', '/settings/texting', 'Texting number and rules'],
+            ['Email marketing', '/settings/email-marketing', 'Connect your email tool'], ['GoHighLevel campaigns', '/settings/ghl-campaigns', 'Connect GoHighLevel']],
+        '/settings/availability' => [['Profile', '/settings/profile', 'Your name, photo and phone'], ['Security', '/settings/security', 'Password, passkeys and two-step sign-in'],
+            ['Appearance', '/settings/appearance', 'Light or dark screen']],
+        '/help' => [['Video guides', '/help/guides/videos', 'Short how-to videos'], ['Notifications', '/notifications', 'Everything that needs you']],
+    ];
 
     /** MN3: tab names in the words brokers use (the page itself is unchanged). */
     private const TENANT_TITLES = ['/inbox' => 'Messages', '/opportunities' => 'Pipeline', '/today' => 'Call list', '/deals' => 'All transactions', '/deals/review' => 'Compliance review', '/deals/compliance' => 'Checklists', '/forms/templates' => 'Forms and e-sign',
         '/outreach' => 'Campaigns', '/movewise' => 'Movewise leads', '/insights/database' => 'Database health', '/listings' => 'MLS search', '/deals/listings' => 'My listings',
         '/roster' => 'Licenses and onboarding', '/roster/licenses' => 'License expiry dates', '/recruiting/retention' => 'Retention', '/learn' => 'Training', '/compensation/plans' => 'Commission plans', '/settings/ailly' => 'Website assistant',
-        '/settings/mls' => 'MLS / IDX', '/settings/network' => 'Referral network settings', '/plans' => 'Plans and fees'];
+        '/settings/mls' => 'MLS / IDX', '/settings/network' => 'Referral network settings', '/plans' => 'Plans and fees',
+        // UX2: plain names for what a page does.
+        '/studio' => 'Designs', '/funnels' => 'Landing pages'];
 
     /**
      * HQ1: the HQ console's main menus, like a brokerage's: each opens a page whose tabs are its pages. Every HQ page is
@@ -100,9 +224,8 @@ final class NavigationRegistry
         // AG1b: the agent's My commissions tabs, named for what is on them.
         '/my-network' => 'Overview', '/my-money' => 'Payouts and bank', '/my-plan' => 'My commission plan', '/plans' => 'My subscription'];
 
-    /** MN3: the order of the main menus. */
-    private const TENANT_ORDER = ['Dashboard', 'CRM', 'Listings', 'Transactions', 'Marketing', 'Website & IDX', 'Agents', 'Commissions', 'My commissions', 'Accounting',
-        'Reports', 'Training', 'Settings'];
+    /** UX2: the order of the main menus. */
+    private const TENANT_ORDER = ['Dashboard', 'CRM', 'Transactions', 'Marketing', 'Website & IDX', 'Team', 'Money', 'Settings'];
 
     /** Dec 2026: everyday words people search for, so a page is found by more than its menu name. */
     private const KEYWORDS = [
@@ -164,7 +287,7 @@ final class NavigationRegistry
     }
 
     /**
-     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int}>}>
+     * @return list<array{key: string, label: string, items: list<array{title: string, href: string, icon: string, mobile: bool, section?: string, badge?: int, more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}>}>
      */
     public function for(?User $user): array
     {
@@ -183,7 +306,8 @@ final class NavigationRegistry
         foreach ($visible as $item) {
             [$menu, $section] = $place($item);
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
-            $groups[$menu][] = ['title' => $title, 'href' => $item->href, 'icon' => $item->icon, 'mobile' => $item->mobile] + ($section !== '' ? ['section' => $section] : [])
+            $groups[$menu][] = ['title' => $title, 'href' => $item->href, 'icon' => $item->icon, 'mobile' => $item->mobile]
+                + ($hq ? ($section !== '' ? ['section' => $section] : []) : self::tenantExtras($item->href, $section))
                 // HQ3: how many things are waiting, on Today › To do.
                 + ($hq && $item->href === '/hq/today' ? ['badge' => self::todoCount($user)] : [])
                 + (! $hq && ($n = $this->badgeFor($user, $item->href)) !== null ? ['badge' => $n] : []);
@@ -191,6 +315,15 @@ final class NavigationRegistry
 
         $out = [];
         foreach ($groups as $label => $items) {
+            // UX2: at most five pages always show under a brokerage menu; any more go under "More…".
+            if (! $hq) {
+                $shown = 0;
+                foreach ($items as $i => $one) {
+                    if (! isset($one['more']) && ++$shown > self::SHOWN) {
+                        $items[$i]['more'] = 'More pages';
+                    }
+                }
+            }
             $label = (string) $label;
             // MN3: `key` stays in English (the help guide and icons use it); `label` may be translated.
             $out[] = ['key' => $label, 'label' => $label, 'items' => $items];
@@ -234,10 +367,16 @@ final class NavigationRegistry
         $hq = $user->kind === UserKind::HqStaff;
         $agent = in_array($user->kind, [UserKind::Agent, UserKind::Assistant], true);
         $pages = [];
+        $inside = [];
         foreach ($this->visible($user) as $item) {
             [$menu, $section] = $hq ? self::hqPlace($item) : self::tenantPlace($item, $agent);
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
-            $pages[$item->href] = ['title' => $title, 'name' => $item->title, 'where' => $menu.($section !== '' ? ' › '.$section : ''), 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '')];
+            // UX2: a brokerage page says where it is in the new menu ("CRM › More › Setup") and what it is for.
+            $where = $hq ? $menu.($section !== '' ? ' › '.$section : '') : $menu.($section !== '' ? ' › More › '.$section : '');
+            $pages[$item->href] = ['title' => $title, 'name' => $item->title, 'where' => $where, 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '').' '.(self::ABOUT[$item->href] ?? '')];
+            foreach ($hq ? [] : (self::INSIDE[$item->href] ?? []) as [$inTitle, $inHref, $inAbout]) {
+                $inside[] = ['page' => $item->href, 'title' => $inTitle, 'href' => $inHref, 'words' => $inAbout];
+            }
         }
         $hits = [];
         foreach ($pages as $href => $p) {
@@ -248,7 +387,7 @@ final class NavigationRegistry
                 $hits[] = [$score, ['title' => $p['title'], 'subtitle' => $p['where'], 'href' => $href]];
             }
         }
-        foreach ($this->places as $place) {
+        foreach ([...$this->places, ...$inside] as $place) {
             $page = $pages[$place['page']] ?? null;
             if ($page === null) {
                 continue;
@@ -297,21 +436,18 @@ final class NavigationRegistry
      */
     private static function tenantPlace(NavItem $item, bool $agent): array
     {
-        if ($agent && isset(self::AGENT_MENUS[$item->href])) {
-            $menu = self::AGENT_MENUS[$item->href];
-            $at = array_search($item->href, self::TENANT_MENUS[$menu][''], true);
+        $order = fn (string $menu): int => (int) array_search($menu, self::TENANT_ORDER, true);
+        if ($agent && isset(self::AGENT_PLACES[$item->href])) {
+            [$menu, $group] = self::AGENT_PLACES[$item->href];
 
-            return [$menu, '', (int) array_search($menu, self::TENANT_ORDER, true), $at === false ? 999 : (int) $at];
+            return [$menu, $group, $order($menu), -100 + (int) array_search($item->href, array_keys(self::AGENT_PLACES), true)];
         }
         $n = 0;
-        foreach (self::TENANT_MENUS as $menu => $sections) {
-            if ($menu === 'Training' || ($agent && $menu === 'Agents' && in_array($item->href, ['/learn', '/directory'], true))) {
-                continue;
-            }
-            foreach ($sections as $section => $paths) {
+        foreach (self::TENANT_MENUS as $menu => $groups) {
+            foreach ($groups as $group => $paths) {
                 foreach ($paths as $path) {
                     if ($path === $item->href) {
-                        return [$menu, $section, (int) array_search($menu, self::TENANT_ORDER, true), $n];
+                        return [$menu, $group, $order($menu), $n];
                     }
                     $n++;
                 }
@@ -319,7 +455,33 @@ final class NavigationRegistry
         }
 
         // Not placed yet: Settings › More, so nothing ever disappears from the menu.
-        return ['Settings', 'More', (int) array_search('Settings', self::TENANT_ORDER, true), 10_000 + $item->order];
+        return ['Settings', 'Other pages', $order('Settings'), 10_000 + $item->order];
+    }
+
+    /**
+     * UX2: a brokerage page as the menu sends it: its name, its group under "More…" ('' = always showing), what it is
+     * for, and the pages that open from inside it.
+     *
+     * @return array{more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}
+     */
+    private static function tenantExtras(string $href, string $group): array
+    {
+        $inside = [];
+        foreach (self::INSIDE[$href] ?? [] as [$title, $address, $about]) {
+            $inside[] = ['title' => $title, 'href' => $address, 'about' => $about];
+        }
+
+        return ($group !== '' ? ['more' => $group] : []) + (isset(self::ABOUT[$href]) ? ['about' => self::ABOUT[$href]] : []) + ($inside !== [] ? ['inside' => $inside] : []);
+    }
+
+    /**
+     * UX2: every page that opens from inside another (for the test that each is a real page).
+     *
+     * @return list<string>
+     */
+    public static function insideAddresses(): array
+    {
+        return array_merge(...array_map(fn (array $pages): array => array_column($pages, 1), array_values(self::INSIDE)));
     }
 
     /**

@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 import { MENU_ICONS, useCurrentMenu } from '@/components/menu/current-menu';
+import { MainMenu, MainMenus } from '@/components/menu/main-menu';
 import { NavIcon } from '@/components/nav-icon';
 import {
     SidebarGroup,
@@ -57,7 +58,8 @@ function MainMenuLink({ group }: { group: NavGroup }) {
 
 /** MN3: Settings, pinned to the bottom of the sidebar (a brokerage's sits just above the AI credits). */
 export function NavSettings() {
-    const { navigation, simple } = usePage().props;
+    const { navigation, simple, tenant } = usePage().props;
+    const { state, isMobile } = useSidebar();
     const settings = navigation.find(
         (g) => (g.key ?? g.label) === 'Settings' && g.items.length > 0,
     );
@@ -68,7 +70,12 @@ export function NavSettings() {
 
     return (
         <SidebarMenu>
-            <MainMenuLink group={settings} />
+            {/* UX2: a brokerage's Settings opens in place like the other main menus. */}
+            {!tenant?.isHq && (state === 'expanded' || isMobile) ? (
+                <MainMenu group={settings} />
+            ) : (
+                <MainMenuLink group={settings} />
+            )}
         </SidebarMenu>
     );
 }
@@ -174,6 +181,14 @@ export function NavMain() {
     // Settings sits at the bottom, above the AI credits (NavSettings).
     // HQ1: the HQ console has main menus with tabs too.
     const flat = !simpleMenu;
+    // UX2: a brokerage's main menus open in place to show their pages (HQ keeps its menus with tabs).
+    if (flat && !tenant?.isHq && folding) {
+        return (
+            <SidebarGroup className="px-2 py-1">
+                <MainMenus navigation={navigation} />
+            </SidebarGroup>
+        );
+    }
     if (flat) {
         return (
             <SidebarGroup className="px-2 py-1">

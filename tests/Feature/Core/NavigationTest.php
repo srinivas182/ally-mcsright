@@ -19,16 +19,16 @@ function menuFor(User $user): array
 }
 
 it('shows owners the dashboard, people and finance', function (): void {
-    expect(menuFor(User::factory()->owner()->create()))->toBe(['Dashboard', 'Call list', 'Game plan', 'Tasks', 'Team chat', 'Contacts', 'Messages', 'Pipeline', 'Leads', 'Appointments', 'Campaigns', 'Movewise leads', 'Automations', 'Prospector', 'Database health', 'Referral network', 'MLS search', 'My listings', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'All transactions', 'Compliance review', 'Risk', 'Checklists', 'Forms and e-sign', 'Vendors', 'Money coming in', 'Playbooks', 'Bring over old files', 'Policies', 'Transaction settings', 'Ally Studio', 'Social posts', 'Ads', 'Postcards', 'Funnels', 'Reviews', 'Marketing check', 'Brand voice', 'Website builder', 'Blog', 'AI blog writer', 'Photos and videos', 'Communities', 'Website assistant', 'MLS / IDX', 'People', 'Licenses and onboarding', 'License expiry dates', 'Recruiting', 'Join page', 'Agent database', 'Retention', 'Agent activity', 'Training', 'Directory', 'Commission plans', 'Ranks', 'Network tree', 'Recruiters', 'Revenue share', 'Payouts', 'Fees', 'Commission calculator', 'Credits', 'Money received', 'Agent billing', 'Invoices', 'Bills', 'Chart of accounts', 'Journals', 'Adjustments', 'Bank reconciliation', 'Month-end close', 'Books (QuickBooks, Xero)', 'Trust reconciliation', 'Tax (1099)', 'Profit and loss', 'Audit pack', 'Numbers', 'Reports', 'Profitability', 'Licenses', 'Offices and teams', 'Roles', 'Features and seats', 'Custom fields', 'Lead routing', 'Pipelines', 'Referral network settings', 'Billing', 'RightAlly credits', 'Agent plans', 'Partner earnings', 'Refer a brokerage', 'Fair Housing', 'Privacy requests', 'Approvals', 'Access review', 'Audit log', 'Support access', 'Apps', 'Outside services', 'Guided setup', 'Switch to RightAlly', 'Bring your old files', 'Ready-made library', 'My availability', 'Help', 'Suggest an idea']);
+    expect(menuFor(User::factory()->owner()->create()))->toBe(['Dashboard', 'Tasks', 'Team chat', 'Numbers', 'Reports', 'Profitability', 'Call list', 'Game plan', 'Contacts', 'Leads', 'Messages', 'Pipeline', 'Appointments', 'Prospector', 'Referral network', 'Movewise leads', 'Database health', 'Lead routing', 'Pipelines', 'Custom fields', 'All transactions', 'My listings', 'Compliance review', 'Forms and e-sign', 'Money coming in', 'Checklists', 'Risk', 'Policies', 'Vendors', 'Playbooks', 'Bring over old files', 'MLS search', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'Transaction settings', 'Campaigns', 'Automations', 'Social posts', 'Designs', 'Ads', 'Postcards', 'Landing pages', 'Reviews', 'Marketing check', 'Brand voice', 'Website builder', 'MLS / IDX', 'Blog', 'Website assistant', 'Photos and videos', 'Communities', 'AI blog writer', 'People', 'Recruiting', 'License expiry dates', 'Agent activity', 'Training', 'Licenses and onboarding', 'Directory', 'Join page', 'Agent database', 'Retention', 'Commission plans', 'Payouts', 'Revenue share', 'Network tree', 'Invoices', 'Ranks', 'Recruiters', 'Commission calculator', 'Credits', 'Fees', 'Bills', 'Money received', 'Agent billing', 'Chart of accounts', 'Journals', 'Adjustments', 'Bank reconciliation', 'Month-end close', 'Books (QuickBooks, Xero)', 'Trust reconciliation', 'Tax (1099)', 'Profit and loss', 'Audit pack', 'Offices and teams', 'Brand and colors', 'Billing', 'Apps', 'Licenses', 'Roles', 'Features and seats', 'Referral network settings', 'RightAlly credits', 'Agent plans', 'Partner earnings', 'Refer a brokerage', 'Fair Housing', 'Privacy requests', 'Approvals', 'Access review', 'Audit log', 'Support access', 'Outside services', 'Guided setup', 'Switch to RightAlly', 'Bring your old files', 'Ready-made library', 'My availability', 'Help', 'Suggest an idea']);
 });
 
 it('shows agents only their own pages', function (): void {
-    expect(menuFor(User::factory()->create()))->toBe(['Today', 'Call list', 'Game plan', 'Tasks', 'Team chat', 'Contacts', 'Messages', 'Pipeline', 'Leads', 'Appointments', 'Campaigns', 'Movewise leads', 'Prospector', 'Database health', 'Referral network', 'MLS search', 'My listings', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'My transactions', 'Vendors', 'Playbooks', 'Ally Studio', 'Social posts', 'Ads', 'Postcards', 'Funnels', 'Reviews', 'Marketing check', 'AI blog writer', 'My blog', 'My website', 'Overview', 'Network tree', 'Payouts and bank', 'My commission plan', 'Revenue share', 'My numbers', 'Reports', 'Business planner', 'Training', 'My licenses and onboarding', 'Policies', 'Directory', 'RightAlly credits', 'Apps', 'My availability', 'My assistants', 'Help', 'Suggest an idea'])
-        ->and(menuFor(User::factory()->assistantOf(User::factory()->create())->create()))->toBe(['Today', 'Call list', 'Tasks', 'Team chat', 'Contacts', 'Messages', 'Pipeline', 'Campaigns', 'MLS search', 'My transactions', 'Training', 'Policies', 'Help', 'Suggest an idea']);
+    expect(menuFor(User::factory()->create()))->toBe(['Today', 'Tasks', 'Team chat', 'Business planner', 'Reports', 'My numbers', 'Call list', 'Game plan', 'Contacts', 'Leads', 'Messages', 'Pipeline', 'Appointments', 'Prospector', 'Referral network', 'Movewise leads', 'Database health', 'My transactions', 'My listings', 'Vendors', 'Playbooks', 'MLS search', 'CMA and estimates', 'Buyer demand', 'List-IQ', 'Campaigns', 'Social posts', 'Designs', 'Ads', 'Postcards', 'Landing pages', 'Reviews', 'Marketing check', 'My website', 'My blog', 'AI blog writer', 'My licenses and onboarding', 'Policies', 'Directory', 'Training', 'Payouts and bank', 'My commission plan', 'Revenue share', 'Overview', 'Network tree', 'Brand and colors', 'Apps', 'RightAlly credits', 'My availability', 'My assistants', 'Help', 'Suggest an idea'])
+        ->and(menuFor(User::factory()->assistantOf(User::factory()->create())->create()))->toBe(['Today', 'Tasks', 'Team chat', 'Call list', 'Contacts', 'Messages', 'Pipeline', 'My transactions', 'MLS search', 'Campaigns', 'Policies', 'Training', 'Help', 'Suggest an idea']);
 });
 
 it('shows staff the dashboard but not owner-only pages', function (): void {
-    expect(menuFor(User::factory()->staff()->create()))->toBe(['Dashboard', 'Call list', 'Tasks', 'Team chat', 'Contacts', 'Messages', 'Pipeline', 'Leads', 'Campaigns', 'Automations', 'MLS search', 'My listings', 'Buyer demand', 'All transactions', 'Compliance review', 'Risk', 'Checklists', 'Forms and e-sign', 'Vendors', 'Money coming in', 'Playbooks', 'Bring over old files', 'Policies', 'Transaction settings', 'Ally Studio', 'Social posts', 'Ads', 'Postcards', 'Funnels', 'Reviews', 'Marketing check', 'Website builder', 'Blog', 'AI blog writer', 'Photos and videos', 'Communities', 'Website assistant', 'Licenses and onboarding', 'License expiry dates', 'Agent activity', 'Training', 'Directory', 'Numbers', 'Reports', 'Custom fields', 'RightAlly credits', 'Approvals', 'Apps', 'Switch to RightAlly', 'Ready-made library', 'My availability', 'Help', 'Suggest an idea']);
+    expect(menuFor(User::factory()->staff()->create()))->toBe(['Dashboard', 'Tasks', 'Team chat', 'Numbers', 'Reports', 'Call list', 'Contacts', 'Leads', 'Messages', 'Pipeline', 'Custom fields', 'All transactions', 'My listings', 'Compliance review', 'Forms and e-sign', 'Money coming in', 'Checklists', 'Risk', 'Policies', 'Vendors', 'Playbooks', 'Bring over old files', 'MLS search', 'Buyer demand', 'Transaction settings', 'Campaigns', 'Automations', 'Social posts', 'Designs', 'Ads', 'Postcards', 'Landing pages', 'Reviews', 'Marketing check', 'Website builder', 'Blog', 'Website assistant', 'Photos and videos', 'Communities', 'AI blog writer', 'License expiry dates', 'Agent activity', 'Training', 'Licenses and onboarding', 'Directory', 'Brand and colors', 'Apps', 'RightAlly credits', 'Approvals', 'Switch to RightAlly', 'Ready-made library', 'My availability', 'Help', 'Suggest an idea']);
 });
 
 it('shows HQ staff the HQ console and people', function (): void {
@@ -59,10 +59,10 @@ it('lets modules add items, grouped and ordered', function (): void {
 
     $groups = app(NavigationRegistry::class)->for(User::factory()->create());
 
-    // MN3: a brokerage's menu is its main menus; a page not placed yet goes to Settings › More, so nothing disappears.
-    expect(array_column($groups, 'label'))->toBe(['Dashboard', 'CRM', 'Listings', 'Transactions', 'Marketing', 'My commissions', 'Reports', 'Training', 'Settings'])
+    // UX2: a brokerage's menu is its main menus; a page not placed yet goes to Settings › More, so nothing disappears.
+    expect(array_column($groups, 'label'))->toBe(['Dashboard', 'CRM', 'Transactions', 'Marketing', 'Website & IDX', 'Team', 'Money', 'Settings'])
         ->and($groups[1]['items'][0]['title'])->toBe('Contacts')
-        ->and(end($groups)['items'])->toContain(['title' => 'Open houses', 'href' => '/open-houses', 'icon' => 'users', 'mobile' => false, 'section' => 'More']);
+        ->and(end($groups)['items'])->toContain(['title' => 'Open houses', 'href' => '/open-houses', 'icon' => 'users', 'mobile' => false, 'more' => 'Other pages']);
 });
 
 it('shares the brokerage name and the menu with every page', function (): void {
@@ -78,4 +78,35 @@ it('shares the brokerage name and the menu with every page', function (): void {
 
 it('shares no menu with guests', function (): void {
     $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('navigation', []));
+});
+
+it('opens each brokerage menu on at most five everyday pages, the rest under More, each saying what it is for (UX2)', function (): void {
+    foreach ([User::factory()->owner()->create(), User::factory()->staff()->create(), User::factory()->create()] as $user) {
+        foreach (app(NavigationRegistry::class)->for($user) as $group) {
+            $shown = array_filter($group['items'], fn (array $i): bool => ! isset($i['more']));
+            expect(count($shown))->toBeLessThanOrEqual(5, $group['label']);
+        }
+    }
+
+    $owner = collect(app(NavigationRegistry::class)->for(User::factory()->owner()->create()))->keyBy('label');
+    // Every page an owner has is placed in a menu (none falls through to Settings › Other pages) and says what it is for.
+    $items = $owner->flatMap(fn (array $g) => $g['items']);
+    expect($items->where('more', 'Other pages')->pluck('href')->all())->toBe([])
+        ->and($items->filter(fn (array $i): bool => ! isset($i['about']))->pluck('href')->all())->toBe([])
+        ->and(array_column(array_filter($owner['Money']['items'], fn (array $i): bool => ! isset($i['more'])), 'title'))
+        ->toBe(['Commission plans', 'Payouts', 'Revenue share', 'Network tree', 'Invoices'])
+        ->and(collect($owner['CRM']['items'])->firstWhere('href', '/leads')['inside'][0])
+        ->toBe(['title' => 'Lead pond', 'href' => '/contacts/pond', 'about' => 'Unclaimed leads any agent can take']);
+});
+
+it('points every page inside another page at a real page (UX2)', function (): void {
+    $pages = collect(app('router')->getRoutes()->getRoutes())->filter(fn ($r): bool => in_array('GET', $r->methods(), true))->map(fn ($r): string => '/'.ltrim($r->uri(), '/'))->all();
+    expect(array_values(array_diff(NavigationRegistry::insideAddresses(), $pages)))->toBe([]);
+});
+
+it('finds a page by what it is for, and pages inside other pages, with where they are (UX2)', function (): void {
+    $owner = User::factory()->owner()->create();
+    $hits = app(NavigationRegistry::class)->find($owner, 'who gets each new lead', 5);
+    expect($hits[0])->toBe(['title' => 'Lead routing', 'subtitle' => 'CRM › More › Setup', 'href' => '/leads/settings']);
+    expect(collect(app(NavigationRegistry::class)->find($owner, 'lead pond', 5))->pluck('href')->all())->toContain('/contacts/pond');
 });

@@ -1105,6 +1105,16 @@ const AGENT: Record<string, Guide> = {
     },
 };
 
+/** UX2: which earlier menu's guide each new main menu uses. */
+const OWNER_ALIAS: Record<string, string> = {
+    Team: 'Agents',
+    Money: 'Commissions',
+};
+const AGENT_ALIAS: Record<string, string> = {
+    Team: 'Training',
+    Money: 'My commissions',
+};
+
 /** The guide behind a main menu, in the words for this person (agents and their assistants get their own). */
 export function guideFor(menuKey: string, kind: string): Guide | null {
     // HQ4: the HQ console's menus have their own guides, keyed "HQ <menu>".
@@ -1112,11 +1122,9 @@ export function guideFor(menuKey: string, kind: string): Guide | null {
         return HQ_GUIDES[menuKey.slice(HQ_PREFIX.length)] ?? null;
     }
     const agent = kind === 'agent' || kind === 'assistant';
+    // UX2: the new main menus keep the guides (and their help videos) of the menus they took over.
+    const key =
+        (agent ? AGENT_ALIAS[menuKey] : OWNER_ALIAS[menuKey]) ?? menuKey;
 
-    return (
-        (agent ? AGENT[menuKey] : undefined) ??
-        OWNER[menuKey] ??
-        AGENT[menuKey] ??
-        null
-    );
+    return (agent ? AGENT[key] : undefined) ?? OWNER[key] ?? AGENT[key] ?? null;
 }
