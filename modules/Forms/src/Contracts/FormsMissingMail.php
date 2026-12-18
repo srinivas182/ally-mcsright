@@ -13,8 +13,11 @@ final class FormsMissingMail extends Notification
 {
     use Queueable;
 
-    /** @param list<string> $forms */
-    public function __construct(public readonly string $agent, public readonly string $street, public readonly array $forms) {}
+    /**
+     * @param  list<string>  $forms
+     * @param  array{state: string, where: string, steps: list<string>}|null  $guide  where this state's forms come from
+     */
+    public function __construct(public readonly string $agent, public readonly string $street, public readonly array $forms, public readonly ?array $guide = null) {}
 
     /**
      * @return list<string>
@@ -26,10 +29,20 @@ final class FormsMissingMail extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject("Forms to add for {$this->agent}'s contract ({$this->street})")
+        $mail = (new MailMessage)->subject("Forms to add for {$this->agent}'s contract ({$this->street})")
             ->line("{$this->agent} is writing a contract for {$this->street}, and these forms aren't in your brokerage's forms yet:")
-            ->line(implode('; ', $this->forms))
-            ->line('Connect your association\'s library (for example TREC) or upload them once under Forms. Every agent can then use them.')
-            ->action('Open Forms', url('/forms/libraries'));
+            ->line(implode('; ', $this->forms));
+        if ($this->guide !== null) {
+            // Dec 2026 (owner): a guide for the state, so the broker knows where to get each form.
+            $mail->line("Where to get them ({$this->guide['state']}): {$this->guide['where']}");
+            foreach ($this->guide['steps'] as $i => $step) {
+                $mail->line(($i + 1).'. '.$step);
+            }
+        } else {
+            $mail->line('Upload them once under Forms › Templates. Every agent can then use them.');
+        }
+
+        return $mail->line('Your agent\'s answers are saved; they carry on as soon as the forms are in.')
+            ->action('Open Forms', url('/forms/templates'));
     }
 }

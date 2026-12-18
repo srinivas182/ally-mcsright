@@ -31,6 +31,8 @@ final class FieldMapper
         'property address' => 'deal.address', 'street address' => 'deal.address', 'address' => 'deal.address',
         // CA1: what the contract assistant asks, for TREC forms' fields (matched before the general "price").
         'additional earnest money' => null,
+        // Dec 2026 (Florida, Illinois, Mississippi offers on the brokerage's uploaded association forms).
+        'additional deposit' => 'contract.additional_deposit', 'inspection period' => 'contract.inspection_days', 'possession date' => 'contract.possession_date',
         'earnest money' => 'contract.earnest_money', 'option fee' => 'contract.option_fee', 'title company' => 'contract.title_company', 'escrow agent' => 'contract.title_company',
         'cash portion' => 'contract.cash_portion', 'sum of all financing' => 'contract.loan_amount', 'loan amount' => 'contract.loan_amount',
         'list price' => 'deal.price', 'sales price' => 'deal.price', 'purchase price' => 'deal.price', 'price' => 'deal.price',

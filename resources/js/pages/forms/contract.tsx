@@ -43,8 +43,14 @@ type Props = {
         lines: { group: string; label: string; value: string; key: string }[];
         warnings: string[];
         blanks: string[];
-        forms: { name: string; why: string; template: string | null }[];
+        forms: {
+            name: string;
+            why: string;
+            template: string | null;
+            optional: boolean;
+        }[];
     } | null;
+    guide: { state: string; where: string; steps: string[] } | null;
 };
 
 const opts = { preserveScroll: true };
@@ -72,6 +78,7 @@ export default function Contract({
     interview,
     summary,
     manages,
+    guide,
 }: Props) {
     const [current, setCurrent] = useState<string | null>(
         interview?.next ?? null,
@@ -97,8 +104,8 @@ export default function Contract({
                 />
                 {!supported || !interview || !summary ? (
                     <p className="rounded-lg border p-4 text-lg">
-                        The contract assistant writes Texas buyer offers (TREC
-                        forms), and listing agreements and leases in Texas and
+                        The contract assistant writes buyer offers, listing
+                        agreements and leases in Texas, Florida, Illinois and
                         Mississippi, for now. For this deal, choose the forms
                         yourself on the forms page.
                     </p>
@@ -125,6 +132,7 @@ export default function Contract({
                         onEdit={(key) => setCurrent(key)}
                         unanswered={questions.filter((x) => !x.answered)}
                         manages={manages}
+                        guide={guide}
                     />
                 )}
                 <p className="text-xs text-muted-foreground">
@@ -321,8 +329,10 @@ function Summary({
     onEdit,
     unanswered,
     manages,
+    guide,
 }: {
     manages: boolean;
+    guide: Props['guide'];
     deal: Props['deal'];
     summary: NonNullable<Props['summary']>;
     onEdit: (key: string) => void;
@@ -331,7 +341,10 @@ function Summary({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const groups = [...new Set(summary.lines.map((l) => l.group))];
-    const missing = summary.forms.filter((f) => f.template === null);
+    // Dec 2026: a seller's disclosure (optional) is attached when the brokerage has it; it never holds the contract up.
+    const missing = summary.forms.filter(
+        (f) => f.template === null && !f.optional,
+    );
 
     return (
         <section className="grid gap-4" aria-labelledby="summary-title">
@@ -415,6 +428,10 @@ function Summary({
                             </span>
                             {f.template ? (
                                 <Badge variant="secondary">Ready</Badge>
+                            ) : f.optional ? (
+                                <Badge variant="outline">
+                                    Attach if you have it
+                                </Badge>
                             ) : (
                                 <Badge variant="destructive">
                                     Not in your library
@@ -423,6 +440,22 @@ function Summary({
                         </li>
                     ))}
                 </ul>
+                {/* Dec 2026 (owner): where this state's forms come from, so nobody has to guess. */}
+                {missing.length > 0 && guide && (
+                    <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                        <p className="font-medium">
+                            Where {guide.state} forms come from
+                        </p>
+                        <p className="text-muted-foreground">{guide.where}</p>
+                        {manages && (
+                            <ol className="mt-2 list-decimal space-y-1 pl-5">
+                                {guide.steps.map((step) => (
+                                    <li key={step}>{step}</li>
+                                ))}
+                            </ol>
+                        )}
+                    </div>
+                )}
                 {missing.length > 0 &&
                     (manages ? (
                         <p className="text-sm">
