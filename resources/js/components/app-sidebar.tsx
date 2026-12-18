@@ -4,6 +4,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Wordmark } from '@/components/app-logo';
 import { CreditMeter } from '@/components/credit-meter';
 import { NavMain, NavSettings } from '@/components/nav-main';
+import { PhoneSearch } from '@/components/phone-ally';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -59,7 +60,7 @@ export function AppSidebar() {
                                         ) : (
                                             <span
                                                 aria-hidden="true"
-                                                className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${tenant?.branded ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-gradient-to-b from-[#2A6BFF] to-[#0B3FB8] text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_4px_10px_-4px_rgb(21_93_252/0.8)]'}`}
+                                                className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${tenant?.branded || tenant?.isHq === false ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-gradient-to-b from-[#2A6BFF] to-[#0B3FB8] text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_4px_10px_-4px_rgb(21_93_252/0.8)]'}`}
                                             >
                                                 {initials(name)}
                                             </span>
@@ -81,6 +82,8 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
+                {/* UX2: on a phone the menu opens with search (type or speak) at the top. */}
+                <PhoneSearch />
                 <NavMain />
             </SidebarContent>
 

@@ -40,12 +40,16 @@ it('shows the whole back office in the brokerage\'s colors by default, with its 
 it('can keep the color to buttons and highlights, or use RightAlly\'s own look', function (): void {
     ($this->setBrand)(['office' => 'accent']);
     expect(Site::query()->whereKey($this->site->id)->value('brand')['office'])->toBe('accent');
+    // UX2: the menu stays in RightAlly's deep blue; the brokerage's colour goes on buttons and highlights.
+    $deep = app(ThemeBuilder::class)->backOffice('#1f4e8c')->light['sidebar'];
+    $brown = app(ThemeBuilder::class)->backOfficeAccent('#7a4b1e')->light['primary'];
     $html = (string) $this->actingAs($this->owner)->get('/dashboard')->getContent();
-    expect($html)->toContain('--primary:')->not->toMatch('/--sidebar:\s*oklch/');
+    expect($html)->toContain("--sidebar: {$deep};")->toContain("--primary: {$brown};");
 
+    // "Off": RightAlly's own look, its deep blue everywhere.
     ($this->setBrand)(['office' => 'off']);
     $html = (string) $this->actingAs($this->owner)->get('/dashboard')->getContent();
-    expect($html)->not->toContain('--sidebar-primary:');
+    expect($html)->toContain("--sidebar: {$deep};")->not->toContain("--primary: {$brown};");
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('tenant.branded', false)->where('tenant.logo', null));
 });
 
@@ -66,4 +70,21 @@ it('keeps menu and button text readable even with a very light brand color', fun
     foreach ([['primary', 'primary-foreground'], ['sidebar', 'sidebar-foreground'], ['sidebar-primary', 'sidebar-primary-foreground']] as [$bg, $fg]) {
         expect(ColorMath::contrast($parse($theme->light[$bg]), $parse($theme->light[$fg])))->toBeGreaterThanOrEqual(4.5);
     }
+});
+
+it('lets the owner choose the back office look on Brand and colors, kept when the website is saved (UX2)', function (): void {
+    $this->actingAs($this->owner)->post('/settings/website/look', ['primary' => '#0e6e6b', 'office' => 'full', 'menu' => 'soft', 'letters' => 'classic', 'text' => 'large'])->assertRedirect();
+    $brand = Site::query()->whereKey($this->site->id)->value('brand');
+    expect($brand)->toMatchArray(['primary' => '#0e6e6b', 'office' => 'full', 'menu' => 'soft', 'letters' => 'classic', 'text' => 'large']);
+
+    $soft = app(ThemeBuilder::class)->backOffice('#0e6e6b', 'soft')->light['sidebar'];
+    $html = (string) $this->actingAs($this->owner)->get('/dashboard')->getContent();
+    expect($html)->toContain("--sidebar: {$soft};")->toContain('--font-heading: Georgia')->toContain('font-size: 106.25%');
+
+    // Saving the website keeps the look.
+    ($this->setBrand)(['logo_url' => 'https://cdn.acme.test/logo.png']);
+    expect(Site::query()->whereKey($this->site->id)->value('brand'))->toMatchArray(['menu' => 'soft', 'letters' => 'classic', 'text' => 'large']);
+
+    $this->actingAs($this->owner)->post('/settings/website/look', ['menu' => 'purple'])->assertSessionHasErrors('menu');
+    $this->actingAs(User::factory()->create())->post('/settings/website/look', ['menu' => 'light'])->assertForbidden();
 });

@@ -20,6 +20,8 @@ use Modules\Ads\Studio\StudioPlans;
 use Modules\Ads\Studio\Styles;
 use Modules\Connect\AppRegistry;
 use Modules\Core\Branding\EmailSignature;
+use Modules\Core\Branding\OfficeBrandSource;
+use Modules\Core\Branding\TenantTheme;
 use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Identity\Enums\UserKind;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -71,7 +73,25 @@ final class StudioController
             'cutout' => $this->kits->cutoutReady(),
             // Dec 2026: the email signature made from this kit, as clients see it (added to every email sent from RightAlly).
             'signature' => rescue(fn (): string => app(EmailSignature::class)->html($user), '', false),
+            // UX2: the back office look the owner chooses here (null before the brokerage has a website).
+            'look' => $user->kind === UserKind::Owner ? self::look() : null,
         ]);
+    }
+
+    /**
+     * UX2: the brokerage's back office look, as Brand and colors shows it.
+     *
+     * @return array{primary: string, office: string, menu: string, letters: string, text: string, default: string}|null
+     */
+    private static function look(): ?array
+    {
+        $office = app(OfficeBrandSource::class)->forCurrentTenant();
+        if ($office === null) {
+            return null;
+        }
+        $primary = $office->primary !== null && $office->primary !== '#1d4ed8' ? $office->primary : TenantTheme::DEFAULT_COLOUR;
+
+        return ['primary' => $primary, 'office' => $office->mode, 'menu' => $office->menu, 'letters' => $office->letters, 'text' => $office->text, 'default' => TenantTheme::DEFAULT_COLOUR];
     }
 
     public function saveBrand(Request $request): RedirectResponse

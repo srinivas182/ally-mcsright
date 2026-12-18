@@ -131,6 +131,36 @@ final class SiteSetup
         return $added;
     }
 
+    /** UX2: the back office look a brokerage chooses on Brand and colors: each setting and its choices (first = default). */
+    public const LOOK = ['menu' => ['dark', 'soft', 'light'], 'letters' => ['modern', 'classic', 'friendly'], 'text' => ['normal', 'large', 'xl']];
+
+    /**
+     * UX2: saves the back office look (and the main colour, shared with the website and the brand kit). Only the
+     * settings given change; the website's logo, photos and other colours stay as they are.
+     *
+     * @param  array{primary?: string|null, office?: string|null, menu?: string|null, letters?: string|null, text?: string|null}  $in
+     */
+    public function look(Site $site, array $in, User $by): Site
+    {
+        self::guard($by);
+        $brand = (array) $site->brand;
+        foreach (self::LOOK as $key => $choices) {
+            if (isset($in[$key]) && in_array($in[$key], $choices, true)) {
+                $brand[$key] = $in[$key];
+            }
+        }
+        if (isset($in['office']) && in_array($in['office'], ['full', 'accent', 'off'], true)) {
+            $brand['office'] = $in['office'];
+        }
+        if (isset($in['primary']) && preg_match('/^#[0-9a-fA-F]{6}$/', $in['primary']) === 1) {
+            $brand['primary'] = strtolower($in['primary']);
+        }
+        $site->forceFill(['brand' => $brand])->save();
+        app(AuditLogger::class)->record('sites.look.updated', $site, metadata: ['look' => array_intersect_key($brand, self::LOOK + ['office' => 1, 'primary' => 1])]);
+
+        return $site;
+    }
+
     /**
      * @param  array<string, mixed>  $in
      */
@@ -159,7 +189,9 @@ final class SiteSetup
             $changes['brand'] = ['primary' => $hex($b['primary'] ?? null, (string) ($site->brand['primary'] ?? '#1d4ed8')), 'accent' => $hex($b['accent'] ?? null, (string) ($site->brand['accent'] ?? '#0f172a')),
                 'logo_url' => $url($b['logo_url'] ?? null), 'hero_image' => $url($b['hero_image'] ?? null),
                 // BR2: how far the brand colour goes in the back office.
-                'office' => in_array($b['office'] ?? null, ['full', 'accent', 'off'], true) ? $b['office'] : (string) ($site->brand['office'] ?? 'full')];
+                'office' => in_array($b['office'] ?? null, ['full', 'accent', 'off'], true) ? $b['office'] : (string) ($site->brand['office'] ?? 'full')]
+                // UX2: the back office look (menu style, letters, text size) stays as set on Brand and colors.
+                + array_intersect_key((array) $site->brand, array_flip(array_keys(self::LOOK)));
         }
         if (isset($in['settings']) && is_array($in['settings']) && array_key_exists('signup_after', $in['settings'])) {
             $changes['settings'] = ['signup_after' => max(0, min(20, (int) $in['settings']['signup_after']))] + ($site->settings ?? []);

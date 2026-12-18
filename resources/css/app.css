@@ -400,3 +400,8 @@ html[data-motion='reduce'] *::after {
         overflow-wrap: anywhere;
     }
 }
+
+/* UX2: a brokerage's choice of letters for headings (Brand and colors › Letter style). */
+#main-content :where(h1, h2, h3) {
+    font-family: var(--font-heading, var(--font-sans));
+}

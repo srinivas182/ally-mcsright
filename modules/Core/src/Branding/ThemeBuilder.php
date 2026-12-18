@@ -139,6 +139,29 @@ final class ThemeBuilder
         return new Theme($light, $dark, $full->adjustments);
     }
 
+    /**
+     * UX2 (owner's design, Dec 2026): the back office in a brand colour, with the menu in one of three styles: "dark"
+     * (the menu in the colour's deepest shade, as backOfficeFull), "soft" (a light tint of the colour) or "light"
+     * (white). The page is a light grey in all three, so white cards stand out.
+     */
+    public function backOffice(string $brandHex, string $menu = 'dark'): Theme
+    {
+        if ($menu !== 'soft' && $menu !== 'light') {
+            return $this->backOfficeFull($brandHex);
+        }
+        $full = $this->full($brandHex);
+        $brand = $this->palettes->scale($brandHex);
+        $neutral = $this->palettes->neutral($brandHex);
+        $white = new Oklch(1.0, 0.0, 0.0);
+        $sidebar = $menu === 'soft'
+            ? ['sidebar' => $brand[100]->css(), 'sidebar-foreground' => $neutral[950]->css(), 'sidebar-accent' => $white->css(),
+                'sidebar-accent-foreground' => $brand[900]->css(), 'sidebar-border' => $brand[200]->css()]
+            : ['sidebar' => $white->css(), 'sidebar-foreground' => $neutral[950]->css(), 'sidebar-accent' => $brand[50]->css(),
+                'sidebar-accent-foreground' => $brand[900]->css(), 'sidebar-border' => $neutral[200]->css()];
+
+        return new Theme(array_merge($full->light, $sidebar, ['background' => $neutral[50]->css()]), $full->dark, $full->adjustments);
+    }
+
     public function backOfficeAccent(string $brandHex): Theme
     {
         $full = $this->full($brandHex);

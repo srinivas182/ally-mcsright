@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { BackOfficeLook, type Look } from '@/components/brand/back-office-look';
 import { Button } from '@/components/ui/button';
 import { HelpTip } from '@/components/ui/help-tip';
 import { Input } from '@/components/ui/input';
@@ -49,6 +50,7 @@ export default function StudioBrand({
     brokerage,
     cutout,
     signature,
+    look: officeLook,
 }: {
     kit: Kit;
     collections: Record<string, string>;
@@ -58,6 +60,7 @@ export default function StudioBrand({
     brokerage: Brokerage | null;
     cutout: boolean;
     signature: string;
+    look?: Look | null;
 }) {
     const mine = useForm({
         for: 'me',
@@ -174,12 +177,32 @@ export default function StudioBrand({
 
     return (
         <>
-            <Head title="Brand kit" />
-            <div className="grid max-w-3xl gap-6 p-4 text-base">
+            <Head title="Brand and colors" />
+            <div className="grid max-w-5xl gap-6 p-4 text-base">
                 <PageHeader
-                    title="Brand kit"
-                    description="Every Ally Studio design, video and caption uses this: your photo, your brand and your words."
+                    title="Brand and colors"
+                    description="Your logo, your colors and how your pages look. Every Ally Studio design, video and caption uses your brand kit too."
                 />
+                {/* UX2: the back office look, for owners once the brokerage has a website. */}
+                {is_owner && officeLook && (
+                    <BackOfficeLook
+                        look={officeLook}
+                        kitColour={
+                            brokerage?.colors.primary ?? kit.colors.primary
+                        }
+                    />
+                )}
+                {is_owner && !officeLook && (
+                    <p className="rounded-lg border bg-muted/40 p-4 text-[15px]">
+                        Set up your website first, then choose your colors here.{' '}
+                        <a
+                            href="/settings/website"
+                            className="font-semibold text-primary-ink underline"
+                        >
+                            Set up my website
+                        </a>
+                    </p>
+                )}
 
                 <form
                     className="grid gap-4 rounded-lg border p-4"

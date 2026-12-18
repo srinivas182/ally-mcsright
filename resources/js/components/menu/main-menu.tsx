@@ -45,7 +45,7 @@ function useOpenMenu(): [string | null, (key: string | null) => void] {
 function Waiting({ n }: { n: number }) {
     return n > 0 ? (
         <span
-            className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground group-data-[menu=dark]/sidebar:bg-white group-data-[menu=dark]/sidebar:text-sidebar"
+            className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-sidebar-primary px-1.5 text-xs font-bold text-sidebar-primary-foreground"
             aria-label={`${n} waiting`}
         >
             {n}

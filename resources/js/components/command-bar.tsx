@@ -1,7 +1,8 @@
 import { router, usePage } from '@inertiajs/react';
-import { SearchIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, SparklesIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { VoiceButton } from '@/components/crm/voice-button';
 import { NavIcon } from '@/components/nav-icon';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,6 +19,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { quickActionsFor } from '@/lib/quick-actions';
 import { shellWords } from '@/lib/shell-words';
 
 type Group = {
@@ -32,7 +34,7 @@ type Group = {
  * menu ("System"), a former name or an everyday word ("watchtower"), and the tabs and sections inside pages.
  */
 export function CommandBar() {
-    const { navigation, simple } = usePage().props;
+    const { navigation, simple, tenant } = usePage().props;
     const w = shellWords(simple?.locale);
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -49,8 +51,14 @@ export function CommandBar() {
                 setOpen((value) => !value);
             }
         }
+        // UX2: the phone menu's search box opens this.
+        const onOpen = () => setOpen(true);
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('search:open', onOpen);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('search:open', onOpen);
+        };
     }, []);
 
     useEffect(() => {
@@ -93,12 +101,38 @@ export function CommandBar() {
                 ...group,
                 items: group.items.filter(
                     (item) =>
-                        (q === '' || item.title.toLowerCase().includes(q)) &&
+                        (q === '' ||
+                            item.title.toLowerCase().includes(q) ||
+                            (item.about ?? '').toLowerCase().includes(q)) &&
                         !found.has(item.href),
                 ),
             }))
             .filter((group) => group.items.length > 0);
     }, [navigation, query, groups]);
+
+    // UX2: actions whose words match what was typed or said.
+    const actions = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        if (q.length < 2) {
+            return [];
+        }
+        return quickActionsFor(navigation, null)
+            .filter(
+                (a) =>
+                    a.title.toLowerCase().includes(q) ||
+                    q.split(/\s+/).every((w) => a.words.includes(w)),
+            )
+            .slice(0, 3);
+    }, [navigation, query]);
+
+    const askAlly = () => {
+        const text = query.trim();
+        setOpen(false);
+        setQuery('');
+        window.dispatchEvent(
+            new CustomEvent('assistant:ask', { detail: text }),
+        );
+    };
 
     const go = (href: string) => {
         setOpen(false);
@@ -133,12 +167,19 @@ export function CommandBar() {
                         {w.searchHint}
                     </DialogDescription>
                     <Command shouldFilter={false}>
-                        <CommandInput
-                            placeholder={w.searchPlaceholder}
-                            value={query}
-                            onValueChange={setQuery}
-                            className="text-base"
-                        />
+                        <div className="flex items-center gap-1 border-b pr-2 [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:border-b-0">
+                            <CommandInput
+                                placeholder={w.searchPlaceholder}
+                                value={query}
+                                onValueChange={setQuery}
+                                className="text-base"
+                            />
+                            {/* UX2: say it instead of typing (the recording becomes text, never stored). */}
+                            <VoiceButton
+                                label="Say what you are looking for"
+                                onText={(t) => setQuery(t)}
+                            />
+                        </div>
                         <CommandList>
                             {loading && groups.length === 0 && (
                                 <p
@@ -150,13 +191,31 @@ export function CommandBar() {
                             )}
                             {!loading &&
                                 pages.length === 0 &&
-                                groups.length === 0 && (
+                                groups.length === 0 &&
+                                actions.length === 0 && (
                                     <CommandEmpty>
                                         {query.trim().length < 2
                                             ? w.typeMore
                                             : w.nothing}
                                     </CommandEmpty>
                                 )}
+                            {actions.length > 0 && (
+                                <CommandGroup heading="Do it">
+                                    {actions.map((a) => (
+                                        <CommandItem
+                                            key={a.title}
+                                            value={`do:${a.title}`}
+                                            onSelect={() => go(a.href)}
+                                        >
+                                            <PlusIcon
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                            {a.title}
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            )}
                             {groups.map((group) => (
                                 <CommandGroup
                                     key={group.key}
@@ -204,6 +263,28 @@ export function CommandBar() {
                                     ))}
                                 </CommandGroup>
                             ))}
+                            {query.trim().length >= 3 && !tenant?.isHq && (
+                                <CommandGroup heading="Not finding it?">
+                                    <CommandItem
+                                        value="ask-ally"
+                                        onSelect={askAlly}
+                                    >
+                                        <SparklesIcon
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        <span className="grid">
+                                            <span>
+                                                Ask Ally: "{query.trim()}"
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                Ally answers, or takes you to
+                                                the right page
+                                            </span>
+                                        </span>
+                                    </CommandItem>
+                                </CommandGroup>
+                            )}
                         </CommandList>
                     </Command>
                 </DialogContent>
