@@ -320,6 +320,7 @@ export function YourAiAssistant() {
 
     if (!open) {
         // MN3: one button for typing and talking: the left part opens the assistant, the microphone starts listening.
+        // UX2: on phones Ally is in the top bar instead, so nothing floats over the page.
         return (
             <>
                 {hint && (
@@ -332,7 +333,7 @@ export function YourAiAssistant() {
                         onClose={closeHint}
                     />
                 )}
-                <div className="fixed right-4 bottom-20 z-40 flex items-center overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg md:bottom-4">
+                <div className="fixed right-4 bottom-20 z-40 hidden items-center overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg md:bottom-4 md:flex">
                     <button
                         type="button"
                         className="flex h-11 items-center gap-2 pr-3 pl-4 font-medium hover:bg-primary-foreground/10"

@@ -4,6 +4,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Wordmark } from '@/components/app-logo';
 import { CreditMeter } from '@/components/credit-meter';
 import { NavMain, NavSettings } from '@/components/nav-main';
+import { PhoneSearch } from '@/components/phone-ally';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -81,6 +82,8 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
+                {/* UX2: on a phone the menu opens with search (type or speak) at the top. */}
+                <PhoneSearch />
                 <NavMain />
             </SidebarContent>
 

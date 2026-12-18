@@ -19,60 +19,8 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { quickActionsFor } from '@/lib/quick-actions';
 import { shellWords } from '@/lib/shell-words';
-
-/** UX2: things to do straight from search, each shown only when its page is in this person's menu. */
-const ACTIONS: { title: string; href: string; page: string; words: string }[] =
-    [
-        {
-            title: 'Add a contact',
-            href: '/contacts',
-            page: '/contacts',
-            words: 'add new contact person client',
-        },
-        {
-            title: 'Add a lead',
-            href: '/leads',
-            page: '/leads',
-            words: 'add new lead enquiry assign',
-        },
-        {
-            title: 'Start a deal',
-            href: '/deals',
-            page: '/deals',
-            words: 'start new deal transaction offer contract',
-        },
-        {
-            title: 'Add a task',
-            href: '/tasks',
-            page: '/tasks',
-            words: 'add new task todo reminder',
-        },
-        {
-            title: 'Make a design',
-            href: '/studio/create',
-            page: '/studio',
-            words: 'make new design flyer graphic post',
-        },
-        {
-            title: 'New automation',
-            href: '/automations/new',
-            page: '/automations',
-            words: 'new automation follow up drip',
-        },
-        {
-            title: 'New ad',
-            href: '/ads/new',
-            page: '/ads',
-            words: 'new ad advert facebook google',
-        },
-        {
-            title: 'Write a blog post',
-            href: '/settings/website/blog/new',
-            page: '/settings/website/blog',
-            words: 'write new blog post article',
-        },
-    ];
 
 type Group = {
     key: string;
@@ -103,8 +51,14 @@ export function CommandBar() {
                 setOpen((value) => !value);
             }
         }
+        // UX2: the phone menu's search box opens this.
+        const onOpen = () => setOpen(true);
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('search:open', onOpen);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('search:open', onOpen);
+        };
     }, []);
 
     useEffect(() => {
@@ -162,16 +116,13 @@ export function CommandBar() {
         if (q.length < 2) {
             return [];
         }
-        const mine = new Set(
-            navigation.flatMap((g) => g.items.map((i) => i.href)),
-        );
-
-        return ACTIONS.filter(
-            (a) =>
-                mine.has(a.page) &&
-                (a.title.toLowerCase().includes(q) ||
-                    q.split(/\s+/).every((w) => a.words.includes(w))),
-        ).slice(0, 3);
+        return quickActionsFor(navigation, null)
+            .filter(
+                (a) =>
+                    a.title.toLowerCase().includes(q) ||
+                    q.split(/\s+/).every((w) => a.words.includes(w)),
+            )
+            .slice(0, 3);
     }, [navigation, query]);
 
     const askAlly = () => {

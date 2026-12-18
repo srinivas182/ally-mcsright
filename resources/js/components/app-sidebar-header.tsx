@@ -2,6 +2,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import { HelpMe } from '@/components/help-me';
 import { CommandBar } from '@/components/command-bar';
 import { NotificationBell } from '@/components/notification-bell';
+import { PhoneAllyButton } from '@/components/phone-ally';
 import { TextSizeButton } from '@/components/reading/easier-reading';
 import { VisitWebsite } from '@/components/visit-website';
 import { ShowMe } from '@/components/simple/show-me';
@@ -36,6 +37,7 @@ export function AppSidebarHeader({
                 </div>
                 <ViewSwitch />
                 <CommandBar />
+                <PhoneAllyButton />
                 <HelpMe inHeader />
                 <VisitWebsite />
                 <NotificationBell />
