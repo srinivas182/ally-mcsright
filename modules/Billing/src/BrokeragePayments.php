@@ -94,7 +94,8 @@ final class BrokeragePayments
             app(Affiliates\Affiliates::class)->paid($tenantId, (int) ($object['amount_paid'] ?? 0));
         }
         match ($type) {
-            'invoice.paid' => $db->table('billing_tenant_subscriptions')->where('id', $current->id)->update(['status' => 'active', 'grace_until' => null, 'updated_at' => now()]),
+            'invoice.paid' => $db->table('billing_tenant_subscriptions')->where('id', $current->id)
+                ->update(['status' => $current->status === ClosingBilling::CLOSING ? ClosingBilling::CLOSING : 'active', 'grace_until' => null, 'updated_at' => now()]),
             'invoice.payment_failed' => $current->status === 'active'
                 ? $db->table('billing_tenant_subscriptions')->where('id', $current->id)->update(['status' => 'grace', 'grace_until' => CarbonImmutable::now()->addDays(self::GRACE_DAYS), 'updated_at' => now()])
                 : null,

@@ -121,7 +121,22 @@ final class FakeGateway implements PaymentGateway
 
     public function cancelAtPeriodEnd(string $subscriptionRef): void
     {
+        if ($this->failCancel) {
+            throw new RuntimeException('The payment provider could not be reached.');
+        }
         $this->cancelled[] = $subscriptionRef;
+    }
+
+    /** @var list<string> subscriptions switched back on */
+    public array $resumed = [];
+
+    /** Tests: makes cancelAtPeriodEnd fail as if the provider were down. */
+    public bool $failCancel = false;
+
+    public function resume(string $subscriptionRef): void
+    {
+        $this->resumed[] = $subscriptionRef;
+        $this->cancelled = array_values(array_diff($this->cancelled, [$subscriptionRef]));
     }
 
     public function endUnpaid(string $subscriptionRef): void
