@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,6 +16,7 @@ use Modules\Core\Http\Middleware\ConfirmPasswordInline;
 use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Core\Http\Middleware\HqPermissions;
+use Modules\Core\Http\Middleware\PreloadLinks;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Http\Middleware\ThrottleRequestsPerRoute;
 use Modules\Core\Http\Middleware\TrustLoadBalancer;
@@ -68,7 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
             BrokerageReadOnly::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            PreloadLinks::class, // 19 Dec 2026: short, so Apache never refuses it (long brokerage addresses)
         ]);
 
         // UX1: 'password.confirm' opens a password check over the page instead of losing what was typed.
