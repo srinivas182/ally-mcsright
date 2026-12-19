@@ -29,6 +29,7 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Connect\ConnectorKit;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\FairHousing;
@@ -158,7 +159,7 @@ final class ListingAds
         }
         $site = $this->websiteBase() ?? throw ValidationException::withMessages([$target['field'] => 'Publish your brokerage website first: the ad links to a page on it.']);
         $photo = $target['photo'];
-        $start = CarbonImmutable::today($by->timezone ?: 'America/New_York');
+        $start = CarbonImmutable::today(LocalZone::of($by));
         $margin = $boost ? app(Boost::class)->marginBps() : 0;
         $campaign = Campaign::query()->create(['user_id' => $by->id, 'connection_id' => $c?->id, 'billing' => $boost ? 'boost' : 'own', 'margin_bps' => $margin,
             'stop_loss' => ($in['stop_loss'] ?? true) !== false, 'ad_account_id' => (string) $in['account'], 'page_id' => (string) $in['page'],

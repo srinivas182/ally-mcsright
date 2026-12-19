@@ -13,6 +13,7 @@ use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Packets;
 use Modules\Forms\Templates;
 use Modules\Transactions\Models\Deal;
 use stdClass;
@@ -59,6 +60,30 @@ final class BrokerReview
         };
     }
 
+    /**
+     * QA 18 Dec (Dinakar FB-27): contracts waiting for this broker, for the review queue and its menu count.
+     *
+     * @return list<array{packet: string, deal: string, street: string, agent: string|null, sent_at: string|null}>
+     */
+    public static function waitingFor(User $user): array
+    {
+        if (! self::on() || ! Templates::manages($user)) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::connection(Connections::cell())->table('form_packets')->where('contract', true)->where('broker_status', 'waiting')->where('status', 'draft')
+            ->orderBy('updated_at')->limit(100)->get(['ulid', 'deal_id', 'updated_at']) as $p) {
+            $deal = Deal::query()->find((int) $p->deal_id);
+            if ($deal === null) {
+                continue;
+            }
+            $out[] = ['packet' => (string) $p->ulid, 'deal' => (string) $deal->ulid, 'street' => (string) $deal->street,
+                'agent' => User::query()->whereKey($deal->agent_user_id)->value('first_name'), 'sent_at' => $p->updated_at !== null ? (string) $p->updated_at : null];
+        }
+
+        return $out;
+    }
+
     /** The agent sends the contract to the broker. */
     public function send(string $packetUlid, User $by): void
     {
@@ -93,6 +118,17 @@ final class BrokerReview
         $note = trim(strip_tags((string) $note));
         if (! $approve && $note === '') {
             throw ValidationException::withMessages(['note' => 'Tell the agent what to change.']);
+        }
+        if ($approve) {
+            // QA 18 Dec (Dinakar FB-27): the broker approves what the contract says, so a required box left empty, bank
+            // details or an old edition must be fixed first: send it back instead. Who signs is set up by the agent
+            // afterwards and doesn't stop approval.
+            $mine = self::sendProblem($packet);
+            $open = array_values(array_filter(app(Packets::class)->check($packetUlid, $by), fn (string $p): bool => $p !== $mine
+                && preg_match('/is set to sign|is signing\.|has no signature field/', $p) !== 1));
+            if ($open !== []) {
+                throw ValidationException::withMessages(['packet' => count($open).' thing'.(count($open) === 1 ? '' : 's').' on this contract must be fixed first (listed above). Send it back to the agent with a note.']);
+            }
         }
         DB::connection(Connections::cell())->table('form_packets')->where('id', $packet->id)->update(['broker_status' => $approve ? 'approved' : 'returned',
             'broker_note' => $note !== '' ? mb_substr($note, 0, 1000) : null, 'broker_by' => $by->id, 'broker_at' => now(),

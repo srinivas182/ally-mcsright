@@ -29,6 +29,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Undo\Undo;
 use Modules\Core\Workflows\WorkflowRegistry;
 use Modules\Crm\Inbox\InboundMailboxes;
+use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Events\PacketSealed;
 use Modules\Sites\Http\SiteExtensions;
 
@@ -150,7 +151,8 @@ final class TransactionsServiceProvider extends ServiceProvider
         $nav->add(new NavItem('Overview', 'Review queue', '/deals/review', 'clipboard-check', 26, ability: 'transactions.queue'));
         // Menu count (Dec 2026): documents waiting for review that are theirs or nobody's yet.
         $nav->badge('/deals/review', fn (User $u): int => Models\Item::query()->where('status', 'submitted')
-            ->where(fn ($q) => $q->where('assigned_reviewer_id', $u->id)->orWhereNull('assigned_reviewer_id'))->count());
+            ->where(fn ($q) => $q->where('assigned_reviewer_id', $u->id)->orWhereNull('assigned_reviewer_id'))->count()
+            + count(BrokerReview::waitingFor($u))); // QA 18 Dec (Dinakar FB-27): contracts waiting for the broker too
         $nav->add(new NavItem('Overview', 'Policies', '/policies', 'book-open', 28, kinds: [UserKind::Owner, UserKind::Staff, UserKind::Agent, UserKind::Assistant]));
         $nav->add(new NavItem('Overview', 'Risk', '/deals/risk', 'shield-alert', 27, ability: 'transactions.queue'));
         $nav->add(new NavItem('Settings', 'Transaction settings', '/settings/transactions', 'briefcase', 76, ability: 'transactions.queue'));

@@ -25,6 +25,7 @@ use Modules\Core\Support\Connections;
 use Modules\Core\Undo\Undo;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
+use Modules\Forms\Contracts\BrokerReview;
 use Modules\Transactions\Cdas;
 use Modules\Transactions\CloseRequestedMail;
 use Modules\Transactions\Closing\Appointments;
@@ -341,6 +342,7 @@ final class DealController
                     'reviewer' => $i->getAttribute('assigned_reviewer_id') !== null ? User::query()->whereKey($i->getAttribute('assigned_reviewer_id'))->value('first_name') : null];
             }),
             'reasons' => $reviews->reasons(),
+            'contracts' => BrokerReview::waitingFor(self::user($request)), // QA 18 Dec (Dinakar FB-27)
         ]);
     }
 

@@ -18,6 +18,7 @@ use Modules\Crm\Actions\Timeline;
 use Modules\Crm\CrmAccess;
 use Modules\Crm\Events\ContactCreated;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\RoutingRule;
 
@@ -182,7 +183,12 @@ final class LeadRouting
         $contact = $lead->contact;
         if ($contact !== null && $contact->owner_user_id !== $agent->id) {
             $first = $contact->owner_user_id === null && $lead->new_contact && $lead->passes === 0;
+            $was = $contact->owner_user_id;
             $contact->forceFill(['owner_user_id' => $agent->id, 'owner_assigned_at' => $now, 'in_pond_since' => null])->save();
+            // QA 18 Dec (Dinakar BUG-023): the person's conversations go with the lead, so the old agent's Today no
+            // longer says "Reply to …" and the new agent's inbox has the thread.
+            Conversation::query()->where('contact_id', $contact->id)->where(fn ($q) => $q->whereNull('assigned_user_id')->when($was !== null, fn ($q) => $q->orWhere('assigned_user_id', $was)))
+                ->update(['assigned_user_id' => $agent->id]);
             if ($first) {
                 ContactCreated::dispatch($contact->tenant_id, $contact->id, $agent->id); // follow-up plans by source
             }

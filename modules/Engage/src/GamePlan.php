@@ -12,6 +12,7 @@ use Modules\AI\AiGateway;
 use Modules\AI\Data\AiTask;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Models\Task;
 use Modules\Crm\TodaysTen;
@@ -71,7 +72,7 @@ final class GamePlan
         $kinds = array_count_values(array_map(fn (array $i): string => (int) $i['urgency'] === 3 ? 'urgent' : ((int) $i['urgency'] === 2 ? 'this_week' : 'good_to_know'), $plan['brief']));
         $facts = ['calls_to_make' => $plan['calls'], 'conversation_goal_today' => $plan['goal']['per_day'] ?? null, 'conversations_done_today' => $plan['goal']['done_today'] ?? 0,
             'tasks_due_today' => $plan['tasks_due'], 'tasks_late' => $plan['tasks_late'], 'brief_items' => $kinds, 'practice_drill_done' => $plan['drill']['done'],
-            'practice_streak_days' => $plan['drill']['streak'], 'weekday' => CarbonImmutable::now($user->timezone ?: 'America/New_York')->format('l')];
+            'practice_streak_days' => $plan['drill']['streak'], 'weekday' => CarbonImmutable::now(LocalZone::of($user))->format('l')];
         $result = $this->gateway->run(new AiTask(self::FEATURE, 'engage.coach', 'coach:'.$user->id.':'.CarbonImmutable::today()->toDateString(),
             inputs: ['facts' => (string) json_encode($facts)], outputSchema: self::SCHEMA, userId: $user->id));
         $json = (array) $result->json;

@@ -64,6 +64,10 @@ final class CrmBriefItems
         // QA 16 Dec (Lakshmi B027): a new lead's first message is already "Answer X, a new lead": not listed twice.
         $newLeadContacts = array_map(fn (array $i): string => (string) $i['url'], $items);
         foreach (Conversation::query()->where('assigned_user_id', $user->id)->whereNotNull('needs_reply_since')->with('contact')->orderBy('needs_reply_since')->limit(10)->get() as $conv) {
+            // QA 18 Dec (Dinakar BUG-023): a person who now belongs to another agent isn't on this agent's Today.
+            if ($conv->contact->owner_user_id !== null && $conv->contact->owner_user_id !== $user->id) {
+                continue;
+            }
             if (in_array('/contacts/'.$conv->contact->ulid, $newLeadContacts, true)) {
                 continue;
             }

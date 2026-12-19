@@ -19,6 +19,7 @@ use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Leads\VisitorJourneys;
+use Modules\Core\Support\LocalZone;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Pipelines;
 use Modules\Crm\Consent;
@@ -264,7 +265,7 @@ final class ContactController
                     'occurred_at' => $a->occurred_at->toIso8601String(),
                 ]),
             'tasks' => Task::query()->where('contact_id', $contact->id)->whereNull('completed_at')->orderBy('due_at')->get()
-                ->map(fn (Task $t): array => TaskController::row($t, $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York')),
+                ->map(fn (Task $t): array => TaskController::row($t, LocalZone::of($user))),
             'tags' => $contact->tags()->orderBy('name')->get()->map(fn (Tag $t): array => ['id' => $t->id, 'name' => $t->name]),
             'pipelines' => app(Pipelines::class)->all($user)->map(fn ($p): array => ['ulid' => $p->ulid, 'name' => $p->name,
                 'stages' => $p->stages->map(fn ($s): array => ['ulid' => $s->ulid, 'name' => $s->name])->values()])->values(),

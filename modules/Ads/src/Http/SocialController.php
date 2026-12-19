@@ -31,7 +31,7 @@ final class SocialController
         $listing = $request->query('listing');
         $design = is_string($request->query('design')) ? Design::query()->where('ulid', $request->query('design'))->where('user_id', $user->id)->where('status', 'ready')->first() : null;
         $reel = is_string($request->query('reel')) ? StudioVideo::query()->where('ulid', $request->query('reel'))->where('user_id', $user->id)->where('status', 'ready')->first() : null;
-        $tz = $tenants->current()->timezone ?: 'America/New_York';
+        $tz = $tenants->current()->timezone ?: 'America/Chicago';
         $start = $design !== null ? $this->fromDesign($user, $design) : (is_string($listing) && $listing !== '' ? $this->social->fromListing($user, $listing) : null);
         if ($reel !== null && $reel->kind === 'tour' && $reel->listing_ulid !== null) {
             // A listing tour: the listing's words and page, the chapters (YouTube shows them), the video and its first frame.

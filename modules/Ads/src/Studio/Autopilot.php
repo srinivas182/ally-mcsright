@@ -691,7 +691,7 @@ final class Autopilot
 
     private function tz(): string
     {
-        return $this->tenants->current()->timezone ?: 'America/New_York';
+        return $this->tenants->current()->timezone ?: 'America/Chicago';
     }
 
     private static function short(int $cents): string

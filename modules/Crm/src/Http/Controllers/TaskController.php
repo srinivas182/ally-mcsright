@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Undo\Undo;
 use Modules\Crm\Actions\Tasks;
 use Modules\Crm\ContactVisibility;
@@ -27,7 +28,7 @@ final class TaskController
     public function index(Request $request): Response
     {
         $user = self::user($request);
-        $tz = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York';
+        $tz = LocalZone::of($user);
         $endOfToday = CarbonImmutable::now($tz)->endOfDay()->utc();
         $mine = $user->assisted_user_id !== null ? [$user->id, $user->assisted_user_id] : [$user->id];
         $open = Task::query()->whereIn('assigned_to', $mine)->whereNull('completed_at')->with('contact')->orderBy('due_at')->get();

@@ -410,6 +410,25 @@ export default function ShowDeal({
                 <PageHeader
                     title={deal.street}
                     description={`${[deal.city, deal.state_code, deal.postal_code].filter(Boolean).join(', ')} · ${deal.agent ?? ''}${deal.locked ? ' · Closed and locked' : ''}${deal.imported_from ? ` · Brought over from ${deal.imported_from}` : ''}`}
+                    actions={
+                        // QA 18 Dec (Dinakar BUG-027): the contract and forms are one tap from the top of the deal.
+                        <>
+                            {!deal.locked && (
+                                <Button asChild size="sm">
+                                    <Link
+                                        href={`/forms/deals/${deal.ulid}/contract`}
+                                    >
+                                        Write the contract
+                                    </Link>
+                                </Button>
+                            )}
+                            <Button asChild size="sm" variant="outline">
+                                <Link href={`/forms/deals/${deal.ulid}`}>
+                                    Forms and signatures
+                                </Link>
+                            </Button>
+                        </>
+                    }
                 />
                 <section
                     aria-label="This deal at a glance"
