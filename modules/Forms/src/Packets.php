@@ -116,6 +116,7 @@ final class Packets
         $db = DB::connection(Connections::cell());
         $roles = $db->table('form_signers')->where('packet_id', $packet->id)->pluck('role')->all();
         $problems = [];
+        $missing = []; // role => one line, however many boxes are theirs (QA 18 Dec BUG-029: 18 lines became one)
         if ($roles === []) {
             $problems[] = 'Nobody is set to sign.';
         }
@@ -128,8 +129,14 @@ final class Packets
             }
             foreach ($fields as $f) {
                 if (in_array($f['type'], Templates::SIGNER_FIELDS, true)) {
+                    if (($f['optional'] ?? false) && ! in_array($f['role'], $roles, true)) {
+                        continue; // QA 18 Dec (BUG-029): a second buyer's or seller's box, only when they sign
+                    }
                     if (! in_array($f['role'], $roles, true)) {
-                        $problems[] = "{$name}: {$f['label']} is for \"{$f['role']}\", but nobody with that role is signing.";
+                        $who = (string) preg_replace('/\d+$/', '', (string) $f['role']);
+                        $missing[$f['role']] = in_array($who, ['buyer', 'seller'], true)
+                            ? 'Add the '.$who.' under Who signs (their email, or their agent\'s), so they can sign and initial.'
+                            : "{$name}: {$f['label']} is for \"{$f['role']}\", but nobody with that role is signing.";
                     }
                 } elseif ($f['required'] && trim((string) ($values[$f['key']] ?? '')) === '') {
                     $problems[] = "{$name}: {$f['label']} is required but empty.";
@@ -160,7 +167,7 @@ final class Packets
             $problems[] = $broker;
         }
 
-        return array_values(array_unique($problems));
+        return array_values(array_unique([...array_values($missing), ...$problems]));
     }
 
     /** The filled PDF of one form in the packet (values only; signatures come with signing). */
@@ -216,6 +223,12 @@ final class Packets
         // Each side's firm only for the side we act for ("Other broker firm" on a buyer deal; never both).
         $data['brokerage.listing_firm'] = $deal->type === 'listing' ? $data['brokerage.name'] : '';
         $data['brokerage.buyer_firm'] = $deal->type === 'listing' ? '' : $data['brokerage.name'];
+        // QA 18 Dec (BUG-030): the agent's name, email and phone on their own side of TREC's broker information only.
+        foreach (['seller' => $deal->type === 'listing', 'buyer' => $deal->type !== 'listing'] as $side => $ours) {
+            foreach (['name', 'email', 'phone'] as $k) {
+                $data["side.{$side}.agent_{$k}"] = $ours ? $data['agent.'.$k] : '';
+            }
+        }
         foreach (['buyer', 'seller'] as $role) {
             $people = $parties->where('role', $role)->values();
             $data["{$role}.names"] = $people->pluck('name')->implode(' and ') ?: (string) ($data["contract.{$role}s"] ?? '');
@@ -288,7 +301,9 @@ final class Packets
     {
         return ['deal.street', 'deal.city', 'deal.state', 'deal.postal_code', 'deal.address', 'deal.mls', 'deal.price', 'deal.contract_date', 'deal.closing_date',
             'agent.name', 'agent.email', 'agent.phone', 'brokerage.name', 'today', 'buyer.names', 'buyer.1.name', 'buyer.1.email', 'buyer.2.name',
-            'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name', ...ContractInterview::bindings()];
+            'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name', 'brokerage.listing_firm', 'brokerage.buyer_firm',
+            'side.buyer.agent_name', 'side.buyer.agent_email', 'side.buyer.agent_phone', 'side.seller.agent_name', 'side.seller.agent_email', 'side.seller.agent_phone',
+            ...ContractInterview::bindings()];
     }
 
     /**

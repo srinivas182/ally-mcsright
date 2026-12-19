@@ -48,6 +48,8 @@ final class FieldMapper
     {
         $fields = [];
         $keys = [];
+        // QA 18 Dec (Dinakar BUG-029, BUG-030): TREC's own forms are mapped box by box, not by their (misleading) names.
+        $trec = TrecFieldMap::detect($raw);
         foreach ($raw as $f) {
             $size = $sizes[$f['page'] - 1] ?? null;
             if (! is_array($size)) {
@@ -78,9 +80,22 @@ final class FieldMapper
                 $key = $base.'_'.$n;
             }
             $keys[$key] = true;
-            $fields[] = ['key' => $key, 'type' => $type, 'page' => $f['page'], 'x' => round($x1, 1), 'y' => round($y, 1), 'w' => round($w, 1), 'h' => round($h, 1),
+            $field = ['key' => $key, 'type' => $type, 'page' => $f['page'], 'x' => round($x1, 1), 'y' => round($y, 1), 'w' => round($w, 1), 'h' => round($h, 1),
                 'role' => $signer ? ($role ?? self::UNASSIGNED) : null, 'bind' => $signer || $type === 'checkbox' ? null : self::binding($words),
                 'required' => false, 'label' => mb_substr(ucfirst($words), 0, 80)];
+            if ($trec !== null) {
+                $known = TrecFieldMap::field($trec, $f['name']);
+                $field = $known !== null
+                    ? ['type' => $known['type'], 'bind' => $known['bind'], 'role' => $known['role'], 'label' => $known['label'],
+                        'optional' => $known['role'] !== null && str_ends_with($known['role'], '2')] + $field
+                    // Not listed: left empty for the agent, never guessed from its name.
+                    : ['type' => $f['type'] === 'checkbox' ? 'checkbox' : ($type === 'signature' ? 'signature' : 'text'), 'bind' => null,
+                        'role' => $type === 'signature' ? self::UNASSIGNED : null] + $field;
+            }
+            $fields[] = $field;
+        }
+        if ($trec !== null) {
+            return TrecFieldMap::byPosition($fields, $sizes);
         }
 
         return $buyerLeft ? self::sidesByColumn($fields, $sizes) : $fields;

@@ -276,6 +276,50 @@ final class ContractInterview
             $loan = ($a['financing'] ?? 'cash') !== 'cash' && isset($a['down_payment']) ? max(0, (int) $a['price'] - (int) $a['down_payment']) : 0;
             $out['contract.loan_amount'] = $loan > 0 ? number_format($loan / 100, 2) : '';
             $out['contract.cash_portion'] = number_format(((int) $a['price'] - $loan) / 100, 2);
+            $out['contract.sales_price'] = number_format((int) $a['price'] / 100, 2);
+            // QA 18 Dec (BUG-030): the loan amount in the Third Party Financing Addendum's box for that kind of loan.
+            foreach (['conventional', 'fha', 'va', 'usda', 'other'] as $kind) {
+                $out['contract.loan.'.$kind] = ($a['financing'] ?? null) === $kind && $loan > 0 ? number_format($loan / 100, 2) : '';
+            }
+        }
+
+        return $out + self::boxes($a);
+    }
+
+    /**
+     * QA 18 Dec (BUG-030): the TREC boxes the answers tick ("1" = ticked) and the closing date split the way the
+     * resale contract asks for it ("January 29", "27"), and special terms over the form's three lines.
+     *
+     * @param  array<string, mixed>  $a
+     * @return array<string, string>
+     */
+    private static function boxes(array $a): array
+    {
+        $tick = fn (bool $on): string => $on ? '1' : '';
+        $fin = $a['financing'] ?? null;
+        $loan = $fin !== null && $fin !== 'cash';
+        $out = ['contract.check.loan' => $tick($loan), 'contract.check.conventional' => $tick($fin === 'conventional'), 'contract.check.fha' => $tick($fin === 'fha'),
+            'contract.check.va' => $tick($fin === 'va'), 'contract.check.usda' => $tick($fin === 'usda'), 'contract.check.other_loan' => $tick($fin === 'other'),
+            'contract.check.buyer_approval' => $tick($loan && ($a['loan_days'] ?? null) !== null),
+            'contract.check.title_seller' => $tick(($a['title_policy'] ?? null) === 'seller'), 'contract.check.title_buyer' => $tick(($a['title_policy'] ?? null) === 'buyer'),
+            'contract.check.survey_existing' => $tick(($a['survey'] ?? null) === 'existing'), 'contract.check.survey_new_buyer' => $tick(($a['survey'] ?? null) === 'new_buyer'),
+            'contract.check.survey_new_seller' => $tick(($a['survey'] ?? null) === 'new_seller'),
+            'contract.check.hoa_yes' => $tick(($a['hoa'] ?? null) === true || ($a['property_kind'] ?? null) === 'condo'), 'contract.check.hoa_no' => $tick(($a['hoa'] ?? null) === false),
+            'contract.check.disclosure_received' => $tick(($a['disclosure'] ?? null) === 'received'),
+            'contract.check.disclosure_not_received' => $tick(($a['disclosure'] ?? null) === 'not_received'),
+            'contract.check.disclosure_exempt' => $tick(($a['disclosure'] ?? null) === 'not_required'),
+            'contract.check.possession_closing' => $tick(($a['possession'] ?? null) === 'closing'),
+            'contract.check.possession_lease' => $tick(in_array($a['possession'] ?? null, ['buyer_lease', 'seller_lease'], true)),
+            'contract.check.buyer_lease' => $tick(($a['possession'] ?? null) === 'buyer_lease'), 'contract.check.seller_lease' => $tick(($a['possession'] ?? null) === 'seller_lease'),
+            'contract.check.other_sale' => $tick(($a['other_sale'] ?? null) === true),
+            'contract.check.lead_paint' => $tick(isset($a['year_built']) && (int) $a['year_built'] > 0 && (int) $a['year_built'] < 1978)];
+        $closing = isset($a['closing_date']) ? CarbonImmutable::parse((string) $a['closing_date']) : null;
+        $out['contract.closing_month_day'] = $closing?->format('F j') ?? '';
+        $out['contract.closing_year'] = $closing?->format('y') ?? '';
+        $special = trim((string) ($a['special'] ?? ''));
+        $lines = $special === '' ? [] : explode("\n", wordwrap((string) preg_replace('/\s+/', ' ', $special), 95, "\n", true));
+        foreach ([1, 2, 3] as $n) {
+            $out['contract.special_'.$n] = $n === 3 ? implode(' ', array_slice($lines, 2)) : ($lines[$n - 1] ?? '');
         }
 
         return $out;
@@ -284,7 +328,9 @@ final class ContractInterview
     /** @return list<string> the "contract.…" bindings form fields can use */
     public static function bindings(): array
     {
-        return [...array_map(fn (array $q): string => 'contract.'.$q['key'], self::allQuestions()), 'contract.loan_amount', 'contract.cash_portion'];
+        return [...array_map(fn (array $q): string => 'contract.'.$q['key'], self::allQuestions()), 'contract.loan_amount', 'contract.cash_portion', 'contract.sales_price',
+            'contract.loan.conventional', 'contract.loan.fha', 'contract.loan.va', 'contract.loan.usda', 'contract.loan.other',
+            ...array_keys(self::boxes([]))];
     }
 
     /** @return array<string, mixed> */
