@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Billing\BrokeragePayments;
 use Modules\Billing\Catalogue;
 use Modules\Billing\CoveredSeats;
 use Modules\Billing\Entitlements;
@@ -97,7 +98,7 @@ final class BillingController
             'paidByBrokerage' => AgentSubscription::query()->whereIn('status', ['active', 'grace'])->where(fn ($q) => $q->where('sponsored', true)->orWhere('subsidy_cents', '>', 0))
                 ->where('covered', false)->get()->map(fn (AgentSubscription $s): array => ['ulid' => (string) User::query()->whereKey($s->user_id)->value('ulid'),
                     'name' => (string) User::query()->find($s->user_id)?->name, 'plan' => (string) AgentPlan::query()->whereKey($s->agent_plan_id)->value('name'),
-                    'sponsored' => (bool) $s->sponsored, 'brokerage_cents' => (int) ($s->sponsored ? $s->price_cents : $s->subsidy_cents), 'price_cents' => (int) $s->price_cents])->values(),
+                    'sponsored' => (bool) $s->sponsored, 'brokerage_cents' => (int) ($s->sponsored ? BrokeragePayments::sponsoredCost($s) : $s->subsidy_cents), 'price_cents' => (int) $s->price_cents])->values(),
         ]);
     }
 

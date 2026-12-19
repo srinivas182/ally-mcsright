@@ -293,7 +293,8 @@ export default function AgentPlans({
                             now, their own payments stop at the end of the month
                             they paid for (no refund for that month).
                         </p>
-                        Sponsor an agent (the brokerage pays their whole plan):
+                        Sponsor an agent (they pay nothing; you pay
+                        RightAlly&apos;s share of their plan):
                         <select
                             aria-label="Agent to sponsor"
                             className="rounded border bg-background px-2 py-1.5"
@@ -415,6 +416,16 @@ export default function AgentPlans({
                             </p>
                         ) : (
                             <ul className="grid gap-2">
+                                {/* Owner's decision (19 Dec 2026): a sponsored plan costs the brokerage only RightAlly's share. */}
+                                {paidByBrokerage.some((a) => a.sponsored) && (
+                                    <li className="text-muted-foreground">
+                                        For a plan you sponsor you pay only
+                                        RightAlly&apos;s share: the plan&apos;s
+                                        floor price minus the commission you
+                                        would earn on it. That is why it is less
+                                        than the price your agents see.
+                                    </li>
+                                )}
                                 {paidByBrokerage.map((a) => (
                                     <li
                                         key={a.ulid}
@@ -423,7 +434,7 @@ export default function AgentPlans({
                                         <span>
                                             {a.name}, {a.plan}:{' '}
                                             {a.sponsored
-                                                ? `you pay all of it ($${(a.brokerage_cents / 100).toFixed(2)} a month)`
+                                                ? `you pay $${(a.brokerage_cents / 100).toFixed(2)} a month; ${a.name.split(' ')[0]} pays nothing`
                                                 : `you pay $${(a.brokerage_cents / 100).toFixed(2)} of $${(a.price_cents / 100).toFixed(2)} a month`}
                                         </span>
                                         {/* QA 18 Dec (Lakshmi B075): asked first, saying what happens to the agent. */}
