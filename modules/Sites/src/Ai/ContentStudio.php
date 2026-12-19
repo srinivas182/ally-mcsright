@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\AI\AiGateway;
+use Modules\AI\Contracts\CreditMeter;
 use Modules\AI\Data\AiTask;
 use Modules\AI\Data\RetrievedRecord;
 use Modules\Core\Audit\AuditLogger;
@@ -174,7 +175,9 @@ final class ContentStudio
         }
         $profile = $action === 'bio' ? self::text(json_encode(array_intersect_key((array) ($in['profile'] ?? []), array_flip(['name', 'role', 'tagline', 'areas', 'languages', 'years', 'specialties', 'bio']))) ?: '', 3000) : '';
         $allowed = self::numbers($content.' '.$profile.' '.self::text($in['title'] ?? '', 200));
-        $json = $this->run(self::ASSIST, 'sites.assist', self::ASSIST.':'.$this->tenants->id().':'.$action.':'.md5($content.$profile.$mode).':'.CarbonImmutable::now()->format('YmdHi'),
+        // QA 18 Dec (W040): the same request again the same day costs nothing more (a story not saved, the page reopened).
+        $key = self::ASSIST.':'.$this->tenants->id().':'.$action.':'.md5($content.$profile.$mode).':'.CarbonImmutable::now()->format($action === 'bio' ? 'Ymd' : 'YmdHi');
+        $json = $this->run(self::ASSIST, 'sites.assist', $key,
             ['action' => $action, 'mode' => $mode, 'title' => self::text($in['title'] ?? '', 200), 'brokerage' => $site->displayName(), 'today' => CarbonImmutable::now()->toFormattedDateString()],
             $site, ['lines' => [], 'records' => []], self::ASSIST_SCHEMA, $by, [$content, $profile]);
         $warnings = [];
@@ -185,6 +188,14 @@ final class ContentStudio
             return $out;
         };
         $r = $json['result'] ?? null;
+        // QA 18 Dec (W041): when the AI can't write it (only placeholder text, say), nothing is charged and nothing is filled in.
+        if (is_string($r) && preg_match('/^\s*(I can\W?t|I cannot|I\W?m (not able|unable)|I am (not able|unable)|Sorry\b)/i', $r) === 1) {
+            app(CreditMeter::class)->refund($key, 'the AI could not write it');
+
+            throw ValidationException::withMessages(['action' => $action === 'bio'
+                ? 'A story can\'t be written from what is there yet. Fill in your name, tagline and areas with real details, then try again. No credits were used.'
+                : 'The AI couldn\'t do this with what is there yet. Add a little more, then try again. No credits were used.']);
+        }
         $result = match ($action) {
             'faq' => array_values(array_filter(array_map(fn ($f): array => is_array($f) ? ['q' => $g(self::text($f['q'] ?? '', 200)), 'a' => $g(self::text($f['a'] ?? '', 1200))] : ['q' => '', 'a' => ''],
                 array_slice(is_array($r) ? $r : [], 0, 8)), fn (array $f): bool => $f['q'] !== '' && $f['a'] !== '')),

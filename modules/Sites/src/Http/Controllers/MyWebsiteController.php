@@ -11,6 +11,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Support\Phone;
@@ -21,6 +24,7 @@ use Modules\Sites\Agents\AgentPages;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ailly\AillySettings;
 use Modules\Sites\Content\MediaLibrary;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 use Modules\Sites\Sections;
@@ -119,7 +123,8 @@ final class MyWebsiteController
     public function update(Request $request): RedirectResponse
     {
         $user = self::user($request);
-        $data = $request->validate(['name' => ['nullable', 'string', 'max:120'], 'tagline' => ['nullable', 'string', 'max:160'], 'bio' => ['nullable', 'string', 'max:4000'],
+        $site = self::mine($this->agents, $user);
+        $rules = ['name' => ['nullable', 'string', 'max:120'], 'tagline' => ['nullable', 'string', 'max:160'], 'bio' => ['nullable', 'string', 'max:4000'],
             'phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'email' => ['nullable', 'email', 'max:150'], 'areas' => ['nullable', 'string', 'max:200'], 'languages' => ['nullable', 'string', 'max:120'],
             'photo' => ['nullable', 'string', 'size:26'], 'template' => ['nullable', 'string'], 'brand' => ['nullable', 'array'],
             'brand.primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'brand.accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -130,11 +135,53 @@ final class MyWebsiteController
                     $fail('Paste a YouTube or Vimeo link, for example https://www.youtube.com/watch?v=…');
                 }
             }],
-            'specialties' => ['nullable', 'array', 'max:6'], 'specialties.*' => ['string', 'in:'.implode(',', array_keys(AgentSites::SPECIALTIES))]], ['specialties.max' => 'Pick up to 6, the things you are best at.']);
-        $site = self::mine($this->agents, $user);
+            'specialties' => ['nullable', 'array', 'max:6'], 'specialties.*' => ['string', 'in:'.implode(',', array_keys(AgentSites::SPECIALTIES))]];
+        // QA 18 Dec (W045, W046): every message names the box in plain words.
+        $messages = ['specialties.max' => 'Pick up to 6, the things you are best at.', 'photo.size' => 'Choose your photo again.',
+            'ailly_photo.size' => 'Choose the assistant photo again.', 'ailly_name.max' => 'Keep the assistant name to 30 characters or fewer.'];
+        $names = ['name' => 'name', 'tagline' => 'tagline', 'bio' => 'your story', 'phone' => 'phone', 'email' => 'email', 'areas' => 'areas you serve',
+            'languages' => 'languages', 'photo' => 'your photo', 'ailly_name' => 'assistant name', 'ailly_photo' => 'assistant photo', 'video' => 'intro video'];
+        $validator = Validator::make($request->all(), $rules, $messages, $names);
+        $errors = $validator->errors()->toArray();
+        // QA 18 Dec (W049): a social link that isn't that network's page is refused, not silently dropped.
+        foreach ((array) $request->input('social', []) as $network => $value) {
+            if (is_string($network) && is_string($value) && trim($value) !== '' && SocialLinks::one($network, $value) === null) {
+                $errors['social.'.$network] = ['Paste your '.(SocialLinks::NETWORKS[$network] ?? 'profile').' link, for example '.SocialLinks::example($network).'.'];
+            }
+        }
+
+        // QA 18 Dec (W052, W053, W054): what is right is saved; only the boxes in red keep their old value.
+        $data = Arr::only($request->all(), array_keys(array_filter($rules, fn (string $k): bool => ! str_contains($k, '.'), ARRAY_FILTER_USE_KEY)));
+        $info = (array) ($site->info ?? []);
+        foreach (array_keys($errors) as $key) {
+            $top = explode('.', (string) $key)[0];
+            if ($top === 'social') {
+                $network = explode('.', (string) $key)[1] ?? '';
+                $social = (array) ($data['social'] ?? []);
+                $social[$network] = ((array) ($info['social'] ?? []))[$network] ?? null;
+                $data['social'] = $social;
+            } elseif (in_array($top, ['ailly_name', 'ailly_photo'], true)) {
+                $data[$top] = ((array) (($site->settings ?? [])['ailly'] ?? []))[$top === 'ailly_name' ? 'name' : 'photo'] ?? null;
+            } elseif ($top === 'brand' || $top === 'template') {
+                unset($data[$top]);
+            } else {
+                $data[$top] = $info[$top] ?? null;
+            }
+        }
         $this->agents->saveProfile($site, Arr::except($data, ['ailly_name', 'ailly_photo']), $user);
+        Cache::forget('profile-finish:'.$user->tenant_id.':'.$user->id); // the "Your profile is …% done" bar counts these (B087)
         if ($request->has('ailly_name') || $request->has('ailly_photo')) {
-            AillySettings::saveAgentPersona($site->fresh() ?? $site, $data['ailly_name'] ?? null, $data['ailly_photo'] ?? null, $user);
+            try {
+                AillySettings::saveAgentPersona($site->fresh() ?? $site, $data['ailly_name'] ?? null, $data['ailly_photo'] ?? null, $user);
+            } catch (ValidationException $e) {
+                $errors += ['ailly_photo' => array_values(Arr::flatten($e->errors()))];
+            }
+        }
+        if ($errors !== []) {
+            $n = count($errors);
+            $errors['form'] = ['Everything else is saved. Fix the '.($n === 1 ? 'box' : $n.' boxes').' marked in red, then press Save again.'];
+
+            throw ValidationException::withMessages($errors);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved.']);
 

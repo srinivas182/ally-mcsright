@@ -51,7 +51,7 @@ final class PageTipsBriefItems
         }
         $tips = [];
         if ($user->isKind(UserKind::Agent) && app(AgentCredentials::class)->mlsIds($user->id) === []) {
-            $tips[] = $tip('mls', 'Add your MLS ID so your homes show on your page', 'Your listings and sales then appear on your page by themselves.', 'Add my MLS ID', '/agent');
+            $tips[] = $tip('mls', 'Add your MLS ID so your homes show on your page', 'Your listings and sales then appear on your page by themselves.', 'Add my MLS ID', '/roster/me'); // QA 18 Dec (Lakshmi B072): where the agent sends it
         }
         $bio = $site !== null ? trim((string) ($site->info['bio'] ?? '')) : '';
         if ($site !== null && mb_strlen($bio) < 200) {

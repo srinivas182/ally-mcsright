@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Modules\AI\Contracts\CreditMeter;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
@@ -187,4 +188,15 @@ it('lets agents write with AI on My blog, and anyone write a draft by asking the
     expect(SitePost::query()->where('site_id', $mine->id)->count())->toBe(2);
     $other = User::factory()->create();
     expect($skill->forAssistant($other, ['topic' => 'Anything'], true)['error'])->toContain('Set up your own website first');
+});
+
+it('uses no credits when the AI can\'t write a story from what is there (QA 18 Dec W041)', function (): void {
+    $this->actingAs($this->agent)->post('/settings/my-website');
+    $agentSite = Site::query()->where('kind', 'agent')->sole();
+    $credits = Mockery::spy(CreditMeter::class);
+    app()->instance(CreditMeter::class, $credits);
+    $this->ai->respond((string) json_encode(['result' => 'I can\'t write this bio yet. The profile contains only placeholder text.']));
+    $this->actingAs($this->agent)->postJson('/settings/website/ai/assist', ['action' => 'bio', 'site' => $agentSite->ulid, 'profile' => ['name' => 'Lorem ipsum']])
+        ->assertUnprocessable()->assertJsonFragment(['A story can\'t be written from what is there yet. Fill in your name, tagline and areas with real details, then try again. No credits were used.']);
+    $credits->shouldHaveReceived('refund')->once();
 });

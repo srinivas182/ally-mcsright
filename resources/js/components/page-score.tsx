@@ -1,5 +1,6 @@
 import { Contact, Copy, Facebook, MessageSquare, QrCode } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 
@@ -104,10 +105,23 @@ export function PageScore({ data }: { data: PageScoreData }) {
                     variant="outline"
                     type="button"
                     onClick={() => {
+                        // QA 18 Dec (Lakshmi B082): always say what happened.
+                        const done = () => {
+                            setCopied(true);
+                            toast.success(
+                                'Copied. Paste it into your Instagram bio.',
+                            );
+                        };
+                        const fallback = () =>
+                            window.prompt('Copy this link:', data.share);
+                        if (!navigator.clipboard) {
+                            fallback();
+                            return;
+                        }
                         navigator.clipboard
-                            ?.writeText(data.share)
-                            .then(() => setCopied(true))
-                            .catch(() => undefined);
+                            .writeText(data.share)
+                            .then(done)
+                            .catch(fallback);
                     }}
                 >
                     <Copy aria-hidden="true" />{' '}
