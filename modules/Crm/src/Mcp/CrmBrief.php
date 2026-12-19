@@ -7,6 +7,7 @@ namespace Modules\Crm\Mcp;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Modules\Core\Mcp\McpToolbox;
+use Modules\Core\Support\LocalZone;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Enums\Lifecycle;
 use Modules\Crm\Models\Contact;
@@ -35,7 +36,7 @@ final class CrmBrief
     /** @return array{overdue: list<array<string, mixed>>, today: list<array<string, mixed>>} */
     public static function tasks(User $user): array
     {
-        $tz = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York';
+        $tz = LocalZone::of($user);
         $end = CarbonImmutable::now($tz)->endOfDay()->utc();
         $tasks = Task::query()->where('assigned_to', $user->id)->whereNull('completed_at')->where('due_at', '<=', $end)->orderBy('due_at')->limit(30)->get();
         $row = fn (Task $t): array => ['id' => $t->ulid, 'title' => $t->title, 'type' => $t->type, 'due' => $t->due_at->toIso8601String()];

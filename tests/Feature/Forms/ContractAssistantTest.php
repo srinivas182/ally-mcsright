@@ -387,3 +387,25 @@ it('writes Florida, Illinois and Mississippi buyer offers on the brokerage\'s up
     $answer($ms, $common + ['inspection_days' => '10']);
     expect(array_column(app(ContractInterview::class)->summary($ms->fresh())['forms'], 'name'))->toContain('Contract for the Sale and Purchase of Real Estate (Mississippi REALTORS F1)', 'Working With a Real Estate Broker (MREC agency disclosure)');
 });
+
+it('prepares with a closing date left as "I don\'t know yet", and the broker sees contracts to approve but can\'t approve one with an empty required box (QA 18 Dec BUG-028, FB-27)', function (): void {
+    foreach (['property_kind' => 'house', 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
+        'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        caAnswer($this, $k, $v)->assertSessionHasNoErrors();
+    }
+    caAnswer($this, 'closing_date', null, true)->assertSessionHasNoErrors();
+    expect(app(ContractInterview::class)->summary($this->deal->fresh())['blanks'])->toBe([]);
+    $ulid = caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money']);
+    $tpl = DB::table('form_templates')->where('ulid', $ulid)->first();
+    $fields = json_decode((string) $tpl->fields, true);
+    $fields[] = ['key' => 'closing', 'type' => 'text', 'page' => 1, 'x' => 72, 'y' => 300, 'w' => 200, 'h' => 14, 'bind' => 'deal.closing_date', 'label' => 'Closing date', 'required' => true];
+    DB::table('form_templates')->where('id', $tpl->id)->update(['fields' => json_encode($fields)]);
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertSessionHasNoErrors()->assertRedirect();
+    $packet = DB::table('form_packets')->sole();
+    $this->actingAs($this->agent)->post('/forms/packets/'.$packet->ulid.'/broker')->assertSessionHasNoErrors();
+
+    $this->actingAs($this->owner)->get('/deals/review')->assertInertia(fn (Assert $p) => $p->where('contracts.0.packet', $packet->ulid));
+    $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => true])->assertSessionHasErrors('packet');
+    expect(DB::table('form_packets')->value('broker_status'))->toBe('waiting');
+})->skip(fn (): bool => ! class_exists(FPDF::class), 'FPDF missing');

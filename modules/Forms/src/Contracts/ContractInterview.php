@@ -202,9 +202,11 @@ final class ContractInterview
         $lines = [];
         $blanks = [];
         $set = self::set($deal);
+        // QA 18 Dec (Dinakar BUG-028): "I don't know yet" is an answer: the box is left blank to fill in later.
+        $later = (array) ($deal->contract_answers['later'] ?? []);
         foreach (self::asked($deal, $a) as $q) {
             if (! array_key_exists($q['key'], $a)) {
-                if (! ($q['optional'] ?? false)) {
+                if (! ($q['optional'] ?? false) && ! in_array($q['key'], $later, true)) {
                     $blanks[] = $q['ask'];
                 }
 

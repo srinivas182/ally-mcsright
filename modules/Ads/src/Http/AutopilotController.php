@@ -31,7 +31,7 @@ final class AutopilotController
     public function index(Request $request, Designer $designer, TenantContext $tenants): Response
     {
         $user = self::user($request);
-        $tz = $tenants->current()->timezone ?: 'America/New_York';
+        $tz = $tenants->current()->timezone ?: 'America/Chicago';
 
         return Inertia::render('studio/autopilot', [
             'ready' => app(StudioPlans::class)->current($user) !== null,
@@ -93,7 +93,7 @@ final class AutopilotController
     public function calendar(Request $request, Designer $designer, TenantContext $tenants): Response
     {
         $user = self::user($request);
-        $tz = $tenants->current()->timezone ?: 'America/New_York';
+        $tz = $tenants->current()->timezone ?: 'America/Chicago';
         $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) === 1 ? CarbonImmutable::parse($request->query('month').'-01', $tz) : CarbonImmutable::now($tz)->startOfMonth();
         [$from, $to] = [$month->startOfMonth()->utc(), $month->endOfMonth()->utc()];
         $studio = QueuedPost::query()->where('user_id', $user->id)->whereIn('status', ['enhancing', 'designing', 'filming', 'awaiting', 'review', 'scheduled'])->whereBetween('post_at', [$from, $to])->get();
@@ -117,7 +117,7 @@ final class AutopilotController
     {
         $user = self::user($request);
         abort_unless(Can::manage($user, 'marketing.manage'), 403);
-        $tz = $tenants->current()->timezone ?: 'America/New_York';
+        $tz = $tenants->current()->timezone ?: 'America/Chicago';
         $names = User::query()->pluck('first_name', 'id');
 
         return Inertia::render('studio/review', ['items' => $this->autopilot->forReview()->map(function (QueuedPost $q) use ($designer, $tz, $names): array {

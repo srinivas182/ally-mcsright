@@ -23,7 +23,7 @@ final class StudioRepliesController
     public function index(Request $request, StudioPlans $plans, TenantContext $tenants): Response
     {
         $user = self::user($request);
-        $tz = $tenants->current()->timezone ?: 'America/New_York';
+        $tz = $tenants->current()->timezone ?: 'America/Chicago';
 
         return Inertia::render('studio/replies', [
             'ready' => $plans->has($user, 'replies'),

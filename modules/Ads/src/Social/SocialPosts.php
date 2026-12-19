@@ -133,7 +133,7 @@ final class SocialPosts
         $all = collect($this->places($by))->keyBy('key');
         $chosen = $all->only(array_map('strval', (array) ($in['places'] ?? [])))->values();
         $channels = $chosen->pluck('channel')->unique()->all();
-        $tz = $this->tenants->current()->timezone ?: 'America/New_York';
+        $tz = $this->tenants->current()->timezone ?: 'America/Chicago';
         $when = null;
         try {
             $when = trim((string) ($in['post_at'] ?? '')) === '' ? CarbonImmutable::now() : CarbonImmutable::parse((string) $in['post_at'], $tz)->utc();

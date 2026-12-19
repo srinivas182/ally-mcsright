@@ -125,7 +125,7 @@ final class StudioResults
      */
     private function posts(array $users, CarbonImmutable $from, CarbonImmutable $to): Collection
     {
-        $tz = $this->tenants->current()->timezone ?: 'America/New_York';
+        $tz = $this->tenants->current()->timezone ?: 'America/Chicago';
         $posts = SocialPost::query()->whereIn('user_id', $users)->whereIn('status', ['posted', 'partial'])->whereBetween('posted_at', [$from, $to])->with('targets')->get();
         if ($posts->isEmpty()) {
             return collect();

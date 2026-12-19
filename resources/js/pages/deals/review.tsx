@@ -22,10 +22,21 @@ type Props = {
         risk: { score: number; level: string; reasons: string[] };
     }[];
     reasons: string[];
+    contracts?: {
+        packet: string;
+        deal: string;
+        street: string;
+        agent: string | null;
+        sent_at: string | null;
+    }[];
 };
 
 /** Documents waiting for review, oldest first: assigned to the reviewer with the lightest load. */
-export default function ReviewQueue({ sla_hours, items }: Props) {
+export default function ReviewQueue({
+    sla_hours,
+    items,
+    contracts = [],
+}: Props) {
     const [onlyMine, setOnlyMine] = useState(true);
     const [picked, setPicked] = useState<string[]>([]);
     const [riskFirst, setRiskFirst] = useState(false);
@@ -58,6 +69,37 @@ export default function ReviewQueue({ sla_hours, items }: Props) {
                         </Button>
                     }
                 />
+                {/* QA 18 Dec (Dinakar FB-27): contracts the agents sent for the broker to approve. */}
+                {contracts.length > 0 && (
+                    <section
+                        aria-label="Contracts to approve"
+                        className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                    >
+                        <h2 className="font-semibold">
+                            Contracts to approve ({contracts.length})
+                        </h2>
+                        <ul className="grid gap-1 text-sm">
+                            {contracts.map((c) => (
+                                <li
+                                    key={c.packet}
+                                    className="flex flex-wrap items-center justify-between gap-2"
+                                >
+                                    <span>
+                                        {c.street}
+                                        {c.agent ? ` · from ${c.agent}` : ''}
+                                    </span>
+                                    <Button size="sm" asChild>
+                                        <Link
+                                            href={`/forms/packets/${c.packet}`}
+                                        >
+                                            Check and approve
+                                        </Link>
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <div
                         role="group"

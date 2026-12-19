@@ -7,6 +7,7 @@ namespace Modules\Crm\Console;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Tenancy\Attributes\CrossTenantAccess;
 use Modules\Core\Tenancy\CrossTenant;
 use Modules\Core\Tenancy\Models\Tenant;
@@ -41,7 +42,7 @@ final class SendTaskReminders extends Command
             $tenants->runAs($tenant, function () use ($task, &$sent): void {
                 $user = User::query()->find($task->assigned_to);
                 if ($user !== null && $user->isActive()) {
-                    $tz = $user->timezone !== null && $user->timezone !== '' ? $user->timezone : 'America/New_York';
+                    $tz = LocalZone::of($user);
                     $user->notify(new TaskReminder($task->title, $task->contact?->name, $task->due_at->setTimezone($tz)->format('D j M, g:i a'),
                         url($task->contact !== null ? "/contacts/{$task->contact->ulid}" : '/tasks')));
                     $sent++;

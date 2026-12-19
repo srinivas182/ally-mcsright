@@ -7,6 +7,7 @@ namespace Modules\Crm\Pipelines;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Support\LocalZone;
 use Modules\Crm\Actions\Tasks;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Events\OpportunityStageChanged;
@@ -42,7 +43,7 @@ final class StageEntry
         }
         try {
             if ($stage->entry_task !== null) {
-                $tz = $by->timezone !== null && $by->timezone !== '' ? $by->timezone : 'America/New_York';
+                $tz = LocalZone::of($by);
                 $this->tasks->create($contact, $stage->entry_task_days > 0
                     ? ['title' => $stage->entry_task, 'due_at' => CarbonImmutable::now($tz)->addDays($stage->entry_task_days)->setTime(9, 0)->toDateTimeString()]
                     : ['title' => $stage->entry_task, 'due' => 'today'], $by);
