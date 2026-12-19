@@ -122,7 +122,9 @@ final class Templates
             $clean[] = ['key' => $key, 'type' => $type, 'page' => $page, 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h,
                 'role' => isset($f['role']) && trim((string) $f['role']) !== '' ? mb_substr(trim((string) $f['role']), 0, 30) : null,
                 'bind' => isset($f['bind']) && trim((string) $f['bind']) !== '' ? (string) $f['bind'] : null,
-                'required' => (bool) ($f['required'] ?? false), 'label' => mb_substr((string) ($f['label'] ?? $key), 0, 80)];
+                'required' => (bool) ($f['required'] ?? false), 'label' => mb_substr((string) ($f['label'] ?? $key), 0, 80)]
+                // QA 18 Dec (BUG-029): a second buyer's or seller's box, used only when that person signs.
+                + (in_array($type, self::SIGNER_FIELDS, true) && (bool) ($f['optional'] ?? false) ? ['optional' => true] : []);
         }
 
         return $clean;

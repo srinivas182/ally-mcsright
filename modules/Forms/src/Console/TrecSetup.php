@@ -31,7 +31,7 @@ final class TrecSetup extends Command
     protected $signature = 'forms:trec-setup {--check : Only list the forms found on TREC\'s website} {--tenant= : One brokerage (its slug)}
         {--remap : Place the boxes of TREC forms already added again (what fills each box, who signs); changes made by hand to their boxes are replaced}';
 
-    protected $description = 'Add TREC\'s contract forms to Texas brokerages';
+    protected $description = 'Add TREC\'s contract forms to Texas brokerages, and move them to TREC\'s newest editions';
 
     /** The forms the contract assistant uses, by words in their names. */
     public const NEEDED = [['four family residential contract', 'trec 20-'], ['condominium contract', 'trec 30-'], ['third party financing', 'trec 40-'],
@@ -92,6 +92,14 @@ final class TrecSetup extends Command
             }
             $own = $db->table('form_templates')->where('active', true)->pluck('name')->map(fn ($n): string => (string) $n)->all();
             $added = 0;
+            // QA 18 Dec: a TREC form already added and since replaced by TREC (20-18 → 20-19) moves to the new edition,
+            // which carries today's box-by-box mapping. Contracts already made keep the edition they were made on.
+            foreach ($db->table('form_library_forms')->where('library_id', $library->id)->whereNotNull('template_id')->whereColumn('edition', '!=', 'template_edition')->get() as $form) {
+                if (collect(self::NEEDED)->contains(fn (array $w): bool => self::matches((string) $form->name, $w))) {
+                    $libraries->import((int) $form->id, $owner);
+                    $added++;
+                }
+            }
             foreach ($db->table('form_library_forms')->where('library_id', $library->id)->whereNull('template_id')->get() as $form) {
                 $words = collect(self::NEEDED)->first(fn (array $w): bool => self::matches((string) $form->name, $w));
                 if ($words === null || collect($own)->contains(fn (string $n): bool => self::matches($n, $words))) {

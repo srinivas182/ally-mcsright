@@ -106,7 +106,7 @@ it('fills forms from the deal, suggests signers, and checks everything before se
     expect($this->packets->check($packet, $this->agent))->toBe(['Listing: Term (days) is required but empty.']);
     $this->packets->setValues($packet, (int) $form->id, ['term_days' => '180', 'seller_sig' => 'forged'], $this->agent);
     $this->packets->setSigners($packet, [['role' => 'listing_agent', 'name' => 'Pat Lee', 'email' => 'pat@example.test', 'sign_order' => 1]], $this->agent);
-    expect($this->packets->check($packet, $this->agent))->toBe(['Listing: Seller signature is for "seller1", but nobody with that role is signing.'])
+    expect($this->packets->check($packet, $this->agent))->toBe(['Add the seller under Who signs (their email, or their agent\'s), so they can sign and initial.'])
         ->and(json_decode((string) DB::table('form_packet_forms')->value('values'), true))->not->toHaveKey('seller_sig');
 
     $this->packets->setSigners($packet, [['role' => 'seller1', 'name' => 'Maria Gomez', 'email' => 'maria@example.test', 'sign_order' => 1],

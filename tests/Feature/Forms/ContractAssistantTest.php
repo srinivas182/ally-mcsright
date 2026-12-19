@@ -21,6 +21,9 @@ use Modules\Forms\Contracts\ContractByText;
 use Modules\Forms\Contracts\ContractInterview;
 use Modules\Forms\Contracts\FormsMissingMail;
 use Modules\Forms\Contracts\TexasResale;
+use Modules\Forms\Library\FieldMapper;
+use Modules\Forms\Library\FillableFields;
+use Modules\Forms\Library\Libraries;
 use Modules\Forms\Packets;
 use Modules\Forms\Templates;
 use Modules\Transactions\Models\Deal;
@@ -409,3 +412,65 @@ it('prepares with a closing date left as "I don\'t know yet", and the broker see
     $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => true])->assertSessionHasErrors('packet');
     expect(DB::table('form_packets')->value('broker_status'))->toBe('waiting');
 })->skip(fn (): bool => ! class_exists(FPDF::class), 'FPDF missing');
+
+/** A real TREC form from the fixtures, its boxes mapped the way TREC setup maps them. */
+function caTrec(object $t, string $file, string $name): string
+{
+    $bytes = (string) file_get_contents(base_path('tests/Fixtures/trec/'.$file));
+    $templates = app(Templates::class);
+    $tpl = $templates->upload($name, UploadedFile::fake()->createWithContent($file, $bytes), null, $t->owner);
+    $templates->saveFields($tpl, FieldMapper::map(FillableFields::read($bytes), Libraries::sizes($bytes), buyerLeft: true), $t->owner);
+
+    return $tpl;
+}
+
+it('puts every answer in the right box of TREC\'s own forms, and asks once for the seller (QA 18 Dec BUG-029, BUG-030)', function (): void {
+    foreach (['property_kind' => 'house', 'buyers' => 'Test Buyer Reed', 'sellers' => 'Sam Seller', 'price' => '438000', 'financing' => 'conventional',
+        'down_payment' => '38000', 'earnest_money' => '4000', 'option_fee' => '200', 'option_days' => '7', 'title_company' => 'Test Title Co',
+        'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'loan_days' => '21', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'yes',
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        caAnswer($this, $k, $v)->assertSessionHasNoErrors();
+    }
+    caTrec($this, 'trec-20-19.pdf', 'TREC 20-19 One to Four Family Residential Contract (Resale)');
+    caTrec($this, 'trec-40-11.pdf', 'TREC 40-11 Third Party Financing Addendum');
+    caTemplate($this, 'TREC 36-10 Addendum for Property Subject to Mandatory Membership in a Property Owners Association', ['deal.address']);
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertSessionHasNoErrors()->assertRedirect();
+    $packet = DB::table('form_packets')->sole();
+    $forms = DB::table('form_packet_forms')->where('packet_id', $packet->id)->orderBy('sort')->get();
+
+    $text = function (int $formId, int $page): string {
+        $file = tempnam(sys_get_temp_dir(), 'trec-');
+        file_put_contents($file, app(Packets::class)->preview(DB::table('form_packets')->value('ulid'), $formId, $this->agent));
+        $out = (string) shell_exec('pdftotext -layout -f '.$page.' -l '.$page.' '.escapeshellarg($file).' -');
+        unlink($file);
+
+        return (string) preg_replace('/[ \t]+/', ' ', $out);
+    };
+    $p1 = $text((int) $forms[0]->id, 1);
+    expect($p1)->toMatch('/parties to this contract are Sam Seller/')
+        ->toMatch('/\(Seller\) and Test Buyer Reed/')
+        ->toMatch('/Texas, known as 1408 Wren Ln, Frisco, TX/')
+        ->toMatch('/at closing \.+ \$ 38,000\.00/')
+        ->toMatch('/Seller Financing Addendum \.+ \$ 400,000\.00/')
+        ->toMatch('/Sum of A and B\) \.+ \$ 438,000\.00/');
+    $p2 = $text((int) $forms[0]->id, 2);
+    expect($p2)->toContain('Test Title Co (Escrow Agent)')->toMatch('/\$ ?4,000\.00 as earnest money and \$ ?200\.00/')
+        ->toMatch('/issued by Test Title Co/')->toContain('1408 Wren Ln');
+    expect($text((int) $forms[0]->id, 6))->toContain('on or before January 29 , 20 27');
+    // The ticked boxes (read from the values, since text extraction places an X differently by version).
+    $ticked = function (object $form): array {
+        $fields = json_decode((string) DB::table('form_templates')->where('id', $form->template_id)->value('fields'), true);
+        $values = json_decode((string) $form->values, true);
+
+        return collect($fields)->filter(fn ($f) => $f['type'] === 'checkbox' && ($values[$f['key']] ?? '') === '1')->pluck('bind')->unique()->sort()->values()->all();
+    };
+    expect($ticked($forms[0]))->toBe(['contract.check.disclosure_received', 'contract.check.hoa_yes', 'contract.check.loan', 'contract.check.possession_closing',
+        'contract.check.survey_existing', 'contract.check.title_seller'])
+        ->and($ticked($forms[1]))->toBe(['contract.check.buyer_approval', 'contract.check.conventional']);
+    expect($text((int) $forms[1]->id, 1))->toMatch('/principal amount of \$ 400,000\.00/');
+
+    // Who signs: one line for the missing seller, never 18 "unassigned" ones.
+    $problems = app(Packets::class)->check($packet->ulid, $this->agent);
+    expect(collect($problems)->filter(fn ($p) => str_contains($p, 'unassigned')))->toBeEmpty()
+        ->and(collect($problems)->filter(fn ($p) => str_contains($p, 'Add the seller')))->toHaveCount(1);
+})->skip(fn (): bool => ! is_executable('/usr/bin/qpdf') && ! is_executable('/usr/local/bin/qpdf'), 'qpdf missing');
