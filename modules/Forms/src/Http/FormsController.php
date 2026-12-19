@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\ClauseCheck;
 use Modules\Forms\Contracts\BrokerReview;
+use Modules\Forms\Contracts\ContractForms;
 use Modules\Forms\Identity\IdentityChecks;
 use Modules\Forms\Negotiations;
 use Modules\Forms\Packets;
@@ -40,6 +42,14 @@ final class FormsController
             'clause_review' => ClauseCheck::setting(),
             'contracts_need_broker' => BrokerReview::on(), // CA3
         ]);
+    }
+
+    /** Owner's request (19 Dec 2026): the forms the contract assistant fills for this brokerage's state, found or missing. */
+    public function contractForms(Request $request): Response
+    {
+        abort_unless(Templates::manages(self::user($request)), 403);
+
+        return Inertia::render('forms/contract-forms', ['checklist' => ContractForms::checklist(app(TenantContext::class)->current()->state_code)]);
     }
 
     public function upload(Request $request, Templates $templates): RedirectResponse

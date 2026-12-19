@@ -85,7 +85,15 @@ function FieldEditor({
         setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
 
     return (
-        <details className="rounded-lg border p-3 text-sm">
+        // Owner's request (19 Dec): Contract forms links straight to a form's boxes (#t-<ulid> opens it).
+        <details
+            id={`t-${t.ulid}`}
+            open={
+                typeof window !== 'undefined' &&
+                window.location.hash === `#t-${t.ulid}`
+            }
+            className="scroll-mt-20 rounded-lg border p-3 text-sm"
+        >
             <summary className="cursor-pointer font-medium">
                 {t.name}
                 {t.edition ? ` (edition ${t.edition})` : ''} · {t.pages} page(s)

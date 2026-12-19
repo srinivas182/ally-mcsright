@@ -162,7 +162,7 @@ final class NavigationRegistry
         '/appointments' => [['Coaching sessions', '/appointments/coaching', 'One-to-one coaching on the calendar']],
         '/deals' => [['MLS check', '/deals/mls-check', 'Check a deal against the MLS']],
         '/deals/risk' => [['Audit pack', '/deals/risk/audit-pack', 'Files ready for a state audit']],
-        '/forms/templates' => [['Form libraries', '/forms/libraries', 'Your association forms']],
+        '/forms/templates' => [['Contract forms', '/forms/contract-forms', 'The forms Ally fills for your state, and which are missing'], ['Form libraries', '/forms/libraries', 'Your association forms']],
         '/pricing' => [['Buyer pricing', '/pricing/buyer', 'Price advice for buyers']],
         '/outreach' => [['Calls', '/outreach/calls', 'Call lists and call notes'], ['Market reports', '/outreach/market-reports', 'Monthly market updates for clients'],
             ['Homeowners', '/outreach/homeowners', 'Stay in touch with past buyers'], ['Business cards', '/outreach/cards', 'Digital business cards'],

@@ -36,7 +36,12 @@ final class Templates
 
     public function upload(string $name, UploadedFile $file, ?string $checklistLabel, User $by): string
     {
-        return $this->fromPdf($name, (string) file_get_contents((string) $file->getRealPath()), [], $by, ['checklist_label' => $checklistLabel]);
+        $bytes = (string) file_get_contents((string) $file->getRealPath());
+        // 19 Dec 2026: a fillable PDF (Florida Realtors, the Multi-Board contract, TREC…) gets its boxes placed on upload,
+        // for the broker to check; a flat PDF starts empty, as before ("Find fields" or drawing them).
+        $fields = rescue(fn (): array => Library\FieldMapper::map(Library\FillableFields::read($bytes), Library\Libraries::sizes($bytes)), [], false);
+
+        return $this->fromPdf($name, $bytes, $fields, $by, ['checklist_label' => $checklistLabel]);
     }
 
     /**
