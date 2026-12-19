@@ -5,7 +5,8 @@
     @switch($b['type'])
         @case('hero')
             @php($homeHero = $i === 0 && ($slug ?? '') === '')
-            <section class="hero{{ $homeHero ? ' split' : '' }}"><div class="wrap">
+            @php($feedHero = $i === 0 && ($slug ?? '') === 'for-brokers')
+            <section class="hero{{ $homeHero || $feedHero ? ' split' : '' }}"><div class="wrap">
                 <div>
                     @if ($i === 0)<h1>{{ $b['heading'] }}</h1>@else<h2>{{ $b['heading'] }}</h2>@endif
                     @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
@@ -22,6 +23,12 @@
                         </ul>
                     @endif
                 </div>
+                @if ($feedHero)
+                    {{-- 19 Dec 2026: what lands on a broker's screen in one day (made-up people), not anyone's account. --}}
+                    <div class="feed" aria-hidden="true">@foreach (\Modules\Marketing\BrokerStory::HERO_FEED as [$mark, $fTitle, $fWords, $fButton, $fTime])
+                        <div class="s-toast"><i>{{ $mark }}</i><span><small class="t">{{ $fTime }}</small><b>{{ $fTitle }}</b>{{ $fWords }}</span><em>{{ $fButton }}</em></div>
+                    @endforeach</div>
+                @endif
                 @if ($homeHero)
                     {{-- An illustration of the daily brief (made-up names), not a screenshot of anyone's account. --}}
                     <div class="preview-app" aria-hidden="true">
@@ -42,7 +49,49 @@
         @case('features')
             <section class="{{ $i % 2 === 0 ? 'tinted' : '' }}"><div class="wrap">
                 @if ($b['heading'] !== '')<div class="head"><h2>{{ $b['heading'] }}</h2></div>@endif
-                <div class="grid">@foreach ($b['items'] as $k => $item)<div class="card feature"><span class="ico" aria-hidden="true">{!! \Modules\Marketing\Support\BrandLogo::icon($k, (string) $item['title']) !!}</span><h3>{{ $item['title'] }}</h3>@if ($item['text'] !== '')<p class="muted">{{ $item['text'] }}</p>@endif</div>@endforeach</div>
+                <div class="grid">@foreach ($b['items'] as $k => $item)<div class="card feature"><span class="ico" aria-hidden="true">{!! \Modules\Marketing\Support\BrandLogo::icon($k, (string) $item['title']) !!}</span><h3>{{ $item['title'] }}</h3>@if ($item['text'] !== '')<p class="muted">{{ $item['text'] }}</p>@endif @if (($item['href'] ?? '') !== '')<p><a href="{{ $item['href'] }}" aria-label="{{ ($es ? 'Más información: ' : 'Learn more: ').$item['title'] }}">{{ $es ? 'Más información' : 'Learn more' }}</a></p>@endif</div>@endforeach</div>
+            </div></section>
+            @break
+        @case('journey')
+            {{-- 19 Dec 2026: a week or a day with RightAlly. On a computer a curved road across the page (stops above and
+                 below it); on a phone the same stops down the page. One list either way. --}}
+            @php($n = count($b['items']))
+            @php($pts = [])
+            @foreach ($b['items'] as $k => $item)@php($pts[] = [($k + 1) / ($n + 1) * 1000, $k % 2 === 0 ? 34 : 106])@endforeach
+            @php($d = 'M0 '.$pts[0][1].' L'.$pts[0][0].' '.$pts[0][1])
+            @foreach ($pts as $k => $pt)@if ($k > 0)@php($mid = ($pts[$k - 1][0] + $pt[0]) / 2)@php($d .= ' C'.$mid.' '.$pts[$k - 1][1].' '.$mid.' '.$pt[1].' '.$pt[0].' '.$pt[1])@endif @endforeach
+            @php($d .= ' L1000 '.$pts[$n - 1][1])
+            <section class="journey"><div class="wrap">
+                <div class="j-intro"><p class="j-kicker">{{ $es ? 'Cómo funciona' : 'How it works, step by step' }}</p><h2>{{ $b['heading'] }}</h2>@if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif</div>
+                <div class="j-road" style="--cols:{{ 2 * $n + 2 }}">
+                    <svg class="j-curve" viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        <defs><linearGradient id="jg{{ $i }}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#155DFC"/><stop offset="1" stop-color="#E2B65C"/></linearGradient></defs>
+                        <path d="{{ $d }}" fill="none" stroke="url(#jg{{ $i }})" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+                    </svg>
+                    <ol class="j-path">@foreach ($b['items'] as $k => $item)
+                        <li class="{{ $k % 2 === 0 ? 'up' : 'down' }}{{ $k === $n - 1 ? ' last' : '' }}" style="grid-column:{{ 2 * $k + 1 }} / span 4">
+                            @if ($item['when'] !== '')<p class="j-when">{{ $item['when'] }}</p>@endif
+                            <h3>{{ $item['title'] }}</h3>
+                            @if ($item['text'] !== '')<p class="muted">{{ $item['text'] }}</p>@endif
+                            @if ($item['moment'] !== '')<p class="j-moment"><span aria-hidden="true"></span>{{ $item['moment'] }}</p>@endif
+                            @if ($item['href'] !== '')<p class="j-more"><a href="{{ $item['href'] }}" aria-label="{{ ($es ? 'Más información: ' : 'See how: ').$item['title'] }}">{{ $es ? 'Más información' : (str_starts_with($item['href'], '#') ? 'See how' : 'Learn more') }}</a></p>@endif
+                        </li>
+                    @endforeach</ol>
+                </div>
+            </div></section>
+            @break
+        @case('spotlight')
+            {{-- 19 Dec 2026: one feature, big, with an illustration of its screen (made-up names, not anyone's account). --}}
+            @php($spot = ($spot ?? 0) + 1)
+            <section class="spotlight{{ $spot % 2 === 0 ? ' flip tinted' : '' }}"@if ($b['anchor'] !== '') id="{{ $b['anchor'] }}"@endif><div class="wrap">
+                <div>
+                    @if ($b['kicker'] !== '')<p class="s-kicker">{{ $b['kicker'] }}</p>@endif
+                    <h2>{{ $b['heading'] }}</h2>
+                    @if ($b['text'] !== '')<p class="lead">{{ $b['text'] }}</p>@endif
+                    <ul class="s-points">@foreach ($b['items'] as $item)<li><b>{{ $item['title'] }}</b>@if ($item['text'] !== '') {{ $item['text'] }}@endif</li>@endforeach</ul>
+                    @if ($b['cta_label'] !== '' && $b['cta_href'] !== '')<a class="btn" href="{{ $b['cta_href'] }}">{{ $b['cta_label'] }}</a>@endif
+                </div>
+                @include('marketing::partials.spotlight-screen', ['visual' => $b['visual']])
             </div></section>
             @break
         @case('steps')

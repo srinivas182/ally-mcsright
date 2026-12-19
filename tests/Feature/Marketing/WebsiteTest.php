@@ -62,7 +62,7 @@ it('gives search engines and AI answer engines a sitemap, robots rules and llms.
 
 it('lets HQ edit a draft, preview it privately, publish it, and put back an earlier version', function (): void {
     $page = app(Website::class)->page('en', 'pricing');
-    $this->actingAs($this->staff)->get('http://app.rightally.io/hq/website')->assertInertia(fn (Assert $p) => $p->component('hq/website/index')->has('pages', 15)); // SITE1: + privacy and terms in both languages; SITE3: + three Spanish twins
+    $this->actingAs($this->staff)->get('http://app.rightally.io/hq/website')->assertInertia(fn (Assert $p) => $p->component('hq/website/index')->has('pages', 18)); // SITE1: + privacy and terms in both languages; SITE3: + three Spanish twins; 19 Dec 2026: + three feature pages
     $this->actingAs($this->staff)->get('http://app.rightally.io/hq/website/pages/'.$page->ulid)->assertInertia(fn (Assert $p) => $p->component('hq/website/page')
         ->where('checks', [])->has('versions', 1)->where('page.preview', fn (string $u): bool => str_contains($u, 'rightally.io/preview/')));
 

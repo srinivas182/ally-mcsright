@@ -6,9 +6,13 @@ namespace Modules\Marketing\Console;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Marketing\BrokerStory;
+use Modules\Marketing\Highlights;
 use Modules\Marketing\LegalDefaults;
 use Modules\Marketing\Website;
 
@@ -19,7 +23,8 @@ use Modules\Marketing\Website;
  */
 final class StarterContent extends Command
 {
-    protected $signature = 'marketing:starter {--refresh : Save the latest starter content as a new draft of pages that already exist (HQ reviews and publishes)}';
+    protected $signature = 'marketing:starter {--refresh : Save the latest starter content as a new draft of pages that already exist (HQ reviews and publishes)}
+        {--highlights : Add the "New in RightAlly" highlights and the journeys to the live home, For brokers and For agents pages, once (run on each deploy)}';
 
     protected $description = "Add RightAlly's starter website pages (existing pages are left alone)";
 
@@ -50,6 +55,9 @@ final class StarterContent extends Command
             $added++;
         }
         $this->info("{$added} page(s) added.");
+        if ($this->option('highlights')) {
+            $this->info(self::addHighlights($site, $by).' page(s) given the highlights.');
+        }
 
         return self::SUCCESS;
     }
@@ -71,6 +79,7 @@ final class StarterContent extends Command
                 ['type' => 'doors', 'heading' => 'Which one are you?', 'broker_heading' => 'I run a brokerage', 'broker_text' => 'One system for your agents, deals, compliance and money, with nothing to stitch together.', 'broker_href' => '/for-brokers',
                     'agent_heading' => 'I\'m an agent', 'agent_text' => 'Know who to call today, follow up in a tap, and build your own name.', 'agent_href' => '/for-agents'],
                 ['type' => 'answer', 'question' => 'What is RightAlly?', 'answer' => 'RightAlly is one system for US real estate brokerages and agents: website and leads, CRM and follow-up, deals and e-signatures, commissions and payouts, accounting, training and AI help. It replaces separate tools with one login and one bill, and RightAlly moves your people, deals and files over for you.'],
+                Highlights::block(Highlights::HOME_HEADING),
                 ['type' => 'modules', 'heading' => 'Everything in one place', 'audience' => 'brokerage'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up the separate tools you pay for now and see it next to one RightAlly bill.', 'audience' => 'brokerage'],
                 ['type' => 'steps', 'heading' => 'We move you', 'items' => [
@@ -100,10 +109,12 @@ final class StarterContent extends Command
                 $startEn,
             ], true],
             ['en', 'for-brokers', 'RightAlly for brokerages: one system, one bill', 'For broker owners: agents, deals, compliance, commissions, accounting and your website in one system, set up for you.', [
-                ['type' => 'hero', 'heading' => 'One system for your whole brokerage', 'text' => 'Agents, deals and compliance, commissions and payouts, accounting, recruiting and your website, on one bill. We move you in.',
-                    'cta_label' => 'Choose a package', 'cta_href' => '/pricing', 'second_label' => 'Free Health Check', 'second_href' => '/health-check'],
+                BrokerStory::brokerHero(),
+                BrokerStory::brokerJourney(),
+                ...BrokerStory::brokerSpotlights(),
+                BrokerStory::brokerMore(),
                 ['type' => 'answer', 'question' => 'Why do brokerages choose RightAlly?', 'answer' => 'Because it replaces many separate tools with one system, one login and one bill; it is easy for agents of every age; client data is kept safe and apart; and RightAlly moves your people, agents and deals over for you.'],
-                ['type' => 'modules', 'heading' => 'What your brokerage gets', 'audience' => 'brokerage'],
+                ['type' => 'modules', 'heading' => 'And everything else, included', 'audience' => 'brokerage'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up what your brokerage pays for separate tools now.', 'audience' => 'brokerage'],
                 ['type' => 'pricing', 'heading' => 'Brokerage packages', 'note' => 'Need more texts or an extra module later? Add it on its own.', 'audience' => 'brokerage'],
                 $startEn,
@@ -155,6 +166,8 @@ final class StarterContent extends Command
             ['en', 'for-agents', 'RightAlly for agents: your business on your phone', 'For agents: contacts, follow-up, deals and commissions on your phone, with AI that drafts and reminds, in English or Spanish.', [
                 ['type' => 'hero', 'heading' => 'Your business, on your phone', 'text' => 'See who to call today, follow up in a tap, track your deals and know what you will be paid.', 'cta_label' => 'Start now', 'cta_href' => '/agents',
                     'second_label' => '', 'second_href' => ''],
+                Highlights::agentJourney(),
+                ...BrokerStory::agentSpotlights(),
                 ['type' => 'modules', 'heading' => 'What you get', 'audience' => 'agent'],
                 ['type' => 'savings', 'heading' => 'What do you pay today?', 'text' => 'Add up the tools you pay for yourself now.', 'audience' => 'agent'],
                 ['type' => 'pricing', 'heading' => 'Plans for agents', 'note' => '', 'audience' => 'agent'],
@@ -174,7 +187,116 @@ final class StarterContent extends Command
                 ]],
                 $startEn,
             ], true],
-        ], self::spanishPages($startEs), LegalDefaults::starterPages());
+        ], self::featurePages($startEn), self::spanishPages($startEs), LegalDefaults::starterPages());
+    }
+
+    /**
+     * Owner's request (19 Dec 2026): the "New in RightAlly" highlights on the live home and For brokers pages, and the
+     * story (journey and feature sections) on For brokers and For agents, after the top. Added once per page: a page
+     * that has ever had them (in any version) is left alone, so HQ can remove them for good. Pages with an unpublished draft are left alone too, so HQ's work in progress is never published.
+     */
+    public static function addHighlights(Website $site, User $by): int
+    {
+        // page => [blocks to add, the block type they go after (null: right after the top of the page)]
+        $add = ['' => [[Highlights::block(Highlights::HOME_HEADING)], 'answer'],
+            'for-brokers' => [[BrokerStory::brokerJourney(), ...BrokerStory::brokerSpotlights(), BrokerStory::brokerMore()], null],
+            'for-agents' => [[Highlights::agentJourney(), ...BrokerStory::agentSpotlights()], null]];
+        $added = 0;
+        foreach ($add as $slug => [$new, $after]) {
+            $page = $site->page('en', $slug);
+            if ($page === null || $page->status !== 'live' || $page->blocks === null || $page->draft_blocks !== null) {
+                continue;
+            }
+            $blocks = (array) json_decode((string) $page->blocks, true);
+            $versions = DB::connection(Connections::control())->table('marketing_page_versions')->where('page_id', $page->id);
+            $new = array_values(array_filter($new, fn (array $b): bool => ! str_contains((string) $page->blocks, (string) $b['heading'])
+                && ! $versions->clone()->where('blocks', 'like', '%'.$b['heading'].'%')->exists()));
+            if ($new === []) {
+                continue;
+            }
+            $types = array_column($blocks, 'type');
+            $at = $after !== null ? array_search($after, $types, true) : false;
+            $at = $at !== false ? $at + 1 : (($types[0] ?? null) === 'hero' ? 1 : 0);
+            array_splice($blocks, $at, 0, $new);
+            // The new For brokers headline, only while the page still has the starter's.
+            if ($slug === 'for-brokers' && ($blocks[0]['type'] ?? null) === 'hero' && ($blocks[0]['heading'] ?? null) === BrokerStory::OLD_BROKER_HERO) {
+                $blocks[0] = BrokerStory::brokerHero();
+            }
+            $ulid = $site->saveDraft((string) $page->ulid, 'en', $slug, (string) $page->title, (string) $page->description, $blocks, $by);
+            $site->publish($ulid, $by);
+            $added++;
+        }
+
+        return $added;
+    }
+
+    /**
+     * Owner's request (19 Dec 2026): a page for each feature that gets a broker's attention (Highlights).
+     *
+     * @param  array<string, mixed>  $startEn
+     * @return list<array{0: string, 1: string, 2: string, 3: string, 4: list<array<string, mixed>>, 5: bool}>
+     */
+    public static function featurePages(array $startEn): array
+    {
+        $talk = ['cta_label' => 'Choose a package', 'cta_href' => '/pricing', 'second_label' => 'Free Health Check', 'second_href' => '/health-check'];
+
+        return [
+            ['en', 'features/recruiting', 'Find agents ready to move: recruiting in RightAlly', 'See every agent in your market with their MLS sales, who is likely to move and why, and recruit them from one board.', [
+                ['type' => 'hero', 'heading' => 'Know which agents to call, and when', 'text' => 'Every agent in your market with their last 12 months of sales, a score for how likely they are to move, and one board to recruit them on.'] + $talk,
+                ['type' => 'answer', 'question' => 'How does RightAlly help a brokerage recruit agents?', 'answer' => 'RightAlly lists the agents in your market with their sales from the MLS, scores how likely each one is to move and says why, and puts the ones you choose on a recruiting board. You are alerted when an agent you are recruiting changes brokerage or their sales jump, so you call at the right moment.'],
+                ['type' => 'steps', 'heading' => 'How it works', 'items' => [
+                    ['title' => 'See your market', 'text' => 'The agent database shows each agent outside your brokerage: closed sales in the last 12 months, listing and buyer sides, volume, and how that compares with the year before.'],
+                    ['title' => 'Spot who may move', 'text' => 'A "likely to move" score from 0 to 100, with the reasons in plain words: changed brokerage recently, sales up, a team that split, a higher cap where they are now.'],
+                    ['title' => 'Press Recruit', 'text' => 'The agent goes on your recruiting board with a first call set for tomorrow. Move them along: to reach, talking, meeting set, offer made.'],
+                    ['title' => 'Get the timing right', 'text' => 'Every morning RightAlly checks the MLS again and alerts you when an agent on your board changes brokerage or has a big jump in sales.'],
+                ]],
+                ['type' => 'features', 'heading' => 'Everything a recruiter needs', 'items' => [
+                    ['title' => 'Search and sort', 'text' => 'By name, office or MLS ID, by number of sales, or only agents who changed brokerage recently.'],
+                    ['title' => 'Compare your plan', 'text' => 'Show a recruit what they would keep on your commission plan next to their brokerage today.'],
+                    ['title' => 'Careers page and your story', 'text' => 'A public "join us" page and your own pitch, so agents who look you up see why they should talk to you.'],
+                    ['title' => 'Recruiting campaigns', 'text' => 'Emails to the agents you are recruiting, and results that show who joined from which effort.'],
+                ]],
+                ['type' => 'faq', 'heading' => '', 'items' => [
+                    ['q' => 'Where does the agent data come from?', 'a' => 'From your MLS, once it allows RightAlly to receive agent production data for your brokerage. The list fills the morning after that is approved.'],
+                    ['q' => 'Are my own agents in the list?', 'a' => 'No. Enter your MLS office IDs and your own agents are left out.'],
+                    ['q' => 'Is it included in my package?', 'a' => 'The pricing page shows which packages include Recruiting.'],
+                ]],
+                $startEn,
+            ], true],
+            ['en', 'features/contract-assistant', 'Contracts written from a conversation: RightAlly', 'Agents answer plain questions and Ally fills in the state contract and addenda. Texas TREC forms built in; brokers approve before signing.', [
+                ['type' => 'hero', 'heading' => 'Your agents answer questions. Ally writes the contract.', 'text' => 'Plain questions, typed or spoken, then the state\'s contract and the right addenda filled in, box by box, for the broker to approve.'] + $talk,
+                ['type' => 'answer', 'question' => 'What does the RightAlly contract assistant do?', 'answer' => 'On a deal, the agent presses Write the contract and answers plain questions. Ally picks the forms the deal needs, such as the financing addendum or the HOA addendum, fills every box from the answers and the deal, and sends the contract to the broker to approve before the client signs. It never suggests amounts and never writes legal wording.'],
+                ['type' => 'features', 'heading' => 'Which states', 'items' => [
+                    ['title' => 'Texas', 'text' => 'RightAlly adds the TREC forms for you and keeps them on TREC\'s newest edition. The One to Four Family Residential Contract (Resale), the Third Party Financing Addendum and the Sale of Other Property addendum are filled box by box.'],
+                    ['title' => 'Florida', 'text' => 'Upload the Florida Realtors/Florida Bar contracts and riders once (they are licensed to members). Ally fills them for every agent.'],
+                    ['title' => 'Illinois', 'text' => 'Upload the Multi-Board Residential Real Estate Contract and the disclosures once; Ally fills them.'],
+                    ['title' => 'Mississippi', 'text' => 'Upload the F1 contract and the disclosures once; Ally fills them.'],
+                ]],
+                ['type' => 'steps', 'heading' => 'From questions to signatures', 'items' => [
+                    ['title' => 'Answer questions', 'text' => 'One at a time, in plain words. The price and names are suggested from the deal; nothing about money is ever suggested.'],
+                    ['title' => 'Check the contract', 'text' => 'The agent sees every form filled in and can change any answer.'],
+                    ['title' => 'Broker approves', 'text' => 'Every contract from the assistant goes to the broker first, who approves it or sends it back with a note.'],
+                    ['title' => 'Send for signature', 'text' => 'The client signs and initials online, and the signed contract is kept with the deal.'],
+                ]],
+                ['type' => 'faq', 'heading' => '', 'items' => [
+                    ['q' => 'Does the AI write legal wording?', 'a' => 'No. It only fills in the official forms from the agent\'s answers. Special provisions are business details the agent gives; the broker reviews everything.'],
+                    ['q' => 'What about other states?', 'a' => 'Forms and e-signatures work in every state with your own forms. The contract assistant covers Texas, Florida, Illinois and Mississippi today.'],
+                ]],
+                $startEn,
+            ], true],
+            ['en', 'features/ai-assistant', 'Ally, the AI assistant in every RightAlly page', 'Type or speak: Ally finds the page, starts the task and drafts the message. Plus a website that writes articles about your cities.', [
+                ['type' => 'hero', 'heading' => 'An assistant on every page. Just say what you need.', 'text' => 'Type or speak, and Ally finds the page, starts the task or drafts the message, for brokers and agents alike.'] + $talk,
+                ['type' => 'answer', 'question' => 'What is Ally in RightAlly?', 'answer' => 'Ally is the AI assistant built into every RightAlly page. Brokers and agents type or speak what they need, and Ally opens the right page, starts the task, drafts the message or writes the contract. An agent\'s Ally only sees that agent\'s own work, and one brokerage never sees another\'s data.'],
+                Highlights::block('What Ally does for you'),
+                ['type' => 'features', 'heading' => 'Safe by design', 'items' => [
+                    ['title' => 'Only your own work', 'text' => 'An agent\'s assistant sees that agent\'s clients and deals, not the whole brokerage.'],
+                    ['title' => 'Texting rules built in', 'text' => 'Messages only go to people who agreed to be texted, between 8am and 9pm their time.'],
+                    ['title' => 'Fair Housing checks', 'text' => 'Ads and articles never describe who should live somewhere.'],
+                    ['title' => 'Pay for what you use', 'text' => 'AI features use credits; every package includes some, and you see them before they are used.'],
+                ]],
+                $startEn,
+            ], true],
+        ];
     }
 
     /**

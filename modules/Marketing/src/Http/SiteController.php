@@ -17,6 +17,7 @@ use Modules\Marketing\LegalDefaults;
 use Modules\Marketing\PlanIncludes;
 use Modules\Marketing\Showcase;
 use Modules\Marketing\SiteChrome;
+use Modules\Marketing\StatePages;
 use Modules\Marketing\Website;
 use Modules\Sites\Content\Posts;
 use Modules\Sites\Content\ShareCard;
@@ -38,6 +39,15 @@ final class SiteController
             return $redirect;
         }
         $page = $this->site->page($locale, trim($slug, '/'));
+        // Owner's request (19 Dec 2026): each state HQ has opened has its own page (/tx), unless HQ wrote one there.
+        if (($page === null || $page->status !== 'live') && $locale === 'en' && ($state = StatePages::stateFor(trim($slug, '/'))) !== null) {
+            if (trim($slug, '/') !== strtolower($state)) {
+                return redirect('/'.strtolower($state), 301);
+            }
+            [$title, $description, $blocks] = StatePages::page($state);
+
+            return $this->render('en', strtolower($state), $title, $description, $blocks, false);
+        }
         if ($page === null || $page->status !== 'live' || $page->blocks === null) {
             // SITE1: the default privacy policy and terms until HQ publishes its own.
             $legal = LegalDefaults::page($locale, trim($slug, '/'));
@@ -110,6 +120,11 @@ final class SiteController
             foreach ($this->site->pages() as $p) {
                 if ($p->status === 'live') {
                     $urls[] = [$this->url((string) $p->locale, (string) $p->slug), (string) ($p->published_at ?? $p->updated_at)];
+                }
+            }
+            foreach (StatePages::open() as $state) { // 19 Dec 2026: the opened states' pages
+                if ($this->site->page('en', strtolower($state)) === null) {
+                    $urls[] = [$this->url('en', strtolower($state)), now()->toDateString()];
                 }
             }
             foreach (array_keys(Website::LOCALES) as $locale) {

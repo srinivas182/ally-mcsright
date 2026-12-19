@@ -59,6 +59,23 @@ const FIELDS: Record<string, { fields: Field[]; items?: Field[] }> = {
         items: [
             { key: 'title', label: 'Title' },
             { key: 'text', label: 'Text', long: true },
+            {
+                key: 'href',
+                label: 'Learn more link (optional, e.g. /features/recruiting)',
+            },
+        ],
+    },
+    journey: {
+        fields: [
+            { key: 'heading', label: 'Heading' },
+            { key: 'text', label: 'Text under the heading', long: true },
+        ],
+        items: [
+            { key: 'when', label: 'When (e.g. Monday 8:00)' },
+            { key: 'title', label: 'Title' },
+            { key: 'text', label: 'Text', long: true },
+            { key: 'moment', label: 'What they see on screen (one line)' },
+            { key: 'href', label: 'Learn more link (optional)' },
         ],
     },
     steps: {

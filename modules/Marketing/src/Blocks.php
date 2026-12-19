@@ -24,6 +24,8 @@ final class Blocks
         'compare' => 'Comparison table',
         'pricing' => 'Prices (live from billing)',
         'steps' => 'Steps',
+        'journey' => 'A day or week with RightAlly (timeline)',
+        'spotlight' => 'One feature, big, with its picture',
         'text' => 'Text',
         'testimonials' => 'What customers say',
         'cta' => 'Call to action',
@@ -53,7 +55,10 @@ final class Blocks
                     'cta_label' => self::text($b, 'cta_label', 40, $n), 'cta_href' => self::link($b, 'cta_href', $n),
                     'second_label' => self::text($b, 'second_label', 40, $n), 'second_href' => self::link($b, 'second_href', $n)],
                 'answer' => self::answer($b, $n),
-                'features' => ['type' => 'features', 'heading' => self::text($b, 'heading', 120, $n), 'items' => self::items($b, $n, 24, ['title' => 80, 'text' => 400], ['title'])],
+                // 19 Dec 2026: a feature can link to its own page ("Learn more").
+                'features' => ['type' => 'features', 'heading' => self::text($b, 'heading', 120, $n), 'items' => array_map(
+                    fn (array $item, mixed $raw): array => $item + ['href' => self::link(is_array($raw) ? $raw : [], 'href', $n)],
+                    self::items($b, $n, 24, ['title' => 80, 'text' => 400], ['title']), array_values((array) $b['items']))],
                 'faq' => ['type' => 'faq', 'heading' => self::text($b, 'heading', 120, $n), 'items' => self::items($b, $n, 30, ['q' => 200, 'a' => 1200], ['q', 'a'])],
                 'compare' => self::compare($b, $n),
                 'pricing' => ['type' => 'pricing', 'heading' => self::text($b, 'heading', 120, $n), 'note' => self::text($b, 'note', 300, $n), 'audience' => self::audience($b)],
@@ -65,6 +70,14 @@ final class Blocks
                 'seats' => ['type' => 'seats', 'heading' => self::text($b, 'heading', 120, $n), 'note' => self::text($b, 'note', 300, $n)],
                 'steps' => ['type' => 'steps', 'heading' => self::text($b, 'heading', 120, $n), 'items' => self::items($b, $n, 10, ['title' => 80, 'text' => 300], ['title'])],
                 'text' => ['type' => 'text', 'heading' => self::text($b, 'heading', 120, $n), 'body' => self::text($b, 'body', 8000, $n, true)],
+                // 19 Dec 2026 (owner's request): why RightAlly, told as a day or week in the person's life, each stop with
+                // what they would see on the screen and a link to the feature.
+                'spotlight' => ['type' => 'spotlight', 'anchor' => preg_match('/^[a-z][a-z0-9-]{0,30}$/', (string) ($b['anchor'] ?? '')) === 1 ? (string) $b['anchor'] : '', 'kicker' => self::text($b, 'kicker', 60, $n), 'heading' => self::text($b, 'heading', 120, $n, true), 'text' => self::text($b, 'text', 400, $n),
+                    'items' => self::items($b, $n, 6, ['title' => 80, 'text' => 200], ['title']), 'cta_label' => self::text($b, 'cta_label', 40, $n), 'cta_href' => self::link($b, 'cta_href', $n),
+                    'visual' => isset(BrokerStory::SCREENS[(string) ($b['visual'] ?? '')]) ? (string) $b['visual'] : 'recruiting'],
+                'journey' => ['type' => 'journey', 'heading' => self::text($b, 'heading', 120, $n, true), 'text' => self::text($b, 'text', 400, $n),
+                    'items' => array_map(fn (array $item, mixed $raw): array => $item + ['href' => self::link(is_array($raw) ? $raw : [], 'href', $n)],
+                        self::items($b, $n, 8, ['when' => 30, 'title' => 80, 'text' => 400, 'moment' => 120], ['title']), array_values((array) $b['items']))],
                 'testimonials' => self::testimonials($b, $n),
                 'cta' => ['type' => 'cta', 'heading' => self::text($b, 'heading', 120, $n, true), 'text' => self::text($b, 'text', 300, $n),
                     'label' => self::text($b, 'label', 40, $n, true), 'href' => self::link($b, 'href', $n, true)],
@@ -105,7 +118,7 @@ final class Blocks
         if ($value === '' && ! $required) {
             return '';
         }
-        $ok = $value === '#talk' // CT1: the "Talk to us" form on the same page
+        $ok = preg_match('/^#[a-z][a-z0-9-]{0,30}$/', $value) === 1 // CT1: the "Talk to us" form; 19 Dec 2026: any section on the page
             || (str_starts_with($value, '/') && ! str_starts_with($value, '//') && preg_match('/^[\/A-Za-z0-9._~?=&%#-]*$/', $value) === 1)
             || (str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL) !== false);
         if (! $ok || mb_strlen($value) > 300) {
