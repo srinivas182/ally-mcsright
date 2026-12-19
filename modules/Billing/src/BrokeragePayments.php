@@ -176,17 +176,8 @@ final class BrokeragePayments
             return 0;
         }
         $total = 0;
-        $catalogue = app(Catalogue::class);
-        $percent = (float) $catalogue->commissionPercent(app(Pricing::class)->payingAgents());
         foreach (AgentSubscription::query()->whereIn('status', ['active', 'grace'])->get() as $sub) {
-            if ($sub->sponsored) {
-                // The brokerage pays only RightAlly's share: the floor minus the commission it would earn.
-                $plan = AgentPlan::query()->find($sub->agent_plan_id);
-                $floor = $plan !== null ? $catalogue->priceInForce($plan, 'floor') : $sub->price_cents;
-                $total += $floor - (int) floor($floor * $percent / 100);
-            } else {
-                $total += $sub->subsidy_cents;
-            }
+            $total += $sub->sponsored ? self::sponsoredCost($sub) : $sub->subsidy_cents;
         }
         if ($total > 0) {
             $this->gateway->addInvoiceItem($customer, $total, 'Agent plan subsidies and sponsorships, '.$month->format('F Y'));
@@ -194,6 +185,21 @@ final class BrokeragePayments
         DB::connection(Connections::control())->table('billing_gateway_events')->insert(['id' => $key, 'type' => 'subsidy_run', 'processed_at' => now()]);
 
         return $total;
+    }
+
+    /**
+     * What the brokerage pays a month for an agent it sponsors (the agent pays nothing): only RightAlly's share, the
+     * plan's floor price minus the commission the brokerage would earn on it. Owner's decision, 19 Dec 2026: the bill
+     * and the Agent plans page show this same amount.
+     */
+    public static function sponsoredCost(AgentSubscription $sub): int
+    {
+        $catalogue = app(Catalogue::class);
+        $percent = (float) $catalogue->commissionPercent(app(Pricing::class)->payingAgents());
+        $plan = AgentPlan::query()->find($sub->agent_plan_id);
+        $floor = $plan !== null ? $catalogue->priceInForce($plan, 'floor') : $sub->price_cents;
+
+        return $floor - (int) floor($floor * $percent / 100);
     }
 
     public function partnerCode(): string

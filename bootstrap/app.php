@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -89,6 +90,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // page they were on with a plain message; a page that fails to open opens the full error page (whose links work).
         $exceptions->respond(function (SymfonyResponse $response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
+            // QA 18 Dec (Dinakar BUG-026): a contact page opens from a click but answers "not found" on reload, and only on
+            // the live site. Until the cause is found, a "not found" on a page that exists (a route matched) is recorded in
+            // Watchtower with what raised it (where in the code; no personal details).
+            if ($status === 404 && $request->isMethod('GET') && $request->header('X-Inertia') === null && $request->route() !== null) {
+                $where = str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine();
+                $prev = $e->getPrevious() instanceof ModelNotFoundException ? ' ('.$e->getPrevious()->getModel().' not found)'
+                    : ($e->getPrevious() !== null ? ' after '.$e->getPrevious()::class : '');
+                WatchtowerServiceProvider::report(new RuntimeException('Not found on a full page load of '.$request->route()->uri().': '.$e::class.$prev.' at '.$where));
+            }
             if ($request->header('X-Inertia') === null || $status < 400 || $status === 409 || $status === 422) {
                 return $response;
             }

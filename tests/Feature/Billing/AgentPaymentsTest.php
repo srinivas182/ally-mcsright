@@ -163,7 +163,8 @@ it('stops an agent\'s own card payments when the brokerage sponsors them, lists 
     expect($this->gateway->cancelled)->toBe(['sub_pat']);
 
     $this->actingAs($this->owner)->get('/settings/agent-plans')->assertInertia(fn (Assert $p) => $p->has('paidByBrokerage', 1)
-        ->where('paidByBrokerage.0.name', $this->agent->name)->where('paidByBrokerage.0.sponsored', true)->where('paidByBrokerage.0.brokerage_cents', 15_000));
+        ->where('paidByBrokerage.0.name', $this->agent->name)->where('paidByBrokerage.0.sponsored', true)
+        ->where('paidByBrokerage.0.brokerage_cents', 8_000)); // 19 Dec 2026: what the bill charges, the $100 floor less 20% commission, not the agent's $150 price
 
     $this->actingAs($this->agent)->delete('/settings/agent-plans-sponsor/'.$this->agent->ulid)->assertForbidden();
     $this->actingAs($this->owner)->delete('/settings/agent-plans-sponsor/'.$this->agent->ulid)->assertRedirect();
