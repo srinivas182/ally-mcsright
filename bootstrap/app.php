@@ -94,7 +94,16 @@ return Application::configure(basePath: dirname(__DIR__))
             // the live site. Until the cause is found, a "not found" on a page that exists (a route matched) is recorded in
             // Watchtower with what raised it (where in the code; no personal details).
             if ($status === 404 && $request->isMethod('GET') && $request->header('X-Inertia') === null && $request->route() !== null) {
+                // The first place in our own code (not the framework) that led here, and the address asked for.
                 $where = str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine();
+                foreach ($e->getTrace() as $frame) {
+                    $file = (string) ($frame['file'] ?? '');
+                    if ($file !== '' && ! str_contains($file, '/vendor/')) {
+                        $where = str_replace(base_path().'/', '', $file).':'.($frame['line'] ?? 0);
+                        break;
+                    }
+                }
+                $where .= ' on '.$request->getHost();
                 $prev = $e->getPrevious() instanceof ModelNotFoundException ? ' ('.$e->getPrevious()->getModel().' not found)'
                     : ($e->getPrevious() !== null ? ' after '.$e->getPrevious()::class : '');
                 WatchtowerServiceProvider::report(new RuntimeException('Not found on a full page load of '.$request->route()->uri().': '.$e::class.$prev.' at '.$where));
