@@ -33,8 +33,9 @@ export function AppSidebarHeader({
             <div className="ml-auto flex min-w-0 flex-1 [scrollbar-width:none] items-center justify-end gap-1 overflow-x-auto sm:gap-2 md:flex-none">
                 <div className="hidden items-center gap-1 sm:gap-2 @2xl/topbar:flex">
                     <ShowMe />
-                    <TextSizeButton />
                 </div>
+                {/* QA 19 Dec (Dinakar BUG-040): the text-size button always stays, so a bigger size can be undone. */}
+                <TextSizeButton />
                 <ViewSwitch />
                 <CommandBar />
                 <PhoneAllyButton />

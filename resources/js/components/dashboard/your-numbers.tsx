@@ -23,6 +23,7 @@ export type NumberTile = {
     mine: boolean;
     title: string;
     value: number;
+    empty?: boolean;
     unit: 'count' | 'money' | 'minutes';
     lower_is_better: boolean;
     trend: number[];
@@ -112,7 +113,7 @@ export function Tile({ tile }: { tile: NumberTile }) {
             </p>
             <p className="mt-1 flex items-baseline gap-2">
                 <span className="text-3xl font-semibold tabular-nums">
-                    {shown(tile.value, tile.unit)}
+                    {tile.empty ? '—' : shown(tile.value, tile.unit)}
                 </span>
                 {tile.goal !== null && (
                     <span className="text-sm text-muted-foreground">

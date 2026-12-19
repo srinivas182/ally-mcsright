@@ -84,10 +84,13 @@ final class DashboardNumbers
         $goal = isset($r['goal']) && is_numeric($r['goal']) && (float) $r['goal'] > 0 ? (float) $r['goal'] : null;
         $trend = $show === 'trend' ? array_map(fn (int $back): float => $this->value($viewer, $measure, $people, ...self::range($period, $back)), [5, 4, 3, 2, 1, 0]) : [];
 
-        return ['id' => $r['id'] ?? null, 'measure' => $measure, 'period' => $period, 'whose' => $r['whose'] ?? 'all', 'show' => $show, 'goal' => $goal,
+        // QA 19 Dec (Dinakar BUG-049): with no lead answered yet, the response time is "—", not "0 min".
+        $empty = $measure === 'response_time' && $value === 0.0 && ! $this->anyAnswered($viewer, $people, $from, $to);
+
+        return ['id' => $r['id'] ?? null, 'measure' => $measure, 'empty' => $empty, 'period' => $period, 'whose' => $r['whose'] ?? 'all', 'show' => $show, 'goal' => $goal,
             'seen_by' => $r['seen_by'] ?? 'me', 'mine' => (int) ($r['user_id'] ?? 0) === $viewer->id,
             'title' => $label.' '.mb_strtolower(self::PERIODS[$period]), 'value' => $value, 'unit' => $unit, 'lower_is_better' => $lowerIsBetter, 'trend' => $trend,
-            'foot' => self::foot($value, $goal, $lowerIsBetter, $unit, $period, $trend)];
+            'foot' => $empty ? 'No lead answered yet '.mb_strtolower(self::PERIODS[$period]).'.' : self::foot($value, $goal, $lowerIsBetter, $unit, $period, $trend)];
     }
 
     /**
@@ -186,6 +189,13 @@ final class DashboardNumbers
         }
 
         return $scope;
+    }
+
+    /** @param  list<int>|null  $people */
+    private function anyAnswered(User $viewer, ?array $people, CarbonImmutable $from, CarbonImmutable $to): bool
+    {
+        return Lead::query()->when($people !== null, fn (Builder $q) => $q->whereIn('assigned_user_id', (array) $people))->whereBetween('created_at', [$from, $to])
+            ->whereNotNull('response_seconds')->exists();
     }
 
     /**
