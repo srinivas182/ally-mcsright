@@ -451,13 +451,23 @@ it('puts every answer in the right box of TREC\'s own forms, and asks once for t
         ->toMatch('/\(Seller\) and Test Buyer Reed/')
         ->toMatch('/Texas, known as 1408 Wren Ln, Frisco, TX/')
         ->toMatch('/at closing \.+ \$ 38,000\.00/')
-        ->toMatch('/X Third Party Financing Addendum/')->toMatch('/Seller Financing Addendum \.+ \$ 400,000\.00/')
+        ->toMatch('/Seller Financing Addendum \.+ \$ 400,000\.00/')
         ->toMatch('/Sum of A and B\) \.+ \$ 438,000\.00/');
     $p2 = $text((int) $forms[0]->id, 2);
     expect($p2)->toContain('Test Title Co (Escrow Agent)')->toMatch('/\$ ?4,000\.00 as earnest money and \$ ?200\.00/')
         ->toMatch('/issued by Test Title Co/')->toContain('1408 Wren Ln');
-    expect($text((int) $forms[0]->id, 6))->toContain('on or before January 29 , 20 27')->toContain('X upon closing and funding');
-    expect($text((int) $forms[1]->id, 1))->toMatch('/X A\. CONVENTIONAL FINANCING/')->toMatch('/principal amount of \$ 400,000\.00/');
+    expect($text((int) $forms[0]->id, 6))->toContain('on or before January 29 , 20 27');
+    // The ticked boxes (read from the values, since text extraction places an X differently by version).
+    $ticked = function (object $form): array {
+        $fields = json_decode((string) DB::table('form_templates')->where('id', $form->template_id)->value('fields'), true);
+        $values = json_decode((string) $form->values, true);
+
+        return collect($fields)->filter(fn ($f) => $f['type'] === 'checkbox' && ($values[$f['key']] ?? '') === '1')->pluck('bind')->unique()->sort()->values()->all();
+    };
+    expect($ticked($forms[0]))->toBe(['contract.check.disclosure_received', 'contract.check.hoa_yes', 'contract.check.loan', 'contract.check.possession_closing',
+        'contract.check.survey_existing', 'contract.check.title_seller'])
+        ->and($ticked($forms[1]))->toBe(['contract.check.buyer_approval', 'contract.check.conventional']);
+    expect($text((int) $forms[1]->id, 1))->toMatch('/principal amount of \$ 400,000\.00/');
 
     // Who signs: one line for the missing seller, never 18 "unassigned" ones.
     $problems = app(Packets::class)->check($packet->ulid, $this->agent);
