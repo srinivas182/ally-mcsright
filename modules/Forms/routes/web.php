@@ -11,6 +11,7 @@ use Modules\Forms\Http\SigningController;
 
 Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('forms')->name('forms.')->group(function (): void {
     Route::get('templates', [FormsController::class, 'templates'])->name('templates');
+    Route::get('contract-forms', [FormsController::class, 'contractForms'])->name('contract-forms'); // 19 Dec 2026: the setup step
     Route::post('templates', [FormsController::class, 'upload'])->middleware('throttle:20,1')->name('templates.upload');
     Route::post('templates/{template}/fields', [FormsController::class, 'fields'])->name('templates.fields');
     Route::post('templates/{template}/find-fields', [FormsController::class, 'findFields'])->middleware('throttle:10,1')->name('templates.find');

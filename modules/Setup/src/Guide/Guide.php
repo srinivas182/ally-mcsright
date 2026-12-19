@@ -22,6 +22,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Leads\AiResponder;
 use Modules\Crm\Leads\LeadRouting;
 use Modules\Crm\Models\RoutingRule;
+use Modules\Forms\Contracts\ContractForms;
 use Modules\Sites\Models\Site;
 use Modules\Sites\SiteSetup;
 use Throwable;
@@ -181,6 +182,12 @@ final class Guide
             ['key' => 'website', 'label' => 'Your website is live', 'done' => Site::query()->where('kind', 'brokerage')->where('status', 'live')->exists(), 'href' => '/settings/website'],
             ['key' => 'deal', 'label' => 'Your first deal is in RightAlly', 'done' => $db->table('tx_deals')->where('tenant_id', $tenant)->exists(), 'href' => '/deals'],
         ];
+        // Owner's request (19 Dec 2026): the contract forms Ally fills, for states the contract assistant covers.
+        $forms = ContractForms::checklist($this->tenants->current()->state_code);
+        if ($forms['supported']) {
+            $steps[] = ['key' => 'forms', 'label' => $forms['auto'] ? 'Your listing agreement is in your contract forms' : 'Your '.$forms['state_name'].' contract forms are uploaded',
+                'done' => $forms['ready'], 'href' => '/forms/contract-forms'];
+        }
         $done = count(array_filter($steps, fn (array $s): bool => $s['done']));
 
         return ['score' => (int) round(100 * $done / count($steps)), 'steps' => $steps];

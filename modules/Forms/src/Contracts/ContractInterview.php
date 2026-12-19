@@ -546,7 +546,7 @@ final class ContractInterview
      * @param  list<array{name: string, why: string, match: list<string>, exclude?: list<string>, optional?: bool}>  $wanted
      * @return list<array{name: string, why: string, template: string|null, optional: bool}>
      */
-    private static function templatesFor(array $wanted): array
+    public static function templatesFor(array $wanted): array
     {
         $templates = DB::connection(Connections::cell())->table('form_templates')->where('active', true)->orderByDesc('id')->get(['ulid', 'name']);
         $out = [];
