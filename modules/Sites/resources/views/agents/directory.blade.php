@@ -97,7 +97,7 @@
                                 <span class="dir-name">{{ $a['name'] }}</span>
                                 <span class="dir-role">{{ $a['tagline'] !== '' ? $a['tagline'] : 'Real estate agent' }}</span>
                                 @if ($a['areas'] !== [])<span class="dir-meta"><svg viewBox="0 0 24 24" aria-hidden="true" width="15" height="15"><path d="M12 21s-6-5.6-6-11a6 6 0 1 1 12 0c0 5.4-6 11-6 11Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg>{{ implode(', ', array_slice($a['areas'], 0, 3)) }}</span>@endif
-                                @if (($a['specialties'] ?? []) !== [])<span class="dir-meta">Helps with {{ implode(', ', array_slice($a['specialties'], 0, 3)) }}</span>@endif
+                                @if (($a['specialties'] ?? []) !== [])<span class="dir-meta">Helps with {{ implode(', ', array_slice($a['specialties'], 0, 3)).(count($a['specialties']) > 3 ? ' +'.(count($a['specialties']) - 3).' more' : '') }}</span>@endif
                                 @if ($a['languages'] !== [] && $a['languages'] !== ['English'])<span class="dir-meta">Speaks {{ implode(', ', $a['languages']) }}</span>@endif
                                 @if ($a['sample'] ?? false)<span class="dir-meta dir-note">Example profile</span>
                                 @elseif (! ($a['joined'] ?? true) && ! empty($a['licence']))<span class="dir-meta">{{ $a['licence']['state'] }} license {{ $a['licence']['number'] }}</span>@endif

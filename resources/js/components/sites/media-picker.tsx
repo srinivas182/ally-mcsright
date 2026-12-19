@@ -159,13 +159,26 @@ export function MediaPicker({
                             aria-label="Image file"
                             className="text-xs"
                         />
-                        <Input
-                            aria-label="Describe the image"
-                            className="max-w-xs"
-                            placeholder="Describe the image (alt text)"
-                            value={alt}
-                            onChange={(e) => setAlt(e.target.value)}
-                        />
+                        {/* QA 18 Dec (W038): what the description is for, with an example. */}
+                        <label className="grid gap-0.5 text-xs">
+                            <span className="font-medium">
+                                Describe the photo in a few words (needed)
+                            </span>
+                            <Input
+                                className="max-w-xs"
+                                placeholder={
+                                    ownOnly
+                                        ? 'e.g. Jane Smith smiling outside a home'
+                                        : 'e.g. Front of a brick house with a porch'
+                                }
+                                value={alt}
+                                onChange={(e) => setAlt(e.target.value)}
+                            />
+                            <span className="text-muted-foreground">
+                                Read aloud to people who can&apos;t see images,
+                                and helps Google find your page.
+                            </span>
+                        </label>
                         <Button
                             type="button"
                             size="sm"

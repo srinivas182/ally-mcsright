@@ -1,8 +1,13 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import type * as React from 'react';
 
 import { type DesignCard, DesignPicker } from '@/components/design-picker';
-import { confirmCredits } from '@/components/credit-consent';
+import {
+    confirmCredits,
+    creditsNotUsed,
+    creditsUsed,
+} from '@/components/credit-consent';
 import { MediaPicker, type MediaItem } from '@/components/sites/media-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -202,10 +207,20 @@ function Manage({
         },
     });
     const domain = useForm({ host: '' });
+    const [phoneHint, setPhoneHint] = useState<string | undefined>();
+    const pageErrors = usePage().props.errors as Record<string, string>;
+    const errors = form.errors as Record<string, string | undefined>;
+    const socialErrors = Object.keys(errors)
+        .filter((k) => k.startsWith('social.'))
+        .map((k) => errors[k] as string);
     const [bioBusy, setBioBusy] = useState(false);
     const [bioError, setBioError] = useState<string | null>(null);
     const writeBio = async () => {
-        if (!(await confirmCredits('ai.site_assist'))) {
+        if (
+            !(await confirmCredits('ai.site_assist', {
+                what: 'Write your story with AI',
+            }))
+        ) {
             return;
         }
         setBioBusy(true);
@@ -228,7 +243,9 @@ function Manage({
             if (res.result) {
                 form.setData('bio', res.result);
             }
+            creditsUsed();
         } catch (e) {
+            creditsNotUsed();
             setBioError(
                 e instanceof Error
                     ? e.message
@@ -258,7 +275,9 @@ function Manage({
                         target="_blank"
                         rel="noreferrer"
                     >
-                        {site.url.replace('https://', '')}
+                        {site.status === 'live'
+                            ? site.url.replace('https://', '')
+                            : 'Preview my page'}
                     </a>
                 )}
                 {!brokerageLive && (
@@ -285,6 +304,34 @@ function Manage({
                 </Button>
             </section>
 
+            {/* QA 18 Dec (W036, W037): a draft is said plainly, with a way to see it first. */}
+            {site.status === 'draft' && (
+                <p
+                    role="status"
+                    className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                >
+                    <strong>Your page is a draft.</strong> Visitors can&apos;t
+                    see it yet. Save your details,{' '}
+                    {site.url ? (
+                        <a
+                            href={site.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium underline"
+                        >
+                            look at it
+                        </a>
+                    ) : (
+                        'look at it'
+                    )}
+                    , then press Publish.
+                </p>
+            )}
+            {pageErrors.live && (
+                <p role="alert" className="text-sm text-destructive">
+                    {pageErrors.live}
+                </p>
+            )}
             {site.referral && <ReferralLink url={site.referral} />}
             {site.url && site.status === 'live' && (
                 <BusinessCardLink url={`${site.url}/card`} />
@@ -294,8 +341,22 @@ function Manage({
                 className="grid gap-3 rounded-lg border p-4 text-sm"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.patch('/settings/my-website', opts);
+                    form.patch('/settings/my-website', {
+                        ...opts,
+                        onError: () =>
+                            requestAnimationFrame(() =>
+                                document
+                                    .querySelector(
+                                        '#my-website-form [aria-invalid="true"], #my-website-form .text-destructive',
+                                    )
+                                    ?.scrollIntoView({
+                                        behavior: 'smooth',
+                                        block: 'center',
+                                    }),
+                            ),
+                    });
                 }}
+                id="my-website-form"
             >
                 <h2 className="font-semibold">About you</h2>
                 <MediaPicker
@@ -307,60 +368,118 @@ function Manage({
                     onChange={(v) => form.setData('photo', v)}
                     onUploaded={(m) => setMedia([m, ...media])}
                 />
+                {form.errors.photo && (
+                    <p className="text-xs text-destructive">
+                        {form.errors.photo}
+                    </p>
+                )}
+                {/* QA 18 Dec (Lakshmi B081, W046): every box keeps its name while you type, with its error under it. */}
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Input
-                        aria-label="Name"
-                        placeholder="Name"
-                        value={form.data.name}
-                        onChange={(e) => form.setData('name', e.target.value)}
-                    />
-                    <Input
-                        aria-label="Tagline"
-                        placeholder="Tagline, e.g. Helping first-time buyers in South Austin"
-                        value={form.data.tagline}
-                        onChange={(e) =>
-                            form.setData('tagline', e.target.value)
-                        }
-                    />
-                    <Input
-                        aria-label="Phone"
-                        placeholder="Phone"
-                        value={form.data.phone}
-                        onChange={(e) => form.setData('phone', e.target.value)}
-                    />
-                    <Input
-                        aria-label="Email"
-                        type="email"
-                        placeholder="Email"
-                        value={form.data.email}
-                        onChange={(e) => form.setData('email', e.target.value)}
-                    />
-                    <Input
-                        aria-label="Areas you serve"
-                        placeholder="Areas you serve, separated by commas"
-                        value={form.data.areas}
-                        onChange={(e) => form.setData('areas', e.target.value)}
-                    />
-                    <Input
-                        aria-label="Languages"
-                        placeholder="Languages, separated by commas"
-                        value={form.data.languages}
-                        onChange={(e) =>
-                            form.setData('languages', e.target.value)
-                        }
-                    />
+                    <Field label="Name" error={form.errors.name} id="my-name">
+                        <Input
+                            id="my-name"
+                            value={form.data.name}
+                            onChange={(e) =>
+                                form.setData('name', e.target.value)
+                            }
+                        />
+                    </Field>
+                    <Field
+                        label="Tagline"
+                        hint="One line under your name"
+                        error={form.errors.tagline}
+                        id="my-tagline"
+                    >
+                        <Input
+                            id="my-tagline"
+                            placeholder="e.g. Helping first-time buyers in South Austin"
+                            value={form.data.tagline}
+                            onChange={(e) =>
+                                form.setData('tagline', e.target.value)
+                            }
+                        />
+                    </Field>
+                    <Field
+                        label="Phone"
+                        hint="A 10-digit US number"
+                        error={form.errors.phone ?? phoneHint}
+                        id="my-phone"
+                    >
+                        <Input
+                            id="my-phone"
+                            inputMode="tel"
+                            placeholder="(713) 555-0100"
+                            value={form.data.phone}
+                            onChange={(e) =>
+                                form.setData('phone', e.target.value)
+                            }
+                            onBlur={(e) =>
+                                setPhoneHint(checkPhone(e.target.value))
+                            }
+                        />
+                    </Field>
+                    <Field
+                        label="Email"
+                        error={form.errors.email}
+                        id="my-email"
+                    >
+                        <Input
+                            id="my-email"
+                            type="email"
+                            value={form.data.email}
+                            onChange={(e) =>
+                                form.setData('email', e.target.value)
+                            }
+                        />
+                    </Field>
+                    <Field
+                        label="Areas you serve"
+                        hint="Separate them with commas"
+                        error={form.errors.areas}
+                        id="my-areas"
+                    >
+                        <Input
+                            id="my-areas"
+                            placeholder="e.g. Katy, Cypress, Sugar Land"
+                            value={form.data.areas}
+                            onChange={(e) =>
+                                form.setData('areas', e.target.value)
+                            }
+                        />
+                    </Field>
+                    <Field
+                        label="Languages"
+                        hint="Separate them with commas"
+                        error={form.errors.languages}
+                        id="my-languages"
+                    >
+                        <Input
+                            id="my-languages"
+                            placeholder="e.g. English, Spanish"
+                            value={form.data.languages}
+                            onChange={(e) =>
+                                form.setData('languages', e.target.value)
+                            }
+                        />
+                    </Field>
                 </div>
                 <p className="text-muted-foreground">
                     Leave phone or email empty and your page shows the office's
                     instead.
                 </p>
-                <Textarea
-                    aria-label="Your story"
-                    rows={5}
-                    placeholder="Your story: who you help, where, and how"
-                    value={form.data.bio}
-                    onChange={(e) => form.setData('bio', e.target.value)}
-                />
+                <Field
+                    label="Your story"
+                    hint="Shown on your page under your photo: who you help, where, and how"
+                    error={form.errors.bio}
+                    id="my-bio"
+                >
+                    <Textarea
+                        id="my-bio"
+                        rows={5}
+                        value={form.data.bio}
+                        onChange={(e) => form.setData('bio', e.target.value)}
+                    />
+                </Field>
                 <div className="flex items-center gap-2">
                     <Button
                         type="button"
@@ -372,7 +491,8 @@ function Manage({
                         {bioBusy ? 'Writing…' : 'Write my story with AI'}
                     </Button>
                     <span className="text-xs text-muted-foreground">
-                        Uses AI credits; from your profile above.
+                        Uses AI credits; written from your profile above. It
+                        isn&apos;t on your page until you press Save.
                     </span>
                 </div>
                 {bioError && (
@@ -444,17 +564,24 @@ function Manage({
                             photo (for example "Ask Jane"), or leave them empty
                             to use the brokerage's ({site.ailly.default_name}).
                         </p>
-                        <Input
-                            aria-label="Assistant name"
-                            maxLength={30}
-                            placeholder={site.ailly.default_name}
-                            value={form.data.ailly_name}
-                            onChange={(e) =>
-                                form.setData('ailly_name', e.target.value)
-                            }
-                        />
+                        <Field
+                            label="Assistant name"
+                            hint="Shown on the chat button and at the top of the chat. Up to 30 characters."
+                            error={form.errors.ailly_name}
+                            id="my-ailly-name"
+                        >
+                            <Input
+                                id="my-ailly-name"
+                                maxLength={30}
+                                placeholder={site.ailly.default_name}
+                                value={form.data.ailly_name}
+                                onChange={(e) =>
+                                    form.setData('ailly_name', e.target.value)
+                                }
+                            />
+                        </Field>
                         <MediaPicker
-                            label="Assistant photo"
+                            label="Assistant photo (shown next to its answers)"
                             ownOnly
                             value={form.data.ailly_photo}
                             media={media}
@@ -462,6 +589,11 @@ function Manage({
                             onChange={(v) => form.setData('ailly_photo', v)}
                             onUploaded={(m) => setMedia([m, ...media])}
                         />
+                        {form.errors.ailly_photo && (
+                            <p className="text-xs text-destructive">
+                                {form.errors.ailly_photo}
+                            </p>
+                        )}
                     </fieldset>
                 )}
                 <fieldset className="grid gap-2">
@@ -509,6 +641,11 @@ function Manage({
                             );
                         })}
                     </div>
+                    {form.errors.specialties && (
+                        <p className="text-xs text-destructive">
+                            {form.errors.specialties}
+                        </p>
+                    )}
                 </fieldset>
                 <div className="grid gap-2">
                     <label htmlFor="my-video" className="font-semibold">
@@ -524,23 +661,37 @@ function Manage({
                         id="my-video"
                         inputMode="url"
                         placeholder="https://www.youtube.com/watch?v=…"
+                        aria-invalid={form.errors.video ? true : undefined}
                         value={form.data.video}
                         onChange={(e) => form.setData('video', e.target.value)}
                     />
+                    {form.errors.video && (
+                        <p className="text-xs text-destructive">
+                            {form.errors.video}
+                        </p>
+                    )}
                 </div>
-                {Object.values(form.errors).map((m) => (
-                    <p key={m} className="text-destructive">
-                        {m}
-                    </p>
-                ))}
                 <SocialLinksFields
                     value={form.data.social}
                     onChange={(social) => form.setData('social', social)}
                     hint="Shown as icons on your page. Leave them all empty and your page shows the brokerage's instead."
                     idPrefix="my-social"
                 />
-                <div>
+                {socialErrors.length > 0 && (
+                    <ul className="grid gap-1 text-xs text-destructive">
+                        {socialErrors.map((m) => (
+                            <li key={m}>{m}</li>
+                        ))}
+                    </ul>
+                )}
+                {/* QA 18 Dec (W054, Lakshmi B082): what happened, next to Save. */}
+                <div className="flex flex-wrap items-center gap-3">
                     <Button disabled={form.processing}>Save</Button>
+                    {errors.form && (
+                        <p role="alert" className="text-destructive">
+                            {errors.form}
+                        </p>
+                    )}
                 </div>
             </form>
 
@@ -780,5 +931,49 @@ function ReferralLink({ url }: { url: string }) {
                 <span className="underline">Download QR code</span>
             </a>
         </section>
+    );
+}
+
+/** QA 18 Dec (W051): a US phone number has 10 digits (a leading 1 is fine); said when the box is left. */
+function checkPhone(v: string): string | undefined {
+    const digits = v.replace(/\D/g, '');
+    if (digits === '') {
+        return undefined;
+    }
+    const n =
+        digits.length === 11 && digits.startsWith('1')
+            ? digits.slice(1)
+            : digits;
+
+    return n.length === 10 && !/^[01]/.test(n)
+        ? undefined
+        : 'Type a 10-digit US number, for example (713) 555-0100.';
+}
+
+/** A box with its name above it, a short hint and its error under it. */
+function Field({
+    label,
+    hint,
+    error,
+    id,
+    children,
+}: {
+    label: string;
+    hint?: string;
+    error?: string;
+    id: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="grid gap-1" aria-invalid={error ? true : undefined}>
+            <label htmlFor={id} className="font-medium">
+                {label}
+            </label>
+            {children}
+            {hint && !error && (
+                <span className="text-xs text-muted-foreground">{hint}</span>
+            )}
+            {error && <span className="text-xs text-destructive">{error}</span>}
+        </div>
     );
 }

@@ -151,6 +151,9 @@ final class AgentSites
     public function publish(Site $site, bool $live, User $by): void
     {
         self::guardOwner($site, $by);
+        if ($live && ($problems = self::notReady($site)) !== []) {
+            throw ValidationException::withMessages(['live' => 'Before your page goes live: '.implode(' ', $problems)]);
+        }
         // AW1: when the broker reviews agent websites first, an agent's "publish" asks for approval instead.
         if ($live && self::rules()['approval'] && ! SiteAccess::manager($by)) {
             $site->forceFill(['status' => 'review'])->save();
@@ -160,6 +163,31 @@ final class AgentSites
         }
         $site->forceFill(['status' => $live ? 'live' : 'draft', 'published_at' => $live ? ($site->published_at ?? CarbonImmutable::now()) : $site->published_at])->save();
         app(AuditLogger::class)->record($live ? 'sites.agent_site_published' : 'sites.agent_site_unpublished', $site, severity: 'notice');
+    }
+
+    /**
+     * QA 18 Dec (W050): what would embarrass the agent in public: sample text, an AI refusal as the story, no name.
+     *
+     * @return list<string>
+     */
+    public static function notReady(Site $site): array
+    {
+        $info = (array) ($site->info ?? []);
+        $problems = [];
+        if (trim((string) ($info['name'] ?? '')) === '') {
+            $problems[] = 'Add your name.';
+        }
+        $sample = '/\b(lorem|ipsum|dolor sit|consectetur|adipiscing|eaque|accusamus)\b/i';
+        foreach (['name' => 'Name', 'tagline' => 'Tagline', 'bio' => 'Your story', 'areas' => 'Areas you serve', 'languages' => 'Languages'] as $k => $label) {
+            if (preg_match($sample, (string) ($info[$k] ?? '')) === 1) {
+                $problems[] = "{$label} still has sample (lorem ipsum) text.";
+            }
+        }
+        if (preg_match('/^\s*(I can\W?t|I cannot|I\W?m unable|I am unable|Sorry\b)/i', (string) ($info['bio'] ?? '')) === 1) {
+            $problems[] = 'Your story is a message from the AI, not a story. Write it or try the AI again.';
+        }
+
+        return $problems;
     }
 
     /** An agent's own domain (when the brand kit allows), serving their website once DNS is verified. */

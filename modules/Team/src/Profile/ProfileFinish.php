@@ -47,9 +47,15 @@ final class ProfileFinish
     {
         $kit = $this->kits->forUser($user);
         $d = $kit['details'];
+        // QA 18 Dec (Lakshmi B087): what an agent filled in on My website counts too (it stayed at 14%).
+        $site = $user->isKind(UserKind::Agent) ? rescue(fn () => app(AgentSites::class)->forUser($user), null, false) : null;
+        $info = $site !== null ? (array) ($site->info ?? []) : [];
+        $fromSite = ['photo' => $info['photo'] ?? null, 'title' => $info['tagline'] ?? null, 'phone' => $info['phone'] ?? null, 'bio' => $info['bio'] ?? null,
+            'areas' => $info['areas'] ?? null, 'instagram' => ((array) ($info['social'] ?? []))['instagram'] ?? null];
         $items = [];
         foreach (self::ITEMS as $k => $label) {
-            $items[] = ['key' => $k, 'label' => $label, 'done' => $k === 'photo' ? $kit['headshot'] !== null : trim((string) ($d[$k] ?? '')) !== '',
+            $own = $k === 'photo' ? $kit['headshot'] !== null : trim((string) ($d[$k] ?? '')) !== '';
+            $items[] = ['key' => $k, 'label' => $label, 'done' => $own || trim((string) ($fromSite[$k] ?? '')) !== '',
                 'optional' => in_array($k, self::OPTIONAL, true)];
         }
         // QA 17 Dec (Lakshmi B065): optional items (the meeting link) never hold the profile below 100%.

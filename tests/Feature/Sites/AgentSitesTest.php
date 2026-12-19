@@ -329,10 +329,10 @@ it('shows an agent\'s own social media, and the office\'s phone, email and socia
         + $this->brokerage->info])->save();
     $site = janeSite($this);
 
-    // Her own links: an @name, a link without https, a full link; one pointing somewhere else is left off.
+    // Her own links: an @name, a link without https, a full link; one pointing somewhere else is refused (QA 18 Dec W049) and the rest saved.
     $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'phone' => '(512) 555-0177', 'email' => 'jane@acme.test',
         'social' => ['instagram' => '@janesells', 'linkedin' => 'linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe', 'facebook' => 'https://evil.test/janedoe']])
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('social.facebook');
     expect($site->fresh()->info['social'])->toEqual(['instagram' => 'https://www.instagram.com/janesells', 'linkedin' => 'https://linkedin.com/in/janedoe', 'zillow' => 'https://www.zillow.com/profile/janedoe']);
     $html = (string) $this->get($this->web.'/agents/jane-doe')->assertOk()->getContent();
     expect($html)->toContain('Follow Jane')->toContain('aria-label="Jane Doe on Instagram"')->toContain('href="https://www.instagram.com/janesells"')
@@ -886,4 +886,23 @@ it('shows the agent how their page did this week, with ways to share it (owner, 
     Cache::flush();
     $this->actingAs($this->jane)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore.views', 2)->where('pageScore.enquiries', 1));
     $this->actingAs($this->ann)->get('/agent')->assertInertia(fn ($p) => $p->where('pageScore', null)); // no page of her own
+});
+
+it('saves the boxes that are right and refuses only the wrong ones, in plain words, and keeps sample text off a live page (QA 18 Dec W045–W054)', function (): void {
+    $site = janeSite($this, false);
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'tagline' => 'Katy first-time buyers', 'bio' => 'Twelve years helping buyers.',
+        'phone' => '01917621609', 'video' => 'https://example.com/not-a-video', 'social' => ['facebook' => 'Eaque accusamus dolo', 'instagram' => '@janedoe'],
+        'ailly_name' => 'whitney'])
+        ->assertSessionHasErrors(['phone', 'video', 'social.facebook', 'form'])
+        ->assertSessionDoesntHaveErrors(['ailly_name', 'ailly_photo']);
+    $info = $site->refresh()->info;
+    expect($info['tagline'])->toBe('Katy first-time buyers')       // saved
+        ->and($info['phone'])->toBe('(512) 555-0177')                // kept as it was
+        ->and($info['social'])->toBe(['instagram' => 'https://www.instagram.com/janedoe'])
+        ->and($site->settings['ailly']['name'])->toBe('whitney');
+    expect(session('errors')->get('social.facebook')[0])->toContain('Facebook');
+
+    $this->actingAs($this->jane)->patch('/settings/my-website', ['name' => 'Jane Doe', 'bio' => 'Lorem ipsum dolor sit amet.'])->assertSessionHasNoErrors();
+    $this->actingAs($this->jane)->post('/settings/my-website/publish', ['live' => true])->assertSessionHasErrors('live');
+    expect($site->refresh()->status)->toBe('draft');
 });

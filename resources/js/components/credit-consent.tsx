@@ -1,4 +1,6 @@
+import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +22,13 @@ export type CreditQuote = {
     enough: boolean;
 };
 
-type Pending = { quote: CreditQuote; resolve: (ok: boolean) => void };
+type Pending = {
+    quote: CreditQuote;
+    what?: string;
+    resolve: (ok: boolean) => void;
+};
+
+let lastQuote: CreditQuote | null = null;
 
 let show: ((pending: Pending) => void) | null = null;
 
@@ -59,7 +67,7 @@ function preapproveSmall(on: boolean): void {
  */
 export async function confirmCredits(
     action: string,
-    options: { onlyIfPreapproved?: boolean } = {},
+    options: { onlyIfPreapproved?: boolean; what?: string } = {},
 ): Promise<boolean> {
     let quote: CreditQuote;
     try {
@@ -76,6 +84,7 @@ export async function confirmCredits(
             enough: true,
         };
     }
+    lastQuote = quote;
     if (quote.credits === 0) {
         return true;
     }
@@ -93,7 +102,32 @@ export async function confirmCredits(
         );
     }
     const open = show;
-    return new Promise<boolean>((resolve) => open({ quote, resolve }));
+    return new Promise<boolean>((resolve) =>
+        open({ quote, what: options.what, resolve }),
+    );
+}
+
+/**
+ * QA 18 Dec (W042, W044): after an AI action has used credits, the menu's count is brought up to date and a short
+ * note says what was used and what is left, also when the question was skipped for the day.
+ */
+export function creditsUsed(): void {
+    const q = lastQuote;
+    lastQuote = null;
+    router.reload({ only: ['credits'] });
+    if (q && q.credits > 0) {
+        const left = q.available >= 0 ? q.available - q.credits : null;
+        toast.success(
+            `Used ${q.credits} ${q.credits === 1 ? 'credit' : 'credits'}` +
+                (left !== null ? `. ${left.toLocaleString()} left.` : '.'),
+        );
+    }
+}
+
+/** The action was refused or failed: nothing was used, so there is nothing to tell. */
+export function creditsNotUsed(): void {
+    lastQuote = null;
+    router.reload({ only: ['credits'] });
 }
 
 /** Mounted once in the app layout; shows the consent dialog that confirmCredits() asks for. */
@@ -125,9 +159,16 @@ export function CreditConsentHost() {
         >
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Use RightAlly credits?</DialogTitle>
+                    {/* QA 18 Dec (W043): the title says what will happen. */}
+                    <DialogTitle>
+                        {pending?.what
+                            ? `${pending.what}?`
+                            : 'Use RightAlly credits?'}
+                    </DialogTitle>
                     <DialogDescription>
-                        {quote?.label ?? 'This AI action'}
+                        {pending?.what
+                            ? 'This uses RightAlly credits.'
+                            : (quote?.label ?? 'This AI action')}
                     </DialogDescription>
                 </DialogHeader>
                 {quote && known && quote.enough && (

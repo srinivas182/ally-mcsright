@@ -42,6 +42,12 @@ final class SocialLinks
         return $out;
     }
 
+    /** An example link people can copy the shape of (for the message when a link is refused). */
+    public static function example(string $network): string
+    {
+        return isset(self::HANDLES[$network]) ? '@yourname or '.self::HANDLES[$network].'yourname' : 'https://www.'.(self::HOSTS[$network][0] ?? 'example.com').'/yourname';
+    }
+
     public static function one(string $network, mixed $value): ?string
     {
         if (! is_string($value) || ! isset(self::HOSTS[$network])) {
