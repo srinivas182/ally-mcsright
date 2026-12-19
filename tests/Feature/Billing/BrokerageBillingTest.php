@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Billing\AgentPayments;
 use Modules\Billing\BrokeragePayments;
 use Modules\Billing\Catalogue;
 use Modules\Billing\Gateway\FakeGateway;
@@ -158,4 +159,11 @@ it('stops plans still running for agents who left before plans stopped on leavin
     $this->artisan('billing:stop-departed')->expectsOutputToContain($this->agent->name)->expectsOutputToContain('Stopped 1 plan(s)')->assertSuccessful();
     expect($this->gateway->cancelled)->toBe(['sub_old_leaver'])->and($sub->fresh()->status)->toBe('ended')->and($kept->fresh()->status)->toBe('active');
     $this->artisan('billing:stop-departed')->expectsOutputToContain('Stopped 0 plan(s)')->assertSuccessful(); // once only
+});
+
+it('won\'t sponsor an agent whose seat the package already covers, and has a default plan from the start (QA 18 Dec B070, B076)', function (): void {
+    expect(app(Pricing::class)->isDefault($this->pro))->toBeTrue(); // the only plan offered, before the broker picks one
+    AgentSubscription::query()->create(['user_id' => $this->agent->id, 'agent_plan_id' => $this->pro->id, 'status' => 'active', 'price_cents' => 0, 'covered' => true, 'gateway_ref' => 'covered']);
+    expect(fn () => app(AgentPayments::class)->sponsor($this->agent, $this->pro, $this->owner))->toThrow(ValidationException::class);
+    expect(AgentSubscription::query()->where('user_id', $this->agent->id)->where('covered', true)->value('status'))->toBe('active');
 });

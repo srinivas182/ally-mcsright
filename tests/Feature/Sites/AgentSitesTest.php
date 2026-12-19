@@ -626,14 +626,19 @@ it('shows ten sample agents for a test license, in an "Our agents" page with sea
     expect($agents)->toHaveCount(10)->and($agents[0])->toMatchArray(['name' => 'Avery Brooks', 'number' => 'SAMPLE-1', 'sample' => true]);
     // The menu gets "Our agents"; the page lists the joined agent first, then the samples, marked as samples.
     $page = $this->get($this->web.'/agents')->assertOk()->assertSee('href="/agents"', false)->assertSee('Our agents')
-        ->assertSee('Avery Brooks')->assertSee('Sample agent: your real agents show once your license is verified')->assertSee('View profile');
+        ->assertSee('Avery Brooks')->assertSee('Example profile')->assertSee('View profile');
     $page->assertSeeInOrder(['Avery Brooks', 'Omar Haddad']);
     $this->get($this->web.'/agents?q=priya')->assertSee('Priya Raman')->assertDontSee('Avery Brooks');
     $this->get($this->web.'/agents?sort=za')->assertSeeInOrder(['Omar Haddad', 'Avery Brooks']);
     $this->get($this->web.'/agents?q=nobody-by-this-name')->assertSee('Clear filters');
-    $this->get($this->web.'/agents/priya-raman')->assertOk()->assertSee('Sample agent: your real agents appear here once your license is verified.')
+    $this->get($this->web.'/agents/priya-raman')->assertOk()->assertSee('Example profile, shown while')->assertDontSee('is a licensed real estate agent')
         ->assertSee('<main id="main" class="agent-page">', false); // closer sections on agent pages (owner, Dec 2026)
     $this->get($this->web.'/')->assertDontSee('class="agent-page"', false); // the brokerage's own pages keep their spacing
+
+    // QA 18 Dec (Lakshmi B069): once a real agent's page is live, visitors see only real agents.
+    janeSite($this);
+    expect(app(FirmAgents::class)->all())->toBe([]);
+    $this->get($this->web.'/agents')->assertOk()->assertSee('Jane Doe')->assertDontSee('Avery Brooks');
 });
 
 it('shows an agent without a seat their homes for sale in a sliding row, found by MLS id (B3)', function (): void {

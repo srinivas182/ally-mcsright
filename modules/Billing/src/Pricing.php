@@ -65,7 +65,23 @@ final class Pricing
     /** The plan the brokerage made the default for new agents (QA 15 Dec, Lakshmi B008), or null. */
     public function isDefault(AgentPlan $plan): bool
     {
-        return (bool) PlanPrice::query()->where('agent_plan_id', $plan->id)->value('is_default');
+        return $this->defaultPlanId() === $plan->id;
+    }
+
+    /**
+     * QA 18 Dec (Lakshmi B076): the plan the broker chose, or, until they choose, the first plan offered (the one the
+     * Join us page starts with), so a new brokerage always has a default.
+     */
+    public function defaultPlanId(): ?int
+    {
+        $chosen = PlanPrice::query()->where('is_default', true)->value('agent_plan_id');
+        if ($chosen !== null) {
+            return (int) $chosen;
+        }
+        $notOffered = PlanPrice::query()->where('offered', false)->pluck('agent_plan_id')->all();
+        $first = AgentPlan::query()->where('active', true)->whereNotIn('id', $notOffered)->orderBy('sort')->orderBy('id')->value('id');
+
+        return $first !== null ? (int) $first : null;
     }
 
     public function setDefault(AgentPlan $plan): void

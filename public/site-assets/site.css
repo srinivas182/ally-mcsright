@@ -4653,9 +4653,10 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         z-index: 61;
         display: grid;
         grid-auto-flow: column;
-        grid-auto-columns: 1fr;
-        gap: 0.5rem;
-        padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+        /* QA 18 Dec (Lakshmi B071): four buttons fit a 375px phone (Save was cut off). */
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 0.4rem;
+        padding: 0.6rem 0.6rem calc(0.6rem + env(safe-area-inset-bottom));
         background: color-mix(in oklab, var(--bg) 92%, transparent);
         backdrop-filter: blur(10px);
         border-top: 1px solid var(--line);
@@ -4664,8 +4665,11 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.45rem;
-        padding: 0.8rem;
+        gap: 0.35rem;
+        min-width: 0;
+        padding: 0.8rem 0.4rem;
+        font-size: 0.92rem;
+        white-space: nowrap;
         border-radius: 999px;
         border: 1px solid var(--line);
         color: var(--text);
@@ -4683,6 +4687,13 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
     }
     body:has(.agent-dock) .ailly {
         bottom: 5.5rem;
+    }
+    /* QA 18 Dec (Lakshmi B084): above the dock, the chat button is just its round face, so it covers less of the page. */
+    body:has(.agent-dock) .ailly-open .ailly-name {
+        display: none;
+    }
+    body:has(.agent-dock) .ailly-open {
+        padding: 0.35rem;
     }
 }
 

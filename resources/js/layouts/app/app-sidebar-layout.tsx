@@ -49,9 +49,9 @@ export default function AppSidebarLayout({
                 variant="sidebar"
                 id="main-content"
                 tabIndex={-1}
-                // QA 17 Dec (Dinakar BUG-014): room at the bottom on phones and tablets, so the floating assistant
-                // button never sits over the last buttons of a page.
-                className="min-w-0 overflow-x-clip pb-28 focus:outline-none lg:pb-0"
+                // QA 17 Dec (Dinakar BUG-014), 18 Dec (Lakshmi B084): room at the bottom on every screen, so the
+                // floating assistant button never sits over the last buttons of a page (Publish, Save).
+                className="min-w-0 overflow-x-clip pb-28 focus:outline-none lg:pb-20"
             >
                 <PaymentsTestBanner />
                 <ImpersonationBanner />

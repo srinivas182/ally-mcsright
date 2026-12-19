@@ -54,7 +54,13 @@ final class LicenceExpiries
             $role = $agent->isKind(UserKind::Owner) ? 'Owner' : 'Agent';
             if ($mine->isEmpty()) {
                 if ($role === 'Owner') {
-                    continue; // an owner's license is the brokerage's, listed above
+                    // An owner's license is usually the brokerage's, listed above under their name. QA 18 Dec (Lakshmi
+                    // B015, B074): when it isn't, the owner is still listed, so the missing license is seen.
+                    if (! collect($rows)->contains(fn (array $r): bool => $r['role'] === 'Owner' && $r['who'] === $agent->name)) {
+                        $rows[] = $this->row($agent->name, null, 'Owner', null, null, null, true, 'none', $today);
+                    }
+
+                    continue;
                 }
                 if (! (is_callable($recruiter) && $recruiter($agent->id))) { // recruiters hold no license
                     $rows[] = $this->row($agent->name, $agent->ulid, 'Agent', null, null, null, true, 'none', $today);
@@ -72,11 +78,13 @@ final class LicenceExpiries
                     $expires = $onFile !== null ? substr((string) $onFile, 0, 10) : null;
                     $source = $expires !== null ? 'state' : 'entered';
                 }
-                if ($state !== null && isset($seen[$state.':'.ServiceVerifier::norm($number)])) {
+                // QA 18 Dec (Lakshmi B074): an agent's license is always listed, even when its number matches the
+                // brokerage's (a test license); only an owner's own copy of the brokerage's license is folded in.
+                if ($role === 'Owner' && $state !== null && isset($seen[$state.':'.ServiceVerifier::norm($number)])) {
                     // Already listed (an owner's license kept as the brokerage's). QA 16 Dec (Lakshmi B015): when the owner
                     // entered the same number as the brokerage's, that line carries the owner's name, so they are never missing.
                     $at = $seen[$state.':'.ServiceVerifier::norm($number)];
-                    if ($role === 'Owner' && $rows[$at]['role'] === 'Brokerage') {
+                    if ($rows[$at]['role'] === 'Brokerage') {
                         $rows[$at]['who'] = $agent->name;
                         $rows[$at]['role'] = 'Owner';
                     }

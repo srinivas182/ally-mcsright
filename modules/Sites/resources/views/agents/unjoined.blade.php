@@ -68,7 +68,7 @@
                 @include('sites::partials.social-row', ['links' => $officeSocial, 'label' => 'Follow '.$brokerageName, 'who' => $brokerageName, 'me' => false])
                 <p class="agent-more"><a href="/home-value">What is my home worth?</a> <a href="/homes">Search homes for sale</a></p>
                 @if ($agent['sample'] ?? false)
-                    <p class="agent-licence">Sample agent: your real agents appear here once your license is verified.</p>
+                    <p class="agent-licence">Example profile, shown while {{ $brokerageName }} sets up its website. Messages go to the office.</p>
                 @elseif ($agent['number'] !== '')
                     <p class="agent-licence">{{ $agent['state'] }} real estate license {{ $agent['number'] }}</p>
                 @endif
@@ -89,7 +89,7 @@
     <section class="section" aria-labelledby="about-title">
         <div class="wrap">
             <h2 class="section-title" id="about-title">About {{ $first }}</h2>
-            <p class="lead">{{ $agent['name'] }} is a licensed real estate agent with {{ $brokerageName }}{{ $where }}. Whether you are buying your first home, moving up or selling, {{ $first }} and the {{ $brokerageName }} team guide you through every step: pricing, showings, offers, inspections and closing.</p>
+            <p class="lead">@if ($agent['sample'] ?? false)This is an example agent profile, so you can see how agent pages look.@else{{ $agent['name'] }} is a licensed real estate agent with {{ $brokerageName }}{{ $where }}.@endif Whether you are buying your first home, moving up or selling, {{ $first }} and the {{ $brokerageName }} team guide you through every step: pricing, showings, offers, inspections and closing.</p>
         </div>
     </section>
 

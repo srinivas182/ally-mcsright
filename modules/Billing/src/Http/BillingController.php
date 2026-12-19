@@ -80,7 +80,7 @@ final class BillingController
 
                 return ['ulid' => $p->ulid, 'name' => $p->name, 'description' => $p->description, 'features' => $p->features,
                     'list_cents' => $this->catalogue->priceInForce($p, 'list'), 'floor_cents' => $this->catalogue->priceInForce($p, 'floor'),
-                    'price_cents' => $price, 'offered' => $row === null || $row->offered, 'default' => $row !== null && $row->is_default,
+                    'price_cents' => $price, 'offered' => $row === null || $row->offered, 'default' => $this->pricing->isDefault($p),
                     'pending' => $row?->pending_from?->toDateString(), 'earnings' => $this->pricing->earningsPreview($p, $price)];
             }),
             'featureNames' => ProductFeatures::all(),
