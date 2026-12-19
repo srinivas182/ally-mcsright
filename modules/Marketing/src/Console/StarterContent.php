@@ -193,7 +193,8 @@ final class StarterContent extends Command
     /**
      * Owner's request (19 Dec 2026): the "New in RightAlly" highlights on the live home and For brokers pages, and the
      * story (journey and feature sections) on For brokers and For agents, after the top. Added once per page: a page
-     * that has ever had them (in any version) is left alone, so HQ can remove them for good. Pages with an unpublished draft are left alone too, so HQ's work in progress is never published.
+     * that has ever had them (in any version) is left alone, so HQ can remove them for good. A page with an unpublished
+     * draft gets them in the draft too, and the draft stays unpublished.
      */
     public static function addHighlights(Website $site, User $by): int
     {
@@ -204,9 +205,13 @@ final class StarterContent extends Command
         $added = 0;
         foreach ($add as $slug => [$new, $after]) {
             $page = $site->page('en', $slug);
-            if ($page === null || $page->status !== 'live' || $page->blocks === null || $page->draft_blocks !== null) {
+            if ($page === null || $page->status !== 'live' || $page->blocks === null) {
                 continue;
             }
+            // 19 Dec 2026: a page with an unpublished draft gets the story too, in the live page and in the draft, so
+            // the draft stays a draft (never published by this) and publishing it later keeps the story.
+            $draft = $page->draft_blocks !== null ? ['title' => (string) $page->draft_title, 'description' => (string) $page->draft_description,
+                'blocks' => (array) json_decode((string) $page->draft_blocks, true)] : null;
             $blocks = (array) json_decode((string) $page->blocks, true);
             $versions = DB::connection(Connections::control())->table('marketing_page_versions')->where('page_id', $page->id);
             $new = array_values(array_filter($new, fn (array $b): bool => ! str_contains((string) $page->blocks, (string) $b['heading'])
@@ -214,20 +219,39 @@ final class StarterContent extends Command
             if ($new === []) {
                 continue;
             }
-            $types = array_column($blocks, 'type');
-            $at = $after !== null ? array_search($after, $types, true) : false;
-            $at = $at !== false ? $at + 1 : (($types[0] ?? null) === 'hero' ? 1 : 0);
-            array_splice($blocks, $at, 0, $new);
-            // The new For brokers headline, only while the page still has the starter's.
-            if ($slug === 'for-brokers' && ($blocks[0]['type'] ?? null) === 'hero' && ($blocks[0]['heading'] ?? null) === BrokerStory::OLD_BROKER_HERO) {
-                $blocks[0] = BrokerStory::brokerHero();
-            }
+            $blocks = self::withStory($slug, $blocks, $new, $after);
             $ulid = $site->saveDraft((string) $page->ulid, 'en', $slug, (string) $page->title, (string) $page->description, $blocks, $by);
             $site->publish($ulid, $by);
+            if ($draft !== null) {
+                $site->saveDraft($ulid, 'en', $slug, $draft['title'], $draft['description'], self::withStory($slug, $draft['blocks'], array_values(array_filter($new,
+                    fn (array $b): bool => ! str_contains((string) json_encode($draft['blocks']), (string) $b['heading']))), $after), $by);
+            }
             $added++;
         }
 
         return $added;
+    }
+
+    /**
+     * The page's blocks with the story added after $after (or after the top), and the new For brokers headline while
+     * the page still has the starter's.
+     *
+     * @param  array<int, mixed>  $blocks
+     * @param  list<array<string, mixed>>  $new
+     * @return list<array<string, mixed>>
+     */
+    private static function withStory(string $slug, array $blocks, array $new, ?string $after): array
+    {
+        $blocks = array_values(array_filter($blocks, 'is_array'));
+        $types = array_column($blocks, 'type');
+        $at = $after !== null ? array_search($after, $types, true) : false;
+        $at = $at !== false ? $at + 1 : (($types[0] ?? null) === 'hero' ? 1 : 0);
+        array_splice($blocks, $at, 0, $new);
+        if ($slug === 'for-brokers' && ($blocks[0]['type'] ?? null) === 'hero' && ($blocks[0]['heading'] ?? null) === BrokerStory::OLD_BROKER_HERO) {
+            $blocks[0] = BrokerStory::brokerHero();
+        }
+
+        return $blocks;
     }
 
     /**

@@ -67,7 +67,10 @@ it('adds the story to live pages once, after the top, and never again once HQ re
     $site->publish($agentsUlid, $this->staff);
     $site->saveDraft($agentsUlid, 'en', 'for-agents', 'RightAlly for agents: your business on your phone', 'HQ is still working on this page draft, so leave it.', $old, $this->staff);
 
-    expect(StarterContent::addHighlights($site, $this->staff))->toBe(1); // For agents has a draft: left alone
+    expect(StarterContent::addHighlights($site, $this->staff))->toBe(2); // For agents has a draft: it gets the story too, and stays a draft
+    $agents = $site->page('en', 'for-agents');
+    expect($agents->blocks)->toContain(Highlights::AGENT_JOURNEY)->and($agents->draft_blocks)->toContain(Highlights::AGENT_JOURNEY)
+        ->and($agents->draft_description)->toBe('HQ is still working on this page draft, so leave it.');
     $blocks = (array) json_decode((string) $site->page('en', 'for-brokers')->blocks, true);
     expect(array_column($blocks, 'type'))->toBe(['hero', 'journey', ...array_fill(0, 10, 'spotlight'), 'features', 'answer', 'cta'])
         ->and($blocks[0]['heading'])->toBe(BrokerStory::brokerHero()['heading']);
