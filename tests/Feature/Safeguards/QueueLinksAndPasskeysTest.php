@@ -9,8 +9,13 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Laravel\Passkeys\Actions\VerifyPasskey;
+use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
+use Laravel\Passkeys\Passkey;
 use Modules\Core\Http\Middleware\ConfirmPasswordInline;
 use Modules\Core\Identity\Http\Middleware\PasskeysForThisHost;
+use Modules\Core\Identity\Security\VerifyBrokeragePasskey;
+use Modules\Core\Tenancy\TenantContext;
 
 /*
 | QA1: a link built while a brokerage's job runs (an email's "Open contact") points at that brokerage's back office,
@@ -81,4 +86,23 @@ it('removes brokerage passkeys made before the shared address, only with --force
 
     $this->artisan('security:remove-old-passkeys --force')->expectsOutputToContain('Removed 1.')->assertSuccessful();
     expect(DB::table('passkeys')->orderBy('credential_id')->pluck('credential_id')->all())->toBe(['hq-old', 'new']);
+});
+
+it('says "Passkey not recognized" for a passkey whose person is in another brokerage or removed, instead of crashing (Watchtower 19 Dec)', function (): void {
+    $this->onTenantHost('acme');
+    $mine = User::factory()->create();
+    $gone = User::factory()->create();
+    $this->onTenantHost('other');
+    $theirs = User::factory()->create();
+    foreach ([[$mine, 'mine'], [$gone, 'gone'], [$theirs, 'theirs']] as [$u, $id]) {
+        DB::table('passkeys')->insert(['user_id' => $u->id, 'name' => 'Phone', 'credential_id' => $id, 'credential' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+    }
+    app(TenantContext::class)->set($mine->tenant()->first());
+    $gone->delete();
+    $key = fn (string $id): Passkey => Passkey::query()->where('credential_id', $id)->firstOrFail();
+
+    expect(app(VerifyPasskey::class))->toBeInstanceOf(VerifyBrokeragePasskey::class)
+        ->and(VerifyBrokeragePasskey::belongsHere($key('mine'))->credential_id)->toBe('mine');
+    expect(fn () => VerifyBrokeragePasskey::belongsHere($key('theirs')))->toThrow(InvalidPasskeyException::class, 'Passkey not recognized');
+    expect(fn () => VerifyBrokeragePasskey::belongsHere($key('gone')))->toThrow(InvalidPasskeyException::class, 'Passkey not recognized');
 });

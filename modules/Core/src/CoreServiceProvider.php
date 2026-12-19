@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Passkeys\Actions\VerifyPasskey;
 use Modules\Core\Access\HqAccess;
 use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Access\Permissions;
@@ -90,6 +91,8 @@ final class CoreServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Watchtower 19 Dec 2026: a passkey whose person is not in this brokerage says "not recognized" instead of crashing.
+        $this->app->bind(VerifyPasskey::class, Identity\Security\VerifyBrokeragePasskey::class);
         // Sprint 58: every database connection's query builder limits brokerage queries to the brokerage on its
         // cell (Tenancy\Guard\TenantGuard), so a forgotten "where tenant_id" in a DB::table() query cannot leak.
         Connection::resolverFor('sqlite', fn ($pdo, $db, $prefix, $config) => new Tenancy\Guard\GuardedSQLiteConnection($pdo, $db, $prefix, $config));
