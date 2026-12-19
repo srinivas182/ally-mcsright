@@ -188,6 +188,10 @@ final class AgentPayments
         if (! $by->isKind(UserKind::Owner) || ! $agent->isKind(UserKind::Agent)) {
             throw ValidationException::withMessages(['agent' => 'Owners can sponsor their agents.']);
         }
+        // QA 18 Dec (Lakshmi B070): a seat the package already covers is free; sponsoring it would start a bill for nothing.
+        if (AgentSubscription::query()->where('user_id', $agent->id)->where('covered', true)->whereIn('status', ['active', 'grace'])->exists()) {
+            throw ValidationException::withMessages(['agent' => "{$agent->first_name}'s seat is already covered by your package at no extra cost, so there is nothing to sponsor. To pay for a different plan, take the covered seat back first."]);
+        }
         $price = $this->pricing->priceFor($plan);
         $this->stopOwnPayments($agent);
         AgentSubscription::query()->where('user_id', $agent->id)->where('status', '!=', 'ended')->update(['status' => 'ended']);

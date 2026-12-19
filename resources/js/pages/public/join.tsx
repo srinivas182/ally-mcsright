@@ -131,7 +131,12 @@ export default function Join({
     cancelled,
     prefill = null,
 }: Props) {
-    const { tenant } = usePage().props;
+    const { tenant, auth } = usePage().props as unknown as {
+        tenant: unknown;
+        auth?: { user?: { name?: string } | null };
+    };
+    // QA 18 Dec (Lakshmi B080): joining signs the new agent in, so whoever is signed in here is signed out.
+    const signedInAs = auth?.user?.name ?? null;
     const form = useForm({
         referral: '',
         first_name: prefill?.first_name ?? '',
@@ -401,6 +406,18 @@ export default function Join({
                                     form.post(code ? `/join/${code}` : '/join');
                                 }}
                             >
+                                {signedInAs && (
+                                    <p
+                                        role="note"
+                                        className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+                                    >
+                                        You are signed in as {signedInAs}.
+                                        Joining signs you out in this browser
+                                        and signs the new agent in. To stay
+                                        signed in, use another browser or a
+                                        private window to join.
+                                    </p>
+                                )}
                                 <Step n={1} title="About you" />
                                 <div className="-mt-2 grid gap-2 text-[15px]">
                                     <span

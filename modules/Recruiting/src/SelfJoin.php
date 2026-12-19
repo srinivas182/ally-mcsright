@@ -24,6 +24,7 @@ use Modules\Core\Identity\Events\UserActivated;
 use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
 
@@ -53,7 +54,9 @@ final class SelfJoin
 
         return [
             'headline' => (string) ($p['headline'] ?? $careers['headline']),
-            'pitch' => (string) ($p['pitch'] ?? $careers['intro']),
+            // QA 18 Dec (Lakshmi B077): the Join page has no "what would you keep" calculator (the Careers page does),
+            // so the default pitch doesn't promise one.
+            'pitch' => (string) ($p['pitch'] ?? trim(str_replace('See what you would keep here with your own numbers, then talk to us.', '', $careers['intro']))),
             'reasons' => array_values(array_map('strval', (array) ($p['reasons'] ?? $careers['reasons']))),
             'video' => isset($p['video']) && is_string($p['video']) && $p['video'] !== '' ? $p['video'] : null,
             'extra_states' => array_values(array_map('strval', (array) ($p['extra_states'] ?? []))),
@@ -379,7 +382,7 @@ final class SelfJoin
         app(AuditLogger::class)->record('recruiting.join.licence_confirmed', $user, label: $user->name);
         if ($app->agent_plan_id === null) {
             $this->place($user->id);
-            $user->notify(new JoinMail("Welcome to {$brokerage}", "{$brokerage} confirmed your license. Your account is ready: sign in with the email and password you chose.", url('/login'), 'Sign in'));
+            $user->notify(new JoinMail("Welcome to {$brokerage}", "{$brokerage} confirmed your license. Your account is ready: sign in with the email and password you chose.", self::signInUrl(), 'Sign in'));
 
             return;
         }
@@ -421,6 +424,14 @@ final class SelfJoin
         // QA 16 Dec (Lakshmi B033): a welcome, with how to sign in. (Stripe sends the payment receipt itself.)
         $brokerage = $this->tenants->current()->name;
         rescue(fn () => $user->notify(new JoinMail("Welcome to {$brokerage}", "You're in, {$user->first_name}. Sign in with your email address ({$user->email}) and the password you chose. "
-            .'Then finish your profile (about five minutes) so your page, business card and email signature are ready.', url('/login'), 'Sign in')), null, true);
+            .'Then finish your profile (about five minutes) so your page, business card and email signature are ready.', self::signInUrl(), 'Sign in')), null, true);
+    }
+
+    /** QA 18 Dec (Lakshmi B079): the brokerage's own sign-in page, never the general one (emails go from background jobs). */
+    private static function signInUrl(): string
+    {
+        $slug = (string) app(TenantContext::class)->current()->slug;
+
+        return 'https://'.Host::platformHostFor($slug).'/login';
     }
 }

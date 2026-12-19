@@ -24,6 +24,7 @@ use Modules\Core\Identity\Security\SingleSignOn;
 use Modules\Core\Identity\Security\SkipTwoFactorOnTrustedDevice;
 use Modules\Core\Tenancy\Host;
 use Modules\Core\Tenancy\Models\Tenant;
+use Modules\Core\Tenancy\TenantContext;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -101,6 +102,8 @@ class FortifyServiceProvider extends ServiceProvider
             'email' => is_string($request->query('email')) && filter_var($request->query('email'), FILTER_VALIDATE_EMAIL) !== false
                 ? mb_substr((string) $request->query('email'), 0, 190) : null,
             'elsewhere' => self::elsewhere($request),
+            // QA 18 Dec (Lakshmi B079): on a brokerage's sign-in page, new agents are pointed to its Join us page.
+            'joinUrl' => rescue(fn (): ?string => app(TenantContext::class)->check() && app(TenantContext::class)->current()->getAttribute('type') !== 'hq' ? '/join' : null, null, false),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [

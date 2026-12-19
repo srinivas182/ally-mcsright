@@ -14,6 +14,7 @@ import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
+    joinUrl?: string | null;
     status?: string;
     canResetPassword: boolean;
     ssoProviders?: string[];
@@ -30,6 +31,7 @@ export default function Login({
     ssoProviders = [],
     email = null,
     elsewhere = null,
+    joinUrl = null,
 }: Props) {
     // LOGIN1: arriving with the email filled in, the cursor waits in the password box.
     const passwordRef = useRef<HTMLInputElement>(null);
@@ -136,6 +138,14 @@ export default function Login({
                                     >
                                         Find your log in page
                                     </a>
+                                </>
+                            ) : joinUrl ? (
+                                <>
+                                    New agent here?{' '}
+                                    <a href={joinUrl} className="underline">
+                                        Join us
+                                    </a>
+                                    , or ask your brokerage for an invitation.
                                 </>
                             ) : (
                                 'New here? Ask your brokerage to send you an invitation.'

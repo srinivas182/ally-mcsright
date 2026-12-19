@@ -71,7 +71,15 @@ final class FirmAgents
         // The payment mode too: a test portal going live stops showing sample agents at once.
         $mode = class_exists(PaymentSettings::class) ? (string) app(PaymentSettings::class)->summary()['mode'] : '';
 
-        return 'firm-agents:'.$tenantId.':'.md5(implode('|', $licences).'|'.$mode);
+        // QA 18 Dec (B069): and whether any agent has joined, so the sample agents go the moment one does.
+        $agents = self::realAgentLive() ? 'a' : '';
+
+        return 'firm-agents:'.$tenantId.':'.md5(implode('|', $licences).'|'.$mode.'|'.$agents);
+    }
+
+    private static function realAgentLive(): bool
+    {
+        return Site::query()->where('kind', 'agent')->where('status', 'live')->exists();
     }
 
     public static function displayName(string $full): string
@@ -109,10 +117,12 @@ final class FirmAgents
         }
         $taken = Site::query()->where('kind', 'agent')->pluck('slug')->map(fn ($s): string => (string) $s)->all();
         $out = [];
+        // QA 18 Dec (Lakshmi B069): sample agents only until the first real agent's page is live; then visitors see real people only.
+        $hasAgents = self::realAgentLive();
         // Owner's request (Dec 2026): a brokerage signed up with a test license sees ten sample agents, so the agent
         // pages can be tried; a real license shows the agents the state lists under it.
         if ($own !== [] && collect($own)->every(fn (array $l): bool => $l['status'] === 'test')) {
-            return self::samples((string) $own[0]['state'], $taken);
+            return $hasAgents ? [] : self::samples((string) $own[0]['state'], $taken);
         }
         // Dec 2026 (owner: an older test portal showed no "Our agents"): a brokerage with no license on file while
         // payments are still in test mode is a test portal too, so it gets the sample agents. A live brokerage
@@ -120,7 +130,7 @@ final class FirmAgents
         if ($own === [] && class_exists(PaymentSettings::class) && app(PaymentSettings::class)->summary()['mode'] === 'test') {
             $state = strtoupper((string) (Site::query()->where('kind', 'brokerage')->value('info->state') ?? 'TX'));
 
-            return self::samples(preg_match('/^[A-Z]{2}$/', $state) === 1 ? $state : 'TX', $taken);
+            return $hasAgents ? [] : self::samples(preg_match('/^[A-Z]{2}$/', $state) === 1 ? $state : 'TX', $taken);
         }
         foreach ($own as $l) {
             if (! $l['good']) {

@@ -179,6 +179,12 @@ export default function AgentPlans({
     const form = useForm({ model, policy });
     const sponsor = useForm({ agent: '', plan: '' });
     const subsidy = useForm({ agent: '', amount: '' });
+    const [stopping, setStopping] = useState<string | null>(null);
+    // QA 18 Dec (Lakshmi B086): agents the brokerage pays for in full aren't counted as paying.
+    const selfPaying = Math.max(
+        0,
+        payingAgents - paidByBrokerage.filter((a) => a.sponsored).length,
+    );
 
     return (
         <>
@@ -186,7 +192,7 @@ export default function AgentPlans({
             <div className="flex flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title="Agent plans"
-                    description={`${payingAgents} agent(s) paying. You have no liability for agents' fees: they pay RightAlly directly.`}
+                    description={`${selfPaying} ${selfPaying === 1 ? 'agent pays' : 'agents pay'} for their own plan${paidByBrokerage.length > 0 ? `; your brokerage pays for ${paidByBrokerage.length}` : ''}. You have no liability for what agents pay: they pay RightAlly directly.`}
                 />
                 <form
                     className="grid gap-2 rounded-lg border p-4 text-sm"
@@ -420,31 +426,63 @@ export default function AgentPlans({
                                                 ? `you pay all of it ($${(a.brokerage_cents / 100).toFixed(2)} a month)`
                                                 : `you pay $${(a.brokerage_cents / 100).toFixed(2)} of $${(a.price_cents / 100).toFixed(2)} a month`}
                                         </span>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                a.sponsored
-                                                    ? router.delete(
-                                                          `/settings/agent-plans-sponsor/${a.ulid}`,
-                                                          {
-                                                              preserveScroll: true,
-                                                          },
-                                                      )
-                                                    : router.post(
-                                                          '/settings/agent-plans-subsidy',
-                                                          {
-                                                              agent: a.ulid,
-                                                              amount: 0,
-                                                          },
-                                                          {
-                                                              preserveScroll: true,
-                                                          },
-                                                      )
-                                            }
-                                        >
-                                            Stop paying for this
-                                        </Button>
+                                        {/* QA 18 Dec (Lakshmi B075): asked first, saying what happens to the agent. */}
+                                        {stopping === a.ulid ? (
+                                            <span className="flex flex-wrap items-center gap-2">
+                                                <span className="text-muted-foreground">
+                                                    {a.sponsored
+                                                        ? `${a.name} will have to choose a plan and pay for it themselves.`
+                                                        : `${a.name} will pay the whole plan from their next payment.`}
+                                                </span>
+                                                <Button
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    onClick={() => {
+                                                        setStopping(null);
+                                                        if (a.sponsored) {
+                                                            router.delete(
+                                                                `/settings/agent-plans-sponsor/${a.ulid}`,
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            );
+                                                        } else {
+                                                            router.post(
+                                                                '/settings/agent-plans-subsidy',
+                                                                {
+                                                                    agent: a.ulid,
+                                                                    amount: 0,
+                                                                },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    Yes, stop paying
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() =>
+                                                        setStopping(null)
+                                                    }
+                                                >
+                                                    Keep paying
+                                                </Button>
+                                            </span>
+                                        ) : (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setStopping(a.ulid)
+                                                }
+                                            >
+                                                Stop paying for this
+                                            </Button>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

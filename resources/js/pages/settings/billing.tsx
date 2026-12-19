@@ -63,7 +63,7 @@ export default function Billing({
             <div className="flex max-w-4xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title="Billing"
-                    description="Your brokerage's RightAlly subscription. Your agents pay for their own plans."
+                    description="Your brokerage's RightAlly subscription. Agents pay for their own plans, except the ones you cover or sponsor under Agent plans."
                 />
                 {(readOnly || errors?.billing) && (
                     <p

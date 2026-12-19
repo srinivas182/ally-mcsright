@@ -115,7 +115,7 @@ final class PaymentsController
     {
         $data = $request->validate(['agent' => ['required', 'string', 'size:26'], 'plan' => ['required', 'string', 'size:26']]);
         $payments->sponsor(User::query()->where('ulid', $data['agent'])->firstOrFail(), AgentPlan::query()->where('ulid', $data['plan'])->firstOrFail(), self::user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Plan sponsored. It is on the brokerage\'s RightAlly bill from next month, and listed under "Plans your brokerage pays for". If they paid by card, their own payments stop after the month they already paid for.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Plan sponsored. It is added to the brokerage\'s RightAlly bill on the 1st of next month (the bill preview shows it from then), and listed under "Plans your brokerage pays for". If they paid by card, their own payments stop after the month they already paid for.']);
 
         return back();
     }

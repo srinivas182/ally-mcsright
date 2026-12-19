@@ -258,7 +258,7 @@ final class AgentSiteController
      *
      * Grace period (Dec 2026): also the page of a joined agent whose grace period ended without a seat ($lapsed).
      *
-     * @param  array{slug: string, name: string, first_name: string, number: string, state: string}  $firm
+     * @param  array{slug: string, name: string, first_name: string, number: string, state: string, sample?: bool}  $firm
      * @param  list<string>  $mlsIds
      */
     private function unjoined(Request $request, Site $brokerage, array $firm, bool $lapsed = false, array $mlsIds = []): Response
@@ -284,7 +284,7 @@ final class AgentSiteController
             'area' => (string) ($brokerage->info['area'] ?? ''), 'brokerageName' => $brokerage->displayName(),
             'phone' => (string) ($brokerage->info['phone'] ?? ''),
             'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), $path, $firm['name'].', Real Estate Agent | '.$brokerage->displayName(),
-                $firm['name'].' is a licensed real estate agent with '.$brokerage->displayName().(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'. Buying or selling? Get in touch.',
+                (($firm['sample'] ?? false) ? 'An example agent profile at ' : $firm['name'].' is a licensed real estate agent with ').$brokerage->displayName().(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'. Buying or selling? Get in touch.',
                 null, ! $claim, [['Agents', '/agents'], [$firm['name'], $path]], [], [$person]),
             'chrome' => Chrome::for($brokerage, $this->tenants->id()),
         ] + SiteController::form($request))->header('Cache-Control', $claim ? 'no-store' : 'public, max-age=60, s-maxage=300');
