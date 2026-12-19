@@ -188,8 +188,19 @@ final class Playbooks
                 $d['business'] => $d['days'] >= 0 ? StatePacks::addBusinessDays($from, $d['days'], $state) : self::subBusinessDays($from, -$d['days'], $state),
                 default => StatePacks::roll($from->addDays($d['days']), $state),
             };
-            $out[] = ['label' => $d['label'], 'due_on' => $due->toDateString(),
-                'why' => self::ANCHORS[$d['anchor']].' '.($d['days'] >= 0 ? '+' : '−').abs($d['days']).($d['business'] ? ' business' : '').' days'.($d['exact'] ? ' (fixed by law: never moved for weekends or holidays)' : '')];
+            $why = self::ANCHORS[$d['anchor']].' '.($d['days'] >= 0 ? '+' : '−').abs($d['days']).($d['business'] ? ' business' : '').' days'.($d['exact'] ? ' (fixed by law: never moved for weekends or holidays)' : '');
+            // QA 19 Dec (Usha 14): on a short contract a target counted from the contract date (appraisal ordered…)
+            // could land after "clear to close" or on closing day. A target is never later than 4 business days before
+            // closing (the day before clear to close), nor before the contract date.
+            $closing = $this->anchor($deal, 'closing');
+            if (! $d['exact'] && $d['anchor'] !== 'closing' && $closing !== null) {
+                $latest = self::subBusinessDays($closing, 4, $state);
+                if ($due->greaterThan($latest)) {
+                    $due = $latest->lessThan($from) ? $from : $latest;
+                    $why .= ', moved earlier so it comes before clear to close';
+                }
+            }
+            $out[] = ['label' => $d['label'], 'due_on' => $due->toDateString(), 'why' => $why];
         }
 
         return $out;

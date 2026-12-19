@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Ads\Studio\ArtDirector;
+use Modules\Ads\Studio\BrandKits;
 use Modules\Ads\Studio\Design;
 use Modules\Ads\Studio\Designer;
 use Modules\Ads\Studio\Render\FakeRenderer;
@@ -156,4 +157,13 @@ it('makes colors readable and spots blurry photos', function (): void {
     ob_start();
     imagejpeg($small);
     expect(app(ArtDirector::class)->photoProblem((string) ob_get_clean()))->toBe('photo too small');
+});
+
+it('keeps the bio and areas when the brand kit (which has no boxes for them) is saved (QA 19 Dec, Lakshmi B087, B104)', function (): void {
+    $kits = app(BrandKits::class);
+    $kits->save($this->jane, $this->jane, ['details' => ['title' => 'Realtor', 'bio' => 'Twenty years in Austin.', 'areas' => 'Bellaire, Heights']], []);
+    $this->actingAs($this->jane)->post('/studio/brand', ['for' => 'me', 'details' => ['title' => 'Realtor', 'phone' => '512-555-0100', 'email' => '']])->assertSessionHasNoErrors();
+
+    $d = $kits->forUser($this->jane->fresh())['details'];
+    expect($d['bio'] ?? null)->toBe('Twenty years in Austin.')->and($d['areas'] ?? null)->toBe('Bellaire, Heights')->and($d['phone'] ?? null)->toBe('512-555-0100');
 });

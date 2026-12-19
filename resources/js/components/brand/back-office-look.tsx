@@ -80,9 +80,27 @@ function Choice<T extends string>({
     );
 }
 
+/** Whether a #rrggbb colour is light enough that white letters on it are hard to read. */
+function isLight(hex: string): boolean {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    if (!m) {
+        return false;
+    }
+    const [r, g, b] = [m[1], m[2], m[3]].map((h) => {
+        const c = parseInt(h, 16) / 255;
+
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;
+}
+
 /** A small picture of the back office with the choices made so far. */
 function Preview({ look }: { look: Look }) {
-    const colour = look.office === 'off' ? look.default : look.primary;
+    // QA 19 Dec (Dinakar BUG-042): only a real colour code changes the preview ("blue" does not).
+    const valid = /^#[0-9a-fA-F]{6}$/.test(look.primary);
+    const colour =
+        look.office === 'off' || !valid ? look.default : look.primary;
     const menuColour = look.office === 'full' ? colour : look.default;
     const menu =
         look.menu === 'dark'
@@ -163,8 +181,12 @@ function Preview({ look }: { look: Look }) {
                     <div className="mt-3 h-2 w-3/4 rounded bg-muted" />
                     <div className="mt-2 h-2 w-1/2 rounded bg-muted" />
                     <span
-                        className="mt-4 inline-block rounded-md px-3 py-1.5 text-xs font-semibold text-white"
-                        style={{ background: colour }}
+                        className="mt-4 inline-block rounded-md px-3 py-1.5 text-xs font-semibold"
+                        // QA 19 Dec (Dinakar BUG-043): dark letters on a light colour, as the back office does.
+                        style={{
+                            background: colour,
+                            color: isLight(colour) ? '#12151a' : '#fff',
+                        }}
                     >
                         Add contact
                     </span>
@@ -292,7 +314,14 @@ export function BackOfficeLook({
                                         variant="outline"
                                         size="sm"
                                         onClick={() =>
-                                            set('primary', kitColour)
+                                            setLook((l) => ({
+                                                ...l,
+                                                primary: kitColour,
+                                                office:
+                                                    l.office === 'off'
+                                                        ? 'full'
+                                                        : l.office,
+                                            }))
                                         }
                                     >
                                         <Pipette
@@ -307,10 +336,11 @@ export function BackOfficeLook({
                                     variant="ghost"
                                     size="sm"
                                     onClick={() =>
+                                        // QA 19 Dec (Dinakar BUG-054): the default look switches the brand colour off in the
+                                        // back office; it never overwrites the brand kit colour the website uses.
                                         setLook((l) => ({
                                             ...l,
-                                            primary: l.default,
-                                            office: 'full',
+                                            office: 'off',
                                             menu: 'dark',
                                         }))
                                     }
@@ -400,6 +430,16 @@ export function BackOfficeLook({
                         Live preview
                     </p>
                     <Preview look={look} />
+                    {typeof document !== 'undefined' &&
+                        document.documentElement.classList.contains('dark') &&
+                        look.menu !== 'dark' && (
+                            // QA 19 Dec (Dinakar BUG-044): why the saved menu looks darker than this.
+                            <p className="text-xs text-muted-foreground">
+                                Your screen is in dark mode, so the menu shows
+                                in a dark shade of your colour. People using
+                                light mode see it as in this preview.
+                            </p>
+                        )}
                 </div>
             </div>
         </section>

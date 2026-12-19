@@ -41,7 +41,7 @@ final class ProfileFinish
     private const OPTIONAL = ['booking_url'];
 
     /**
-     * @return array{percent: int, items: list<array{key: string, label: string, done: bool, optional: bool}>, kit: array<string, mixed>}
+     * @return array{percent: int, items: list<array{key: string, label: string, done: bool, optional: bool}>, kit: array<string, mixed>, shown: array<string, string>}
      */
     public function status(User $user): array
     {
@@ -68,7 +68,15 @@ final class ProfileFinish
             }
         }
 
-        return ['percent' => (int) round($done * 100 / max(1, $needed)), 'items' => $items, 'kit' => $kit];
+        // QA 19 Dec (Lakshmi B104): the form shows what is saved, from the brand kit or else from My website, so saving
+        // it never empties a box the person had filled in elsewhere.
+        $shown = [];
+        foreach (['title', 'phone', 'bio', 'areas', 'instagram', 'booking_url'] as $k) {
+            $own = trim((string) ($d[$k] ?? ''));
+            $shown[$k] = $own !== '' ? $own : trim((string) ($fromSite[$k] ?? ''));
+        }
+
+        return ['percent' => (int) round($done * 100 / max(1, $needed)), 'items' => $items, 'kit' => $kit, 'shown' => $shown];
     }
 
     /** The percent, cached for the banner (cleared on every save). */

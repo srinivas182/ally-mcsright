@@ -190,7 +190,11 @@ final class BrandKits
         }
         $row = $this->row($for?->id);
         $locked = $for !== null && (bool) ($this->row(null)->brand_lock ?? false);
-        $values = ['details' => json_encode($this->details((array) ($in['details'] ?? []))), 'languages' => json_encode(array_values(array_intersect(array_keys(self::LANGUAGES),
+        // QA 19 Dec (Lakshmi B087, B104): a form saves only the details it shows. The brand kit has no bio or areas
+        // boxes, so saving it kept wiping them; details a form did not send now stay as they were.
+        $sent = (array) ($in['details'] ?? []);
+        $details = array_diff_key((array) json_decode((string) ($row->details ?? ''), true), $sent) + $this->details($sent);
+        $values = ['details' => json_encode(array_intersect_key($details, self::DETAILS)), 'languages' => json_encode(array_values(array_intersect(array_keys(self::LANGUAGES),
             array_map('strval', (array) ($in['languages'] ?? ['en'])))) ?: ['en'])];
         if (! $locked) {
             $chosen = (string) ($in['collection'] ?? '');

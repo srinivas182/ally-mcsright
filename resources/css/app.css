@@ -405,3 +405,54 @@ html[data-motion='reduce'] *::after {
 #main-content :where(h1, h2, h3) {
     font-family: var(--font-heading, var(--font-sans));
 }
+
+/* QA 19 Dec (Lakshmi B090, Usha 3 and 12): light coloured notes (red, amber, green, blue…) stay light in dark mode,
+   so the buttons, boxes and dates inside them take the light colours too, instead of dark-on-dark. */
+.dark
+    :where(
+        .bg-red-50,
+        .bg-rose-50,
+        .bg-amber-50,
+        .bg-yellow-50,
+        .bg-orange-50,
+        .bg-green-50,
+        .bg-emerald-50,
+        .bg-teal-50,
+        .bg-sky-50,
+        .bg-blue-50,
+        .bg-indigo-50,
+        .bg-violet-50,
+        .bg-slate-50,
+        .bg-gray-50,
+        .bg-white
+    ) {
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.255 0.012 262.9);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.255 0.012 262.9);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.255 0.012 262.9);
+    --secondary: oklch(0.945 0.012 262.9);
+    --secondary-foreground: oklch(0.33 0.012 262.9);
+    --muted: oklch(0.945 0.012 262.9);
+    --muted-foreground: oklch(0.525 0.012 262.9);
+    --accent: oklch(0.975 0.012 262.9);
+    --accent-foreground: oklch(0.4 0.196 262.9);
+    --border: oklch(0.89 0.012 262.9);
+    --input: oklch(0.89 0.012 262.9);
+    --color-background: oklch(1 0 0);
+    --color-foreground: oklch(0.255 0.012 262.9);
+    --color-card: oklch(1 0 0);
+    --color-card-foreground: oklch(0.255 0.012 262.9);
+    --color-popover: oklch(1 0 0);
+    --color-popover-foreground: oklch(0.255 0.012 262.9);
+    --color-secondary: oklch(0.945 0.012 262.9);
+    --color-secondary-foreground: oklch(0.33 0.012 262.9);
+    --color-muted: oklch(0.945 0.012 262.9);
+    --color-muted-foreground: oklch(0.525 0.012 262.9);
+    --color-accent: oklch(0.975 0.012 262.9);
+    --color-accent-foreground: oklch(0.4 0.196 262.9);
+    --color-border: oklch(0.89 0.012 262.9);
+    --color-input: oklch(0.89 0.012 262.9);
+}

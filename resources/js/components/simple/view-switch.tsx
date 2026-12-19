@@ -14,7 +14,7 @@ export function ViewSwitch() {
     const on = simple.mode === 'simple';
 
     return (
-        <span className="flex items-center gap-1" data-tour="view">
+        <span className="flex shrink-0 items-center gap-1" data-tour="view">
             {on && (
                 <select
                     aria-label={w.language}
@@ -35,9 +35,11 @@ export function ViewSwitch() {
                     ))}
                 </select>
             )}
+            {/* QA 19 Dec (Dinakar BUG-046, Lakshmi B039, B091): never wraps to "Simpl / e view". */}
             <Button
                 size="sm"
                 variant="ghost"
+                className="shrink-0 whitespace-nowrap"
                 onClick={() =>
                     router.post('/settings/view', {
                         mode: on ? 'full' : 'simple',

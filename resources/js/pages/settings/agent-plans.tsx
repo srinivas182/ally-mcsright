@@ -334,6 +334,15 @@ export default function AgentPlans({
                         >
                             Sponsor
                         </Button>
+                        {/* QA 19 Dec (Lakshmi B070): say why sponsoring was refused. */}
+                        {Object.values(sponsor.errors)[0] && (
+                            <p
+                                role="alert"
+                                className="w-full text-sm text-destructive"
+                            >
+                                {Object.values(sponsor.errors)[0]}
+                            </p>
+                        )}
                     </form>
                 )}
                 {model === 'agent_pays' && (

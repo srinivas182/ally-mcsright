@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Compensation\Actions\ManagePlans;
 use Modules\Compensation\Enums\PlanType;
 use Modules\Compensation\Models\Calculation;
+use Modules\Core\Support\Connections;
+use Modules\Transactions\Compliance\Findings;
 use Modules\Transactions\DualAgency;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Item;
@@ -81,6 +84,13 @@ it('goes under contract only with the consent and both commissions, and pays eac
 
     // Closing the dual deal closes both sides.
     Item::query()->where('deal_id', $dual->id)->update(['status' => 'approved']);
+    // QA 19 Dec (Usha 13): an open file blocker stops closing; here the buyer agreement is on file elsewhere.
+    $this->actingAs($this->owner)->post("/deals/{$dual->ulid}/status", ['status' => 'closed'])->assertSessionHasErrors('status');
+    foreach ([$dual, $buyer] as $side) {
+        while (($id = DB::connection(Connections::cell())->table('tx_findings')->where('deal_id', $side->id)->where('status', 'open')->where('severity', 'blocker')->value('id')) !== null) {
+            app(Findings::class)->dismiss($side, (int) $id, 'Signed agreement is in the paper file.', $this->owner, true);
+        }
+    }
     $this->actingAs($this->owner)->post("/deals/{$dual->ulid}/status", ['status' => 'closed'])->assertSessionHasNoErrors();
     expect($dual->fresh()->status)->toBe('closed')->and($buyer->fresh()->status)->toBe('closed');
 });

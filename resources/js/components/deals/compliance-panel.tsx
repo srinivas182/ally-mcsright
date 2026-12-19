@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -42,6 +43,13 @@ export type Compliance = {
     dismissed: Finding[];
 };
 
+function showFirstError(errors: Record<string, string>) {
+    const first = Object.values(errors)[0];
+    if (first) {
+        toast.error(first);
+    }
+}
+
 const tone: Record<Finding['severity'], string> = {
     blocker: 'border-red-300 bg-red-50 text-red-900',
     warning: 'border-amber-300 bg-amber-50 text-amber-900',
@@ -61,7 +69,8 @@ function FixButton({
     reviewer: boolean;
 }) {
     if (!fix) return null;
-    const opts = { preserveScroll: true };
+    // QA 19 Dec (Usha 10): a refusal (no seller with an email yet…) is said, not silently dropped.
+    const opts = { preserveScroll: true, onError: showFirstError };
     const link = (href: string) => (
         <Button size="sm" variant="outline" className="bg-background" asChild>
             <a href={href}>{fix.label}</a>
@@ -166,7 +175,7 @@ export function CompliancePanel({
 }) {
     const [dismissing, setDismissing] = useState<number | null>(null);
     const [reason, setReason] = useState('');
-    const opts = { preserveScroll: true };
+    const opts = { preserveScroll: true, onError: showFirstError };
     const score = compliance.score ?? 0;
     const blockers = compliance.open.filter((f) => f.severity === 'blocker');
     const warnings = compliance.open.filter((f) => f.severity === 'warning');
@@ -241,6 +250,14 @@ export function CompliancePanel({
                     )}
                 </span>
             </div>
+            {/* QA 19 Dec (Lakshmi B089): say why the button is greyed out. */}
+            {!locked && !compliance.submitted_at && !compliance.can_submit && (
+                <p className="text-sm text-muted-foreground">
+                    To send the file, fix each blocker and warning below. If one
+                    does not apply (for example, the E&amp;O policy is on file
+                    at the office), your broker can dismiss it with a reason.
+                </p>
+            )}
             {compliance.payout_hold && (
                 <p
                     role="alert"

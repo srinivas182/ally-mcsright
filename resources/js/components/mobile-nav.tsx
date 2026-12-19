@@ -6,7 +6,7 @@ import {
     PlusIcon,
     UsersIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useCurrentMenu } from '@/components/menu/current-menu';
 import { NavIcon } from '@/components/nav-icon';
@@ -32,6 +32,15 @@ function BrokeragePhoneBar() {
     const { group } = useCurrentMenu();
     const { setOpenMobile } = useSidebar();
     const [adding, setAdding] = useState(false);
+    // QA 19 Dec (Dinakar BUG-039): tapping a page in the menu opens it and closes the menu.
+    useEffect(
+        () =>
+            router.on('navigate', () => {
+                setOpenMobile(false);
+                setAdding(false);
+            }),
+        [setOpenMobile],
+    );
     const first = (key: string) =>
         navigation
             .find((g) => (g.key ?? g.label) === key)

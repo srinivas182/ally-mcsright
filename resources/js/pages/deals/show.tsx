@@ -369,6 +369,7 @@ export default function ShowDeal({
     // QA2: closing asks first, with the day it closed (the expected closing date, or today; never later than today).
     const today = new Date().toISOString().slice(0, 10);
     const [confirmClose, setConfirmClose] = useState(false);
+    const [closeError, setCloseError] = useState<string | null>(null);
     const [closedOn, setClosedOn] = useState(
         deal.closing_date && deal.closing_date <= today
             ? deal.closing_date
@@ -705,8 +706,18 @@ export default function ShowDeal({
                                                 },
                                                 {
                                                     preserveScroll: true,
-                                                    onFinish: () =>
-                                                        setConfirmClose(false),
+                                                    // QA 19 Dec (Usha 13): say why it can't close (a blocker, approvals).
+                                                    onError: (e) =>
+                                                        setCloseError(
+                                                            Object.values(
+                                                                e,
+                                                            )[0] ??
+                                                                'The deal could not be closed.',
+                                                        ),
+                                                    onSuccess: () => {
+                                                        setCloseError(null);
+                                                        setConfirmClose(false);
+                                                    },
                                                 },
                                             )
                                         }
@@ -719,6 +730,14 @@ export default function ShowDeal({
                                     >
                                         Not yet
                                     </Button>
+                                    {closeError && (
+                                        <p
+                                            role="alert"
+                                            className="w-full text-destructive"
+                                        >
+                                            {closeError}
+                                        </p>
+                                    )}
                                 </div>
                             )}
                         {missing.length > 0 && (

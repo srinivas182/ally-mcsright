@@ -132,8 +132,8 @@ final class NavigationRegistry
         '/finance/agent-billing' => 'Fees charged to agents', '/finance/accounts' => 'Your chart of accounts', '/finance/journals' => 'Journal entries',
         '/finance/adjustments' => 'Corrections to the books', '/finance/bank' => 'Match your bank lines', '/finance/periods' => 'Close the month',
         '/finance/books' => 'Send your books to QuickBooks or Xero', '/finance/trust' => 'Escrow money you hold', '/finance/tax' => '1099s and sales tax',
-        '/finance/statements' => 'Profit and loss, and balance sheet', '/finance/audit' => 'Files ready for an audit', '/my-money' => 'What you earned and your bank details',
-        '/my-plan' => 'How you are paid', '/revenue-share' => 'Your revenue share', '/my-network' => 'Agents you brought in', '/my-network/tree' => 'Your network as a tree',
+        '/finance/statements' => 'Profit and loss, and balance sheet', '/finance/audit' => 'Files ready for an audit', '/my-money' => 'What you earned, your payouts and your bank details',
+        '/my-plan' => 'How you are paid: your commission plan, split and cap', '/revenue-share' => 'Your revenue share', '/my-network' => 'Agents you brought in', '/my-network/tree' => 'Your network as a tree',
         '/plans' => 'Your RightAlly plan',
         '/settings/organisation' => 'Name, address, offices and teams', '/studio/brand' => 'Logo, colors and how your pages look', '/settings/billing' => 'Your RightAlly plan and invoices',
         '/apps' => 'Connect other tools', '/settings/licences' => 'Brokerage licenses', '/settings/roles' => 'Who can do what', '/settings/features' => 'Turn parts on and off, and seats',
@@ -441,8 +441,29 @@ final class NavigationRegistry
             str_contains(' '.$t, ' '.$q) => 3,
             str_contains($t, $q) => 2,
             str_contains(mb_strtolower($words), $q) => 1,
+            self::allWords($q, $t.' '.mb_strtolower($words)) => 1,
             default => 0,
         };
+    }
+
+    /**
+     * QA 19 Dec (Dinakar BUG-041): "payouts" and "commission plans" find the pages: every word of the search, plural
+     * or not, appears in the page's name or everyday words.
+     */
+    private static function allWords(string $q, string $hay): bool
+    {
+        $words = array_values(array_filter(preg_split('/\s+/', $q) ?: [], fn (string $w): bool => mb_strlen($w) >= 3));
+        if ($words === []) {
+            return false;
+        }
+        foreach ($words as $w) {
+            $stem = (string) preg_replace(['/ies$/', '/(ss)$/', '/(?<!s)s$/'], ['y', '$1', ''], $w);
+            if (! str_contains($hay, $stem)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
