@@ -159,9 +159,10 @@ it('ends RightAlly\'s own posts and landing pages with "Talk to us", a lead in H
     expect(Lead::query()->count())->toBe(1);
 });
 
-it('lets a page button point to the "Talk to us" form, and nothing else that starts with #', function (): void {
+it('lets a page button point to the "Talk to us" form or a section of the page, and nothing else that starts with #', function (): void {
     $hero = fn (string $href): array => [['type' => 'hero', 'heading' => 'Hello there', 'text' => '', 'cta_label' => 'Talk', 'cta_href' => $href, 'second_label' => '', 'second_href' => '']];
 
     expect(Blocks::clean($hero('#talk'))[0]['cta_href'])->toBe('#talk');
-    expect(fn () => Blocks::clean($hero('#elsewhere')))->toThrow(ValidationException::class);
+    expect(Blocks::clean($hero('#recruit'))[0]['cta_href'])->toBe('#recruit'); // 19 Dec 2026: a section on the same page
+    expect(fn () => Blocks::clean($hero('#not a section!')))->toThrow(ValidationException::class);
 });

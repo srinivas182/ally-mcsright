@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Support\Connections;
+use Modules\Marketing\Highlights;
 use stdClass;
 
 /**
@@ -38,7 +39,14 @@ final class Topics
         'crm-real-estate' => ['article', 'Choosing a CRM for a {state} real estate team', ['must-haves', 'costs', 'moving-over']],
         'switching-systems' => ['article', 'Moving a {state} brokerage to new software', ['planning', 'data', 'training']],
         'all-in-one' => ['article', 'What an all-in-one platform saves a {state} brokerage', ['money', 'time', 'mistakes']],
+        // Owner's request (19 Dec 2026): topics that show what gets a broker's attention, and county pages.
+        'recruiting-ready' => ['article', 'Finding agents ready to move in {city}', ['production', 'timing', 'first-call']],
+        'contracts' => ['article', 'Writing {state} purchase contracts faster', ['buyer-offers', 'addenda', 'broker-review']],
+        'software-county' => ['landing', 'Real estate brokerage software in {county}, {state}', ['all-in-one', 'recruiting', 'contracts']],
     ];
+
+    /** Topics written only for some states (key => state codes): the contract assistant's states. */
+    public const ONLY_IN = ['contracts' => Highlights::CONTRACT_STATES];
 
     /** CT3: HQ's topics by group, for the tick-boxes (key => [group, plain label]). */
     public const HQ_GROUPS = [
@@ -51,6 +59,8 @@ final class Topics
         'ai-for-agents' => ['Agents\' business', 'Using AI'], 'agent-websites' => ['Agents\' business', 'Building your website'], 'referrals' => ['Agents\' business', 'Working referrals'],
         'transaction-management' => ['Software', 'Transaction management'], 'crm-real-estate' => ['Software', 'CRM for real estate'],
         'switching-systems' => ['Software', 'Switching systems'], 'all-in-one' => ['Software', 'What an all-in-one platform saves'],
+        'recruiting-ready' => ['Running a brokerage', 'Finding agents ready to move'], 'contracts' => ['Software', 'Writing contracts faster (TX, FL, IL, MS)'],
+        'software-county' => ['Local pages', 'Brokerage software in [county]'],
     ];
 
     /**
@@ -134,6 +144,24 @@ final class Topics
         'SC' => 'South Carolina', 'SD' => 'South Dakota', 'TN' => 'Tennessee', 'TX' => 'Texas', 'UT' => 'Utah', 'VT' => 'Vermont', 'VA' => 'Virginia', 'WA' => 'Washington',
         'WV' => 'West Virginia', 'WI' => 'Wisconsin', 'WY' => 'Wyoming', 'DC' => 'District of Columbia'];
 
+    /**
+     * 19 Dec 2026: the desk's counties, by how many listings each has ("Harris County"), for county pages.
+     *
+     * @return list<string>
+     */
+    public static function counties(stdClass $desk, int $limit = 40): array
+    {
+        try {
+            $names = DB::connection(Connections::listings())->table('listings')->where('state_or_province', (string) $desk->state)
+                ->whereNotNull('county')->where('county', '!=', '')->groupBy('county')->orderByRaw('count(*) desc')->limit($limit)->pluck('county')->all();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map(fn (mixed $c): string => preg_match('/\b(county|parish|borough)$/i', trim((string) $c)) === 1 ? trim((string) $c)
+            : trim((string) $c).((string) $desk->state === 'LA' ? ' Parish' : ' County'), $names)));
+    }
+
     /** @return list<string> the desk's cities, most important first */
     public static function cities(stdClass $desk, int $limit = 40): array
     {
@@ -162,12 +190,18 @@ final class Topics
         $state = self::STATES[(string) $desk->state] ?? (string) $desk->state;
         $cities = self::cities($desk);
         $cities = $cities === [] ? [$state] : $cities; // no city data yet: state-wide topics
+        $counties = self::counties($desk);
         $order = $preferKind === null ? $catalog : array_merge(array_filter($catalog, fn (array $t): bool => $t[0] === $preferKind), $catalog);
-        foreach ($cities as $city) {
+        $order = array_filter($order, fn (string $topic): bool => ! isset(self::ONLY_IN[$topic]) || in_array((string) $desk->state, self::ONLY_IN[$topic], true), ARRAY_FILTER_USE_KEY);
+        foreach ($cities as $i => $city) {
             foreach ($order as $topic => [$kind, $pattern, $angles]) {
-                $stateWide = ! str_contains($pattern, '{city}');
+                $byCounty = str_contains($pattern, '{county}');
+                if ($byCounty && ! isset($counties[$i])) {
+                    continue; // 19 Dec 2026: county pages take turns with the cities, while there are counties left
+                }
+                $stateWide = ! str_contains($pattern, '{city}') && ! $byCounty;
                 foreach ($angles as $angle) {
-                    $place = $stateWide ? $state : $city;
+                    $place = $stateWide ? $state : ($byCounty ? $counties[$i] : $city);
                     $taken = $db->table('content_bookings')->where('state', (string) $desk->state)->where('city', $place)->where('topic', $topic)->where('angle', $angle)
                         ->where('until', '>', now())->exists();
                     if (! $taken) {
@@ -175,7 +209,7 @@ final class Topics
                             'until' => CarbonImmutable::now()->addDays(self::BOOKED_DAYS), 'created_at' => now(), 'updated_at' => now()]);
 
                         return ['city' => $place, 'topic' => $topic, 'angle' => $angle, 'kind' => $kind,
-                            'title' => str_replace(['{city}', '{state}'], [$place, $state], $pattern)];
+                            'title' => str_replace(['{city}', '{county}', '{state}'], [$place, $place, $state], $pattern)];
                     }
                 }
             }

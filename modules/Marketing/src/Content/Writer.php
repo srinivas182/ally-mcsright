@@ -15,6 +15,7 @@ use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\FairHousing;
 use Modules\Marketing\ClaimsCheck;
+use Modules\Marketing\Highlights;
 use Modules\Marketing\Jobs\PickDraftCover;
 use stdClass;
 
@@ -67,6 +68,8 @@ final class Writer
     {
         $state = Topics::STATES[(string) $desk->state] ?? (string) $desk->state;
         $tenant = (int) $desk->tenant_id > 0;
+        // Owner's request (19 Dec 2026): HQ's articles say how RightAlly helps, from checked facts only (Highlights).
+        $extra = $tenant ? $extra : trim($extra."\n".Highlights::forWriter($topic['topic'], (string) $desk->state));
         $others = DB::connection(Connections::control())->table('content_drafts')->where('state', (string) $desk->state)->whereIn('status', ['review', 'published'])
             ->orderByDesc('id')->limit(300)->get(['title', 'body', 'status']);
         // The AI is only told titles already public; another brokerage's drafts are compared on our side, never shown.

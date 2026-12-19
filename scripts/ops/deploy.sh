@@ -80,6 +80,9 @@ fi
 # TP4: the demo website used to preview designs at sign-up (created once).
 "${COMPOSE[@]}" exec -T app php artisan sites:demo-site || echo "  The design demo website could not be set up; previews use a single page until the next deploy."
 "${COMPOSE[@]}" exec -T app php artisan sites:refresh-starter || echo "  Could not refresh starter website content; websites keep their current wording."
+# 19 Dec 2026: new pages on RightAlly's own website (feature pages) go live, and the home and For brokers pages get the
+# "New in RightAlly" highlights once (existing pages and HQ's edits are left alone).
+"${COMPOSE[@]}" exec -T app php artisan marketing:starter --highlights || echo "  Could not add the new website pages; the site keeps its current pages."
 # LV1: the Texas and Florida public licence lists, for licence checks at sign-up (then daily at 05:20).
 "${COMPOSE[@]}" exec -T app php artisan roster:licence-sync || echo "  Could not download every state licence list; those licences are marked for checking by hand until the next daily run."
 
