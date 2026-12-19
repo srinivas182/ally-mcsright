@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Modules\AI\Contracts\CreditMeter;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
+use Modules\AI\Contracts\CreditMeter;
 use Modules\AI\Models\AiFeatureRoute;
 use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
