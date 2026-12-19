@@ -22,6 +22,8 @@ use Modules\Core\Messaging\SmsSender;
 use Modules\Core\Messaging\VoiceCaller;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
+use Modules\Core\Tenancy\Events\TenantClosing;
+use Modules\Core\Tenancy\Events\TenantReactivated;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Usage\WebsiteMaps;
 
@@ -68,6 +70,9 @@ final class BillingServiceProvider extends ServiceProvider
         // Dec 2026: an agent who leaves stops paying and frees a covered seat; one who comes back gets a fresh grace period.
         Event::listen(UserDeactivated::class, [AgentLeft::class, 'onDeactivated']);
         Event::listen(UserReactivated::class, [AgentLeft::class, 'onReactivated']);
+        // Dec 2026: closing a brokerage stops its payments; reopening it within 30 days switches them back on.
+        Event::listen(TenantClosing::class, [ClosingBilling::class, 'onClosing']);
+        Event::listen(TenantReactivated::class, [ClosingBilling::class, 'onReactivated']);
         $this->app->bind('core.invite_seats', fn ($app) => fn (): array => $app->make(CoveredSeats::class)->summary());
         $this->app->bind('core.invite_seat_check', fn ($app) => fn (string $plan) => $app->make(CoveredSeats::class)->checkInvite($plan));
 

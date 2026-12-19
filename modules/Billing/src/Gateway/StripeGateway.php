@@ -139,6 +139,11 @@ final class StripeGateway implements PaymentGateway
         $this->post('subscriptions/'.urlencode($subscriptionRef), ['cancel_at_period_end' => 'true']);
     }
 
+    public function resume(string $subscriptionRef): void
+    {
+        $this->post('subscriptions/'.urlencode($subscriptionRef), ['cancel_at_period_end' => 'false']);
+    }
+
     public function endUnpaid(string $subscriptionRef): void
     {
         $open = $this->get('invoices?'.http_build_query(['subscription' => $subscriptionRef, 'status' => 'open', 'limit' => 20]));

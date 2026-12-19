@@ -254,7 +254,8 @@ final class AgentPayments
      */
     private function paid(AgentSubscription $sub, array $invoice): void
     {
-        $sub->update(['status' => 'active', 'grace_until' => null,
+        // A plan already set to end because its brokerage closed stays marked, so reopening can switch it back on.
+        $sub->update(['status' => $sub->status === ClosingBilling::CLOSING ? ClosingBilling::CLOSING : 'active', 'grace_until' => null,
             'current_period_end' => isset($invoice['period_end']) ? CarbonImmutable::createFromTimestamp((int) $invoice['period_end']) : $sub->current_period_end]);
         app(PartnerEarnings::class)->recordCollection($sub, $invoice);
     }
