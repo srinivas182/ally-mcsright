@@ -122,13 +122,19 @@ final class FieldMapper
             $mid = (float) ($sizes[$page - 1][0] ?? 612) / 2;
             $left = array_values(array_filter($idx, fn (int $i): bool => $fields[$i]['x'] + $fields[$i]['w'] / 2 < $mid));
             $right = array_values(array_diff($idx, $left));
-            if (count($left) > 2 || count($right) > 2 || ($left === [] && $right === [])) {
+            if (count($left) > 3 || count($right) > 3 || ($left === [] && $right === [])) {
                 continue;
             }
-            foreach (['buyer' => $left, 'seller' => $right] as $side => $list) {
+            // QA 19 Dec (Lakshmi B019, Usha 5): a third box in a column is that side's agent (TREC's lead-based paint
+            // addendum: buyers, then the other broker, on the left; sellers, then the listing broker, on the right).
+            // The second person and the agents sign only when they are on the deal.
+            foreach (['buyer' => [$left, 'buyer_agent'], 'seller' => [$right, 'listing_agent']] as $side => [$list, $agent]) {
                 usort($list, fn (int $a, int $b): int => $fields[$a]['y'] <=> $fields[$b]['y']);
                 foreach ($list as $n => $i) {
-                    $fields[$i]['role'] = $side.($n + 1);
+                    $fields[$i]['role'] = $n < 2 ? $side.($n + 1) : $agent;
+                    if ($n > 0) {
+                        $fields[$i]['optional'] = true;
+                    }
                 }
             }
         }

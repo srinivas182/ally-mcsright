@@ -16,6 +16,7 @@ use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
+use Modules\Forms\Library\FieldMapper;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -105,6 +106,19 @@ final class Packets
         });
     }
 
+    /** QA 19 Dec (B019, B097): a signer role in plain words ("buyer2" → "the second buyer"). */
+    public static function roleLabel(string $role): string
+    {
+        $n = preg_match('/(\d+)$/', $role, $m) === 1 ? (int) $m[1] : 1;
+        $who = (string) preg_replace('/\d+$/', '', $role);
+        $base = match ($who) {
+            'buyer' => 'buyer', 'seller' => 'seller', 'buyer_agent' => 'buyer\'s agent', 'listing_agent' => 'listing agent', 'broker' => 'broker',
+            'tenant' => 'tenant', 'landlord' => 'landlord', default => str_replace('_', ' ', $who),
+        };
+
+        return 'the '.($n === 2 ? 'second ' : '').$base;
+    }
+
     /**
      * Pre-send check (addition 1): everything that would stop a clean signing.
      *
@@ -136,7 +150,9 @@ final class Packets
                         $who = (string) preg_replace('/\d+$/', '', (string) $f['role']);
                         $missing[$f['role']] = in_array($who, ['buyer', 'seller'], true)
                             ? 'Add the '.$who.' under Who signs (their email, or their agent\'s), so they can sign and initial.'
-                            : "{$name}: {$f['label']} is for \"{$f['role']}\", but nobody with that role is signing.";
+                            : ($f['role'] === FieldMapper::UNASSIGNED
+                                ? "{$name}: the box \"{$f['label']}\" has no signer yet. Your broker sets who signs it once, under Forms › Templates (open the form, choose who signs that box)."
+                                : "{$name}: {$f['label']} is for ".self::roleLabel((string) $f['role']).', who is not signing yet. Add them under Who signs.');
                     }
                 } elseif ($f['required'] && trim((string) ($values[$f['key']] ?? '')) === '') {
                     $problems[] = "{$name}: {$f['label']} is required but empty.";

@@ -33,6 +33,22 @@ use Modules\Crm\Webhooks\CrmEvents;
  */
 final class LeadIntake
 {
+    /** QA 19 Dec (B088): whether a phone-matched contact is plainly the person who just wrote in. */
+    private static function samePerson(Contact $c, string $first, string $last, ?string $email): bool
+    {
+        if ($email !== null && $c->primary_email !== null && mb_strtolower((string) $c->primary_email) !== mb_strtolower($email)) {
+            return false;
+        }
+        $norm = fn (string $v): string => (string) preg_replace('/[^a-z]/', '', mb_strtolower($v));
+        $given = $norm($first.$last);
+        if ($given === '') {
+            return true;
+        }
+        $known = $norm((string) $c->first_name.(string) $c->last_name);
+
+        return $known === '' || $known === $given || ($norm($first) !== '' && $norm($first) === $norm((string) $c->first_name));
+    }
+
     public function __construct(private readonly Timeline $timeline, private readonly Consent $consent, private readonly LeadRouting $routing) {}
 
     /**
@@ -84,9 +100,20 @@ final class LeadIntake
         $property = mb_substr(trim(strip_tags((string) ($in['property'] ?? ''))), 0, 200);
 
         $run = fn (): Lead => DB::connection((new Lead)->getConnectionName())->transaction(function () use ($source, $email, $phone, $first, $last, $externalId, $sourceValue, $landing, $referrer, $utm, $intent, $zip, $price, $in, $message, $property, $request): Lead {
-            $contact = Contact::query()
-                ->where(fn ($q) => $q->when($email !== null, fn ($q) => $q->orWhere('primary_email', $email))->when($phone !== null, fn ($q) => $q->orWhere('primary_phone', $phone)))
-                ->orderBy('id')->first();
+            // QA 19 Dec (Lakshmi B088): the email decides first. A phone match alone only joins the enquiry to that
+            // contact when it is plainly the same person; a partner or family member sharing a phone (another name or
+            // another email) gets their own contact, so their name and email are never lost.
+            $byEmail = $email !== null ? Contact::query()->where('primary_email', $email)->orderBy('id')->first() : null;
+            $byPhone = $byEmail === null && $phone !== null ? Contact::query()->where('primary_phone', $phone)->orderBy('id')->first() : null;
+            $sharesPhoneWith = null;
+            if ($byPhone !== null && ! self::samePerson($byPhone, $first, $last, $email)) {
+                $sharesPhoneWith = $byPhone;
+                $byPhone = null;
+            }
+            $contact = $byEmail ?? $byPhone;
+            if ($byPhone !== null && $email !== null && $byPhone->primary_email === null) {
+                $byPhone->update(['emails' => [...(array) $byPhone->emails, ['address' => $email, 'label' => 'personal', 'primary' => true]]]);
+            }
             $isNew = $contact === null;
             if ($contact === null) {
                 $contact = Contact::query()->create([
@@ -117,6 +144,9 @@ final class LeadIntake
             $what = ucfirst(str_replace('_', ' ', $sourceValue)).' lead'.($intent !== null ? " ({$intent})" : '').($property !== '' ? ": {$property}" : '')
                 .(($from = PageOrigin::label($landing)) !== null ? ", from {$from}" : ''); // Dec 2026: which page they came from
             $this->timeline->system($contact, $isNew ? "New {$what}".($message !== '' ? " — \"{$message}\"" : '') : "New inquiry from this contact. {$what}".($message !== '' ? " — \"{$message}\"" : ''));
+            if ($sharesPhoneWith !== null && $isNew) {
+                $this->timeline->system($contact, 'Gave the same phone number as '.trim((string) $sharesPhoneWith->name).'. Saved as a separate person so neither name nor email is lost; merge them if they are the same person.');
+            }
 
             $wording = trim((string) ($in['consent_text'] ?? ''));
             if ($phone !== null && ! empty($in['sms_consent']) && $wording !== '' && $contact->refresh()->primary_phone === $phone) {

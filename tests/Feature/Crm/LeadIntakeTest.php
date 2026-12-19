@@ -387,3 +387,16 @@ it('leaves a lead with the agent the person came to, only moving leads a routing
     $this->artisan('crm:leads-reassign')->assertSuccessful();
     expect($lead->refresh()->assigned_user_id)->toBe($this->bob->id)->and($lead->passes)->toBe(0);
 });
+
+it('keeps a new person\'s name and email when only their phone matches someone else, and joins the same person (QA 19 Dec, Lakshmi B088)', function (): void {
+    $source = $this->sources->create(['name' => 'Card', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+    $first = app(LeadIntake::class)->receive($source, ['name' => 'Timeout Test Lead', 'email' => 'timeout@x.test', 'phone' => '713-555-0196']);
+    $dawn = app(LeadIntake::class)->receive($source, ['name' => 'Dawn Card Lead', 'email' => 'dawn@x.test', 'phone' => '713-555-0196']);
+    expect($dawn->contact_id)->not->toBe($first->contact_id)
+        ->and($dawn->contact->first_name)->toBe('Dawn')->and($dawn->contact->primary_email)->toBe('dawn@x.test');
+
+    // The same person again, by phone with no email: joins their contact.
+    $again = app(LeadIntake::class)->receive($source, ['name' => 'Dawn Card Lead', 'phone' => '713-555-0197']);
+    $again2 = app(LeadIntake::class)->receive($source, ['name' => 'Dawn', 'phone' => '713-555-0197']);
+    expect($again2->contact_id)->toBe($again->contact_id);
+});

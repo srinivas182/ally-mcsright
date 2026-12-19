@@ -136,7 +136,7 @@ it('imports fillable PDFs from other systems with fields placed, signers and dea
 
     // A packet using it cannot be sent until someone assigns the unknown signer.
     $packet = app(Packets::class)->create($this->deal, 'Imported', [(string) $t->ulid], $this->agent);
-    expect(implode(' ', app(Packets::class)->check($packet, $this->agent)))->toContain('Signature is for "unassigned"');
+    expect(implode(' ', app(Packets::class)->check($packet, $this->agent)))->toContain('the box "Signature" has no signer yet');
 });
 
 it('imports a ZIP package safely: PDFs only, by file name, never by path', function (): void {

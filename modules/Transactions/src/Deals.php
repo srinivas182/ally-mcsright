@@ -207,6 +207,16 @@ final class Deals
         if ($missing !== []) {
             throw ValidationException::withMessages(['status' => 'Before closing, these still need approval: '.implode(', ', array_column($missing, 'label')).'.']);
         }
+        // QA 19 Dec (Usha 13): closing locks the deal for good, so a file with an open blocker (a missing signature, an
+        // unlicensed agent, a wire problem…) cannot close until the blocker is fixed or dismissed with a reason.
+        rescue(fn () => app(Compliance\ComplianceScan::class)->run($deal), null, true); // today's findings, not stale ones
+        $blockers = DB::connection(Connections::cell())->table('tx_findings')->where('deal_id', $deal->id)->where('status', 'open')->where('severity', 'blocker')
+            ->where('code', 'not like', 'risk.%')->where('code', 'not like', 'agent.%') // the file itself, not timing or the roster
+            ->orderBy('id')->limit(3)->pluck('message')->all();
+        if ($blockers !== []) {
+            throw ValidationException::withMessages(['status' => 'This file still has '.(count($blockers) === 1 ? 'a blocker' : 'blockers').' to fix before it can close: '
+                .implode(' ', array_map(fn (string $m): string => rtrim($m, '.').'.', $blockers)).' Fix it on the Documents tab, or dismiss it there with a reason.']);
+        }
         // Recalculate on the actual closing date, then finalise (commission, caps and revenue share).
         $pending = $this->calculate($deal, fn () => $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents, $on), $deal->ulid));
         $final = $this->commissions->finalise($pending, $by->id);
