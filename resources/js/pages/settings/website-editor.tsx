@@ -57,6 +57,7 @@ import {
     type AssistResult,
 } from '@/components/sites/ai-notes';
 import { getJson, postJson, sendJson } from '@/lib/http';
+import { pressedKey } from '@/lib/pressed-key';
 
 type Section = {
     type: string;
@@ -480,7 +481,7 @@ export default function WebsiteEditor(props: Props) {
             if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
                 return;
             }
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            if ((e.ctrlKey || e.metaKey) && pressedKey(e) === 'z') {
                 e.preventDefault();
                 if (e.shiftKey) {
                     redo();

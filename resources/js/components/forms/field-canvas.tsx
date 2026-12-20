@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { pressedKey } from '@/lib/pressed-key';
 
 export type Field = {
     key: string;
@@ -226,7 +227,7 @@ export function FieldCanvas({
         } else if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
             remove(selected);
-        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
+        } else if ((e.metaKey || e.ctrlKey) && pressedKey(e) === 'd') {
             e.preventDefault();
             duplicate(selected);
         }
