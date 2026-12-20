@@ -17,6 +17,7 @@ import { useCurrentMenu } from '@/components/menu/current-menu';
 import { VoiceButton } from '@/components/crm/voice-button';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm, postJson } from '@/lib/http';
+import { pressedKey } from '@/lib/pressed-key';
 
 type Turn = {
     ulid: string;
@@ -192,7 +193,7 @@ export function YourAiAssistant() {
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey)) {
+            if (pressedKey(e) === 'j' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
                 setOpen((v) => !v);
             }

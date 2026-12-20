@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { pressedKey } from '@/lib/pressed-key';
 
 /** True while the person is typing (a field, a text area, an editor), when single-key shortcuts must not fire. */
 function typing(target: EventTarget | null): boolean {
@@ -23,7 +24,7 @@ export function useShortcuts(keys: Record<string, () => void>): void {
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-            const run = keys[e.key.toLowerCase()];
+            const run = keys[pressedKey(e)];
             if (run) {
                 e.preventDefault();
                 run();

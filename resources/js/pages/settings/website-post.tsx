@@ -20,6 +20,7 @@ import {
     type AssistResult,
 } from '@/components/sites/ai-notes';
 import { postHtml, postJson } from '@/lib/http';
+import { pressedKey } from '@/lib/pressed-key';
 
 type Post = {
     ulid: string;
@@ -142,7 +143,7 @@ export default function WebsitePost({
             if (target?.closest('input, textarea, [contenteditable="true"]')) {
                 return;
             }
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            if ((e.ctrlKey || e.metaKey) && pressedKey(e) === 'z') {
                 e.preventDefault();
                 if (e.shiftKey) {
                     redo();

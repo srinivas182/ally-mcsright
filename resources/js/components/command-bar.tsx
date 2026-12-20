@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { quickActionsFor } from '@/lib/quick-actions';
 import { shellWords } from '@/lib/shell-words';
+import { pressedKey } from '@/lib/pressed-key';
 
 type Group = {
     key: string;
@@ -43,10 +44,7 @@ export function CommandBar() {
 
     useEffect(() => {
         function onKey(event: KeyboardEvent) {
-            if (
-                event.key.toLowerCase() === 'k' &&
-                (event.metaKey || event.ctrlKey)
-            ) {
+            if (pressedKey(event) === 'k' && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
                 setOpen((value) => !value);
             }
