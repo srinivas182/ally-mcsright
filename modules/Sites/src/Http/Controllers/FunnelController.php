@@ -24,6 +24,7 @@ use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SiteFunnel;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 use Throwable;
 
 /**
@@ -112,13 +113,13 @@ final class FunnelController
         if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
             BotProtection::dropped('funnel', 'bot check', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#ask', 303);
+            return FormNotice::back($back, BotProtection::RETRY, 'ask', $request->all());
         }
         try {
             $done = $funnels->capture($site, $funnel, $request->only(['name', 'email', 'phone', 'sms_consent', 'address', 'zip', 'beds', 'sqft', 'budget', 'timeline', 'preapproved',
                 'move_date', 'financing', 'first_referrer', 'landing_url', 'vid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid']), $request);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#ask', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'ask', $request->all());
         }
         $e = $done['estimate'];
         $budget = is_numeric(preg_replace('/[^0-9.]/', '', (string) $request->input('budget', ''))) ? (int) preg_replace('/[^0-9]/', '', explode('.', (string) $request->input('budget'))[0]) : null;

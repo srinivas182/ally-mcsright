@@ -38,6 +38,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('settings/ailly/answers', [AillyController::class, 'saveAnswer'])->name('settings.ailly.answers');
     Route::delete('settings/ailly/answers/{answer}', [AillyController::class, 'deleteAnswer'])->whereNumber('answer')->name('settings.ailly.answers.delete');
     Route::post('settings/ailly/questions/{question}/dismiss', [AillyController::class, 'dismissQuestion'])->whereNumber('question')->name('settings.ailly.questions.dismiss');
+    Route::get('settings/ailly/history', [AillyController::class, 'history'])->name('settings.ailly.history'); // B146
     Route::get('settings/ailly/audit', [AillyController::class, 'audit'])->middleware('throttle:20,1')->name('settings.ailly.audit');
     Route::post('settings/ailly/test', [AillyController::class, 'startTest'])->name('settings.ailly.test');
     Route::post('settings/ailly/test/stop', [AillyController::class, 'stopTest'])->name('settings.ailly.test.stop');
@@ -73,6 +74,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])
         Route::post('menus', [WebsiteSettingsController::class, 'menus'])->name('menus');
         Route::post('agents', [WebsiteSettingsController::class, 'agentRules'])->name('agents.rules');
         Route::post('calculators', [WebsiteSettingsController::class, 'calculators'])->name('calculators');
+        Route::post('iabs', [WebsiteSettingsController::class, 'iabs'])->middleware('throttle:20,1')->name('iabs'); // B141: TREC IABS form
         Route::post('agents/{agent}/publish', [WebsiteSettingsController::class, 'agentPublish'])->name('agents.publish');
         Route::post('redirects', [WebsiteSettingsController::class, 'redirect'])->name('redirects.store');
         Route::post('redirects/import', [WebsiteSettingsController::class, 'importRedirects'])->name('redirects.import');

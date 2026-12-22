@@ -108,6 +108,22 @@ final class Pdf
         }
     }
 
+    /** The size a value prints at in a box this tall. */
+    public static function fontSize(float $h): float
+    {
+        return min(11, max(6, $h * 0.7));
+    }
+
+    /** Whether the text fits on one line of a box this wide, at the size it prints. */
+    public static function fits(string $text, float $w, float $h): bool
+    {
+        static $measure = null;
+        $measure ??= new Fpdi('P', 'pt');
+        $measure->SetFont('Helvetica', '', self::fontSize($h));
+
+        return $measure->GetStringWidth(self::latin1($text)) <= $w;
+    }
+
     /**
      * Stamps values onto a normalised PDF.
      *
@@ -132,7 +148,12 @@ final class Pdf
                 if ($s['page'] !== $i || $s['text'] === '') {
                     continue;
                 }
-                $pdf->SetFont('Helvetica', ($s['style'] ?? '') === 'signature' ? 'I' : '', min(11, max(6, $s['h'] * 0.7)));
+                $style = ($s['style'] ?? '') === 'signature' ? 'I' : '';
+                $pdf->SetFont('Helvetica', $style, $size = self::fontSize($s['h']));
+                // QA 21 Dec (B111): text wider than its box is printed smaller (down to 5 pt), never past the box.
+                while ($size > 5 && $pdf->GetStringWidth(self::latin1($s['text'])) > $s['w']) {
+                    $pdf->SetFont('Helvetica', $style, $size -= 0.5);
+                }
                 $pdf->SetTextColor(15, 23, 80);
                 $pdf->SetXY($s['x'], $s['y']);
                 $pdf->Cell($s['w'], $s['h'], self::latin1($s['text']), 0, 0, 'L');
@@ -183,7 +204,11 @@ final class Pdf
                     if (($s['text'] ?? '') === '') {
                         continue;
                     }
-                    $doc->SetFont('Helvetica', ($s['style'] ?? '') === 'signature' ? 'I' : '', min(11, max(6, $s['h'] * 0.7)));
+                    $style = ($s['style'] ?? '') === 'signature' ? 'I' : '';
+                    $doc->SetFont('Helvetica', $style, $size = self::fontSize($s['h']));
+                    while ($size > 5 && $doc->GetStringWidth(self::latin1((string) $s['text'])) > $s['w']) { // B111: never past the box
+                        $doc->SetFont('Helvetica', $style, $size -= 0.5);
+                    }
                     $doc->SetTextColor(15, 23, 80);
                     $doc->SetXY($s['x'], $s['y']);
                     $doc->Cell($s['w'], $s['h'], self::latin1((string) $s['text']), 0, 0, 'L');

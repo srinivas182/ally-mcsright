@@ -134,8 +134,9 @@ export default function Cards({
                     </form>
                 ) : (
                     <p className="text-muted-foreground">
-                        Pick someone above, or use &ldquo;Send a handwritten
-                        card&rdquo; from a contact.
+                        {suggest.length > 0
+                            ? 'Pick someone above, or open a contact and press “Send a handwritten card”.'
+                            : 'Open a contact and press “Send a handwritten card”.'}
                     </p>
                 )}
                 <section className="grid gap-2">

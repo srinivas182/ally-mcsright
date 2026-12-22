@@ -47,6 +47,21 @@ final class Redirects
             throw ValidationException::withMessages(['to' => 'A page cannot redirect to itself.']);
         }
         $db = DB::connection(Connections::cell())->table('site_redirects');
+        // QA 22 Dec (Lakshmi B144): follow where the new address leads; if it comes back here, visitors would go round in
+        // a circle and the page would never load.
+        if (str_starts_with($to, '/')) {
+            $next = self::normalise($to);
+            for ($hop = 0; $hop < 20 && $next !== ''; $hop++) {
+                $target = (clone $db)->where('site_id', $site->id)->where('from_path', $next)->value('to_url');
+                if (! is_string($target) || ! str_starts_with($target, '/')) {
+                    break;
+                }
+                $next = self::normalise($target);
+                if ($next === $from) {
+                    throw ValidationException::withMessages(['to' => 'This would send visitors in a circle: '.$to.' already leads back to '.$from.'. Change one of the two.']);
+                }
+            }
+        }
         if (! (clone $db)->where('site_id', $site->id)->where('from_path', $from)->exists() && (clone $db)->where('site_id', $site->id)->count() >= self::MAX) {
             throw ValidationException::withMessages(['from' => 'You have reached '.self::MAX.' redirects.']);
         }

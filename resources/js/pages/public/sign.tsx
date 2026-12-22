@@ -22,7 +22,7 @@ type Props = {
         id_required: boolean;
         id_status: string | null;
     };
-    fields: { form: string; label: string; type: string }[];
+    fields: { form: string; label: string; type: string; page?: number }[];
     disclosure: string;
     summary: {
         en: SummaryLang;
@@ -371,7 +371,7 @@ export default function Sign({
                                 {packet.status === 'completed'
                                     ? 'All signed'
                                     : signer.signed
-                                      ? `Thank you, ${signer.name.split(' ')[0]}. You have signed.`
+                                      ? `Thank you, ${signer.name}. You have signed.`
                                       : packet.status === 'declined'
                                         ? 'This was declined'
                                         : 'This is no longer open for signing'}
@@ -538,15 +538,7 @@ export default function Sign({
                                     title="Documents to sign"
                                 />
                                 {fields.length > 0 && (
-                                    <p className="text-muted-foreground">
-                                        You will sign:{' '}
-                                        {fields
-                                            .map(
-                                                (f) => `${f.label} (${f.form})`,
-                                            )
-                                            .join('; ')}
-                                        .
-                                    </p>
+                                    <YouWillSign fields={fields} />
                                 )}
                             </section>
                             <form
@@ -688,5 +680,73 @@ export default function Sign({
                 </footer>
             </div>
         </>
+    );
+}
+
+/** Pages as "1-9" or "4, 7". */
+function pageList(pages: number[]): string {
+    const sorted = [...new Set(pages.filter((p) => p > 0))].sort(
+        (a, b) => a - b,
+    );
+    const runs: string[] = [];
+    for (let i = 0; i < sorted.length; i++) {
+        let j = i;
+        while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) {
+            j++;
+        }
+        runs.push(
+            j > i + 1
+                ? `${sorted[i]}-${sorted[j]}`
+                : j === i + 1
+                  ? `${sorted[i]}, ${sorted[j]}`
+                  : `${sorted[i]}`,
+        );
+        i = j;
+    }
+
+    return runs.join(', ');
+}
+
+/**
+ * QA 21 Dec (Lakshmi B122): what this person signs, as a short list by form and page ("initials on pages 1-9,
+ * signature on page 10"), not one long sentence.
+ */
+function YouWillSign({ fields }: { fields: Props['fields'] }) {
+    const kinds: Record<string, string> = {
+        initials: 'initials',
+        signature: 'signature',
+        date_signed: 'date',
+    };
+    const forms = [...new Set(fields.map((f) => f.form))];
+
+    return (
+        <div className="text-sm">
+            <p className="font-medium">You will sign:</p>
+            <ul className="mt-1 grid list-disc gap-1 pl-5 text-muted-foreground">
+                {forms.map((form) => {
+                    const mine = fields.filter((f) => f.form === form);
+                    const parts = Object.keys(kinds)
+                        .map((k) => {
+                            const of = mine.filter((f) => f.type === k);
+                            if (of.length === 0) {
+                                return null;
+                            }
+                            const pages = pageList(of.map((f) => f.page ?? 0));
+
+                            return pages
+                                ? `${kinds[k]} on ${pages.includes(',') || pages.includes('-') ? 'pages' : 'page'} ${pages}`
+                                : kinds[k];
+                        })
+                        .filter(Boolean);
+
+                    return (
+                        <li key={form}>
+                            <span className="text-foreground">{form}</span>:{' '}
+                            {parts.join(', ')}
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
     );
 }

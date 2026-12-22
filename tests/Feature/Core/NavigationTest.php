@@ -103,7 +103,13 @@ it('opens each brokerage menu on at most five everyday pages, the rest under Mor
 
 it('points every page inside another page at a real page (UX2)', function (): void {
     $pages = collect(app('router')->getRoutes()->getRoutes())->filter(fn ($r): bool => in_array('GET', $r->methods(), true))->map(fn ($r): string => '/'.ltrim($r->uri(), '/'))->all();
-    expect(array_values(array_diff(NavigationRegistry::insideAddresses(), $pages)))->toBe([]);
+    expect(array_values(array_diff(array_map(fn (string $a): string => (string) strtok($a, '#'), NavigationRegistry::insideAddresses()), $pages)))->toBe([]);
+});
+
+it('opens a real page from every "More…" item, never a download or a data address (QA 22 Dec B145-B147, B154)', function (): void {
+    expect(NavigationRegistry::insideAddresses())->not->toContain('/insights/deals')->not->toContain('/settings/ailly/audit')
+        ->not->toContain('/help/guides/videos')->not->toContain('/contacts/board')
+        ->toContain('/insights/reports')->toContain('/settings/ailly/history');
 });
 
 it('finds a page by what it is for, and pages inside other pages, with where they are (UX2)', function (): void {

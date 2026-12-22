@@ -18,6 +18,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Enums\Source;
 use Modules\Crm\Leads\LeadIntake;
 use Modules\Crm\Models\LeadSource;
+use Modules\Sites\Support\FormNotice;
 
 /**
  * CT1: "Talk to us" on RightAlly's own website (blog posts and landing pages). Each answer becomes a lead in HQ's own
@@ -51,7 +52,7 @@ final class TalkController
             return redirect($back.'?sent=1#talk', 303);
         }
         if ($hq === null) {
-            return redirect($back.'?talk_error='.urlencode('Please email us instead; this form is not ready yet.').'#talk', 303);
+            return FormNotice::back($back, 'Please email us instead; this form is not ready yet.', 'talk', $request->all(), 'talk_error');
         }
         $page = mb_substr(trim(strip_tags((string) $request->input('page', ''))), 0, 100);
         $brokerage = mb_substr(trim(strip_tags((string) $request->input('brokerage', ''))), 0, 120);
@@ -73,7 +74,7 @@ final class TalkController
                 app(AuditLogger::class)->record('marketing.talk.received', $lead, metadata: ['page' => $page], severity: 'info');
             });
         } catch (ValidationException $e) {
-            return redirect($back.'?talk_error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#talk', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'talk', $request->all(), 'talk_error');
         }
 
         return redirect($back.'?sent=1#talk', 303);

@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { ConfirmButton } from '@/components/confirm-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -232,7 +233,11 @@ function InvoiceRow({ inv }: { inv: Invoice }) {
                 <span>{inv.customer}</span>
                 <span className="font-semibold">{usd(inv.total_cents)}</span>
                 <span className="text-muted-foreground">
-                    due {inv.due_date}
+                    due{' '}
+                    {new Date(`${inv.due_date}T12:00:00`).toLocaleDateString(
+                        'en-US',
+                        { month: 'short', day: 'numeric', year: 'numeric' },
+                    )}
                 </span>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                     {inv.status === 'paid' && <Badge>Paid {inv.paid_on}</Badge>}
@@ -255,23 +260,22 @@ function InvoiceRow({ inv }: { inv: Invoice }) {
                             <Button size="sm" onClick={() => setPaying(true)}>
                                 Mark paid
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                    const reason = window.prompt(
-                                        'Why void this invoice?',
-                                    );
-                                    if (reason)
-                                        router.post(
-                                            `/finance/invoices/${inv.ulid}/void`,
-                                            { reason },
-                                            { preserveScroll: true },
-                                        );
-                                }}
+                            {/* QA 22 Dec (Lakshmi B152): asks in the app, with a reason, and says when it's done. */}
+                            <ConfirmButton
+                                title={`Void invoice ${inv.number}?`}
+                                body="The invoice stays on the list, marked Void. It can't be paid or changed after this."
+                                reason="Why are you voiding it? (kept with the invoice)"
+                                yes="Yes, void it"
+                                onConfirm={(reason) =>
+                                    router.post(
+                                        `/finance/invoices/${inv.ulid}/void`,
+                                        { reason },
+                                        { preserveScroll: true },
+                                    )
+                                }
                             >
                                 Void
-                            </Button>
+                            </ConfirmButton>
                         </>
                     )}
                 </span>

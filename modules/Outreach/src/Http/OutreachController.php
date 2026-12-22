@@ -34,7 +34,7 @@ final class OutreachController
     public function booking(Request $request, BookingLinks $links): Response
     {
         return Inertia::render('outreach/booking', ['link' => $links->forUser(self::user($request)), 'kinds' => BookingLinks::KINDS,
-            'website' => app(SiteSetup::class)->liveHost() !== null]);
+            'website' => app(SiteSetup::class)->liveHost() !== null, 'host' => app(SiteSetup::class)->liveHost()]);
     }
 
     public function saveBooking(Request $request, BookingLinks $links): RedirectResponse

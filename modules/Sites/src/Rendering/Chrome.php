@@ -20,13 +20,14 @@ use Modules\Sites\Models\SitePage;
 use Modules\Sites\Models\SitePost;
 use Modules\Sites\PoweredBy;
 use Modules\Sites\Support\Designs;
+use Modules\Sites\Support\StateNotices;
 
 /** What every website page shares: the menu (with "Homes for sale" after Home), the credit, the map token. */
 final class Chrome
 {
     /**
      * @param  array<int, mixed>  $disclaimers  MLS disclaimers of the listings on the page (empty and repeated ones dropped)
-     * @return array{agent: array{name: string, phone: string, email: string, photo: string|null, licence: array{state: string|null, number: string}|null, home: string, ulid: string}|null, template: string, brand: array<string, mixed>, menu: list<array{path: string, title: string}>, footer: list<array{path: string, title: string}>, powered: array{text: string, url: string}|null, year: int, mapbox: string|null, ailly: array{name: string, photo: string|null, nudge: bool}|null, disclaimers: list<string>, mls: array{boards: list<array{name: string, logo: string|null, disclaimer: string}>, sample: bool}, signup_after: int, consent: string, landing: bool}
+     * @return array{agent: array{name: string, phone: string, email: string, photo: string|null, licence: array{state: string|null, number: string}|null, home: string, ulid: string}|null, template: string, brand: array<string, mixed>, menu: list<array{path: string, title: string}>, footer: list<array{path: string, title: string}>, powered: array{text: string, url: string}|null, year: int, mapbox: string|null, ailly: array{name: string, photo: string|null, nudge: bool}|null, disclaimers: list<string>, mls: array{boards: list<array{name: string, logo: string|null, disclaimer: string}>, sample: bool}, signup_after: int, consent: string, landing: bool, notices: list<array{label: string, url: string}>}
      */
     public static function for(Site $site, int $tenantId, array $disclaimers = []): array
     {
@@ -121,6 +122,7 @@ final class Chrome
             'brand' => $agentSite !== null && $rules['colours'] ? $agentSite->brand : $site->brand, 'menu' => $menu, 'footer' => $footer !== [] ? $footer : ($landing ? [...$menu, ['path' => '/home-value', 'title' => 'Home value']] : [...$menu, ['path' => '/market', 'title' => 'Market reports']]), 'landing' => $landing, 'powered' => app(PoweredBy::class)->forTenant($tenantId), 'year' => CarbonImmutable::now()->year,
             'mapbox' => app(Maps::class)->token(), 'ailly' => self::ailly(), 'disclaimers' => array_values(array_unique(array_filter($disclaimers, fn ($d): bool => is_string($d) && $d !== ''))),
             'mls' => FooterDisclosures::for($tenantId), // SU2: locked MLS disclosure in every design's footer
+            'notices' => StateNotices::for($site), // B141: TREC links on every Texas brokerage website
             'signup_after' => max(0, min(20, (int) ($site->settings['signup_after'] ?? config('sites.signup_after', 3)))), 'consent' => Consent::DEFAULT_SMS_WORDING];
     }
 

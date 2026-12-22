@@ -310,7 +310,8 @@ final class CrmServiceProvider extends ServiceProvider
         // AP2: times clients asked for that wait for the agent to confirm.
         $this->app->make(NavigationRegistry::class)->badge('/appointments', fn (User $u): int => app(Booking\Appointments::class)->waiting($u));
         // Menu counts (Dec 2026): unread conversations they can see, and their tasks due today or overdue.
-        $this->app->make(NavigationRegistry::class)->badge('/inbox', fn (User $u): int => Models\Conversation::query()->where('unread', true)
+        // QA 22 Dec (Dinakar BUG-062): "to answer" counts unread ones and ones waiting for a reply, as the list shows them.
+        $this->app->make(NavigationRegistry::class)->badge('/inbox', fn (User $u): int => Models\Conversation::query()->where(fn ($q) => $q->where('unread', true)->orWhereNotNull('needs_reply_since'))
             ->whereIn('contact_id', app(ContactVisibility::class)->query($u)->select('crm_contacts.id'))->count());
         $this->app->make(NavigationRegistry::class)->badge('/tasks', fn (User $u): int => Models\Task::query()->where('assigned_to', $u->id)->whereNull('completed_at')
             ->where('due_at', '<=', CarbonImmutable::now(app(Booking\Availability::class)->timezone())->endOfDay()->utc())->count());

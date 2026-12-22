@@ -35,7 +35,7 @@ export default function Organisation({ offices, teams, people }: Props) {
             <div className="flex flex-col gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Offices and teams"
-                    description="Used for role scopes: 'their office' and 'their team'."
+                    description="Group your people by office and team. A role can then be limited to someone's own office or team (for example, an office manager sees only their office)."
                 />
                 <section className="grid gap-2">
                     <h2 className="font-semibold">Offices</h2>
@@ -76,7 +76,7 @@ export default function Organisation({ offices, teams, people }: Props) {
                         />
                         <Input
                             aria-label="City"
-                            placeholder="Jackson"
+                            placeholder="City"
                             className="max-w-40"
                             value={office.data.city}
                             onChange={(e) =>
@@ -85,8 +85,8 @@ export default function Organisation({ offices, teams, people }: Props) {
                         />
                         <Input
                             aria-label="State"
-                            placeholder="MS"
-                            className="w-16"
+                            placeholder="State"
+                            className="w-20"
                             maxLength={2}
                             value={office.data.state_code}
                             onChange={(e) =>
@@ -99,6 +99,14 @@ export default function Organisation({ offices, teams, people }: Props) {
                         <Button type="submit" variant="outline">
                             Add office
                         </Button>
+                        {(office.errors.name || office.errors.state_code) && (
+                            <p
+                                role="alert"
+                                className="w-full text-sm text-destructive"
+                            >
+                                {office.errors.name ?? office.errors.state_code}
+                            </p>
+                        )}
                     </form>
                 </section>
                 <section className="grid gap-2">
@@ -218,6 +226,14 @@ export default function Organisation({ offices, teams, people }: Props) {
                         <Button type="submit" variant="outline">
                             Add team
                         </Button>
+                        {team.errors.name && (
+                            <p
+                                role="alert"
+                                className="w-full text-sm text-destructive"
+                            >
+                                {team.errors.name}
+                            </p>
+                        )}
                     </form>
                 </section>
                 <section className="grid gap-2">

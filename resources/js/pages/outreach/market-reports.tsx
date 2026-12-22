@@ -42,7 +42,7 @@ export default function MarketReports({
                     </p>
                 ) : (
                     <form
-                        className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3 sm:items-end"
+                        className="grid gap-3 rounded-lg border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post('/outreach/market-reports', {
@@ -50,10 +50,11 @@ export default function MarketReports({
                             });
                         }}
                     >
-                        <label className="grid gap-1">
+                        {/* QA 22 Dec (Dinakar BUG-064): boxes shrink to their column, so the button never covers them. */}
+                        <label className="grid min-w-0 gap-1">
                             Area
                             <select
-                                className="h-11 rounded-md border bg-background px-3"
+                                className="h-11 w-full min-w-0 rounded-md border bg-background px-3"
                                 value={form.data.place}
                                 onChange={(e) =>
                                     form.setData('place', e.target.value)
@@ -66,10 +67,10 @@ export default function MarketReports({
                                 ))}
                             </select>
                         </label>
-                        <label className="grid gap-1">
+                        <label className="grid min-w-0 gap-1">
                             Who gets it
                             <select
-                                className="h-11 rounded-md border bg-background px-3"
+                                className="h-11 w-full min-w-0 rounded-md border bg-background px-3"
                                 value={form.data.audience}
                                 onChange={(e) =>
                                     form.setData('audience', e.target.value)
@@ -88,7 +89,7 @@ export default function MarketReports({
                         {Object.values(form.errors)[0] && (
                             <p
                                 role="alert"
-                                className="text-destructive sm:col-span-3"
+                                className="text-destructive md:col-span-3"
                             >
                                 {Object.values(form.errors)[0]}
                             </p>

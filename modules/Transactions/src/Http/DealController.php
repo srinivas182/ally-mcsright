@@ -284,9 +284,11 @@ final class DealController
             }
         }
 
-        return back()->with('toast', ['type' => 'success', 'message' => $sent > 0
+        Inertia::flash('toast', ['type' => 'success', 'message' => $sent > 0
             ? 'Sent. Your broker checks the documents and closes the deal; you will see it here once it is closed.'
             : 'There is nobody at your brokerage who can close deals yet. Please tell your broker.']);
+
+        return back();
     }
 
     public function upload(Request $request, Deal $deal, Documents $documents): RedirectResponse

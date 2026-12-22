@@ -7,15 +7,16 @@
     <form class="filters" action="/homes" method="get" role="search" data-filters>
         <label class="sr-only" for="f-q">City, ZIP, address, or describe the home</label>
         <input id="f-q" class="f-q" name="q" value="{{ $query['q'] ?? '' }}" placeholder="Try: 3 bed homes under $500k in Austin" enterkeyhint="search">
+        {{-- QA 22 Dec (Lakshmi B150): a price from the calculator ($332,000) is one of the choices, shown and kept. --}}
         <label class="sr-only" for="f-min">Minimum price</label>
         <select id="f-min" name="min_price">
             <option value="">Min price</option>
-            @foreach ([100000, 200000, 300000, 400000, 500000, 750000, 1000000, 1500000, 2000000, 3000000] as $v)<option value="{{ $v }}" @selected(($query['min_price'] ?? '') == $v)>${{ $v >= 1000000 ? ($v / 1000000).'M' : ($v / 1000).'k' }}</option>@endforeach
+            @foreach (collect([100000, 200000, 300000, 400000, 500000, 750000, 1000000, 1500000, 2000000, 3000000])->push(is_numeric($query['min_price'] ?? null) ? (int) $query['min_price'] : null)->filter()->unique()->sort()->values() as $v)<option value="{{ $v }}" @selected(($query['min_price'] ?? '') == $v)>{{ $v % 1000 === 0 ? '$'.($v >= 1000000 ? ($v / 1000000).'M' : ($v / 1000).'k') : '$'.number_format($v) }}</option>@endforeach
         </select>
         <label class="sr-only" for="f-max">Maximum price</label>
         <select id="f-max" name="max_price">
             <option value="">Max price</option>
-            @foreach ([200000, 300000, 400000, 500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000] as $v)<option value="{{ $v }}" @selected(($query['max_price'] ?? '') == $v)>${{ $v >= 1000000 ? ($v / 1000000).'M' : ($v / 1000).'k' }}</option>@endforeach
+            @foreach (collect([200000, 300000, 400000, 500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000])->push(is_numeric($query['max_price'] ?? null) ? (int) $query['max_price'] : null)->filter()->unique()->sort()->values() as $v)<option value="{{ $v }}" @selected(($query['max_price'] ?? '') == $v)>{{ $v % 1000 === 0 ? '$'.($v >= 1000000 ? ($v / 1000000).'M' : ($v / 1000).'k') : '$'.number_format($v) }}</option>@endforeach
         </select>
         <label class="sr-only" for="f-beds">Bedrooms</label>
         <select id="f-beds" name="beds">

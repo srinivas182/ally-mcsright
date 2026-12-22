@@ -54,9 +54,11 @@ export function TextSizeButton() {
             size="sm"
             variant="ghost"
             title="Text size"
+            className="shrink-0"
             onClick={() => save({ text: next.key })}
         >
-            <span aria-hidden className="font-semibold">
+            {/* QA 21 Dec (Dinakar BUG-057): "AA" on one line on a phone. */}
+            <span aria-hidden className="font-semibold whitespace-nowrap">
                 A<span className="text-lg">A</span>
             </span>
             <span className="sr-only">

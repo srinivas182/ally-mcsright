@@ -54,7 +54,10 @@ export default function Billing({
     featureNames,
     extras,
 }: Props) {
-    const [interval, setInterval] = useState<'month' | 'year'>('year');
+    // QA 22 Dec (Dinakar BUG-066): open on the period the brokerage pays now (yearly only for a new subscription).
+    const [interval, setInterval] = useState<'month' | 'year'>(
+        current?.interval === 'month' ? 'month' : 'year',
+    );
     const errors = usePage().props.errors as Record<string, string>;
 
     return (
@@ -272,8 +275,8 @@ export default function Billing({
                         {partnerCode}
                     </span>
                     <span className="text-muted-foreground">
-                        Agents enter this on rightally.io to see your prices and
-                        join through you.
+                        Agents enter this on the RightAlly website when they
+                        sign up, to see your prices and join through you.
                     </span>
                 </section>
             </div>

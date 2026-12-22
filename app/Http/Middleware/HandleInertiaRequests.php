@@ -72,7 +72,9 @@ class HandleInertiaRequests extends Middleware
         return ['name' => $context->current()->name, 'isHq' => $hq, 'logo' => $on ? $brand->logo : null, 'photo' => $on ? $brand->photo : null,
             'branded' => $on && $brand->primary !== null,
             // WS1: the live website's address, for "Visit website" in the top bar (none in HQ, or before it is live).
-            'website' => $hq ? null : self::website()];
+            'website' => $hq ? null : self::website(),
+            // QA 21 Dec (Lakshmi B119): the brokerage's home state, for forms that ask for a state.
+            'state' => $hq ? null : $context->current()->state_code];
     }
 
     private static function website(): ?string

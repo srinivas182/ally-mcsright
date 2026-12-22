@@ -115,7 +115,9 @@ final class ComplianceScan
     private function document(Deal $deal, Document $doc, DocumentReading $reading): void
     {
         $pages = (array) $reading->page_text;
-        $blanks = 0;
+        // QA 21 Dec (Lakshmi B124): a contract signed here had every box checked before it was sent; its printed lines
+        // still read as "____" under the filled-in text, so the blank check would only find false warnings.
+        $blanks = $doc->via === 'esign' ? 3 : 0;
         foreach ($pages as $i => $text) {
             foreach (explode("\n", $text) as $line) {
                 if ($blanks < 3 && preg_match('/\b(price|purchase price|sales price|closing date|effective date|earnest money|amount|buyer\'?s? name|seller\'?s? name|property address)\b[^\n_]{0,25}_{5,}/i', $line, $m) === 1

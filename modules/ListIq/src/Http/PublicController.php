@@ -25,6 +25,7 @@ use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\SiteLeads;
 
 /** The listing's own page on the brokerage website and its QR codes (LI2, specs/listings/03). */
@@ -69,7 +70,8 @@ final class PublicController
             'video' => $prep->video_status === 'ready' && $prep->video_path !== null ? ['url' => Photos::url($prep->video_path), 'poster' => Photos::url($prep->video_poster_path),
                 'captions' => Photos::url(ListingVideo::captionsPath($prep->video_path))] : null,
             'booked' => (string) $request->query('booked', ''),
-            'showingError' => is_string($request->query('showing_error')) ? mb_substr((string) $request->query('showing_error'), 0, 200) : null, 'src' => preg_match('/^[a-z0-9]{7}$/', (string) $request->query('src')) === 1 ? (string) $request->query('src') : '',
+            'showingError' => FormNotice::read($request, 'showing_error')['message'], // B143: only the website's own sealed message
+            'src' => preg_match('/^[a-z0-9]{7}$/', (string) $request->query('src')) === 1 ? (string) $request->query('src') : '',
             'seo' => Seo::build($site, $root, '/listing/'.$prep->ulid, $title.' | '.$site->displayName(), $description, $photos[0]['url'] ?? null, true, [[$prep->street, '/listing/'.$prep->ulid]],
                 [], [$listingLd], $prep->updated_at->toIso8601String()),
             'chrome' => Chrome::for($site, app(TenantContext::class)->id()),
@@ -88,7 +90,7 @@ final class PublicController
         try {
             $s = $showings->request($prep, $request->only(['name', 'email', 'phone', 'brokerage', 'date', 'time']));
         } catch (ValidationException $e) {
-            return redirect($back.'?showing_error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#showing', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'showing', $request->all(), 'showing_error');
         }
 
         return redirect($back.'?booked='.($s->status === 'approved' ? '2' : '1').'#showing', 303);
@@ -120,7 +122,7 @@ final class PublicController
                 'landing_url' => '/listing/'.$prep->ulid.($code !== null ? '?src='.$code : ''),
             ], $request, 'listing', null, ['listing' => $prep->ulid, 'code' => $code], User::query()->find($prep->owner_user_id));
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#ask', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'ask', $request->all());
         }
         $marketing->countLead($prep, $code);
 

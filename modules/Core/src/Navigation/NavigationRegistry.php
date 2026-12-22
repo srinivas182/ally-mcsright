@@ -152,8 +152,9 @@ final class NavigationRegistry
      * @var array<string, list<array{0: string, 1: string, 2: string}>> page => [title, address, what it is for]
      */
     private const INSIDE = [
-        '/insights' => [['Deal reports', '/insights/deals', 'Deals by month, agent and source'], ['Return on spend', '/insights/roi', 'What each lead source earns back']],
-        '/contacts' => [['Contacts board', '/contacts/board', 'Contacts as cards by stage'], ['Work list', '/contacts/work', 'Who to call today'],
+        // QA 22 Dec (Lakshmi B145-B147, B154): every item opens the page it names.
+        '/insights' => [['Deal reports', '/insights/reports', 'Deals by month, agent and source'], ['Return on spend', '/insights/roi', 'What each lead source earns back']],
+        '/contacts' => [['Work list', '/contacts/work', 'Who to call today'],
             ['Duplicates', '/contacts/duplicates', 'Merge contacts entered twice'], ['Ask about contacts', '/contacts/ask', 'Ask a question in plain words'],
             ['Texting consent', '/contacts/texting-consent', 'Who agreed to get texts']],
         '/leads' => [['Lead pond', '/contacts/pond', 'Unclaimed leads any agent can take'], ['Lead report', '/leads/report', 'Where leads come from and how fast agents answer'],
@@ -165,7 +166,8 @@ final class NavigationRegistry
         '/forms/templates' => [['Contract forms', '/forms/contract-forms', 'The forms Ally fills for your state, and which are missing'], ['Form libraries', '/forms/libraries', 'Your association forms']],
         '/pricing' => [['Buyer pricing', '/pricing/buyer', 'Price advice for buyers']],
         '/outreach' => [['Calls', '/outreach/calls', 'Call lists and call notes'], ['Market reports', '/outreach/market-reports', 'Monthly market updates for clients'],
-            ['Homeowners', '/outreach/homeowners', 'Stay in touch with past buyers'], ['Business cards', '/outreach/cards', 'Digital business cards'],
+            ['Homeowners', '/outreach/homeowners', 'Stay in touch with past buyers'], ['Handwritten cards', '/outreach/cards', 'Notes written by hand and mailed'],
+            ['Digital business card', '/settings/my-website#business-card', 'Your card with a QR code'],
             ['Booking page', '/outreach/booking', 'Let clients book a time'], ['Email signature', '/outreach/signature', 'Your branded signature'],
             ['Videos', '/outreach/videos', 'Video messages'], ['Content library', '/outreach/content', 'Ready-made posts and emails']],
         '/automations' => [['Waiting for approval', '/automations/approvals', 'Messages to check before they go']],
@@ -180,12 +182,12 @@ final class NavigationRegistry
         '/learn' => [['Training pods', '/learn/pods', 'Small study groups'], ['Practice', '/learn/practice', 'Role-play practice with Ally'],
             ['Market training', '/learn/market', 'Local market lessons'], ['Manage courses', '/learn/manage', 'Add your own courses'], ['Launch plan', '/learn/launch', 'First 90 days for new agents']],
         '/finance/tax' => [['File 1099s', '/finance/tax/tin-file', 'Send 1099s to the IRS']],
-        '/settings/ailly' => [['Assistant history', '/settings/ailly/audit', 'Chats your website assistant had']],
+        '/settings/ailly' => [['Assistant history', '/settings/ailly/history', 'Chats your website assistant had']],
         '/apps' => [['API', '/settings/api', 'Keys for developers'], ['Texting', '/settings/texting', 'Texting number and rules'],
             ['Email marketing', '/settings/email-marketing', 'Connect your email tool'], ['GoHighLevel campaigns', '/settings/ghl-campaigns', 'Connect GoHighLevel']],
         '/settings/availability' => [['Profile', '/settings/profile', 'Your name, photo and phone'], ['Security', '/settings/security', 'Password, passkeys and two-step sign-in'],
             ['Appearance', '/settings/appearance', 'Light or dark screen']],
-        '/help' => [['Video guides', '/help/guides/videos', 'Short how-to videos'], ['Notifications', '/notifications', 'Everything that needs you']],
+        '/help' => [['Notifications', '/notifications', 'Everything that needs you']],
     ];
 
     /** MN3: tab names in the words brokers use (the page itself is unchanged). */

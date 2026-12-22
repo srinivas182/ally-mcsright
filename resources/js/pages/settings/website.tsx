@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { ConfirmButton } from '@/components/confirm-button';
 import { confirmCredits } from '@/components/credit-consent';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ type Props = {
         insurance: number;
     };
     agent_sites: { ulid: string; name: string; slug: string; status: string }[];
+    iabs: { url: string; missing: string | null } | null;
 };
 type AgentRules = {
     enabled: boolean;
@@ -220,6 +222,7 @@ function Manage({
     agent_rules,
     agent_sites,
     calculators,
+    iabs,
 }: Props & { site: Site }) {
     const pageErrors = usePage().props.errors as Record<string, string>;
     const social = (site.info.social ?? {}) as Record<string, string>;
@@ -661,6 +664,7 @@ function Manage({
                 sites={agent_sites}
                 liveHost={live_host}
             />
+            {iabs && <IabsPanel iabs={iabs} />}
             <CalculatorsPanel values={calculators} />
             <RedirectsPanel redirects={redirects} />
 
@@ -1180,13 +1184,14 @@ function RedirectsPanel({ redirects }: { redirects: Props['redirects'] }) {
                             <code>{r.from}</code> → <code>{r.to}</code>
                             <Badge variant="outline">{r.code}</Badge>
                             <span className="text-xs text-muted-foreground">
-                                {r.hits} visits
+                                {r.hits} {r.hits === 1 ? 'visit' : 'visits'}
                             </span>
-                            <Button
-                                size="sm"
-                                variant="ghost"
+                            <ConfirmButton
                                 className="ml-auto"
-                                onClick={() =>
+                                title="Remove this redirect?"
+                                body={`Visitors to ${r.from} will see "Page not found" again.`}
+                                yes="Yes, remove it"
+                                onConfirm={() =>
                                     router.delete(
                                         `/settings/website/redirects/${r.id}`,
                                         opts,
@@ -1194,7 +1199,7 @@ function RedirectsPanel({ redirects }: { redirects: Props['redirects'] }) {
                                 }
                             >
                                 Remove
-                            </Button>
+                            </ConfirmButton>
                         </li>
                     ))}
                 </ul>
@@ -1384,6 +1389,94 @@ function CalculatorsPanel({ values }: { values: Props['calculators'] }) {
                 <div className="sm:col-span-4">
                     <Button variant="outline" disabled={form.processing}>
                         Save calculator figures
+                    </Button>
+                </div>
+            </form>
+        </section>
+    );
+}
+
+/** QA 22 Dec (B141): Texas only. The TREC links every brokerage website must show, and the broker's own IABS form. */
+function IabsPanel({ iabs }: { iabs: NonNullable<Props['iabs']> }) {
+    const form = useForm<{ file: File | null; url: string }>({
+        file: null,
+        url: iabs.url,
+    });
+    const errors = usePage().props.errors as Record<string, string>;
+
+    return (
+        <section
+            id="texas-notices"
+            className="grid gap-3 rounded-lg border p-4 text-sm"
+        >
+            <h2 className="font-semibold">Texas notices on your website</h2>
+            <p className="text-muted-foreground">
+                Texas law asks every brokerage website to show two links. Your
+                website shows both at the bottom of every page: &ldquo;Texas
+                Real Estate Commission Information About Brokerage
+                Services&rdquo; (your own completed IABS form) and &ldquo;Texas
+                Real Estate Commission Consumer Protection Notice&rdquo;
+                (TREC&rsquo;s notice).
+            </p>
+            {iabs.missing && (
+                <p
+                    role="alert"
+                    className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900"
+                >
+                    {iabs.missing}
+                </p>
+            )}
+            {iabs.url && (
+                <p>
+                    Your IABS form:{' '}
+                    <a
+                        className="underline"
+                        href={iabs.url}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        open it
+                    </a>
+                </p>
+            )}
+            <form
+                className="grid gap-3"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post('/settings/website/iabs', {
+                        ...opts,
+                        forceFormData: true,
+                    });
+                }}
+            >
+                <label className="grid gap-1">
+                    Upload your completed IABS form (PDF)
+                    <Input
+                        type="file"
+                        accept="application/pdf"
+                        onChange={(e) =>
+                            form.setData('file', e.target.files?.[0] ?? null)
+                        }
+                    />
+                    {errors.file && (
+                        <span className="text-destructive">{errors.file}</span>
+                    )}
+                </label>
+                <label className="grid gap-1">
+                    Or paste the link where you keep it
+                    <Input
+                        type="url"
+                        placeholder="https://"
+                        value={form.data.url}
+                        onChange={(e) => form.setData('url', e.target.value)}
+                    />
+                    {errors.url && (
+                        <span className="text-destructive">{errors.url}</span>
+                    )}
+                </label>
+                <div>
+                    <Button variant="outline" disabled={form.processing}>
+                        Save IABS form
                     </Button>
                 </div>
             </form>

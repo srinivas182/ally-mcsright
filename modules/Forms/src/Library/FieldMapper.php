@@ -169,6 +169,14 @@ final class FieldMapper
     private static function binding(string $words): ?string
     {
         // QA 16 Dec (Lakshmi B018): an email box, or a broker's or associate's own address, is never the property.
+        // QA 21 Dec (Lakshmi B120, CF-02, FL-02): association forms often name a box with one word ("Seller", "Buyer",
+        // "Deposit", "Financing"); those are the parties, the first deposit and the kind of loan.
+        $exact = ['seller' => 'seller.names', 'sellers' => 'seller.names', 'seller s' => 'seller.names', 'buyer' => 'buyer.names', 'buyers' => 'buyer.names',
+            'buyer s' => 'buyer.names', 'purchaser' => 'buyer.names', 'purchasers' => 'buyer.names', 'deposit' => 'contract.earnest_money', 'initial deposit' => 'contract.earnest_money',
+            'escrow deposit' => 'contract.earnest_money', 'financing' => 'contract.financing', 'loan type' => 'contract.financing', 'type of financing' => 'contract.financing'];
+        if (isset($exact[trim($words)])) {
+            return $exact[trim($words)];
+        }
         $notProperty = preg_match('/\b(email|e mail|associate|associates|broker|brokers|licensee|office|supervisor)\b/', $words) === 1;
         foreach (self::BINDINGS as $phrase => $bind) {
             if (preg_match('/\b'.preg_quote($phrase, '/').'\b/', $words) === 1) {

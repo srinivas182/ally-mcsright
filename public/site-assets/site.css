@@ -4169,6 +4169,18 @@ body:not(:has(main > .hero:first-child, main > .ra-block:first-child > .hero))
 .footer-bottom p {
     margin: 0;
 }
+/* QA 22 Dec (B141): the TREC notices sit on their own line, first, at body size (TREC asks for at least 10 point). */
+.footer-bottom .footer-notices {
+    flex-basis: 100%;
+    order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    font-size: 0.95rem;
+}
+.footer-notices a {
+    text-decoration: underline;
+}
 .footer-bottom-links {
     display: flex;
     flex-wrap: wrap;
@@ -5878,4 +5890,39 @@ body {
     .faq details summary {
         padding-right: 4.5rem;
     }
+}
+
+/* QA 22 Dec (B142): a number the calculator could not use, said above the result. */
+.calc-fixed {
+    margin: 0 0 0.75rem;
+    padding: 0.6rem 0.9rem 0.6rem 1.8rem;
+    border-radius: 8px;
+    background: #fff7e6;
+    color: #6b4200;
+    font-size: 0.95rem;
+}
+
+/* QA 22 Dec (B149): the branded "Page not found". */
+.not-found {
+    max-width: 40rem;
+    padding-block: 3rem;
+}
+.not-found-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+}
+.not-found-search input {
+    flex: 1 1 14rem;
+    min-height: 2.75rem;
+    padding: 0 0.9rem;
+    border: 1px solid #cfd6e3;
+    border-radius: 8px;
+    font: inherit;
+}
+.not-found-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }

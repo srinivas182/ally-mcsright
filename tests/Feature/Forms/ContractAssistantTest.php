@@ -25,6 +25,7 @@ use Modules\Forms\Library\FieldMapper;
 use Modules\Forms\Library\FillableFields;
 use Modules\Forms\Library\Libraries;
 use Modules\Forms\Packets;
+use Modules\Forms\Pdf;
 use Modules\Forms\Templates;
 use Modules\Transactions\Models\Deal;
 
@@ -332,7 +333,7 @@ it('writes Mississippi listing agreements and leases with the commission\'s form
 
 it('lets the agent tell the broker which forms are missing (QA 16 Dec B043)', function (): void {
     $this->actingAs($this->other)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertNotFound(); // other agents' deals are not even found
-    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertSessionHas('toast');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/ask-for-forms')->assertSessionHas('inertia.flash_data.toast'); // QA 21 Dec (FL-01): shown on the page
     Notification::assertSentTo($this->owner, FormsMissingMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->forms !== []);
     Notification::assertNotSentTo($this->other, FormsMissingMail::class);
 });
@@ -361,7 +362,7 @@ it('writes Florida, Illinois and Mississippi buyer offers on the brokerage\'s up
         'Sale of Buyer\'s Property rider', 'Lead-based paint disclosure', 'Brokerage relationship disclosure (transaction broker notice)'])
         ->and(collect($forms)->firstWhere('name', 'Brokerage relationship disclosure (transaction broker notice)')['optional'])->toBeTrue();
     // Missing forms: the broker gets the list and Florida's guide.
-    $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/ask-for-forms')->assertSessionHas('toast');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$fl->ulid.'/contract/ask-for-forms')->assertSessionHas('inertia.flash_data.toast'); // QA 21 Dec (FL-01): shown on the page
     Notification::assertSentTo($this->owner, FormsMissingMail::class, fn ($n): bool => ($n->guide['state'] ?? null) === 'Florida'
         && ! in_array('Brokerage relationship disclosure (transaction broker notice)', $n->forms, true));
     // Once uploaded (matched by name, not the standard contract), the contract is made: the optional notice does not hold it up.
@@ -474,3 +475,41 @@ it('puts every answer in the right box of TREC\'s own forms, and asks once for t
     expect(collect($problems)->filter(fn ($p) => str_contains($p, 'unassigned')))->toBeEmpty()
         ->and(collect($problems)->filter(fn ($p) => str_contains($p, 'Add the seller')))->toHaveCount(1);
 })->skip(fn (): bool => ! is_executable('/usr/bin/qpdf') && ! is_executable('/usr/local/bin/qpdf'), 'qpdf missing');
+
+it('keeps every word of long special terms, refuses approval with no closing date, and asks only people with a box to sign (QA 21 Dec B111, B115, B123)', function (): void {
+    $special = 'QA test TX-17: Seller will leave the washer, dryer and refrigerator in place. Seller will give Buyer copies of the last two years of utility bills within 3 days. '
+        .'Closing at the Test Title Co Frisco office. Keys handed over at funding. END-OF-TERMS';
+    foreach (['property_kind' => 'house', 'buyers' => 'Test Buyer Reed', 'sellers' => 'Sam Seller', 'price' => '438000', 'financing' => 'cash', 'earnest_money' => '4000',
+        'option_fee' => '200', 'option_days' => '7', 'title_company' => 'Test Title Co', 'seller_contribution' => '0', 'possession' => 'closing', 'year_built' => '2004',
+        'hoa' => 'no', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0', 'special' => $special] as $k => $v) {
+        caAnswer($this, $k, $v)->assertSessionHasNoErrors();
+    }
+    caAnswer($this, 'closing_date', null, true)->assertSessionHasNoErrors();
+    caTrec($this, 'trec-20-19.pdf', 'TREC 20-19 One to Four Family Residential Contract (Resale)');
+    $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertSessionHasNoErrors()->assertRedirect();
+    $packet = DB::table('form_packets')->sole();
+    $form = DB::table('form_packet_forms')->where('packet_id', $packet->id)->sole();
+
+    // B111: the three lines together hold every word, and line 1 is no wider than its short blank.
+    $fields = collect(json_decode((string) DB::table('form_templates')->where('id', $form->template_id)->value('fields'), true));
+    $values = json_decode((string) $form->values, true);
+    $lines = $fields->filter(fn ($f) => str_starts_with((string) ($f['bind'] ?? ''), 'contract.special_'))->sortBy('bind')->values();
+    expect(trim(implode(' ', $lines->map(fn ($f) => $values[$f['key']] ?? '')->all())))->toBe($special)
+        ->and(Pdf::fits((string) $values[$lines[0]['key']], (float) $lines[0]['w'], (float) $lines[0]['h']))->toBeTrue();
+
+    // B115: the empty closing date is listed, and the broker can't approve until it is filled in.
+    expect(app(Packets::class)->check($packet->ulid, $this->agent))->toContain('TREC 20-19 One to Four Family Residential Contract (Resale): the closing date is empty. Fill it in on this page before sending.');
+    $this->actingAs($this->agent)->post('/forms/packets/'.$packet->ulid.'/broker')->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->post('/forms/packets/'.$packet->ulid.'/broker/decide', ['approve' => true])->assertSessionHasErrors('packet');
+
+    // B123: TREC 20-19 has no box for the buyer's agent, so she is not asked to sign.
+    expect(DB::table('form_signers')->where('packet_id', $packet->id)->pluck('role')->all())->not->toContain('buyer_agent');
+})->skip(fn (): bool => ! is_executable('/usr/bin/qpdf') && ! is_executable('/usr/local/bin/qpdf'), 'qpdf missing');
+
+it('links one-word association boxes (Seller, Buyer, Deposit, Financing), and names each "Fill from" choice in plain words (QA 21 Dec B120, FL-02)', function (): void {
+    $map = fn (string $name): ?string => FieldMapper::map([['name' => $name, 'type' => 'text', 'page' => 1, 'rect' => [72, 600, 300, 614]]], [[612, 792]])[0]['bind'];
+    expect($map('Seller'))->toBe('seller.names')->and($map('Buyer'))->toBe('buyer.names')->and($map('Deposit'))->toBe('contract.earnest_money')
+        ->and($map('Financing'))->toBe('contract.financing')->and($map('Seller Initials'))->toBeNull();
+    expect(Packets::bindingLabels()['seller.names'])->toBe('Seller names (all)')
+        ->and(Packets::bindingLabels()['contract.earnest_money'])->toStartWith('Contract: ');
+});

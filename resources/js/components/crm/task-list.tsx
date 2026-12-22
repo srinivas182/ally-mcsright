@@ -62,7 +62,9 @@ export function TaskList({
                             )
                         }
                     />
-                    <span className="grid min-w-0 flex-1 gap-0.5">
+                    {/* QA 21 Dec (Dinakar BUG-058): the title keeps at least 12rem, so on a phone the buttons go to
+                        the next line instead of squeezing it to one letter per line. */}
+                    <span className="grid min-w-[min(12rem,100%)] flex-1 basis-48 gap-0.5">
                         <span
                             className={cn(
                                 'font-medium',
@@ -146,6 +148,12 @@ export function AddTask({ contactUlid }: { contactUlid?: string }) {
             className="grid gap-2"
             onSubmit={(e) => {
                 e.preventDefault();
+                // QA 22 Dec (Lakshmi B156): an empty task says why nothing happened.
+                if (form.data.title.trim() === '') {
+                    form.setError('title', 'Type what the task is.');
+
+                    return;
+                }
                 form.post('/tasks', {
                     preserveScroll: true,
                     onSuccess: () => form.reset('title'),
@@ -155,6 +163,7 @@ export function AddTask({ contactUlid }: { contactUlid?: string }) {
             <Input
                 aria-label="New task"
                 placeholder="Add a task, e.g. Call about the inspection"
+                maxLength={200}
                 value={form.data.title}
                 onChange={(e) => form.setData('title', e.target.value)}
             />

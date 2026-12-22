@@ -17,6 +17,7 @@ use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 
 /** /careers on the brokerage's website (RC2, specs/grow/17): public, cacheable, no session. */
 final class CareersController
@@ -83,7 +84,7 @@ final class CareersController
         $digits = (string) preg_replace('/\D/', '', (string) $request->input('phone', ''));
         $phone = strlen($digits) === 10 ? '+1'.$digits : (strlen($digits) === 11 && $digits[0] === '1' ? '+'.$digits : null);
         if ($name === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 190) {
-            return redirect($back.'?error='.urlencode('Enter your name and a working email address.').'#apply', 303);
+            return FormNotice::back($back, 'Enter your name and a working email address.', 'apply', $request->all());
         }
         $clean = fn (string $k, int $max): ?string => ($v = mb_substr(trim(strip_tags((string) $request->input($k, ''))), 0, $max)) !== '' ? $v : null;
         $careers->apply(['name' => $name, 'email' => $email, 'phone' => $phone, 'licence' => $clean('licence', 40), 'brokerage' => $clean('brokerage', 120),
