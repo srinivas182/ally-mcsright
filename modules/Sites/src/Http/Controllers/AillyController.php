@@ -219,12 +219,35 @@ final class AillyController
      * The Fair Housing audit for a month (CSV): every AIlly answer the content guard changed, with the visitor's
      * question, the answer sent and what was removed. Formula-safe.
      */
+    /**
+     * QA 22 Dec (Lakshmi B146): Assistant history as a page: this month's chats, each with what the visitor asked and
+     * what the assistant answered, newest first. The download (for a record or an audit) is a separate button.
+     */
+    public function history(Request $request, TenantContext $tenants): Response
+    {
+        self::manager($request);
+        $month = (string) ($request->validate(['month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']])['month'] ?? CarbonImmutable::now()->format('Y-m'));
+        $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')?->startOfDay() ?? CarbonImmutable::now()->startOfMonth();
+        $db = DB::connection(Connections::cell());
+        $convs = $db->table('ailly_conversations')->where('tenant_id', $tenants->id())->where('created_at', '>=', $start)->where('created_at', '<', $start->addMonth())
+            ->orderByDesc('id')->limit(50)->get(['id', 'ulid', 'page', 'outcome', 'created_at']);
+        $messages = $db->table('ailly_messages')->whereIn('conversation_id', $convs->pluck('id'))->whereIn('role', ['visitor', 'ailly', 'agent'])
+            ->orderBy('id')->get(['conversation_id', 'role', 'body', 'created_at'])->groupBy('conversation_id');
+
+        return Inertia::render('settings/ailly-history', [
+            'month' => $month,
+            'chats' => $convs->map(fn ($c): array => ['ulid' => (string) $c->ulid, 'page' => (string) ($c->page ?? ''), 'outcome' => (string) $c->outcome, 'at' => (string) $c->created_at,
+                'messages' => collect($messages->get($c->id, []))->map(fn ($m): array => ['role' => (string) $m->role, 'body' => mb_substr((string) $m->body, 0, 2000)])->values()->all()])->values(),
+        ]);
+    }
+
     public function audit(Request $request, TenantContext $tenants): StreamedResponse
     {
         self::manager($request);
         $month = (string) ($request->validate(['month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']])['month'] ?? CarbonImmutable::now()->format('Y-m'));
         $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')?->startOfDay() ?? CarbonImmutable::now()->startOfMonth();
-        $rows = DB::connection(Connections::cell())->table('ailly_messages')->where('tenant_id', $tenants->id())->where('role', 'ailly')
+        // B146: the visitor's questions too, so each chat can be followed in the file.
+        $rows = DB::connection(Connections::cell())->table('ailly_messages')->where('tenant_id', $tenants->id())->whereIn('role', ['visitor', 'ailly', 'agent'])
             ->where('created_at', '>=', $start)->where('created_at', '<', $start->addMonth())->orderBy('id')->limit(50_000)->get();
         $convs = DB::connection(Connections::cell())->table('ailly_conversations')->whereIn('id', $rows->pluck('conversation_id')->unique())->pluck('ulid', 'id');
         $cell = fn (string $v): string => $v !== '' && in_array($v[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$v : $v;
@@ -235,10 +258,12 @@ final class AillyController
             if ($out === false) {
                 return;
             }
-            fputcsv($out, ['Date (UTC)', 'Chat', 'Answered from', 'Answer sent', 'Removed by the Fair Housing and figure check'], escape: '');
+            fputcsv($out, ['Date (UTC)', 'Chat', 'Who', 'Answered from', 'Message', 'Removed by the Fair Housing and figure check'], escape: '');
             foreach ($rows as $m) {
                 $flags = $m->flags !== null ? (array) json_decode((string) $m->flags, true) : [];
-                fputcsv($out, [(string) $m->created_at, (string) ($convs[$m->conversation_id] ?? ''), (string) ($m->answered_from ?? 'ai'), $cell((string) $m->body),
+                fputcsv($out, [(string) $m->created_at, (string) ($convs[$m->conversation_id] ?? ''), match ((string) $m->role) {
+                    'visitor' => 'Visitor', 'agent' => 'Agent', default => 'Assistant'
+                }, $m->role === 'ailly' ? (string) ($m->answered_from ?? 'ai') : '', $cell((string) $m->body),
                     $cell(implode(' | ', array_map('strval', $flags)))], escape: '');
             }
             fclose($out);

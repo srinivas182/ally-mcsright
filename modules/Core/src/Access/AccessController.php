@@ -203,9 +203,12 @@ final class AccessController
     public function saveOffice(Request $request): RedirectResponse
     {
         $this->authorise($request, 'core.organisation.manage');
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'city' => ['nullable', 'string', 'max:80'], 'state_code' => ['nullable', 'string', 'size:2']]);
+        // QA 22 Dec (Dinakar BUG-067): plain messages, and a word when it worked.
+        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'city' => ['nullable', 'string', 'max:80'], 'state_code' => ['nullable', 'string', 'size:2']],
+            ['name.required' => 'Type the office name.', 'state_code.size' => 'Use the two-letter state, like TX.']);
         $office = Office::query()->create($data + ['is_primary' => ! Office::query()->exists()]);
         app(AuditLogger::class)->record('core.office.created', $office, label: $office->name);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Office added: '.$office->name.'.']);
 
         return back();
     }
@@ -214,13 +217,14 @@ final class AccessController
     {
         $this->authorise($request, 'core.organisation.manage');
         $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'office' => ['nullable', 'string', 'size:26'], 'leader' => ['nullable', 'string', 'size:26'],
-            'split_percent' => ['nullable', 'numeric', 'min:0', 'max:100']]);
+            'split_percent' => ['nullable', 'numeric', 'min:0', 'max:100']], ['name.required' => 'Type the team name.']);
         $team = Team::query()->create([
             'comp_split_percent' => isset($data['split_percent']) ? (string) $data['split_percent'] : null,
             'name' => $data['name'], 'office_id' => isset($data['office']) ? Office::query()->where('ulid', $data['office'])->value('id') : null,
             'leader_user_id' => isset($data['leader']) ? User::query()->where('ulid', $data['leader'])->value('id') : null,
         ]);
         app(AuditLogger::class)->record('core.team.created', $team, label: $team->name);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Team added: '.$team->name.'.']);
 
         return back();
     }

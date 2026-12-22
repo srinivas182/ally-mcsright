@@ -425,7 +425,7 @@ html[data-motion='reduce'] *::after {
         .bg-slate-50,
         .bg-gray-50,
         .bg-white
-    ) {
+    ):not([class*='dark:bg-']) {
     color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.255 0.012 262.9);
@@ -455,4 +455,30 @@ html[data-motion='reduce'] *::after {
     --color-accent-foreground: oklch(0.4 0.196 262.9);
     --color-border: oklch(0.89 0.012 262.9);
     --color-input: oklch(0.89 0.012 262.9);
+}
+
+/* QA 21-22 Dec (Lakshmi B105, B116; Dinakar BUG-059): text inside those light notes and white cards takes the dark
+   text colour too (it used to keep the dark-mode white it inherited, so labels vanished on a white card). A box that
+   says how it looks in dark mode (dark:bg-…) keeps its own colours. In the base layer, so a text colour class wins. */
+@layer base {
+    .dark
+        :where(
+            .bg-red-50,
+            .bg-rose-50,
+            .bg-amber-50,
+            .bg-yellow-50,
+            .bg-orange-50,
+            .bg-green-50,
+            .bg-emerald-50,
+            .bg-teal-50,
+            .bg-sky-50,
+            .bg-blue-50,
+            .bg-indigo-50,
+            .bg-violet-50,
+            .bg-slate-50,
+            .bg-gray-50,
+            .bg-white
+        ):not([class*='dark:bg-']) {
+        color: var(--color-foreground);
+    }
 }

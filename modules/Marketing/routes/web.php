@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Modules\Billing\Http\TryController;
 use Modules\Marketing\Content\Publisher;
@@ -39,6 +40,9 @@ foreach ((array) config('marketing.hosts') as $i => $host) {
         // MK2: "Try it now" with made-up clients (off unless DEMO_ENABLED).
         // CT1: "Talk to us" on blog posts and landing pages; each answer is a lead in HQ's own CRM.
         Route::post('talk', TalkController::class)->middleware('throttle:20,1')->name('marketing.talk'.$n);
+        // QA 22 Dec (Dinakar BUG-060): /start (in the guide, older links and page buttons) is the sign-up on the app host.
+        Route::get('start', fn (Request $r) => redirect()->away('https://'.config('core.hq_host').'/start'.($r->getQueryString() !== null ? '?'.$r->getQueryString() : ''), 302))->name('marketing.start'.$n);
+        Route::get('es/start', fn (Request $r) => redirect()->away('https://'.config('core.hq_host').'/start'.($r->getQueryString() !== null ? '?'.$r->getQueryString() : ''), 302))->name('marketing.start.es'.$n);
         Route::get('try', [TryController::class, 'start'])->middleware('throttle:5,60')->name('marketing.try'.$n);
         Route::get('/', [SiteController::class, 'page'])->defaults('locale', 'en')->defaults('slug', '')->name('marketing.home'.$n);
         Route::get('es', [SiteController::class, 'page'])->defaults('locale', 'es')->defaults('slug', '')->name('marketing.home.es'.$n);

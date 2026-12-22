@@ -13,13 +13,16 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Ledger\Accounting\BankFeeds\BankFeeds;
 use Modules\Ledger\Accounting\BankReconciliation;
 use Modules\Ledger\Accounting\Bills;
 use Modules\Ledger\Accounting\Invoices;
+use Modules\Sites\Models\Site;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Finance → Bills, Invoices and Bank reconciliation (AC1, specs/finance/20). */
@@ -37,7 +40,8 @@ final class AccountingController
         Gate::authorize('finance.ledger.adjust');
         $data = $request->validate(['vendor' => ['required', 'string', 'max:160'], 'bill_number' => ['nullable', 'string', 'max:60'], 'bill_date' => ['required', 'date'],
             'due_date' => ['required', 'date', 'after_or_equal:bill_date'], 'account_code' => ['required', 'string', 'max:25'], 'amount' => ['required', 'string', 'max:20'],
-            'memo' => ['nullable', 'string', 'max:500'], 'file' => ['nullable', 'file', 'max:10240']]);
+            'memo' => ['nullable', 'string', 'max:500'], 'file' => ['nullable', 'file', 'max:10240']],
+            ['vendor.required' => 'Type who the bill is from.', 'due_date.after_or_equal' => 'The due date can\'t be before the bill date.']);
         $bills->create($data, $request->file('file'), self::user($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Bill added to the books.']);
 
@@ -82,7 +86,15 @@ final class AccountingController
         $data = $request->validate(['customer' => ['required', 'string', 'max:160'], 'customer_email' => ['nullable', 'email', 'max:150'], 'customer_address' => ['nullable', 'string', 'max:300'],
             'issue_date' => ['required', 'date'], 'due_date' => ['required', 'date', 'after_or_equal:issue_date'], 'account_code' => ['required', 'string', 'max:25'],
             'memo' => ['nullable', 'string', 'max:500'], 'lines' => ['required', 'array', 'min:1', 'max:30'], 'lines.*.description' => ['nullable', 'string', 'max:200'],
-            'lines.*.amount' => ['nullable', 'string', 'max:20']]);
+            'lines.*.amount' => ['nullable', 'string', 'max:20']],
+            // QA 22 Dec (Lakshmi B156): the boxes' own names, in plain words.
+            ['customer.required' => 'Type who the invoice is for in "Bill to".', 'customer_email.email' => 'Type a working email address, or leave it empty.',
+                'due_date.after_or_equal' => 'The due date can\'t be before the invoice date.', 'issue_date.required' => 'Choose the invoice date.', 'due_date.required' => 'Choose the due date.']);
+        foreach ((array) $data['lines'] as $i => $l) {
+            if (str_starts_with(trim((string) ($l['amount'] ?? '')), '-')) {
+                throw ValidationException::withMessages(['lines' => 'Line '.($i + 1).': an amount can\'t be below zero. To give money back, issue a credit instead.']);
+            }
+        }
         $data['lines'] = array_values(array_map(fn (array $l): array => ['description' => (string) ($l['description'] ?? ''), 'amount' => (string) ($l['amount'] ?? '0')], $data['lines']));
         $invoices->create($data, self::user($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Invoice issued.']);
@@ -102,7 +114,8 @@ final class AccountingController
     public function voidInvoice(Request $request, Invoices $invoices, string $invoice): RedirectResponse
     {
         Gate::authorize('finance.ledger.adjust');
-        $invoices->void($invoice, (string) $request->validate(['reason' => ['required', 'string', 'max:150']])['reason'], self::user($request));
+        $invoices->void($invoice, (string) $request->validate(['reason' => ['required', 'string', 'max:150']], ['reason.required' => 'Say why you are voiding it.'])['reason'], self::user($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Invoice voided. It stays on the list, marked Void.']); // B152
 
         return back();
     }
@@ -113,7 +126,17 @@ final class AccountingController
         Gate::authorize('finance.ledger.view');
         $inv = $invoices->find($invoice) ?? abort(404);
 
-        return Pdf::loadView('ledger::invoice', ['inv' => $inv, 'brokerage' => $tenants->current()->name])->setPaper('letter')
+        // QA 22 Dec (Lakshmi B152): the brokerage's address, phone, email and logo, and how to reach them to pay. Bank
+        // details are never printed: invoices get copied and forwarded, and wiring instructions are how fraud starts.
+        $site = class_exists(Site::class) ? Site::query()->where('kind', 'brokerage')->first() : null;
+        $info = (array) ($site->info ?? []);
+        $from = ['street' => (string) ($info['street'] ?? ''), 'city' => trim(implode(', ', array_filter([(string) ($info['city'] ?? ''), trim(($info['state'] ?? '').' '.($info['zip'] ?? ''))]))),
+            'phone' => Phone::format((string) ($info['phone'] ?? '')), 'email' => (string) ($info['email'] ?? ''),
+            'logo' => is_string($site?->brand['logo_url'] ?? null) && str_starts_with((string) $site->brand['logo_url'], 'https://') ? (string) $site->brand['logo_url'] : null];
+        $date = fn (?string $d): string => $d !== null && $d !== '' ? CarbonImmutable::parse($d)->format('M j, Y') : '';
+        $inv = ['issue_date' => $date($inv['issue_date']), 'due_date' => $date($inv['due_date']), 'paid_on' => $date($inv['paid_on'] ?? null)] + $inv;
+
+        return Pdf::loadView('ledger::invoice', ['inv' => $inv, 'brokerage' => $tenants->current()->name, 'from' => $from])->setPaper('letter')
             ->stream('invoice-'.$inv['number'].'.pdf');
     }
 

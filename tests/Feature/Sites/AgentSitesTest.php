@@ -267,8 +267,8 @@ it('has free calculators that work without JavaScript and are found by search en
     expect($m['principal_interest'])->toBe(2698)->and($m['tax'])->toBe(417)->and($m['pmi'])->toBe(188)->and($m['total'])->toBe(3452)
         ->and($mine)->toContain('$3,452')->toContain('Mortgage insurance')->toContain('content="noindex');
 
-    $a = HomeCalculators::affordability(120000, 500, 60000, 6.5, 30, 1.2, 150, 0);
-    expect($a['monthly'])->toBe(2800)->and($a['price'])->toBeGreaterThan(400000)->toBeLessThan(500000);
+    $a = HomeCalculators::affordability(120000, 500, 60000, 6.5, 30, 1.2, 150, 0, HomeCalculators::defaults(null)['pmi_rate']); // B151: with mortgage insurance
+    expect($a['monthly'])->toBe(2800)->and($a['price'])->toBeGreaterThan(380000)->toBeLessThan(500000); // less once mortgage insurance is counted
     expect((string) $this->get($this->web.'/calculators/affordability?income=120000&debts=500&down=60000&rate=6.5')->getContent())->toContain('/homes?max_price='.$a['price']);
 
     $rb = HomeCalculators::rentVsBuy(2500, 400000, 20, 6.5, 30, 10, 1.2, 150, 3, 3);

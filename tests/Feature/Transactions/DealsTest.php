@@ -158,7 +158,7 @@ it('lets the agent ask the brokerage to close a deal under contract (QA 16 Dec B
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString()])->assertStatus(422);
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/status", ['status' => 'under_contract', 'price' => '410000', 'gci' => '12300', 'contract_date' => '2026-06-01', 'closing_date' => '2026-07-01']);
     $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->addDay()->toDateString()])->assertSessionHasErrors('closed_on');
-    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString(), 'note' => 'Funded today'])->assertSessionHas('toast');
+    $this->actingAs($this->agent)->post("/deals/{$deal->ulid}/ask-to-close", ['closed_on' => now()->toDateString(), 'note' => 'Funded today'])->assertSessionHas('inertia.flash_data.toast');
     Notification::assertSentTo($this->owner, CloseRequestedMail::class, fn ($n): bool => $n->agent === $this->agent->name && $n->note === 'Funded today');
     Notification::assertNotSentTo($this->agent, CloseRequestedMail::class);
     expect($deal->fresh()?->status)->toBe('under_contract');

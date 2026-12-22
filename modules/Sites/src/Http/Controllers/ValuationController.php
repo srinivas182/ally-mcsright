@@ -16,6 +16,7 @@ use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\SiteLeads;
 use Modules\Sites\Visitors\Valuation;
 
@@ -89,12 +90,12 @@ final class ValuationController
         if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
             BotProtection::dropped('home value', 'bot check', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#value', 303);
+            return FormNotice::back($back, BotProtection::RETRY, 'value', $request->all());
         }
         $address = mb_substr(trim(strip_tags((string) $request->input('address', ''))), 0, 150);
         $zip = preg_match('/^\d{5}$/', trim((string) $request->input('zip', ''))) === 1 ? trim((string) $request->input('zip')) : null;
         if ($address === '' || $zip === null) {
-            return redirect($back.'?error='.urlencode('Enter your street address and 5-digit ZIP code.').'#value', 303);
+            return FormNotice::back($back, 'Enter your street address and 5-digit ZIP code.', 'value', $request->all());
         }
         $int = static fn (string $k, int $min, int $max): ?int => is_numeric($request->input($k)) && (int) $request->input($k) >= $min ? min($max, (int) $request->input($k)) : null;
         $beds = $int('beds', 0, 20);
@@ -114,7 +115,7 @@ final class ValuationController
                 'landing_url' => mb_substr((string) $request->input('landing_url', ''), 0, 500),
             ], $request, 'valuation', null, ['address' => $address.' '.$zip, 'mid' => $estimate['mid'] ?? null]);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#value', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'value', $request->all());
         }
         $result = ['address' => $address, 'zip' => $zip, 'e' => time() + 86400, 'low' => $estimate['low'] ?? null, 'mid' => $estimate['mid'] ?? null,
             'high' => $estimate['high'] ?? null, 'comps' => $estimate['comps'] ?? 0, 'ulids' => $estimate['comp_ulids'] ?? []];

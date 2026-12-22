@@ -132,6 +132,13 @@ final class Contact extends Model
         // Sprint 60: kept counts (smart lists, database health) start fresh the moment a contact changes.
         $changed = fn () => app(ContactCounts::class)->changed();
         self::saved($changed);
+        // QA 22 Dec (Dinakar BUG-061): a contact moved to another agent takes their conversations along, so Messages
+        // names the same owner as the contact page.
+        self::saved(function (self $contact): void {
+            if ($contact->wasChanged('owner_user_id') && $contact->owner_user_id !== null) {
+                Conversation::query()->where('contact_id', $contact->id)->update(['assigned_user_id' => $contact->owner_user_id]);
+            }
+        });
         self::deleted($changed);
         self::restored($changed);
     }

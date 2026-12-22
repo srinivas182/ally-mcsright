@@ -39,10 +39,10 @@ final class FormsMissingMail extends Notification
                 $mail->line(($i + 1).'. '.$step);
             }
         } else {
-            $mail->line('Upload them once under Forms › Templates. Every agent can then use them.');
+            $mail->line('Upload them once under Forms › Contract forms. Every agent can then use them.');
         }
 
         return $mail->line('Your agent\'s answers are saved; they carry on as soon as the forms are in.')
-            ->action('Open Forms', url('/forms/templates'));
+            ->action('Open contract forms', url('/forms/contract-forms'));
     }
 }

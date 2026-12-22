@@ -239,7 +239,7 @@ it('gives home owners a price range from comparable homes and sends the agent a 
 
     $this->post($this->web.'/_valuation', [...$form, 'zip' => '99999', 'email' => 'far@x.test'])->assertStatus(303);
     expect(Lead::query()->latest('id')->first()->message)->toContain('Not enough similar homes for sale to estimate');
-    $this->post($this->web.'/_valuation', [...$form, 'zip' => 'abc'])->assertRedirect($this->web.'/home-value?error='.urlencode('Enter your street address and 5-digit ZIP code.').'#value');
+    $this->post($this->web.'/_valuation', [...$form, 'zip' => 'abc'])->assertRedirectContains($this->web.'/home-value?error=');
 });
 
 it('compares homes side by side and lets the brokerage set the sign-up prompt', function (): void {

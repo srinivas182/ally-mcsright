@@ -26,6 +26,8 @@ type Props = {
         packet: string;
         deal: string;
         street: string;
+        title?: string;
+        made?: string | null;
         agent: string | null;
         sent_at: string | null;
     }[];
@@ -60,7 +62,7 @@ export default function ReviewQueue({
             <div className="flex max-w-4xl flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title="Review queue"
-                    description={`${items.length} waiting · reviews are due within ${sla_hours} hours of upload.`}
+                    description={`${items.length + contracts.length} waiting (${items.length} ${items.length === 1 ? 'document' : 'documents'}, ${contracts.length} ${contracts.length === 1 ? 'contract' : 'contracts'}). Documents are due within ${sla_hours} hours of upload.`}
                     actions={
                         <Button variant="outline" asChild>
                             <Link href="/deals/compliance">
@@ -85,8 +87,13 @@ export default function ReviewQueue({
                                     className="flex flex-wrap items-center justify-between gap-2"
                                 >
                                     <span>
-                                        {c.street}
-                                        {c.agent ? ` · from ${c.agent}` : ''}
+                                        {c.title || c.street}
+                                        {c.agent ? `, from ${c.agent}` : ''}
+                                        {c.made && (
+                                            <span className="block text-xs opacity-80">
+                                                Made {c.made}
+                                            </span>
+                                        )}
                                     </span>
                                     <Button size="sm" asChild>
                                         <Link

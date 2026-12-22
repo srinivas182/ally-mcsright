@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { bindingLabel } from '@/lib/binding-label';
 import { Input } from '@/components/ui/input';
 import { pressedKey } from '@/lib/pressed-key';
 
@@ -420,7 +421,7 @@ export function FieldCanvas({
                                     <option value="">Typed by the agent</option>
                                     {bindings.map((b) => (
                                         <option key={b} value={b}>
-                                            {b}
+                                            {bindingLabel(b)}
                                         </option>
                                     ))}
                                 </select>

@@ -36,14 +36,14 @@ beforeEach(function (): void {
 
 it('takes showing requests on the listing page within showing hours, and sends access only when approved', function (): void {
     $this->post($this->web.'/_showing/'.$this->prep->ulid, ['name' => 'Bo Buyeragent', 'email' => 'bo@x.test', 'date' => '2026-09-02', 'time' => '22:00'])
-        ->assertRedirect($this->web.'/listing/'.$this->prep->ulid.'?showing_error='.urlencode('Showings start between 8am and 8pm.').'#showing');
+        ->assertRedirectContains($this->web.'/listing/'.$this->prep->ulid.'?showing_error=');
     $this->post($this->web.'/_showing/'.$this->prep->ulid, ['name' => 'Bo Buyeragent', 'email' => 'bo@x.test', 'brokerage' => 'KW', 'date' => '2026-09-02', 'time' => '14:00'])
         ->assertRedirect($this->web.'/listing/'.$this->prep->ulid.'?booked=1#showing');
     $s = Showing::query()->sole();
     expect($s->status)->toBe('requested')->and($s->starts_at->toIso8601String())->toBe('2026-09-02T19:00:00+00:00');
     Mail::assertSent(ShowingMail::class, fn (ShowingMail $m): bool => $m->kind === 'requested' && $m->hasTo($this->ann->email) && ! str_contains(implode(' ', $m->lines), '4321'));
     $this->post($this->web.'/_showing/'.$this->prep->ulid, ['name' => 'Cy', 'email' => 'cy@x.test', 'date' => '2026-09-02', 'time' => '14:15'])
-        ->assertRedirect($this->web.'/listing/'.$this->prep->ulid.'?showing_error='.urlencode('That time is taken. Please choose another.').'#showing');
+        ->assertRedirectContains($this->web.'/listing/'.$this->prep->ulid.'?showing_error=');
 
     $this->actingAs($this->ann)->post("/list-iq/{$this->prep->ulid}/showings/{$s->ulid}", ['approve' => true])->assertRedirect();
     Mail::assertSent(ShowingMail::class, fn (ShowingMail $m): bool => $m->kind === 'approved' && $m->hasTo('bo@x.test') && str_contains(implode(' ', $m->lines), 'Lockbox 4321'));

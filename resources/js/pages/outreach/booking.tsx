@@ -18,10 +18,11 @@ type Props = {
     };
     kinds: Record<string, string>;
     website: boolean;
+    host: string | null;
 };
 
 /** MK1: the agent's own booking link on the brokerage website. */
-export default function Booking({ link, kinds, website }: Props) {
+export default function Booking({ link, kinds, website, host }: Props) {
     const form = useForm({
         slug: link.slug,
         title: link.title,
@@ -90,7 +91,9 @@ export default function Booking({ link, kinds, website }: Props) {
                             }
                         />
                         <span className="text-sm text-muted-foreground">
-                            yourwebsite.com/meet/{form.data.slug || 'your-name'}
+                            {/* QA 22 Dec (Dinakar BUG-063): the real website address, not a placeholder. */}
+                            {host ?? 'your website'}/meet/
+                            {form.data.slug || 'your-name'}
                         </span>
                         {form.errors.slug && (
                             <span className="text-destructive">

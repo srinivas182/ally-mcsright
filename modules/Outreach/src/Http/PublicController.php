@@ -19,6 +19,7 @@ use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** /meet/{name} booking pages and /v/{token} video pages on the brokerage's website (MK1, specs/crm/20). */
@@ -57,14 +58,14 @@ final class PublicController
             $shown = PHP_INT_MAX;
         }
         if (time() - $shown < 3 || ! RateLimiter::attempt('meet-book:'.$request->ip(), 6, fn (): bool => true, 3600)) {
-            return redirect($back.'?error='.urlencode('Please try again in a moment.'), 303);
+            return FormNotice::back($back, 'Please try again in a moment.', '', $request->all());
         }
         try {
             $at = $links->book($site, $slug, (string) $request->input('slot', ''), ['name' => mb_substr(trim((string) $request->input('name', '')), 0, 120),
                 'email' => mb_substr(trim((string) $request->input('email', '')), 0, 150), 'phone' => mb_substr(trim((string) $request->input('phone', '')), 0, 30),
                 'notes' => mb_substr(trim((string) $request->input('notes', '')), 0, 1000), 'sms_consent' => $request->boolean('sms_consent')], $request);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#book', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'book', $request->all());
         }
 
         return redirect($back.'?booked='.urlencode($at->format('l, F j \a\t g:i A')), 303);

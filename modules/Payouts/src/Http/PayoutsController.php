@@ -73,7 +73,9 @@ final class PayoutsController
         $receipts->record($deal, (int) round((float) $data['amount'] * 100), CarbonImmutable::parse($data['received_on']), $data['method'], $data['reference'] ?? null, $by);
 
         // QA 16 Dec (Lakshmi F12): say it worked.
-        return back()->with('toast', ['type' => 'success', 'message' => 'Recorded $'.number_format((float) $data['amount'], 2).' received for '.$deal->street.'.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Recorded $'.number_format((float) $data['amount'], 2).' received for '.$deal->street.'.']);
+
+        return back();
     }
 
     public function accept(Request $request, string $receipt, Receipts $receipts): RedirectResponse

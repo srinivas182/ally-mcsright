@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
@@ -25,6 +26,9 @@ use Modules\Transactions\Models\Deal;
  */
 final class Packets
 {
+    /** Bindings that hold the closing date on a contract (it may not go out blank). */
+    private const CLOSING_BINDS = ['contract.closing_date', 'contract.closing_month_day', 'contract.closing_year', 'deal.closing_date'];
+
     public function __construct(private readonly TenantContext $tenants, private readonly Templates $templates) {}
 
     /**
@@ -47,7 +51,18 @@ final class Packets
                 $db->table('form_packet_forms')->insert(['tenant_id' => $this->tenants->id(), 'packet_id' => $id, 'template_id' => $template['id'],
                     'template_version' => $template['version'], 'values' => json_encode($this->autofill($deal, $template['fields'])), 'sort' => $i]);
             }
-            foreach ($this->suggestedSigners($deal) as $order => $s) {
+            // QA 21 Dec (Lakshmi B123): only people with a box to sign or initial on these forms are asked to sign (the
+            // buyer's agent had no box on TREC 20-19, yet the seller waited for her).
+            $roles = [];
+            foreach ($templateUlids as $t) {
+                foreach ((array) ($this->templates->find($t)['fields'] ?? []) as $f) {
+                    if (in_array($f['type'] ?? null, Templates::SIGNER_FIELDS, true) && is_string($f['role'] ?? null)) {
+                        $roles[$f['role']] = true;
+                    }
+                }
+            }
+            $signers = array_values(array_filter($this->suggestedSigners($deal), fn (array $s): bool => $roles === [] || isset($roles[$s['role']])));
+            foreach ($signers as $order => $s) {
                 $db->table('form_signers')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->tenants->id(), 'packet_id' => $id] + $s
                     + ['sign_order' => $order + 1, 'created_at' => now(), 'updated_at' => now()]);
             }
@@ -156,6 +171,10 @@ final class Packets
                     }
                 } elseif ($f['required'] && trim((string) ($values[$f['key']] ?? '')) === '') {
                     $problems[] = "{$name}: {$f['label']} is required but empty.";
+                } elseif ((bool) ($packet->contract ?? false) && in_array($f['bind'] ?? null, self::CLOSING_BINDS, true) && trim((string) ($values[$f['key']] ?? '')) === '') {
+                    // QA 21 Dec (Lakshmi B115, TX-16): "I don't know yet" leaves the closing date blank; it must be filled in
+                    // before the broker approves or the client signs.
+                    $problems[] = "{$name}: the closing date is empty. Fill it in on this page before sending.";
                 }
             }
             foreach ($values as $key => $value) {
@@ -224,7 +243,7 @@ final class Packets
             'deal.street' => (string) $deal->street, 'deal.city' => (string) $deal->city, 'deal.state' => (string) $deal->state_code, 'deal.postal_code' => (string) ($deal->postal_code ?? ''),
             'deal.address' => trim("{$deal->street}, {$deal->city}, {$deal->state_code} ".($deal->postal_code ?? '')), 'deal.mls' => (string) ($deal->mls_number ?? ''),
             'deal.price' => $money($deal->price_cents), 'deal.contract_date' => $date($deal->contract_date), 'deal.closing_date' => $date($deal->closing_date),
-            'agent.name' => (string) ($agent->name ?? ''), 'agent.email' => (string) ($agent->email ?? ''), 'agent.phone' => (string) ($agent->phone ?? ''),
+            'agent.name' => (string) ($agent->name ?? ''), 'agent.email' => (string) ($agent->email ?? ''), 'agent.phone' => Phone::format($agent->phone ?? null), // QA 21 Dec (B110): (713) 555-0172, not +17135550172
             'brokerage.name' => (string) $this->tenants->current()->name, 'today' => CarbonImmutable::today()->format('m/d/Y'),
         ];
         // CA1: the contract assistant's answers (earnest money, option fee, dates…) for fields bound to "contract.…".
@@ -258,6 +277,42 @@ final class Packets
             if (! in_array($f['type'], Templates::SIGNER_FIELDS, true) && ($f['bind'] ?? null) !== null && isset($data[$f['bind']])) {
                 $values[$f['key']] = $data[$f['bind']];
             }
+        }
+
+        return self::flowSpecialTerms($fields, $values);
+    }
+
+    /**
+     * QA 21 Dec (Lakshmi B111): the special terms run over the form's lines by how much each line really holds. TREC's
+     * first line is a short blank after "…party's attorney.)", so a fixed 95 characters ran off the page and words were
+     * lost. Words go onto each line while they fit its width (at the size the PDF prints them); the last line takes the
+     * rest, and the PDF makes its letters smaller if it must, so nothing is ever cut off.
+     *
+     * @param  list<array<string, mixed>>  $fields
+     * @param  array<string, string>  $values
+     * @return array<string, string>
+     */
+    public static function flowSpecialTerms(array $fields, array $values): array
+    {
+        $lines = [];
+        foreach ($fields as $f) {
+            if (preg_match('/^contract\.special_(\d)$/', (string) ($f['bind'] ?? ''), $m) === 1 && isset($values[$f['key']])) {
+                $lines[(int) $m[1]] = $f;
+            }
+        }
+        if (count($lines) < 2) {
+            return $values;
+        }
+        ksort($lines);
+        $words = preg_split('/\s+/', trim(implode(' ', array_map(fn (array $f): string => (string) $values[$f['key']], $lines)))) ?: [];
+        $words = array_values(array_filter($words, fn (string $w): bool => $w !== ''));
+        $last = array_key_last($lines);
+        foreach ($lines as $n => $f) {
+            $line = '';
+            while ($words !== [] && ($n === $last || Pdf::fits(trim($line.' '.$words[0]), (float) $f['w'], (float) $f['h']))) {
+                $line = trim($line.' '.array_shift($words));
+            }
+            $values[$f['key']] = $line;
         }
 
         return $values;
@@ -320,6 +375,34 @@ final class Packets
             'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name', 'brokerage.listing_firm', 'brokerage.buyer_firm',
             'side.buyer.agent_name', 'side.buyer.agent_email', 'side.buyer.agent_phone', 'side.seller.agent_name', 'side.seller.agent_email', 'side.seller.agent_phone',
             ...ContractInterview::bindings()];
+    }
+
+    /**
+     * QA 21 Dec (Lakshmi FL-02): each "Fill from" choice in plain words ("Seller names", not "seller.names").
+     *
+     * @return array<string, string>
+     */
+    public static function bindingLabels(): array
+    {
+        $plain = ['deal.street' => 'Street', 'deal.city' => 'City', 'deal.state' => 'State', 'deal.postal_code' => 'ZIP code', 'deal.address' => 'Full property address',
+            'deal.mls' => 'MLS number', 'deal.price' => 'Price', 'deal.contract_date' => 'Contract date', 'deal.closing_date' => 'Closing date', 'agent.name' => 'Agent\'s name',
+            'agent.email' => 'Agent\'s email', 'agent.phone' => 'Agent\'s phone', 'brokerage.name' => 'Brokerage name', 'today' => 'Today\'s date', 'buyer.names' => 'Buyer names (all)',
+            'buyer.1.name' => 'First buyer\'s name', 'buyer.1.email' => 'First buyer\'s email', 'buyer.2.name' => 'Second buyer\'s name', 'seller.names' => 'Seller names (all)',
+            'seller.1.name' => 'First seller\'s name', 'seller.1.email' => 'First seller\'s email', 'seller.2.name' => 'Second seller\'s name',
+            'brokerage.listing_firm' => 'Listing firm (when you list)', 'brokerage.buyer_firm' => 'Buyer\'s firm (when you represent the buyer)',
+            'side.buyer.agent_name' => 'Buyer\'s agent name', 'side.buyer.agent_email' => 'Buyer\'s agent email', 'side.buyer.agent_phone' => 'Buyer\'s agent phone',
+            'side.seller.agent_name' => 'Listing agent name', 'side.seller.agent_email' => 'Listing agent email', 'side.seller.agent_phone' => 'Listing agent phone',
+            'contract.loan_amount' => 'Contract: loan amount', 'contract.cash_portion' => 'Contract: cash part of the price', 'contract.sales_price' => 'Contract: sales price'];
+        $asks = [];
+        foreach (ContractInterview::allQuestions() as $q) {
+            $asks['contract.'.$q['key']] = 'Contract: '.rtrim((string) $q['ask'], '?');
+        }
+        $out = [];
+        foreach (self::bindings() as $b) {
+            $out[$b] = $plain[$b] ?? $asks[$b] ?? 'Contract: '.str_replace(['contract.check.', 'contract.', '_', '.'], ['tick ', '', ' ', ' '], $b);
+        }
+
+        return $out;
     }
 
     /**

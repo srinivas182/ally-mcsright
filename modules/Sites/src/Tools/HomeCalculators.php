@@ -39,6 +39,22 @@ final class HomeCalculators
     }
 
     /** Monthly principal and interest on a loan. */
+    /**
+     * QA 22 Dec (Lakshmi B142): an amount as people type it: "$425,000.50", "450k", "1.2m". Null when it isn't one.
+     */
+    public static function readMoney(string $raw): ?float
+    {
+        $t = strtolower((string) preg_replace('/[\s,$]/', '', $raw));
+        if (preg_match('/^(-?)(\d+(?:\.\d+)?|\.\d+)(k|m)?$/', $t, $m) !== 1) {
+            return null;
+        }
+        $v = (float) $m[2] * match ($m[3] ?? '') {
+            'k' => 1_000, 'm' => 1_000_000, default => 1,
+        };
+
+        return $m[1] === '-' ? -$v : $v;
+    }
+
     public static function payment(float $loan, float $ratePct, int $years): float
     {
         $n = max(1, $years * 12);
@@ -72,7 +88,7 @@ final class HomeCalculators
      *
      * @return array{price: int, monthly: int, loan: int, limit: string, notes: list<string>}
      */
-    public static function affordability(int $incomeYear, int $debtsMonth, int $down, float $ratePct, int $years, float $taxRatePct, int $insurance, int $hoa): array
+    public static function affordability(int $incomeYear, int $debtsMonth, int $down, float $ratePct, int $years, float $taxRatePct, int $insurance, int $hoa, float $pmiRatePct = 0.0): array
     {
         $gross = $incomeYear / 12;
         $front = $gross * 0.28;
@@ -84,6 +100,13 @@ final class HomeCalculators
         $taxPerDollar = $taxRatePct / 100 / 12;
         $budget = $housing - $insurance - $hoa;
         $price = $budget <= 0 ? 0 : (int) floor(($budget + $perDollarLoan * $down) / ($perDollarLoan + $taxPerDollar));
+        // QA 22 Dec (Lakshmi B151): under 20% down, mortgage insurance is part of the payment, as in the mortgage calculator.
+        $pmi = false;
+        if ($price > 0 && $pmiRatePct > 0 && $down < 0.2 * $price) {
+            $perDollar = $perDollarLoan + $pmiRatePct / 100 / 12;
+            $price = (int) floor(($budget + $perDollar * $down) / ($perDollar + $taxPerDollar));
+            $pmi = $down < 0.2 * $price;
+        }
         $price = max($price, 0);
         if ($price > 0 && $price < $down) {
             $price = $down; // all cash
@@ -92,6 +115,7 @@ final class HomeCalculators
 
         return ['price' => $price, 'monthly' => (int) round($housing), 'loan' => max(0, $price - $down), 'limit' => $limit,
             'notes' => ['Housing budget of $'.number_format((int) round($housing)).' a month, set by '.$limit.'.', 'At '.self::pct($ratePct).' over '.$years.' years, with property tax at '.self::pct($taxRatePct).' a year, $'.number_format($insurance).' a month insurance'.($hoa > 0 ? ' and $'.number_format($hoa).' HOA' : '').'.',
+                ...($pmi ? ['With under 20% down, mortgage insurance at '.self::pct($pmiRatePct).' of the loan a year is included.'] : []),
                 'Lenders look at more than this: credit, savings and the loan type. A lender can give you a pre-approval.']];
     }
 

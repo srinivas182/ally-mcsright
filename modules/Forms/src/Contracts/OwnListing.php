@@ -26,7 +26,7 @@ final class OwnListing
             ['key' => 'property_kind', 'group' => 'home', 'ask' => 'What kind of home is it?', 'help' => 'As it will be listed.', 'type' => 'choice',
                 'options' => ['house' => 'A house (one to four family)', 'condo' => 'A condominium', 'land' => 'Land or lot', 'other' => 'Something else']],
             ['key' => 'year_built', 'group' => 'home', 'ask' => 'Year the home was built', 'help' => 'Homes built before 1978 need the lead-based paint disclosure.', 'type' => 'year',
-                'when' => ['property_kind', '!=', 'land']],
+                'when' => ['property_kind', '!=', 'land'], 'ask_early' => true],
             ['key' => 'hoa', 'group' => 'home', 'ask' => 'Is there a homeowners association (HOA)?', 'help' => 'Buyers will need its documents.', 'type' => 'yesno'],
             ['key' => 'list_price', 'group' => 'money', 'ask' => 'List price', 'help' => 'The price the seller chose.', 'type' => 'money'],
             ['key' => 'fee', 'group' => 'money', 'ask' => 'Your brokerage\'s fee, as agreed with the seller', 'help' => 'As on your brokerage\'s fee schedule (a percent like 3%, or an amount). Type it yourself: the assistant never fills this.', 'type' => 'text'],

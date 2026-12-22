@@ -43,6 +43,7 @@ import { formatUsPhone } from '@/components/ui/number-inputs';
 import { WhyCanISee } from '@/components/why-can-i-see';
 import { CustomFieldsPanel } from '@/components/custom-fields-panel';
 import type { CustomFieldValue } from '@/components/custom-fields-panel';
+import { words } from '@/lib/words';
 
 type Contact = {
     ulid: string;
@@ -159,7 +160,7 @@ type Props = {
     checks: Checks;
 };
 
-const label = (v: string) => v.replace(/_/g, ' ');
+const label = (v: string) => words(v);
 
 function FollowUpPanel({
     base,
@@ -604,7 +605,7 @@ function ConsentPanel({
                             <li key={h.occurred_at + h.channel + h.action}>
                                 {new Date(h.occurred_at).toLocaleString()} ·{' '}
                                 {h.channel} {h.action.replace('_', ' ')} (
-                                {(h.source ?? h.method).replaceAll('_', ' ')}
+                                {words(h.source ?? h.method)}
                                 {h.source_ref ? `: ${h.source_ref}` : ''})
                             </li>
                         ))}

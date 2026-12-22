@@ -183,7 +183,7 @@ export default function RevenueShare({
                         <p>
                             {coaching.needed !== null &&
                             coaching.needed !== undefined
-                                ? `${coaching.needed} more qualifying agent(s) on your front line unlocks it.`
+                                ? `${coaching.needed} more qualifying ${coaching.needed === 1 ? 'agent' : 'agents'} on your front line ${coaching.needed === 1 ? 'unlocks' : 'unlock'} it.`
                                 : 'It unlocks with your own production (for example, capping).'}
                             {coaching.monthly_estimate_cents
                                 ? ` At your network's recent pace that's about ${usd(coaching.monthly_estimate_cents)} a month you're not receiving yet.`

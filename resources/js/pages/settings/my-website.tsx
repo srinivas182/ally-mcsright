@@ -850,7 +850,10 @@ function BusinessCardLink({ url }: { url: string }) {
     const [copied, setCopied] = useState(false);
 
     return (
-        <section className="grid gap-2 rounded-lg border p-4 text-sm">
+        <section
+            id="business-card"
+            className="grid gap-2 rounded-lg border p-4 text-sm"
+        >
             <h2 className="font-semibold">Your digital business card</h2>
             <p className="text-muted-foreground">
                 One page for your phone: people can call, text or email you,

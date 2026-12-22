@@ -31,6 +31,7 @@ use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Rendering\SiteContext;
 use Modules\Sites\Rendering\Urls;
 use Modules\Sites\SiteSetup;
+use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\SiteLeads;
 
 /**
@@ -247,7 +248,7 @@ final class SiteController
         } catch (\Throwable) {
             BotProtection::dropped('website', 'old or missing form', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode('Sorry, that did not go through. Please press Send again.').'#contact', 303);
+            return FormNotice::back($back, 'Sorry, that did not go through. Please press Send again.', 'contact', $request->all());
         }
         if (time() - $shown < 3) {
             BotProtection::dropped('website', 'too fast', $this->tenants->idOrNull());
@@ -257,12 +258,12 @@ final class SiteController
         if (! RateLimiter::attempt('site-lead:'.$request->ip(), 10, fn (): bool => true)) {
             BotProtection::dropped('website', 'too many', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode('Too many messages from your connection. Please wait a minute, then press Send again.').'#contact', 303);
+            return FormNotice::back($back, 'Too many messages from your connection. Please wait a minute, then press Send again.', 'contact', $request->all());
         }
         if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
             BotProtection::dropped('website', 'bot check', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#contact', 303);
+            return FormNotice::back($back, BotProtection::RETRY, 'contact', $request->all());
         }
         // A landing page's leads are reported under that landing page.
         $landing = SitePage::query()->where('site_id', $site->id)->where('layout', 'landing')->where('path', '/'.ltrim((string) parse_url($back, PHP_URL_PATH), '/'))->first();
@@ -311,7 +312,7 @@ final class SiteController
         try {
             $leads->capture($site, $source, $in, $request, 'lead', $home !== null ? (string) $home['ulid'] : null, $home !== null ? ['label' => ListingSearch::label($home)] : []);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#contact', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'contact', $request->all());
         }
 
         return redirect($back.'?sent=1#contact', 303);
@@ -330,11 +331,13 @@ final class SiteController
     /**
      * The lead form's state on any page: sent / error after a submission, the encrypted time trap, consent wording.
      *
-     * @return array{sent: bool, formError: string|null, t: string, consent: string}
+     * @return array{sent: bool, formError: string|null, old: array<string, string>, t: string, consent: string, bot: mixed}
      */
     public static function form(Request $request): array
     {
-        return ['sent' => $request->query('sent') === '1', 'formError' => is_string($request->query('error')) ? mb_substr((string) $request->query('error'), 0, 200) : null,
+        $notice = FormNotice::read($request); // B143: only the website's own sealed message; B155: what was typed
+
+        return ['sent' => $request->query('sent') === '1', 'formError' => $notice['message'], 'old' => $notice['old'],
             't' => Crypt::encryptString((string) time()), 'consent' => Consent::DEFAULT_SMS_WORDING,
             'bot' => app(BotProtection::class)->widget(app(TenantContext::class)->idOrNull())]; // TR1
     }

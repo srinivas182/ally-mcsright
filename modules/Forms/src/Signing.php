@@ -421,6 +421,16 @@ final class Signing
         $labels = DB::connection(Connections::cell())->table('form_packet_forms')->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')
             ->where('form_packet_forms.packet_id', $p->id)->whereNotNull('form_templates.checklist_label')->pluck('form_templates.checklist_label')->unique()->values();
         $items = $labels->map(fn ($l) => Item::query()->where('deal_id', $deal->id)->where('label', $l)->first())->filter()->values();
+        // QA 21 Dec (Lakshmi B124): a contract from the contract assistant fills its own checklist line (the purchase
+        // contract, listing agreement or lease), not "Not yet in the checklist".
+        if ($items->isEmpty() && (bool) ($p->contract ?? false)) {
+            $label = match ($deal->type) {
+                'listing' => str_contains(mb_strtolower((string) $p->title), 'listing') ? 'Listing agreement' : 'Purchase contract',
+                'lease' => 'Lease agreement',
+                default => 'Purchase contract',
+            };
+            $items = Item::query()->where('deal_id', $deal->id)->where('label', $label)->limit(1)->get()->values();
+        }
         $tmp = tempnam(sys_get_temp_dir(), 'signed-');
         foreach ($items->isEmpty() ? [null] : $items->all() as $item) {
             file_put_contents($tmp, $pdf);

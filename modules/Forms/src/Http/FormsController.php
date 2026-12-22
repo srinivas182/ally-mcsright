@@ -37,7 +37,7 @@ final class FormsController
                 'pages' => (int) $t->pages, 'version' => (int) $t->version, 'fields' => json_decode((string) $t->fields, true), 'page_sizes' => json_decode((string) $t->page_sizes, true),
                 'checklist_label' => $t->checklist_label, 'high_risk' => (bool) $t->high_risk, 'edition' => $t->edition, 'import_source' => $t->import_source])->values(),
             'clauses' => $db->table('form_clauses')->orderBy('title')->get(['ulid', 'title', 'body']),
-            'bindings' => Packets::bindings(), 'types' => Templates::TYPES,
+            'bindings' => Packets::bindings(), 'binding_labels' => Packets::bindingLabels(), 'types' => Templates::TYPES,
             'identity' => app(IdentityChecks::class)->settings(),
             'clause_review' => ClauseCheck::setting(),
             'contracts_need_broker' => BrokerReview::on(), // CA3
