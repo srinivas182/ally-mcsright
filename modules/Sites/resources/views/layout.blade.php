@@ -132,6 +132,7 @@
     </div>
     <div class="wrap footer-bottom">
         <p>&copy; {{ $chrome['year'] }} {{ $site->displayName() }}. All rights reserved.</p>
+        @if (! empty($chrome['notices']))<p class="footer-notices">@foreach ($chrome['notices'] as $n)<a href="{{ $n['url'] }}" rel="noopener" target="_blank">{{ $n['label'] }}</a>@endforeach</p>@endif
         <p class="footer-bottom-links"><a href="/privacy">Privacy policy</a><a href="/accessibility">Accessibility</a>@if ($chrome['powered'])<a class="powered" href="{{ $chrome['powered']['url'] }}" rel="noopener" target="_blank">{{ $chrome['powered']['text'] }}</a>@endif</p>
     </div>
 </footer>

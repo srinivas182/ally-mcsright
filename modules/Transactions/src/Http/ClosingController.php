@@ -13,6 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Access\Can;
 use Modules\Core\Audit\AuditLogger;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\Closing\Appointments;
 use Modules\Transactions\Closing\Vendors;
@@ -63,8 +64,10 @@ final class ClosingController
         $user = self::user($request);
         abort_unless(Can::manage($user, 'transactions.templates'), 403);
         $d = $request->validate(['category' => ['required', Rule::in(array_keys(Vendors::CATEGORIES))], 'name' => ['required', 'string', 'max:160'], 'email' => ['nullable', 'email', 'max:254'],
-            'phone' => ['nullable', 'string', 'max:30'], 'website' => ['nullable', 'string', 'max:255'], 'note' => ['nullable', 'string', 'max:300'], 'show_clients' => ['boolean']]);
+            'phone' => ['nullable', 'string', 'max:30', Phone::rule()], 'website' => ['nullable', 'string', 'max:255'], 'note' => ['nullable', 'string', 'max:300'], 'show_clients' => ['boolean']],
+            ['name.required' => 'Type the vendor\'s name.', 'category.required' => 'Choose what they do.', 'email.email' => 'Type a working email address, or leave it empty.']);
         $vendors->save($vendor, $d, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $vendor === null ? 'Vendor added.' : 'Vendor saved.']); // B153
 
         return back();
     }

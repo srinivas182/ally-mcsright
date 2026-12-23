@@ -39,7 +39,9 @@ final class InboxController
             ->when($filter === 'unread', fn ($q) => $q->where('unread', true))
             ->when($filter === 'mine', fn ($q) => $q->where('assigned_user_id', $user->id))
             ->orderByDesc('last_message_at')->limit(60)->get();
-        $names = User::query()->whereIn('id', $list->pluck('assigned_user_id')->filter()->unique())->get()->keyBy('id');
+        // QA 22 Dec (Dinakar BUG-061): whose contact it is comes from the contact (moved leads keep the right owner).
+        $owner = fn (Conversation $c): ?int => $c->contact->owner_user_id ?? $c->assigned_user_id;
+        $names = User::query()->whereIn('id', $list->map($owner)->filter()->unique())->get()->keyBy('id');
 
         $current = null;
         $ulid = (string) $request->query('c', '');
@@ -52,7 +54,7 @@ final class InboxController
                 'contact' => ['ulid' => $contact->ulid, 'name' => $contact->name, 'phone' => $contact->primary_phone, 'email' => $contact->primary_email,
                     // FX6: who they are to the brokerage and whose they are, for the conversation's header.
                     'lifecycle' => ucfirst(str_replace('_', ' ', $contact->lifecycle->value)), 'source' => $contact->source],
-                'agent' => $conversation->assigned_user_id !== null ? User::query()->find($conversation->assigned_user_id)?->name : null,
+                'agent' => ($id = $contact->owner_user_id ?? $conversation->assigned_user_id) !== null ? User::query()->find($id)?->name : null,
                 'messages' => Message::query()->where('conversation_id', $conversation->id)->latest('id')->limit(100)->get()->reverse()->values()
                     ->map(fn (Message $m): array => ['ulid' => $m->ulid, 'channel' => $m->channel, 'direction' => $m->direction, 'subject' => $m->subject, 'body' => $m->body,
                         'status' => $m->status, 'at' => $m->created_at->toIso8601String(), 'ai' => $m->ai_drafted,
@@ -70,7 +72,7 @@ final class InboxController
             'conversations' => $list->map(fn (Conversation $c): array => ['ulid' => $c->ulid, 'name' => $c->contact->name, 'preview' => $c->preview, 'at' => $c->last_message_at?->toIso8601String(),
                 'last_in' => $c->last_direction === 'in', // FX6: whether the last word was theirs (so the list can say "You:" otherwise)
                 'unread' => $c->unread, 'needs_reply' => $c->needs_reply_since !== null, 'waiting_since' => $c->needs_reply_since?->toIso8601String(),
-                'agent' => $c->assigned_user_id !== null ? $names->get($c->assigned_user_id)?->name : null]),
+                'agent' => $owner($c) !== null ? $names->get($owner($c))?->name : null]),
             'filter' => $filter,
             'current' => $current,
             'templates' => $templates->for($user)->map(fn (Template $t): array => ['ulid' => $t->ulid, 'name' => $t->name, 'channel' => $t->channel, 'subject' => $t->subject,

@@ -18,7 +18,8 @@ use Modules\Core\Tenancy\TenantContext;
  */
 final class Vendors
 {
-    public const CATEGORIES = ['inspector' => 'Home inspector', 'appraiser' => 'Appraiser', 'surveyor' => 'Surveyor', 'mover' => 'Movers', 'utilities' => 'Utilities',
+    // QA 22 Dec (Lakshmi B153): lenders and title companies, as the menu line promises.
+    public const CATEGORIES = ['lender' => 'Lender', 'title' => 'Title company', 'inspector' => 'Home inspector', 'appraiser' => 'Appraiser', 'surveyor' => 'Surveyor', 'mover' => 'Movers', 'utilities' => 'Utilities',
         'internet' => 'Internet and TV', 'insurance' => 'Home insurance', 'cleaner' => 'Cleaning', 'locksmith' => 'Locksmith', 'other' => 'Other'];
 
     public function __construct(private readonly TenantContext $tenants) {}

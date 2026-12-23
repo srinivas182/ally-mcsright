@@ -36,7 +36,7 @@ final class SigningController
             $t = $db->table('form_templates')->where('id', $f->template_id)->first();
             foreach ((array) json_decode((string) $t?->fields, true) as $field) {
                 if (in_array($field['type'], Templates::SIGNER_FIELDS, true) && $field['role'] === $s->role) {
-                    $fields[] = ['form' => (string) $t?->name, 'label' => (string) $field['label'], 'type' => (string) $field['type']];
+                    $fields[] = ['form' => (string) $t?->name, 'label' => (string) $field['label'], 'type' => (string) $field['type'], 'page' => (int) ($field['page'] ?? 0)];
                 }
             }
         }

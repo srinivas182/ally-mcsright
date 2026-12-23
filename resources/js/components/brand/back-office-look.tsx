@@ -96,11 +96,11 @@ function isLight(hex: string): boolean {
 }
 
 /** A small picture of the back office with the choices made so far. */
-function Preview({ look }: { look: Look }) {
-    // QA 19 Dec (Dinakar BUG-042): only a real colour code changes the preview ("blue" does not).
+function Preview({ look, lastGood }: { look: Look; lastGood: string }) {
+    // QA 19 and 21 Dec (Dinakar BUG-042): only a real colour code changes the preview ("blue" keeps the last good one).
     const valid = /^#[0-9a-fA-F]{6}$/.test(look.primary);
     const colour =
-        look.office === 'off' || !valid ? look.default : look.primary;
+        look.office === 'off' ? look.default : valid ? look.primary : lastGood;
     const menuColour = look.office === 'full' ? colour : look.default;
     const menu =
         look.menu === 'dark'
@@ -209,8 +209,14 @@ export function BackOfficeLook({
 }) {
     const [look, setLook] = useState<Look>(start);
     const [saving, setSaving] = useState(false);
-    const set = <K extends keyof Look>(k: K, v: Look[K]) =>
+    // QA 21 Dec (Dinakar BUG-042): the last real colour code typed, for the preview while a code is half typed.
+    const [lastGood, setLastGood] = useState(start.primary);
+    const set = <K extends keyof Look>(k: K, v: Look[K]) => {
+        if (k === 'primary' && /^#[0-9a-fA-F]{6}$/.test(String(v))) {
+            setLastGood(String(v));
+        }
         setLook((l) => ({ ...l, [k]: v }));
+    };
     const valid = /^#[0-9a-fA-F]{6}$/.test(look.primary);
     const readable = valid && whiteContrast(look.primary) >= 4.5;
     const changed = JSON.stringify(look) !== JSON.stringify(start);
@@ -313,7 +319,8 @@ export function BackOfficeLook({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        onClick={() =>
+                                        onClick={() => {
+                                            setLastGood(kitColour);
                                             setLook((l) => ({
                                                 ...l,
                                                 primary: kitColour,
@@ -321,8 +328,8 @@ export function BackOfficeLook({
                                                     l.office === 'off'
                                                         ? 'full'
                                                         : l.office,
-                                            }))
-                                        }
+                                            }));
+                                        }}
                                     >
                                         <Pipette
                                             className="size-4"
@@ -336,14 +343,18 @@ export function BackOfficeLook({
                                     variant="ghost"
                                     size="sm"
                                     onClick={() =>
-                                        // QA 19 Dec (Dinakar BUG-054): the default look switches the brand colour off in the
-                                        // back office; it never overwrites the brand kit colour the website uses.
-                                        setLook((l) => ({
-                                            ...l,
-                                            office: 'off',
-                                            menu: 'dark',
-                                        }))
-                                    }
+                                        // QA 19 and 21 Dec (Dinakar BUG-054, BUG-056): the default look switches the brand colour
+                                        // off in the back office and puts back the saved colour, so an unsaved code typed before
+                                        // never reaches the brand kit or the website.
+                                        {
+                                            setLastGood(start.primary);
+                                            setLook((l) => ({
+                                                ...l,
+                                                primary: start.primary,
+                                                office: 'off',
+                                                menu: 'dark',
+                                            }));
+                                        }}
                                 >
                                     <RotateCcw
                                         className="size-4"
@@ -352,7 +363,13 @@ export function BackOfficeLook({
                                     Go back to the RightAlly default
                                 </Button>
                             </div>
-                            {valid ? (
+                            {look.office === 'off' && valid ? (
+                                <p className="text-sm text-muted-foreground">
+                                    Your back office uses RightAlly&rsquo;s
+                                    colors. {look.primary} stays your brand
+                                    color for your website, emails and PDFs.
+                                </p>
+                            ) : valid ? (
                                 readable ? (
                                     <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
                                         <Check
@@ -429,7 +446,7 @@ export function BackOfficeLook({
                     <p className="text-sm font-semibold text-muted-foreground">
                         Live preview
                     </p>
-                    <Preview look={look} />
+                    <Preview look={look} lastGood={lastGood} />
                     {typeof document !== 'undefined' &&
                         document.documentElement.classList.contains('dark') &&
                         look.menu !== 'dark' && (

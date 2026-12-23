@@ -16,6 +16,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\ReferAFriend;
 
 /** "Refer a friend to {agent}" (owner's request, Dec 2026): the page inside the agent's website, and the form. */
@@ -60,17 +61,17 @@ final class ReferAFriendController
         if (! app(BotProtection::class)->passes($request, $this->tenants->id())) {
             BotProtection::dropped('refer a friend', 'bot check', $this->tenants->idOrNull());
 
-            return redirect($back.'?error='.urlencode(BotProtection::RETRY).'#refer', 303);
+            return FormNotice::back($back, BotProtection::RETRY, 'refer', $request->all());
         }
         if (! $request->boolean('friend_ok')) {
-            return redirect($back.'?error='.urlencode('Please confirm your friend is happy to be contacted.').'#refer', 303);
+            return FormNotice::back($back, 'Please confirm your friend is happy to be contacted.', 'refer', $request->all());
         }
         $s = fn (string $k, int $max): string => mb_substr(trim(strip_tags((string) $request->input($k, ''))), 0, $max);
         try {
             $refer->send($brokerage, $owner, ['you_name' => $s('you_name', 120), 'you_email' => $s('you_email', 190), 'you_phone' => $s('you_phone', 30),
                 'friend_name' => $s('friend_name', 120), 'friend_email' => $s('friend_email', 190), 'friend_phone' => $s('friend_phone', 30), 'note' => $s('note', 1500)], $request);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.urlencode((string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.')).'#refer', 303);
+            return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'refer', $request->all());
         }
 
         return redirect($back.'?sent=1#refer', 303);

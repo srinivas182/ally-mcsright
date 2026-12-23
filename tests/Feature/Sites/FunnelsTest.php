@@ -96,7 +96,7 @@ it('gives a seller a value range on the spot and a seller lead routed by the bro
         ->and(SavedSearch::query()->count())->toBe(0);
     expect((string) $this->get((string) $res->headers->get('Location'))->getContent())->toContain('your home is likely worth');
     $this->post($this->web.'/_funnel/'.$f->slug, funnelForm(['address' => '', 'zip' => 'abc']))
-        ->assertRedirect($this->web.'/go/'.$f->slug.'?error='.urlencode('Enter your street address and 5-digit ZIP code.').'#ask');
+        ->assertRedirectContains($this->web.'/go/'.$f->slug.'?error=');
 });
 
 it('refuses copy about who should live there, and a paused funnel shows a friendly page', function (): void {

@@ -50,18 +50,18 @@ final class ContractInterview
      */
     public const STATE_GUIDE = [
         'TX' => ['state' => 'Texas', 'where' => 'TREC\'s forms are added for you every day. Listing agreements and leases are your brokerage\'s own.',
-            'steps' => ['TREC forms: nothing to do. If one is missing, open Forms › Association libraries and connect TREC.', 'Listing agreement or lease: upload your brokerage\'s own once under Forms › Templates.']],
+            'steps' => ['TREC forms: nothing to do. If one is missing, open Forms › Association libraries and connect TREC.', 'Listing agreement or lease: upload your brokerage\'s own once under Forms › Contract forms.']],
         'FL' => ['state' => 'Florida', 'where' => 'Florida Realtors members get the Florida Realtors/Florida Bar forms through their membership (Form Simplicity).',
             'steps' => ['Download the "AS IS" and the standard Residential Contract For Sale And Purchase, and the riders you use (condominium, homeowners\' association, FHA/VA, sale of buyer\'s property).',
-                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+                'Upload each once under Forms › Contract forms: each form has its own Upload PDF button and keeps its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
         'IL' => ['state' => 'Illinois', 'where' => 'Members get the Multi-Board Residential Real Estate Contract (8.0) from their board, for example the Chicago Association of REALTORS.',
             'steps' => ['Download the Multi-Board Residential Real Estate Contract (or your board\'s own purchase contract).',
                 'Also keep blank copies of the Residential Real Property Disclosure Report and the Disclosure of Information on Radon Hazards; sellers fill them in.',
-                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+                'Upload each once under Forms › Contract forms: each form has its own Upload PDF button and keeps its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
         'MS' => ['state' => 'Mississippi', 'where' => 'Mississippi REALTORS members get the standard forms (F1 Contract for the Sale and Purchase of Real Estate) through their membership. The Commission\'s forms are free at mrec.ms.gov.',
             'steps' => ['Download the F1 Contract for the Sale and Purchase of Real Estate from Mississippi REALTORS.',
                 'Download Working With a Real Estate Broker and the Property Condition Disclosure Statement from mrec.ms.gov.',
-                'Upload each once under Forms › Templates, keeping its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
+                'Upload each once under Forms › Contract forms: each form has its own Upload PDF button and keeps its official name.', 'Open each form and check the boxes RightAlly placed; fix any once for every agent.']],
     ];
 
     /**
@@ -208,6 +208,9 @@ final class ContractInterview
             if (! array_key_exists($q['key'], $a)) {
                 if (! ($q['optional'] ?? false) && ! in_array($q['key'], $later, true)) {
                     $blanks[] = $q['ask'];
+                } elseif (in_array($q['key'], $later, true)) {
+                    // QA 21 Dec (Lakshmi TX-16): a box left for later shows as open, not as if it wasn't asked.
+                    $lines[] = ['group' => $set::GROUPS[$q['group']] ?? '', 'label' => $q['ask'], 'value' => 'Not known yet: fill it in before sending', 'key' => $q['key']];
                 }
 
                 continue;
@@ -353,6 +356,9 @@ final class ContractInterview
             }
             [$key, $op, $value] = $q['when'];
             $have = $a[$key] ?? null;
+            if ($have === null && $op === '!=' && ($q['ask_early'] ?? false)) {
+                return true; // QA 21 Dec (B114): asked before the kind of home is known (the year built on a listing)
+            }
 
             return $have !== null && ($op === '!=' ? $have !== $value : $have === $value);
         }));

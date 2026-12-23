@@ -28,6 +28,8 @@ use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Http\Controllers\ValuationController;
 use Modules\Sites\Http\Controllers\VisitorController;
 use Modules\Sites\Models\Site;
+use Modules\Sites\Rendering\Chrome;
+use Modules\Sites\Rendering\Seo;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Support\Designs;
 use Symfony\Component\HttpFoundation\Response;
@@ -96,6 +98,7 @@ final class SiteRouter
         // visitor keeps the agent's header and menu and every enquiry is theirs.
         $agentSlug = ['slug' => '[a-z0-9-]{1,80}'];
         $r->get('agents/{slug}/homes', [AgentSiteController::class, 'homes'])->where($agentSlug);
+        $r->get('agents/{slug}/homes/compare', [IdxController::class, 'compare'])->where($agentSlug); // B148: "See saved homes" on an agent's page
         $r->get('agents/{slug}/homes/{listing}/{words?}', [AgentSiteController::class, 'home'])->where($agentSlug + ['listing' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}', 'words' => '[a-z0-9-]{0,140}']);
         $r->get('agents/{slug}/home-value', [AgentSiteController::class, 'homeValue'])->where($agentSlug);
         $r->get('agents/{slug}/market/{place}', [AgentSiteController::class, 'market'])->where($agentSlug + ['place' => '[a-z0-9-]{2,140}']);
@@ -149,6 +152,17 @@ final class SiteRouter
         if ($response->getStatusCode() === 404 && $request->isMethod('GET') && app(TenantContext::class)->check()
             && ($office = BackOfficeLinks::target($request, app(TenantContext::class)->current())) !== null) {
             return redirect()->away($office)->header('Cache-Control', 'no-store');
+        }
+        // QA 22 Dec (Lakshmi B149): on a live website, "Page not found" keeps the header, menu and search.
+        if ($response->getStatusCode() === 404 && $request->isMethod('GET') && str_contains((string) $response->getContent(), 'has moved or no longer exists')
+            && ($live = Site::query()->where('kind', 'brokerage')->where('status', 'live')->first()) !== null) {
+            $branded = rescue(fn () => response()->view('sites::not-found', ['site' => $live, 'current' => '', 'chrome' => Chrome::for($live, (int) app(TenantContext::class)->id()),
+                'seo' => Seo::build($live, $request->getSchemeAndHttpHost(), '/'.ltrim($request->path(), '/'), 'Page not found | '.$live->displayName(), 'This page has moved or no longer exists.', null, false, [], [])], 404)
+                ->header('Cache-Control', 'public, max-age=60')->header('X-Robots-Tag', 'noindex'), null, false);
+            // A view answer renders when it is created; if anything in it fails, the plain page above stays.
+            if ($branded !== null) {
+                return $branded;
+            }
         }
 
         return $response;

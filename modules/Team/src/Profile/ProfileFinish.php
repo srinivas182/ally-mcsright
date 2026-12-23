@@ -15,6 +15,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ai\ContentStudio;
 use Modules\Sites\Content\MediaLibrary;
+use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Models\Site;
 use Throwable;
 
@@ -109,6 +110,10 @@ final class ProfileFinish
                 if (array_key_exists($from, $details)) {
                     $info[$to] = (string) $merged[$from];
                 }
+            }
+            // QA 21 Dec (Lakshmi B106): the Instagram given here shows on the website and the card too.
+            if (array_key_exists('instagram', $details)) {
+                $info['social'] = SocialLinks::clean(['instagram' => (string) $merged['instagram']] + (array) ($info['social'] ?? []));
             }
             $site->info = $info;
             $site->save();

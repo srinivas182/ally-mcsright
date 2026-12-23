@@ -197,7 +197,7 @@ function PlanCard({
                     )}
                 </span>
                 <span className="text-muted-foreground">
-                    {plan.agents} agent(s)
+                    {plan.agents} {plan.agents === 1 ? 'agent' : 'agents'}
                 </span>
             </div>
             <ol className="grid gap-0.5 text-muted-foreground">

@@ -45,7 +45,9 @@ final class FloridaPurchase
         if (($a['property_kind'] ?? null) === 'condo') {
             $forms[] = ['name' => 'Condominium rider', 'why' => 'The home is a condominium.', 'match' => ['condominium rider', 'condominium association addendum', 'condominium addendum']];
         }
-        if (($a['hoa'] ?? null) === true) {
+        // QA 21 Dec (Lakshmi B113): a condominium has the condominium rider, not the HOA disclosure (its HOA question is
+        // hidden, so an earlier "yes" for a house no longer counts).
+        if (($a['hoa'] ?? null) === true && ($a['property_kind'] ?? 'house') !== 'condo') {
             $forms[] = ['name' => 'Homeowners\' Association/Community Disclosure', 'why' => 'The home has an HOA (Florida law requires the disclosure before the contract is signed).',
                 'match' => ['homeowners\' association/community disclosure', 'homeowners association/community disclosure', 'homeowners\' association addendum', 'homeowners association addendum', 'hoa disclosure']];
         }

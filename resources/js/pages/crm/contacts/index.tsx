@@ -36,6 +36,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { words } from '@/lib/words';
 
 type Row = {
     ulid: string;
@@ -84,7 +85,7 @@ type Props = {
 };
 
 const ALL = 'all';
-const label = (v: string) => v.replace(/_/g, ' ');
+const label = (v: string) => words(v);
 
 function QuickAdd({
     open,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Forms\Contracts;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
@@ -63,7 +64,7 @@ final class BrokerReview
     /**
      * QA 18 Dec (Dinakar FB-27): contracts waiting for this broker, for the review queue and its menu count.
      *
-     * @return list<array{packet: string, deal: string, street: string, agent: string|null, sent_at: string|null}>
+     * @return list<array{packet: string, deal: string, street: string, title: string, made: string|null, agent: string|null, sent_at: string|null}>
      */
     public static function waitingFor(User $user): array
     {
@@ -72,12 +73,14 @@ final class BrokerReview
         }
         $out = [];
         foreach (DB::connection(Connections::cell())->table('form_packets')->where('contract', true)->where('broker_status', 'waiting')->where('status', 'draft')
-            ->orderBy('updated_at')->limit(100)->get(['ulid', 'deal_id', 'updated_at']) as $p) {
+            ->orderBy('updated_at')->limit(100)->get(['ulid', 'deal_id', 'updated_at', 'title', 'created_at']) as $p) {
             $deal = Deal::query()->find((int) $p->deal_id);
             if ($deal === null) {
                 continue;
             }
-            $out[] = ['packet' => (string) $p->ulid, 'deal' => (string) $deal->ulid, 'street' => (string) $deal->street,
+            // QA 21 Dec (Lakshmi B117): which contract, so two of the same deal can be told apart.
+            $out[] = ['packet' => (string) $p->ulid, 'deal' => (string) $deal->ulid, 'street' => (string) $deal->street, 'title' => (string) $p->title,
+                'made' => $p->created_at !== null ? CarbonImmutable::parse((string) $p->created_at)->format('M j, g:i A') : null,
                 'agent' => User::query()->whereKey($deal->agent_user_id)->value('first_name'), 'sent_at' => $p->updated_at !== null ? (string) $p->updated_at : null];
         }
 
@@ -135,7 +138,7 @@ final class BrokerReview
             'broker_hash' => $approve ? self::hash((int) $packet->id) : null, 'updated_at' => now()]);
         $agent = User::query()->find($deal->agent_user_id);
         if ($agent instanceof User) {
-            app(Notices::class)->add($agent, 'contract_decided', $approve ? 'Your broker approved the contract' : 'Your broker asked for a change to the contract',
+            app(Notices::class)->add($agent, 'contract_decided', ($approve ? 'Your broker approved the contract for ' : 'Your broker asked for a change to the contract for ').$deal->street,
                 $deal->street.($approve ? ': you can send it to your client now.' : ': '.$note), '/forms/packets/'.$packetUlid, ! $approve);
         }
         app(AuditLogger::class)->record($approve ? 'forms.contract_review.approved' : 'forms.contract_review.returned', $deal,

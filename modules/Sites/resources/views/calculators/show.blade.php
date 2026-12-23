@@ -9,6 +9,7 @@
                 <h1 class="section-title">{{ $meta['title'] }}</h1>
                 <p class="answer">{{ $meta['description'] }}</p>
                 <div class="form-card calc-result" role="status" aria-live="polite" data-calc-result>
+                    @if (! empty($fixed))<ul class="calc-fixed">@foreach ($fixed as $f)<li>{{ $f }}</li>@endforeach</ul>@endif
                     @if ($kind === 'mortgage')
                         <p class="value-range"><strong>{{ $money($result['total']) }}</strong> a month</p>
                         <table class="calc-table">

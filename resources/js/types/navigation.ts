@@ -43,4 +43,6 @@ export type TenantInfo = {
     branded?: boolean;
     /** WS1: the brokerage's live website, for "Visit website" in the top bar. */
     website?: string | null;
+    /** QA 21 Dec (B119): the brokerage's home state (two letters). */
+    state?: string | null;
 };

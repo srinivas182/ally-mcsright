@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { bindingLabel, setBindingLabels } from '@/lib/binding-label';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ type Props = {
     identity: IdentitySettingsData;
     clause_review: string;
     contracts_need_broker: boolean;
+    binding_labels?: Record<string, string>;
 };
 
 const blank: Field = {
@@ -244,7 +246,9 @@ function FieldEditor({
                                         >
                                             <option value="">—</option>
                                             {bindings.map((b) => (
-                                                <option key={b}>{b}</option>
+                                                <option key={b} value={b}>
+                                                    {bindingLabel(b)}
+                                                </option>
                                             ))}
                                         </select>
                                     </td>
@@ -261,9 +265,10 @@ function FieldEditor({
                                         />
                                     </td>
                                     <td className="p-1">
+                                        {/* QA 21 Dec (Lakshmi B118): one line, not a letter per line. */}
                                         <button
                                             type="button"
-                                            className="underline"
+                                            className="whitespace-nowrap underline"
                                             onClick={() =>
                                                 setFields(
                                                     fields.filter(
@@ -384,7 +389,9 @@ export default function FormTemplates({
     identity,
     clause_review,
     contracts_need_broker,
+    binding_labels,
 }: Props) {
+    setBindingLabels(binding_labels);
     const upload = useForm<{
         name: string;
         checklist_label: string;

@@ -2,7 +2,7 @@
 @php
     $es = ($L ?? 'en') === 'es';
     $sent = request()->query('sent') === '1';
-    $talkError = is_string(request()->query('talk_error')) ? mb_substr((string) request()->query('talk_error'), 0, 200) : null;
+    $talkError = \Modules\Sites\Support\FormNotice::read(request(), 'talk_error')['message']; // B143: only our own sealed message
     $hqTenant = \Modules\Core\Tenancy\Models\Tenant::query()->where('type', \Modules\Core\Tenancy\Enums\TenantType::Hq)->value('id');
     $bot = app(\Modules\Core\Security\BotProtection::class)->widget($hqTenant !== null ? (int) $hqTenant : null);
 @endphp

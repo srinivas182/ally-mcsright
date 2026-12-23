@@ -461,8 +461,11 @@ function Summary({
                         <p className="text-sm">
                             Add the missing forms once for the whole brokerage
                             under{' '}
-                            <Link href="/forms/templates" className="underline">
-                                Forms → Templates
+                            <Link
+                                href="/forms/contract-forms"
+                                className="underline"
+                            >
+                                Forms → Contract forms
                             </Link>
                             .
                         </p>

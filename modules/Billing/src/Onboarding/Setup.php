@@ -12,6 +12,7 @@ use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Enums\TenantType;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Forms\Contracts\ContractForms;
 use Modules\Sites\SiteSetup;
 
 /**
@@ -58,6 +59,16 @@ final class Setup
         $steps[] = ['key' => 'mls', 'title' => 'Connect your MLS', 'why' => 'So your listings and search show on your website. We ask your MLS for you; it usually takes a few days.',
             'done' => DB::connection(Connections::control())->table('mls_authorizations')->where('tenant_id', $tenantId)->exists(), 'href' => '/settings/mls', 'action' => 'Connect MLS'];
 
+        // QA 21 Dec (Lakshmi CF-03): the contract forms Ally fills, for states the contract assistant covers.
+        if (class_exists(ContractForms::class)) {
+            $forms = ContractForms::checklist($this->tenants->current()->state_code);
+            if ($forms['supported']) {
+                $steps[] = ['key' => 'forms', 'title' => $forms['auto'] ? 'Add your listing agreement and lease' : 'Upload your '.$forms['state_name'].' contract forms',
+                    'why' => $forms['auto'] ? 'RightAlly adds the TREC forms for you. Add your own listing agreement and lease once, so Ally can fill them in for every agent.'
+                        : 'Your association\'s forms (from your MLS or Realtor association). Upload each once, and Ally fills them in for every agent.',
+                    'done' => $forms['ready'], 'href' => '/forms/contract-forms', 'action' => 'Open contract forms'];
+            }
+        }
         $done = count(array_filter($steps, fn (array $s): bool => $s['done']));
 
         return ['steps' => $steps, 'done' => $done, 'total' => count($steps)];

@@ -6,6 +6,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
+import { words } from '@/lib/words';
 
 type Props = {
     import: {
@@ -27,7 +28,7 @@ type Props = {
     isManager: boolean;
 };
 
-const label = (v: string) => v.replace(/_/g, ' ');
+const label = (v: string) => words(v);
 
 export default function ContactImportPage({
     import: imp,

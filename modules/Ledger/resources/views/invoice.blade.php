@@ -15,7 +15,8 @@
 </head>
 <body>
 <table class="head"><tr>
-    <td><h1>{{ $brokerage }}</h1><div class="muted">Invoice</div></td>
+    <td>@if (! empty($from['logo']))<img src="{{ $from['logo'] }}" alt="" style="max-height:48px;max-width:180px;margin-bottom:6px"><br>@endif<h1>{{ $brokerage }}</h1>
+        <div class="muted">@if (! empty($from['street'])){{ $from['street'] }}<br>@endif @if (! empty($from['city'])){{ $from['city'] }}<br>@endif @if (! empty($from['phone'])){{ $from['phone'] }}@endif @if (! empty($from['phone']) && ! empty($from['email'])) · @endif @if (! empty($from['email'])){{ $from['email'] }}@endif</div></td>
     <td style="text-align:right"><strong>Invoice {{ $inv['number'] }}</strong><br>Issued {{ $inv['issue_date'] }}<br>Due {{ $inv['due_date'] }}@if ($inv['status'] === 'paid')<br><strong>Paid {{ $inv['paid_on'] }}</strong>@endif</td>
 </tr></table>
 <p style="margin-top:18px"><span class="muted">Bill to</span><br><strong>{{ $inv['customer'] }}</strong>@if ($inv['customer_address'])<br>{!! nl2br(e($inv['customer_address'])) !!}@endif @if ($inv['customer_email'])<br>{{ $inv['customer_email'] }}@endif</p>
@@ -27,6 +28,7 @@
     </tbody>
 </table>
 @if ($inv['memo'])<p class="muted">{{ $inv['memo'] }}</p>@endif
-<p class="muted" style="margin-top:24px">Please include the invoice number with your payment. Thank you.</p>
+<p style="margin-top:24px"><strong>How to pay</strong><br>Pay {{ $brokerage }} by the due date and include invoice number {{ $inv['number'] }}.@if (! empty($from['phone']) || ! empty($from['email'])) Questions about this invoice: {{ trim(($from['phone'] ?? '').' '.(! empty($from['phone']) && ! empty($from['email']) ? 'or ' : '').($from['email'] ?? '')) }}.@endif</p>
+<p class="muted">For your safety, we never send bank or wiring details by email or on an invoice. If you get payment instructions that look different, call us on a number you already know before you pay.</p>
 </body>
 </html>

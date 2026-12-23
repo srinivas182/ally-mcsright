@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,11 +26,15 @@ export function NewDealForm({
     /** The kind of deal picked to start with (PG3: "Add a listing" starts on Listing). */
     type?: string;
 }) {
+    // QA 21 Dec (Lakshmi B119): a Florida brokerage's deals start in Florida.
+    const home =
+        (usePage().props as { tenant?: { state?: string | null } | null })
+            .tenant?.state ?? '';
     const form = useForm({
         type,
         street: '',
         city: '',
-        state_code: '',
+        state_code: home,
         postal_code: '',
         mls_number: '',
         price: '',
@@ -80,7 +84,7 @@ export function NewDealForm({
             <label className="grid gap-1">
                 State
                 <Input
-                    placeholder="TX"
+                    placeholder={home || 'State'}
                     maxLength={2}
                     value={form.data.state_code}
                     onChange={(e) =>

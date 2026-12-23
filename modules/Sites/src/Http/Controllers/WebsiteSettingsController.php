@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,6 +21,7 @@ use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Roster\Brokerage\BrokerageLicences;
 use Modules\Sites\AgentSites;
+use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\Menus;
 use Modules\Sites\Content\Redirects;
 use Modules\Sites\Content\StarterSite;
@@ -28,6 +31,7 @@ use Modules\Sites\PoweredBy;
 use Modules\Sites\SiteAccess;
 use Modules\Sites\SiteSetup;
 use Modules\Sites\Support\DesignCards;
+use Modules\Sites\Support\StateNotices;
 use Modules\Sites\Tools\HomeCalculators;
 
 /** Settings → Website: create the brokerage site from a template, edit details, SEO and AI visibility, publish, domains. */
@@ -66,6 +70,8 @@ final class WebsiteSettingsController
             'agent_sites' => Site::query()->where('kind', 'agent')->orderBy('slug')->limit(500)->get()->map(fn (Site $s): array => ['ulid' => $s->ulid,
                 'name' => (string) ($s->info['name'] ?? $s->slug), 'slug' => (string) $s->slug, 'status' => $s->status])->values(),
             'menus' => $site === null ? null : ['main' => $site->menus['main'] ?? Menus::defaults($site), 'footer' => $site->menus['footer'] ?? [], 'custom' => ! empty($site->menus['main'])],
+            // QA 22 Dec (B141): Texas websites link to the brokerage's own completed IABS form.
+            'iabs' => $site === null || ! StateNotices::texas($site) ? null : ['url' => (string) ($site->settings['iabs_url'] ?? ''), 'missing' => StateNotices::missing($site)],
             'redirects' => $site === null ? [] : DB::connection(Connections::cell())->table('site_redirects')->where('site_id', $site->id)->orderBy('from_path')->limit(500)->get()
                 ->map(fn ($r): array => ['id' => (int) $r->id, 'from' => (string) $r->from_path, 'to' => (string) $r->to_url, 'code' => (int) $r->code, 'hits' => (int) $r->hits])->values(),
         ]);
@@ -213,6 +219,30 @@ final class WebsiteSettingsController
             'sections' => ['required', 'boolean'], 'domain' => ['required', 'boolean'], 'referrals' => ['sometimes', 'boolean'], 'approval' => ['sometimes', 'boolean'],
             'unjoined' => ['sometimes', 'boolean'], 'post_approval' => ['sometimes', 'boolean']]), $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand kit saved.']);
+
+        return back();
+    }
+
+    /**
+     * QA 22 Dec (Lakshmi B141): the brokerage's completed TREC Information About Brokerage Services form, as a PDF
+     * kept on the website, or a link to where the broker already keeps it. Empty clears it (back to TREC's page).
+     */
+    public function iabs(Request $request, SiteSetup $sites): RedirectResponse
+    {
+        $user = self::manager($request);
+        $site = self::site($sites);
+        $data = $request->validate(['file' => ['nullable', 'file', 'mimes:pdf', 'max:5120'], 'url' => ['nullable', 'url:https', 'max:490']],
+            ['file.mimes' => 'Upload the IABS form as a PDF.', 'file.max' => 'The PDF must be under 5 MB.', 'url.url' => 'Use a link that starts with https://.']);
+        $url = (string) ($data['url'] ?? '');
+        if ($request->file('file') !== null) {
+            $path = 'sites/'.$site->tenant_id.'/iabs-'.Str::lower((string) Str::ulid()).'.pdf';
+            Storage::disk(MediaLibrary::disk())->put($path, (string) $request->file('file')->get(), ['visibility' => 'public', 'ContentType' => 'application/pdf']);
+            $url = MediaLibrary::publicUrl($path);
+        }
+        $site->forceFill(['settings' => ['iabs_url' => $url] + ($site->settings ?? [])])->save();
+        app(AuditLogger::class)->record('sites.iabs_saved', $site, metadata: ['uploaded' => $request->file('file') !== null, 'cleared' => $url === ''], severity: 'notice');
+        Inertia::flash('toast', ['type' => 'success', 'message' => $url === '' ? 'IABS link removed. Your website links to TREC\'s page until you add yours.'
+            : 'IABS form saved. Your website now links to it in the footer of every page.']);
 
         return back();
     }

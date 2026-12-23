@@ -717,13 +717,23 @@ function BrokerPanel({
             { approve, note },
             opts,
         );
-    const text: Record<string, string> = {
-        waiting: 'Waiting for your broker to check it.',
-        approved: 'Your broker approved this contract. You can send it.',
-        returned: 'Your broker asked for a change.',
-        changed:
-            'The contract changed after your broker approved it. Send it to your broker again.',
-    };
+    // QA 21 Dec (Lakshmi B117): the broker reads words meant for the broker.
+    const text: Record<string, string> = review.can_decide
+        ? {
+              waiting:
+                  'The agent sent this contract for you to check. Approve it, or send it back with a note.',
+              approved: 'You approved this contract. The agent can send it.',
+              returned: 'You sent this back to the agent with a note.',
+              changed:
+                  'The contract changed after you approved it. The agent sends it to you again.',
+          }
+        : {
+              waiting: 'Waiting for your broker to check it.',
+              approved: 'Your broker approved this contract. You can send it.',
+              returned: 'Your broker asked for a change.',
+              changed:
+                  'The contract changed after your broker approved it. Send it to your broker again.',
+          };
 
     return (
         <div className="grid gap-2 rounded-lg border-2 border-primary/30 p-3">

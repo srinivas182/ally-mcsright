@@ -27,9 +27,9 @@ beforeEach(function (): void {
 it('walks a new owner through five steps ticked off from what is really done, with the website live in one tap', function (): void {
     $this->onTenantHost('acme');
     $owner = User::factory()->owner()->create();
-    $this->actingAs($owner)->get('/setup')->assertOk()->assertInertia(fn (Assert $p) => $p->component('setup/index')->where('done', 0)->where('total', 5)
+    $this->actingAs($owner)->get('/setup')->assertOk()->assertInertia(fn (Assert $p) => $p->component('setup/index')->where('done', 0)->where('total', 6) // QA 21 Dec (CF-03): plus contract forms in Texas
         ->where('steps.1.key', 'website')->where('steps.1.done', false));
-    $this->actingAs($owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('setup.done', 0)->where('setup.total', 5));
+    $this->actingAs($owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('setup.done', 0)->where('setup.total', 6));
 
     $this->actingAs($owner)->post('/setup/website')->assertRedirect('/setup');
     expect(app(SiteSetup::class)->brokerageSite()?->status)->toBe('live');

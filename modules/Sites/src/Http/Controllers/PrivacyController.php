@@ -17,6 +17,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
+use Modules\Sites\Support\FormNotice;
 
 /**
  * The website's privacy policy, on every brokerage website at /privacy (specs/websites/15). It says plainly what this
@@ -46,7 +47,7 @@ final class PrivacyController
             'chrome' => Chrome::for($site, $this->tenants->id(), []),
             // TR1: the privacy request form.
             'kinds' => PrivacyRequests::KINDS, 'notice' => $notice ?? ($request->query('sent') === '1' ? 'sent' : null),
-            'formError' => is_string($request->query('error')) ? mb_substr((string) $request->query('error'), 0, 200) : null,
+            'formError' => FormNotice::read($request)['message'], // B143: only the website's own sealed message
             'bot' => app(BotProtection::class)->widget($this->tenants->id()),
         ])->header('Cache-Control', $notice !== null || $request->query() !== [] ? 'no-store' : 'public, max-age=60, s-maxage=300');
     }
@@ -66,7 +67,7 @@ final class PrivacyController
             $token = $requests->ask(['kind' => (string) $request->input('kind', ''), 'name' => (string) $request->input('name', ''), 'email' => (string) $request->input('email', ''),
                 'phone' => (string) $request->input('phone', ''), 'details' => (string) $request->input('details', '')]);
         } catch (ValidationException $e) {
-            return redirect($back.'?error='.rawurlencode((string) collect($e->errors())->flatten()->first()).'#request', 303);
+            return FormNotice::back($back, (string) collect($e->errors())->flatten()->first(), 'request', $request->all());
         }
         $site = Site::query()->where('kind', 'brokerage')->first();
         Notification::route('mail', mb_strtolower(trim((string) $request->input('email'))))->notify(new PrivacyConfirmMail(trim((string) $request->input('name')),

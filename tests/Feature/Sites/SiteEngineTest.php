@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
-use Modules\Core\Security\BotProtection;
 use Modules\Core\Services\OutsideServices;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Models\Tenant;
@@ -140,7 +139,7 @@ it('turns website enquiries into CRM leads with their channel, and quietly drops
     $this->post($this->web.'/_lead', [...$form, 'email' => 'fast@x.test', 't' => Crypt::encryptString((string) time())])->assertRedirect($this->web.'/contact?sent=1'); // too fast
     // QA (Dinakar BUG-008): a person is never quietly thanked when their message was not kept; they are asked to send again.
     $this->post($this->web.'/_lead', [...$form, 'email' => 'forged@x.test', 't' => (string) (time() - 30)])
-        ->assertRedirect($this->web.'/contact?error='.urlencode('Sorry, that did not go through. Please press Send again.').'#contact'); // unreadable trap
+        ->assertRedirectContains($this->web.'/contact?error='); // unreadable trap (QA 22 Dec B143: the message is sealed)
     expect(Lead::query()->count())->toBe(1);
 
     $this->get($this->web.'/contact?sent=1')->assertOk()->assertSee('Thank you. An agent will be in touch shortly.');
@@ -154,9 +153,9 @@ it('asks a visitor who did not finish the bot check to send again, and keeps the
     app(OutsideServices::class)->setMode(0, 'bot_protection', 'test', $staff);
     $form = ['name' => 'Jane Doe', 'email' => 'jane@x.test', 'message' => 'Hi', 'return' => '/contact', 't' => Crypt::encryptString((string) (time() - 30))];
 
-    $this->post($this->web.'/_lead', $form)->assertRedirect($this->web.'/contact?error='.urlencode(BotProtection::RETRY).'#contact');
+    $back = (string) $this->post($this->web.'/_lead', $form)->assertRedirectContains($this->web.'/contact?error=')->headers->get('Location');
     expect(Lead::query()->count())->toBe(0);
-    $this->get($this->web.'/contact?error='.urlencode(BotProtection::RETRY))->assertOk()->assertSee('Please complete the check that you are not a robot');
+    $this->get($back)->assertOk()->assertSee('Please complete the check that you are not a robot')->assertSee('value="Jane Doe"', false);
 
     $this->post($this->web.'/_lead', [...$form, 'cf-turnstile-response' => 'token'])->assertRedirect($this->web.'/contact?sent=1#contact');
     expect(Lead::query()->count())->toBe(1);

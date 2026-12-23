@@ -26,6 +26,7 @@ use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\PageRenderer;
 use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Rendering\SiteContext;
+use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\SignIn;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -326,11 +327,11 @@ final class AgentSiteController
         $digits = fn (string $v): string => (string) preg_replace('/\D/', '', $v);
         $typed = $digits((string) $request->input('licence', ''));
         if ($firm['number'] === '' || $typed === '' || ltrim($typed, '0') !== ltrim($digits($firm['number']), '0')) {
-            return redirect($back.'?error='.urlencode("That license number doesn't match {$firm['name']}'s license on the state's record."), 303);
+            return FormNotice::back($back, "That license number doesn't match {$firm['name']}'s license on the state's record.", '', $request->all());
         }
         $email = mb_strtolower(trim((string) $request->input('email', '')));
         if (! $signIn->start($brokerage, $email, (string) $request->ip())) {
-            return redirect($back.'?error='.urlencode('Enter your email address. If you asked for several codes, wait 15 minutes.'), 303);
+            return FormNotice::back($back, 'Enter your email address. If you asked for several codes, wait 15 minutes.', '', $request->all());
         }
 
         return redirect($back.'?e='.urlencode(Crypt::encryptString($email)), 303);
@@ -348,7 +349,7 @@ final class AgentSiteController
             return redirect($request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim', 303);
         }
         if (! $signIn->verify($email, (string) $request->input('code', ''))) {
-            return redirect($request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim?e='.urlencode((string) $request->input('e')).'&error='.urlencode('That code is not right or has expired. Ask for a new one.'), 303);
+            return FormNotice::back($request->getSchemeAndHttpHost().'/agents/'.$slug.'/claim?e='.urlencode((string) $request->input('e')), 'That code is not right or has expired. Ask for a new one.');
         }
         $proof = ClaimProof::make($firm, $email);
 

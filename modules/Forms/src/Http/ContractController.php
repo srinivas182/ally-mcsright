@@ -62,7 +62,9 @@ final class ContractController
         abort_unless(ContractInterview::supports($deal), 404);
         $forms = array_values(array_map(fn (array $f): string => (string) $f['name'], array_filter($this->interview->summary($deal)['forms'], fn (array $f): bool => $f['template'] === null && ! $f['optional'])));
         if ($forms === []) {
-            return back()->with('toast', ['type' => 'success', 'message' => 'All the forms are in the brokerage\'s forms now.']);
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'All the forms are in the brokerage\'s forms now.']);
+
+            return back();
         }
         $sent = 0;
         foreach (User::query()->where('status', UserStatus::Active)->whereKeyNot($user->id)->limit(500)->get() as $u) {
@@ -72,8 +74,10 @@ final class ContractController
             }
         }
 
-        return back()->with('toast', ['type' => 'success', 'message' => $sent > 0 ? 'Your broker has been told which forms to add. Your answers are saved.'
+        Inertia::flash('toast', ['type' => 'success', 'message' => $sent > 0 ? 'Your broker has been told which forms to add. Your answers are saved.'
             : 'Nobody at your brokerage manages forms yet. Please tell your broker.']);
+
+        return back();
     }
 
     /** CA3: the agent sends the contract to the broker. */

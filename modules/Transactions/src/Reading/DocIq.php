@@ -101,7 +101,11 @@ final class DocIq
         if ($doc->via !== 'esign' && $doc->via !== 'split') {
             $this->file($deal, $doc, $reading);
         }
-        $this->requirements($deal, $doc, $pages);
+        // QA 21 Dec (Lakshmi B124): a contract signed in RightAlly was made from known forms; reading the printed form's
+        // own wording ("not for condominiums", "well", "short sale") added documents this deal doesn't need.
+        if ($doc->via !== 'esign') {
+            $this->requirements($deal, $doc, $pages);
+        }
         app(ComplianceScan::class)->run($deal);
 
         return $reading;

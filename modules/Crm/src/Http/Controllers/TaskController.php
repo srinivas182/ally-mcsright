@@ -54,7 +54,7 @@ final class TaskController
             'remind' => ['nullable', 'boolean'],
             'priority' => ['nullable', Rule::in(['normal', 'high'])],
             'notes' => ['nullable', 'string', 'max:5000'],
-        ]);
+        ], ['title.required' => 'Type what the task is.', 'title.max' => 'Keep the task to 200 characters. Put the rest in its notes.']); // B156
 
         $contact = null;
         if (! empty($data['contact'])) {

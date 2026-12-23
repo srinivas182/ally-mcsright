@@ -42,7 +42,28 @@ final class CalculatorController
         }
         $d = HomeCalculators::defaults($site);
         $asked = $request->query() !== [];
-        $money = static fn (string $k, int $fallback, int $max): int => $request->filled($k) ? max(0, min($max, (int) preg_replace('/[^\d]/', '', (string) $request->query($k)))) : $fallback;
+        // QA 22 Dec (Lakshmi B142): "425,000.50" is $425,000 (cents rounded), "450k" is $450,000 and "1.2m" $1,200,000;
+        // anything else, below zero or over the limit is said in a note above the result, never changed silently.
+        $fixed = [];
+        $money = static function (string $k, int $fallback, int $max) use ($request, &$fixed): int {
+            if (! $request->filled($k)) {
+                return $fallback;
+            }
+            $raw = (string) $request->query($k);
+            $v = HomeCalculators::readMoney($raw);
+            if ($v === null || $v < 0) {
+                $fixed[] = '"'.mb_substr($raw, 0, 30).'" is not an amount we can read, so we used $'.number_format($fallback).'.';
+
+                return $fallback;
+            }
+            if ($v > $max) {
+                $fixed[] = '$'.number_format($v).' is more than this calculator works with, so we used $'.number_format($max).'.';
+
+                return $max;
+            }
+
+            return (int) round($v);
+        };
         $pct = static fn (string $k, float $fallback, float $max): float => $request->filled($k) && is_numeric($request->query($k)) ? max(0.0, min($max, (float) $request->query($k))) : $fallback;
         $years = in_array((int) $request->query('years'), [10, 15, 20, 30], true) ? (int) $request->query('years') : $d['years'];
 
@@ -58,7 +79,7 @@ final class CalculatorController
         };
         $result = match ($kind) {
             'mortgage' => HomeCalculators::mortgage($in['price'], $in['down_pct'], $in['rate'], $in['years'], $in['tax_rate'], $in['insurance'], $in['hoa'], $d['pmi_rate']),
-            'affordability' => HomeCalculators::affordability($in['income'], $in['debts'], $in['down'], $in['rate'], $in['years'], $in['tax_rate'], $in['insurance'], $in['hoa']),
+            'affordability' => HomeCalculators::affordability($in['income'], $in['debts'], $in['down'], $in['rate'], $in['years'], $in['tax_rate'], $in['insurance'], $in['hoa'], $d['pmi_rate']),
             default => HomeCalculators::rentVsBuy($in['rent'], $in['price'], $in['down_pct'], $in['rate'], $in['years'], $in['stay'], $in['tax_rate'], $in['insurance'],
                 $in['appreciation'], $in['rent_growth']),
         };
@@ -70,7 +91,7 @@ final class CalculatorController
             $steps, array_keys($steps))];
 
         return response()->view('sites::calculators.show', [
-            'site' => $site, 'current' => '/calculators', 'kind' => $kind, 'meta' => $meta, 'in' => $in, 'result' => $result, 'faqs' => $faqs, 'others' => array_diff_key(HomeCalculators::KINDS, [$kind => 1]),
+            'site' => $site, 'current' => '/calculators', 'kind' => $kind, 'meta' => $meta, 'in' => $in, 'result' => $result, 'fixed' => $fixed, 'faqs' => $faqs, 'others' => array_diff_key(HomeCalculators::KINDS, [$kind => 1]),
             'seo' => Seo::build($site, $base, '/calculators/'.$kind, $meta['title'].' | '.$site->displayName(), $meta['description'], null, ! $asked,
                 [['Calculators', '/calculators'], [$meta['short'], '/calculators/'.$kind]], $faqs, [$howTo]),
             'chrome' => Chrome::for($site, app(TenantContext::class)->id()),
