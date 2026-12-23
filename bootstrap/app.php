@@ -96,12 +96,20 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($status === 404 && $request->isMethod('GET') && $request->header('X-Inertia') === null && $request->route() !== null) {
                 // The first place in our own code (not the framework) that led here, and the address asked for.
                 $where = str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine();
+                $calls = '';
                 foreach ($e->getTrace() as $frame) {
                     $file = (string) ($frame['file'] ?? '');
                     if ($file !== '' && ! str_contains($file, '/vendor/')) {
                         $where = str_replace(base_path().'/', '', $file).':'.($frame['line'] ?? 0);
+                        $calls = $frame['function'];
                         break;
                     }
+                }
+                // The host checks answer "not found" on purpose with abort() (an address that belongs to no brokerage, or an HQ or
+                // back-office page on another host); bots try such addresses all day. Those are not BUG-026.
+                $neutral = ['ResolveTenant.php', 'EnsureTenantHost.php', 'EnsureTenantWorkspace.php', 'EnsureHqConsole.php'];
+                if (in_array($calls, ['abort', 'abort_unless', 'abort_if'], true) && in_array(basename(explode(':', $where)[0]), $neutral, true)) {
+                    return $response;
                 }
                 $where .= ' on '.$request->getHost();
                 $prev = $e->getPrevious() instanceof ModelNotFoundException ? ' ('.$e->getPrevious()->getModel().' not found)'
