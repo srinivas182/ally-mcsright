@@ -19,16 +19,32 @@ export type CreditMeterData = {
     usage?: Record<string, { used: number; included: number; label: string }>;
 };
 
+/**
+ * True only for the menu's credit meter (shared by every page). A page may send its own "credits"
+ * (a list of agent credits, a price, a number), which replaces the shared one for that page; the meter
+ * then stays hidden instead of crashing the whole page (Watchtower WT-DPCWZF, /compensation/credits).
+ */
+export function isCreditMeter(value: unknown): value is CreditMeterData {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const v = value as Record<string, unknown>;
+
+    return (
+        typeof v.available === 'number' &&
+        typeof v.total === 'number' &&
+        typeof v.used === 'number'
+    );
+}
+
 /** "This month: 60/100 credits" with a small bar, at the foot of the menu. Links to Settings → Credits. */
 export function CreditMeter() {
-    const credits = usePage().props.credits as
-        | CreditMeterData
-        | null
-        | undefined;
+    const shared: unknown = usePage().props.credits;
     const { state } = useSidebar();
-    if (!credits) {
+    if (!isCreditMeter(shared)) {
         return null;
     }
+    const credits = shared;
     const percent =
         credits.total > 0
             ? Math.round((credits.available * 100) / credits.total)
