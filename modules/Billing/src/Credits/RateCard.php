@@ -23,7 +23,7 @@ final class RateCard
         'ai.crm_brief' => [2, false, 'AI contact brief'],
         'ai.crm_ask' => [1, false, 'Ask your database'],
         'ai.voice' => [1, false, 'Speech to text'],
-        'ai.crm_voice_log' => [1, false, 'Spoken contact update'],
+        'ai.crm_voice_log' => [1, false, 'Quick update read by AI'], // Story 13: typed or spoken
         'ai.crm_quick_add' => [1, false, 'Spoken quick add'],
         'ai.crm_intents' => [1, true, 'Reading plans and dates from notes'],
         'ai.crm_lead_email' => [1, true, 'Reading forwarded lead emails'],

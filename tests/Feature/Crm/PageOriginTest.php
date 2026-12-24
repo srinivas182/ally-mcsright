@@ -13,6 +13,7 @@ it('names the page a lead came from', function (): void {
         ->and(PageOrigin::label('https://acme.rightally.site/agents/jane-doe/card'))->toBe('Jane Doe\'s business card')
         ->and(PageOrigin::label('/homes/01ABC/12-oak-st?x=1'))->toBe('a home for sale on the website')
         ->and(PageOrigin::label('/blog/first-time-buyers'))->toBe('the blog')
+        ->and(PageOrigin::label('https://acme.rightally.site/go/home-value-bellaire'))->toBe('a funnel page') // Story 13
         ->and(PageOrigin::label('/'))->toBe('the home page')
         ->and(PageOrigin::label(null))->toBeNull()
         ->and(PageOrigin::label(''))->toBeNull();

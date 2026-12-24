@@ -93,7 +93,8 @@ it('gives a seller a value range on the spot and a seller lead routed by the bro
     $lead = Lead::query()->sole();
     expect($lead->intent)->toBe('sell')->and($lead->property)->toBe('12 Oak Ln 78704')->and($lead->message)->toContain('Estimate: $')
         ->and(Contact::query()->sole()->owner_user_id)->toBe($this->ann->id) // the brokerage's lead rule
-        ->and(SavedSearch::query()->count())->toBe(0);
+        ->and(SavedSearch::query()->count())->toBe(0)
+        ->and($lead->message)->not->toContain('?.')->not->toContain('..'); // Story 13: the headline reads as a sentence
     expect((string) $this->get((string) $res->headers->get('Location'))->getContent())->toContain('your home is likely worth');
     $this->post($this->web.'/_funnel/'.$f->slug, funnelForm(['address' => '', 'zip' => 'abc']))
         ->assertRedirectContains($this->web.'/go/'.$f->slug.'?error=');

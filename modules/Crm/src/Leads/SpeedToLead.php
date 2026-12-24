@@ -174,18 +174,21 @@ final class SpeedToLead
             'sell' => 'selling', 'rent' => 'renting', 'buy' => 'buying', default => 'asking'
         }];
         if ($lead->property !== null) {
-            $parts[] = 'about '.$lead->property;
+            $parts[] = ($lead->intent === 'sell' ? 'their home at ' : 'about ').$lead->property;
         } elseif ($lead->zip !== null) {
             $parts[] = 'around '.$lead->zip;
         }
         $price = $lead->price_max ?? $lead->price_min;
         if ($price !== null) {
-            $parts[] = '$'.number_format($price);
+            // Story 13: say what the figure is — a seller's home value or a buyer's budget — not a bare price.
+            $parts[] = match ($lead->intent) {
+                'sell' => ', worth about $', 'buy' => 'up to $', default => '$'
+            }.number_format($price);
         }
 
         $from = PageOrigin::label($lead->landing_url);
 
-        return implode(' ', $parts).' (via '.self::sourceLabel($lead->source).($from !== null ? ', from '.$from : '').')';
+        return str_replace(' ,', ',', implode(' ', $parts)).' (via '.self::sourceLabel($lead->source).($from !== null ? ', from '.$from : '').')';
     }
 
     public static function sourceLabel(string $source): string
