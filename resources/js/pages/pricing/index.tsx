@@ -12,6 +12,8 @@ type Prefill = {
     city?: string;
     state?: string;
     zip?: string;
+    beds?: string;
+    sqft?: string;
     listing?: string;
 } | null;
 
@@ -57,10 +59,10 @@ export default function PricingIndex({
         city: prefill?.city ?? '',
         state: prefill?.state ?? '',
         zip: prefill?.zip ?? '',
-        beds: '',
+        beds: prefill?.beds ?? '',
         baths_full: '',
         baths_half: '',
-        sqft: '',
+        sqft: prefill?.sqft ?? '',
         year_built: '',
         lot_sqft: '',
         garage: '',
