@@ -246,7 +246,7 @@ it('takes a visitor\'s thumbs up or down on an answer, for a real chat only', fu
     $this->postJson($this->web.'/_ailly/feedback', ['conversation' => str_repeat('A', 26), 'answer' => 1, 'helpful' => true])->assertJson(['ok' => false]);
     $row = DB::table('ai_answer_feedback')->sole();
     expect($row->feature_key)->toBe('sites.ailly')->and($row->ref)->toBe($c.':1')->and($row->user_id)->toBeNull();
-    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=11');
+    expect((string) $this->get($this->web.'/')->getContent())->toContain('/site-assets/ailly.js?v=12');
 });
 
 it('finds homes near the visitor once they share their location, and near a named brand within a short walk', function (): void {
@@ -350,4 +350,11 @@ it('makes a lead from the name, phone and email a visitor types in the chat, wit
     aillyReplies(['reply' => 'Sure.']);
     aillySay($c, 'Again: 713-555-0199')->assertOk();
     expect(Lead::query()->count())->toBe(1);
+});
+
+it('does not offer "keep chatting" on the contact card when the assistant is switched off (Story 0)', function (): void {
+    $js = (string) file_get_contents(public_path('site-assets/ailly.js'));
+    // The chat box is hidden before the contact card is drawn, and the card only offers "keep chatting" while the box shows.
+    expect(strpos($js, 'form.hidden = true;'))->toBeLessThan(strpos($js, "add({ role: 'ailly', text: t('off') });"))
+        ->and($js)->toContain('if (!form.hidden) f.appendChild(later);');
 });

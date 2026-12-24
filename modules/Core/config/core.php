@@ -28,6 +28,18 @@ return [
     // still sees the reminder, launch:check reports it, and it switches itself back on at the date. Leave empty.
     'two_factor_paused_until' => env('SECURITY_TWO_FACTOR_PAUSED_UNTIL'),
 
+    // SEC1 (24 Dec 2026): at go-live (rightally.io), owners, HQ staff and anyone with money access must use a second
+    // step (passkey or authenticator app), with GRACE_DAYS to set it up. Off while testing (owner's decision of 16 Dec:
+    // optional for everyone during the test period). launch:check reports it until it is on.
+    'require_two_factor_for_admins' => (bool) env('SECURITY_REQUIRE_2FA_FOR_ADMINS', false),
+
+    // SEC1: addresses that are never blocked automatically (comma-separated IPs or ranges, e.g. the team's office).
+    'shield_allow' => env('SECURITY_ALLOW_IPS', ''),
+
+    // SEC1: owners, HQ staff and money access are signed out after this many minutes without using RightAlly
+    // ("Remember me" included). Agents keep the normal session.
+    'admin_idle_minutes' => (int) env('SECURITY_ADMIN_IDLE_MINUTES', 60),
+
     // OB1 (specs/core/20): Watchtower. The running release and commit (set at build time), and who gets problem
     // emails until HQ names people in HQ › Watchtower (comma-separated).
     'release' => env('APP_RELEASE', 'dev'),
@@ -68,6 +80,20 @@ return [
         'audit' => env('CORE_AUDIT_CONNECTION'),
         'audit_maintenance' => env('CORE_AUDIT_MAINTENANCE_CONNECTION'),
         'listings' => env('CORE_LISTINGS_CONNECTION'),
+    ],
+
+    /*
+    | SEC1: virus scanning of every upload. "off" locally and in tests; "clamav" in production with the clamav compose
+    | profile (or a clamd on CORE_VIRUS_SCAN_HOST/PORT, or a unix socket). When the scanner can't be reached: "block"
+    | (default) refuses the upload, "allow" lets it through and logs it.
+    */
+    'virus_scan' => [
+        'driver' => env('CORE_VIRUS_SCAN', 'off'),
+        'host' => env('CORE_VIRUS_SCAN_HOST', 'clamav'),
+        'port' => (int) env('CORE_VIRUS_SCAN_PORT', 3310),
+        'socket' => env('CORE_VIRUS_SCAN_SOCKET', ''),
+        'timeout' => (float) env('CORE_VIRUS_SCAN_TIMEOUT', 30),
+        'when_unavailable' => env('CORE_VIRUS_SCAN_UNAVAILABLE', 'block'),
     ],
 
     /*

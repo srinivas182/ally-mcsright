@@ -12,6 +12,8 @@ use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Support\Phone;
+use Modules\Sites\AgentSites;
+use Modules\Sites\SiteSetup;
 
 /*
 | Broker feedback (Dec 2026): a complete profile in about five minutes, with a reminder bar until it's done.
@@ -89,4 +91,18 @@ it('takes only a real US phone and keeps it as (713) 555-0142 everywhere (QA 16 
     expect(Phone::format('7135550172'))->toBe('(713) 555-0172')
         ->and(Phone::format('Call the office'))->toBe('Call the office') // not a number: left as typed
         ->and(Phone::isUs('(555) 012-3456'))->toBeFalse();
+});
+
+it('starts a new agent website from the finished profile, without overwriting what the agent typed there (Story 1)', function (): void {
+    $owner = User::factory()->owner()->create();
+    $sites = app(SiteSetup::class);
+    $sites->publish($sites->create('modern', ['name' => 'Acme Realty'], $owner), true, $owner);
+
+    $this->actingAs($this->agent)->post('/profile/finish', ['title' => 'Buyer Specialist', 'phone' => '(713) 555-0142', 'areas' => 'Katy, Cypress',
+        'bio' => 'Ann helps first-time buyers in Katy.', 'photo' => UploadedFile::fake()->image('me.jpg', 600, 600)])->assertSessionHasNoErrors();
+    $this->actingAs($this->agent)->post('/settings/my-website')->assertSessionHasNoErrors();
+
+    $info = (array) app(AgentSites::class)->forUser($this->agent)->info;
+    expect($info['tagline'])->toBe('Buyer Specialist')->and($info['areas'])->toBe('Katy, Cypress')->and($info['bio'])->toBe('Ann helps first-time buyers in Katy.')
+        ->and(Phone::format((string) $info['phone']))->toBe('(713) 555-0142')->and($info['photo'])->not->toBeEmpty();
 });

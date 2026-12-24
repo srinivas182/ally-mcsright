@@ -17,6 +17,7 @@ use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Core\Http\Middleware\HqPermissions;
 use Modules\Core\Http\Middleware\PreloadLinks;
+use Modules\Core\Http\Middleware\ScanUploads;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Http\Middleware\ThrottleRequestsPerRoute;
 use Modules\Core\Http\Middleware\TrustLoadBalancer;
@@ -26,6 +27,8 @@ use Modules\Core\Identity\Http\Middleware\EnsureValidSignedInUser;
 use Modules\Core\Identity\Http\Middleware\ImpersonationGuard;
 use Modules\Core\Identity\Http\Middleware\PasskeysForThisHost;
 use Modules\Core\Safeguards\Http\BrokerageMoving;
+use Modules\Core\Security\Http\GuardSession;
+use Modules\Core\Security\Http\ShieldGate;
 use Modules\Core\Switches\Http\EnsureAreaOn;
 use Modules\Core\Tenancy\Http\Middleware\ResolveTenant;
 use Modules\Core\Watchtower\WatchtowerServiceProvider;
@@ -49,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Website hosts are served by the site engine before any back-office routing (specs/websites/05). Appended to
         // the global stack, so proxy trust, size limits and input trimming still apply to website requests.
         // Sprint 61: browser security headers on every response, websites included (so it wraps the two below).
+        $middleware->append(ShieldGate::class); // SEC1: blocked addresses and trap paths, before anything else answers
         $middleware->append(SecurityHeaders::class);
         $middleware->append(ServeMovewise::class); // Movewise Homes, HQ's consumer site (specs/movewise/01)
         $middleware->append(ServeWebsite::class);
@@ -58,7 +62,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveTenant::class,
             PasskeysForThisHost::class, // QA1: passkeys belong to the address the person signs in at
         ], append: [
+            ScanUploads::class, // SEC1: every uploaded file is checked for viruses before any page sees it
             EnsureValidSignedInUser::class,
+            GuardSession::class, // SEC1: stolen sessions and idle owner/HQ/money sessions end
             EnsureSecondFactor::class,
             ImpersonationGuard::class,
             HqPermissions::class, // HQ2: each HQ page checks the staff member's HQ role

@@ -669,3 +669,11 @@ it('keeps the alias tick and Yearly on Back, and refuses an email that already r
     $this->post(RA.'/start/step/about', ['brokerage' => 'Elm Realty', 'slug' => 'elm-realty', 'owner_name' => 'Dana Smith', 'owner_email' => 'Busy@Owner.test',
         'state' => 'TX', 'agents' => 3, 'phone' => '(713) 555-0142', 'licence_states' => ['TX'], 'licence_numbers' => ['TX' => 'test']])->assertSessionHasErrors('owner_email');
 });
+
+it('names the empty sign-up fields in plain words, never "slug" (Story 0)', function (): void {
+    $this->post(RA.'/start/step/about', [])->assertSessionHasErrors([
+        'slug' => 'The website address field is required.',
+        'brokerage' => 'The brokerage name field is required.',
+        'owner_email' => "The owner's email field is required.",
+    ]);
+});

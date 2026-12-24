@@ -43,7 +43,7 @@ it('changes nobody\'s access until roles are assigned', function (): void {
 });
 
 it('lets a read-only bookkeeper see and export the books but not post or close periods', function (): void {
-    $this->actingAs($this->owner)->post("/users/{$this->staff->ulid}/roles", ['role' => role('bookkeeper')->ulid])->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post("/users/{$this->staff->ulid}/roles", ['role' => role('bookkeeper')->ulid])->assertSessionHasNoErrors();
     app(Permissions::class)->forget();
 
     $staff = $this->staff->fresh();
@@ -90,7 +90,7 @@ it('widens company-contact access by team and office, never to anyone\'s persona
 });
 
 it('ends temporary access on time and records the removal', function (): void {
-    $this->actingAs($this->owner)->post("/users/{$this->staff->ulid}/roles", [
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post("/users/{$this->staff->ulid}/roles", [
         'role' => role('bookkeeper')->ulid, 'expires_at' => now()->addDay()->toDateString(), 'reason' => 'Covering month-end',
     ])->assertSessionHasNoErrors();
     expect($this->staff->fresh()->can('finance.ledger.view'))->toBeTrue();
@@ -126,7 +126,7 @@ it('previews a role in plain English and records role changes', function (): voi
         ->assertJsonFragment(['Can see company contacts for their team.'])
         ->assertJsonFragment(['Cannot see commission amounts and earnings.']);
 
-    $this->actingAs($this->owner)->post('/settings/roles', ['name' => 'Listing coordinator', 'permissions' => ['crm.import' => null]])->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post('/settings/roles', ['name' => 'Listing coordinator', 'permissions' => ['crm.import' => null]])->assertSessionHasNoErrors();
     (new FlushAuditOutbox)->handle();
     expect(DB::table('audit_events')->where('action', 'core.role.saved')->where('subject_label', 'Listing coordinator')->exists())->toBeTrue();
 });
