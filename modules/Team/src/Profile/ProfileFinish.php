@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Ads\Studio\BrandKits;
 use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Phone;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Ai\ContentStudio;
 use Modules\Sites\Content\MediaLibrary;
@@ -117,6 +118,11 @@ final class ProfileFinish
             }
             $site->info = $info;
             $site->save();
+        }
+        // Story 2: the phone given here is the agent's own, so it also becomes their mobile for lead alerts when none is set.
+        $digits = array_key_exists('phone', $details) ? Phone::digits((string) $details['phone']) : null;
+        if ($digits !== null && trim((string) ($user->phone ?? '')) === '') {
+            $user->forceFill(['phone' => '+1'.$digits])->save();
         }
         Cache::forget(self::key($user));
     }

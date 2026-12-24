@@ -154,7 +154,7 @@ final class LeadRouting
 
             return;
         }
-        $this->fallback($lead);
+        $this->fallback($lead, 'no rule matched this lead');
     }
 
     public static function matches(RoutingRule $rule, Lead $lead): bool
@@ -182,7 +182,8 @@ final class LeadRouting
         $lead->forceFill(['assigned_user_id' => $agent->id, 'assigned_at' => $now, 'status' => 'assigned', 'offered_to' => null])->save();
         $contact = $lead->contact;
         if ($contact !== null && $contact->owner_user_id !== $agent->id) {
-            $first = $contact->owner_user_id === null && $lead->new_contact && $lead->passes === 0;
+            // Story 3: a just-created lead has no passes value loaded yet (null until refreshed), so compare as a number.
+            $first = $contact->owner_user_id === null && $lead->new_contact && (int) $lead->passes === 0;
             $was = $contact->owner_user_id;
             $contact->forceFill(['owner_user_id' => $agent->id, 'owner_assigned_at' => $now, 'in_pond_since' => null])->save();
             // QA 18 Dec (Dinakar BUG-023): the person's conversations go with the lead, so the old agent's Today no
@@ -234,13 +235,19 @@ final class LeadRouting
             $contact->forceFill(['owner_user_id' => null, 'in_pond_since' => CarbonImmutable::now()])->save();
             $this->timeline->system($contact, "Lead sent to the lead pond ({$why})");
         }
+        // Story 3: a brand-new contact that goes straight to the pond still starts its automations and plans
+        // (assign() does this for contacts given to an agent).
+        if ($contact !== null && $lead->new_contact && (int) $lead->passes === 0 && $contact->owner_user_id === null) {
+            ContactCreated::dispatch($contact->tenant_id, $contact->id, null);
+        }
     }
 
-    public function fallback(Lead $lead): void
+    /** @param  string  $why  Story 3: said on the timeline, so "no agent took it" is only used when agents were offered it */
+    public function fallback(Lead $lead, string $why = 'no agent took it'): void
     {
         $s = $this->settings();
         if ($s['fallback'] === 'pond') {
-            $this->pond($lead, 'no agent took it');
+            $this->pond($lead, $why);
 
             return;
         }
