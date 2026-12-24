@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Compensation\Actions\ManagePlans;
@@ -16,6 +17,8 @@ use Modules\Compensation\Enums\PlanType;
 use Modules\Core\Mcp\McpToolbox;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
+use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Inbox\Inbox;
 use Modules\Forms\Contracts\ContractByText;
 use Modules\Forms\Contracts\ContractInterview;
@@ -164,6 +167,15 @@ it('sends a contract to the broker before the client, and checks the deal before
         'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
+    expect(app(ContractInterview::class)->summary($this->deal->fresh())['warnings'])->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
+    // The agreement signed and recorded at the buyer consultation counts for this deal's client.
+    $buyer = app(ManageContacts::class)->create(['first_name' => 'John', 'last_name' => 'Smith', 'email' => 'john@x.test'], $this->agent);
+    $this->deal->forceFill(['contact_id' => $buyer->id])->save();
+    DB::table('appt_consultations')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => app(TenantContext::class)->id(), 'kind' => 'buyer',
+        'contact_id' => $buyer->id, 'user_id' => $this->agent->id, 'status' => 'done', 'answers' => '{}', 'agreement_status' => 'signed', 'agreement_ends_on' => '2027-03-07',
+        'created_at' => now(), 'updated_at' => now()]);
+    expect(app(ContractInterview::class)->summary($this->deal->fresh())['warnings'])->not->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
+    DB::table('appt_consultations')->update(['agreement_ends_on' => '2026-12-01']); // ended: the warning is back
     expect(app(ContractInterview::class)->summary($this->deal->fresh())['warnings'])->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
     caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.earnest_money']);
     $this->actingAs($this->agent)->post('/forms/deals/'.$this->deal->ulid.'/contract/prepare')->assertRedirect();

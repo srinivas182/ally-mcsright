@@ -190,17 +190,20 @@ final class Consultations implements BuyerAgreementGuard
     /** The "agreement needed" guard for showings (Core contract). */
     public function missing(int $contactId): ?string
     {
-        $db = DB::connection(Connections::cell());
-        $today = CarbonImmutable::today()->toDateString();
-        $signed = $db->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')
-            ->where('agreement_status', 'signed')->where(fn ($q) => $q->whereNull('agreement_ends_on')->orWhere('agreement_ends_on', '>=', $today))->exists();
-        if ($signed) {
+        if ($this->hasSigned($contactId)) {
             return null;
         }
+        $db = DB::connection(Connections::cell());
         $buyer = $db->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')->exists()
             || Lead::query()->where('contact_id', $contactId)->where('intent', 'buy')->exists();
 
         return $buyer ? 'A written buyer agreement is needed before touring a home with this buyer (NAR settlement). Do the buyer consultation and record the signed agreement first.' : null;
+    }
+
+    public function hasSigned(int $contactId): bool
+    {
+        return DB::connection(Connections::cell())->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')
+            ->where('agreement_status', 'signed')->where(fn ($q) => $q->whereNull('agreement_ends_on')->orWhere('agreement_ends_on', '>=', CarbonImmutable::today()->toDateString()))->exists();
     }
 
     public function file(string $ulid, User $user): ?string

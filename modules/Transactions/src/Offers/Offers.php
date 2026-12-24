@@ -179,7 +179,7 @@ final class Offers
             $recipients[] = ['offer' => 'Offer '.$o->label, 'email' => AuditLogger::mask((string) $o->agent_email)];
         }
         $db->table('tx_offer_notices')->insert(['tenant_id' => $deal->tenant_id, 'deal_id' => $deal->id, 'kind' => $kind, 'message' => mb_substr($message, 0, 3000),
-            'deadline_at' => $deadline, 'recipients' => json_encode($recipients), 'sent_by' => $by->id, 'sent_at' => $now]);
+            'deadline_at' => $deadline?->utc(), 'recipients' => json_encode($recipients), 'sent_by' => $by->id, 'sent_at' => $now]);
         app(AuditLogger::class)->record('transactions.offers.notice', $deal, metadata: ['kind' => $kind, 'to' => count($recipients), 'deadline' => $deadline?->toIso8601String()], label: $deal->street);
 
         return count($recipients);
@@ -221,14 +221,18 @@ final class Offers
         }
         $db = DB::connection(Connections::cell());
         $price = Compare::prices(array_values($db->table('tx_offers')->where('deal_id', $deal->id)->whereIn('status', ['received', 'shortlisted', 'countered'])->get()->all()))[(int) $offer->id] ?? (int) $offer->price_cents;
-        $db->transaction(function () use ($db, $deal, $offer, $price): void {
+        // The expected commission follows the accepted price at the listing percent, unless someone typed a different figure on the deal.
+        $pct = Compare::sheet($deal)['listing_percent'];
+        $was = (int) round($deal->price_cents * $pct / 100);
+        $gci = $pct > 0 && ((int) $deal->gci_cents === 0 || abs((int) $deal->gci_cents - $was) <= 100) ? (int) round($price * $pct / 100) : (int) $deal->gci_cents;
+        $db->transaction(function () use ($db, $deal, $offer, $price, $gci): void {
             $db->table('tx_offers')->where('id', $offer->id)->update(['status' => 'accepted', 'updated_at' => now()]);
-            $deal->update(['price_cents' => $price, 'closing_date' => $offer->closing_date, 'financing' => array_key_exists((string) $offer->financing, Adapt::FINANCING) ? $offer->financing : $deal->financing]);
+            $deal->update(['price_cents' => $price, 'gci_cents' => $gci, 'closing_date' => $offer->closing_date, 'financing' => array_key_exists((string) $offer->financing, Adapt::FINANCING) ? $offer->financing : $deal->financing]);
             if ($offer->agent_name !== null) {
                 $db->table('tx_parties')->insert(['tenant_id' => $deal->tenant_id, 'deal_id' => $deal->id, 'role' => 'co_op_agent', 'name' => $offer->agent_name, 'company' => $offer->brokerage,
                     'email' => $offer->agent_email, 'phone' => $offer->agent_phone, 'created_at' => now(), 'updated_at' => now()]);
             }
-            foreach (array_slice(array_filter(array_map('trim', preg_split('/\s*(?:,|\band\b|&)\s*/i', (string) $offer->buyer_names) ?: [])), 0, 4) as $name) {
+            foreach (self::buyerNames((string) $offer->buyer_names) as $name) {
                 $db->table('tx_parties')->insert(['tenant_id' => $deal->tenant_id, 'deal_id' => $deal->id, 'role' => 'buyer', 'name' => mb_substr($name, 0, 160), 'created_at' => now(), 'updated_at' => now()]);
             }
         });
@@ -342,5 +346,21 @@ final class Offers
         }
 
         return $out;
+    }
+
+    /**
+     * "John Smith & Mary Smith" → two people; "Daniel and Mei Chen" → Daniel Chen and Mei Chen (a first name alone
+     * shares the last person's surname). At most four.
+     *
+     * @return list<string>
+     */
+    public static function buyerNames(string $names): array
+    {
+        $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|\band\b|&)\s*/i', $names) ?: [])));
+        $last = $parts !== [] ? preg_split('/\s+/', (string) end($parts)) : [];
+        $surname = is_array($last) && count($last) > 1 ? (string) end($last) : null;
+        $out = array_map(fn (string $p): string => $surname !== null && ! str_contains($p, ' ') ? $p.' '.$surname : $p, $parts);
+
+        return array_slice(array_map(fn (string $n): string => mb_substr($n, 0, 160), $out), 0, 4);
     }
 }

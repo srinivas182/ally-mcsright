@@ -79,7 +79,22 @@ type Props = {
 
 const open = (s: string) =>
     ['received', 'shortlisted', 'countered'].includes(s);
-const when = (iso: string) => new Date(iso).toLocaleString();
+const when = (iso: string) =>
+    new Date(iso).toLocaleString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+    });
+/** "2027-02-12" → "Feb 12, 2027" (noon, so no time zone moves it a day). */
+const day = (iso: string) =>
+    new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
 
 /** Reverse the table's labels back to option keys for editing. */
 function keyOf(options: Record<string, string>, label: string): string {
@@ -449,7 +464,9 @@ export default function Offers(p: Props) {
                                             </span>
                                         </td>
                                         <td className="p-2">
-                                            {o.closing_date ?? '—'}
+                                            {o.closing_date
+                                                ? day(o.closing_date)
+                                                : '—'}
                                             {o.leaseback_days ? (
                                                 <span className="block text-xs">
                                                     Leaseback {o.leaseback_days}{' '}

@@ -10,4 +10,9 @@ final class NoBuyerAgreementGuard implements BuyerAgreementGuard
     {
         return null;
     }
+
+    public function hasSigned(int $contactId): bool
+    {
+        return false;
+    }
 }
