@@ -139,7 +139,10 @@ class FortifyServiceProvider extends ServiceProvider
             // Per tenant (host), email and IP: the same email in two brokerages is two accounts.
             $throttleKey = Str::transliterate($request->getHost().'|'.Str::lower((string) $request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // SEC1 (24 Dec 2026): and per account from any address, so guessing from many addresses is stopped too:
+            // 20 wrong tries in an hour pause sign-in to that account for the rest of the hour (the person is emailed).
+            return [Limit::perMinute(5)->by($throttleKey),
+                Limit::perHour(20)->by('acct|'.Str::transliterate($request->getHost().'|'.Str::lower((string) $request->input(Fortify::username()))))];
         });
 
         // Sprint 58 (pen-test prep): "forgot password" and "reset password" are public; cap them per address and

@@ -28,7 +28,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('roster
     Route::post('ce/rules', [RosterController::class, 'ceRule'])->name('ce.rule');
     Route::post('ce/courses/{course}/remove', [RosterController::class, 'ceRemove'])->name('ce.remove');
     Route::post('credentials/{credential}/check', [RosterController::class, 'check'])->middleware('throttle:30,1')->name('check');
-    Route::get('export.csv', [RosterController::class, 'export'])->name('export');
+    Route::get('export.csv', [RosterController::class, 'export'])->middleware(['password.confirm', 'throttle:10,1'])->name('export'); // SEC1: everyone's details
     Route::get('licenses', [RosterController::class, 'expiries'])->name('expiries');
     Route::get('licenses.csv', [RosterController::class, 'expiriesCsv'])->middleware('throttle:20,1')->name('expiries.csv');
     // ML1: MLS IDs found in the MLS feed (before the catch-all {agent} routes).

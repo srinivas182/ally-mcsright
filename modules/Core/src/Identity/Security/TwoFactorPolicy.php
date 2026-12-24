@@ -6,6 +6,8 @@ namespace Modules\Core\Identity\Security;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Tenancy\Models\Tenant;
 
 /**
@@ -16,6 +18,10 @@ use Modules\Core\Tenancy\Models\Tenant;
  * included, is forced to set one up; everyone is offered it ("Sign in faster next time", with "Not now"). The only
  * exception is a brokerage that turns on "require two-step sign-in now" for its own people. Before this, owners, HQ
  * staff and finance access needed one from day one and everyone else after GRACE_DAYS.
+ *
+ * SEC1 (24 Dec 2026): for go-live, SECURITY_REQUIRE_2FA_FOR_ADMINS=true makes it required again for owners, HQ staff
+ * and anyone with money access, after GRACE_DAYS from the first time they are checked (a reminder counts down until
+ * then). Agents, staff and assistants stay optional unless their brokerage requires it.
  */
 final class TwoFactorPolicy
 {
@@ -49,6 +55,25 @@ final class TwoFactorPolicy
         return (bool) Tenant::query()->whereKey($user->tenant_id)->value('require_two_factor');
     }
 
+    /** SEC1: an owner, HQ staff or someone with money access, once the go-live switch is on. */
+    public function adminRequired(User $user): bool
+    {
+        return (bool) config('core.require_two_factor_for_admins')
+            && ($user->isKind(UserKind::HqStaff, UserKind::Owner) || Gate::forUser($user)->allows('finance.ledger.view'));
+    }
+
+    /** SEC1: when an admin's grace ends (it starts the first time they are checked). */
+    private function adminDue(User $user): CarbonImmutable
+    {
+        $due = $user->second_factor_due_at;
+        if ($due === null) {
+            $due = CarbonImmutable::now()->addDays(self::GRACE_DAYS);
+            $user->forceFill(['second_factor_due_at' => $due])->saveQuietly();
+        }
+
+        return CarbonImmutable::instance($due);
+    }
+
     public function satisfied(User $user): bool
     {
         return ($user->two_factor_secret !== null && $user->two_factor_confirmed_at !== null)
@@ -58,7 +83,11 @@ final class TwoFactorPolicy
     /** Must set one up before doing anything else: their brokerage requires it, they have none, and no test pause. */
     public function mustSetUpNow(User $user): bool
     {
-        return ! $this->satisfied($user) && self::pausedUntil() === null && $this->requiresNow($user);
+        if ($this->satisfied($user) || self::pausedUntil() !== null) {
+            return false;
+        }
+
+        return $this->requiresNow($user) || ($this->adminRequired($user) && ! $this->adminDue($user)->isFuture());
     }
 
     /**
@@ -68,6 +97,12 @@ final class TwoFactorPolicy
     public function daysLeft(User $user): ?int
     {
         $paused = self::pausedUntil();
+        if (! $this->satisfied($user) && $this->adminRequired($user) && ! $this->requiresNow($user)) {
+            $due = $this->adminDue($user);
+            $due = $paused !== null && $paused->gt($due) ? $paused : $due;
+
+            return $due->isFuture() ? max(1, (int) ceil(CarbonImmutable::now()->diffInHours($due) / 24)) : null;
+        }
         if ($paused === null || $this->satisfied($user) || ! $this->requiresNow($user)) {
             return null;
         }
