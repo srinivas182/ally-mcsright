@@ -140,3 +140,10 @@ it('puts a whole list onto a follow-up plan in one tap, nobody twice (Dec 2026)'
     expect(PlanEnrollment::query()->where('plan_id', $plan->id)->count())->toBe($after);
     $this->actingAs($this->agent)->post('/smart-lists/no-such-list/enroll', ['plan' => $plan->ulid])->assertNotFound();
 });
+
+it('says "no phone number", not "Do Not Call", for a plan call to someone who gave only an email (Story 3)', function (): void {
+    $dan = $this->contacts->create(['first_name' => 'Dan', 'email' => 'dan@x.test'], $this->agent);
+    $plan = $this->plans->plansFor($this->agent)->firstWhere('name', 'New online lead (10 days)');
+    $this->actingAs($this->agent)->post("/contacts/{$dan->ulid}/plans", ['plan' => $plan->ulid])->assertSessionHasNoErrors();
+    expect(Task::query()->where('contact_id', $dan->id)->orderBy('id')->first()->title)->toBe('Call to introduce yourself (no phone number: email instead)');
+});

@@ -330,7 +330,9 @@ final class FollowUpPlans
         }
         if ($type === 'call' && ! $this->consent->canCall($contact)) {
             $type = $contact->primary_email !== null ? 'email' : 'task';
-            $title .= ' (Do Not Call: '.($type === 'email' ? 'email instead' : 'no call').')';
+            // Story 3: someone who gave no phone number is not on Do Not Call; say which it is.
+            $why = $contact->primary_phone === null ? 'no phone number' : 'Do Not Call';
+            $title .= ' ('.$why.': '.($type === 'email' ? 'email instead' : 'no call').')';
         }
 
         $message = $step->message !== null
