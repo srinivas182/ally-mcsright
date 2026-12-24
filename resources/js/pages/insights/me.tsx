@@ -51,7 +51,7 @@ type Props = {
         price_cents: number;
         gci_cents: number | null;
     }[];
-    week: { text: string; href: string; urgent: boolean }[];
+    week: { text: string; href: string | null; urgent: boolean }[];
 };
 
 const pct = (a: number | null, b: number | null): number | undefined =>
@@ -96,12 +96,16 @@ export default function MyNumbers(p: Props) {
                                     {w.urgent && (
                                         <Badge variant="destructive">Now</Badge>
                                     )}
-                                    <Link
-                                        href={w.href}
-                                        className="underline-offset-2 hover:underline"
-                                    >
-                                        {w.text}
-                                    </Link>
+                                    {w.href ? (
+                                        <Link
+                                            href={w.href}
+                                            className="underline-offset-2 hover:underline"
+                                        >
+                                            {w.text}
+                                        </Link>
+                                    ) : (
+                                        <span>{w.text}</span>
+                                    )}
                                 </li>
                             ))}
                         </ul>

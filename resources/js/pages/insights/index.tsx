@@ -387,7 +387,8 @@ export default function Numbers(props: Props) {
                                         })
                                     }
                                 >
-                                    {a.sides} sides ·{' '}
+                                    {a.sides} {a.sides === 1 ? 'side' : 'sides'}{' '}
+                                    ·{' '}
                                     {money
                                         ? usd(a.gci_cents)
                                         : usd(a.volume_cents)}

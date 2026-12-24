@@ -122,7 +122,7 @@ final class NavigationRegistry
         '/settings/website/areas' => 'A page for each area you serve', '/settings/blog-writer' => 'Writes blog posts for you', '/settings/my-website' => 'Your own agent page',
         '/my-blog' => 'Your own blog posts',
         '/users' => 'Everyone on your team', '/recruiting' => 'Agents you want to hire', '/roster/licenses' => 'Who is licensed and when it expires',
-        '/engage/activity' => 'Who is working their leads', '/learn' => 'Courses for your agents', '/roster' => 'Each agent\'s details and joining steps',
+        '/engage/activity' => 'Who is working their leads', '/learn' => 'Short courses and how-to pages', '/roster' => 'Each agent\'s details and joining steps',
         '/directory' => 'Find anyone in the office', '/roster/me' => 'Your licenses and joining steps', '/recruiting/join-page' => 'The page agents sign up on',
         '/recruiting/agents' => 'Agents in your market', '/recruiting/retention' => 'Agents who may leave',
         '/compensation/plans' => 'How each agent is paid', '/finance/payouts' => 'Pay agents after closing', '/compensation/revenue-share' => 'Share paid for bringing in agents',

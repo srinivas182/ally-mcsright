@@ -57,7 +57,8 @@ function RecruitCard({ r }: { r: Card }) {
                 )}
                 {r.sides !== null && (
                     <span className="text-sm">
-                        {r.sides} sides · {money(r.volume_cents ?? 0)}
+                        {r.sides} {r.sides === 1 ? 'side' : 'sides'} ·{' '}
+                        {money(r.volume_cents ?? 0)}
                         {r.trend !== null && (
                             <span
                                 className={
