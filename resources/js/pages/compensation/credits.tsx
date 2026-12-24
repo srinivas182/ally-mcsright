@@ -121,7 +121,7 @@ export default function Credits({ credits, agents }: Props) {
                                 {usd(c.remaining_cents)} left of{' '}
                                 {usd(c.amount_cents)}
                                 {c.expires_on
-                                    ? ` · expires ${new Date(c.expires_on).toLocaleDateString()}`
+                                    ? ` · expires ${new Date(`${c.expires_on.slice(0, 10)}T12:00:00`).toLocaleDateString()}`
                                     : ''}
                             </span>
                         </li>

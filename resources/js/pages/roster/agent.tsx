@@ -103,7 +103,11 @@ function Row({
                 <span className="font-medium">{title(c)}</span>
                 {c.expires_on && (
                     <span className="text-muted-foreground">
-                        expires {new Date(c.expires_on).toLocaleDateString()}
+                        {/* Story 1: a date-only value read at midday, so it never shows a day early west of UTC. */}
+                        expires{' '}
+                        {new Date(
+                            `${c.expires_on.slice(0, 10)}T12:00:00`,
+                        ).toLocaleDateString()}
                     </span>
                 )}
                 <Badge
@@ -565,7 +569,8 @@ function Requests({
     requests: Props['requests'];
     canManage: boolean;
 }) {
-    const [note, setNote] = useState('');
+    // Story 1: one reason per update, so typing a reason for one row never fills in the others.
+    const [notes, setNotes] = useState<Record<string, string>>({});
 
     return (
         <section className="grid gap-2 rounded-lg border border-amber-300 p-4 text-sm">
@@ -607,17 +612,25 @@ function Requests({
                                 aria-label="Reason if rejecting"
                                 placeholder="Reason if rejecting"
                                 className="w-48"
-                                value={note}
-                                onChange={(e) => setNote(e.target.value)}
+                                value={notes[r.ulid] ?? ''}
+                                onChange={(e) =>
+                                    setNotes({
+                                        ...notes,
+                                        [r.ulid]: e.target.value,
+                                    })
+                                }
                             />
                             <Button
                                 size="sm"
                                 variant="outline"
-                                disabled={note.length < 5}
+                                disabled={(notes[r.ulid] ?? '').length < 5}
                                 onClick={() =>
                                     router.post(
                                         `/roster/requests/${r.ulid}/decide`,
-                                        { approve: false, note },
+                                        {
+                                            approve: false,
+                                            note: notes[r.ulid] ?? '',
+                                        },
                                         { preserveScroll: true },
                                     )
                                 }

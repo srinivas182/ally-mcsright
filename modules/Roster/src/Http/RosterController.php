@@ -197,7 +197,9 @@ final class RosterController
     public function submitRequest(Request $request, UpdateRequests $requests): RedirectResponse
     {
         $data = $request->validate(['kind' => ['required', 'in:licence,eo,association,mls'], 'state_code' => ['nullable', 'string', 'size:2'], 'number' => ['nullable', 'string', 'max:40'],
-            'issuer' => ['nullable', 'string', 'max:120'], 'expires_on' => ['nullable', 'date'], 'file' => ['required', 'file', 'max:15360']]);
+            'issuer' => ['nullable', 'string', 'max:120'], 'expires_on' => ['nullable', 'date', 'after:today'], 'file' => ['required', 'file', 'max:15360']],
+            // Story 1: an expired licence sent by mistake is caught here, not left for the broker to spot.
+            ['expires_on.after' => 'That date has already passed. Send your renewed document with its new expiry date.']);
         $requests->submit(self::user($request), $data['kind'], ['state_code' => $data['state_code'] ?? null, 'number' => $data['number'] ?? null,
             'issuer' => $data['issuer'] ?? null, 'expires_on' => $data['expires_on'] ?? null], $request->file('file'));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Sent to your brokerage for approval.']);
