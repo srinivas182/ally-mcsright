@@ -338,7 +338,7 @@ final class RevenueShareEngine
             }
         }
         if ($credits !== []) {
-            $this->post($final, $credits, CarbonImmutable::now(), -1, 'Reversal of revenue share for '.$final->deal_ref);
+            $this->post($final, $credits, CarbonImmutable::now(), -1, 'Reversal of revenue share for '.self::dealName($final));
         }
         // Payments still held for review are cancelled with the deal.
         $db->table('rs_holds')->whereIn('entry_id', $rows->where('kind', 'held')->pluck('id'))->where('status', 'held')
@@ -352,7 +352,7 @@ final class RevenueShareEngine
         $accounts->seed();
         $name = User::query()->whereKey($recipient)->value('first_name') ?? 'Agent';
         $draft = JournalDraft::make('revenue_share', 'revenue_share_release:'.$entryId)->source('revenue_share', $final->ulid)
-            ->describe('Released revenue share for '.$final->deal_ref)
+            ->describe('Released revenue share for '.self::dealName($final))
             ->debit($accounts->account('5000'), Money::of($cents))
             ->credit($accounts->subAccount('2100', 'user', $recipient, "Revenue share — {$name}"), Money::of($cents));
 
@@ -475,7 +475,7 @@ final class RevenueShareEngine
         $accounts->seed();
         $key = 'revenue_share:'.$final->ulid.($sign < 0 ? ':reversal' : '');
         $draft = JournalDraft::make('revenue_share', $key)->effectiveOn($date)->source('revenue_share', $final->ulid)
-            ->describe($description ?? 'Revenue share for '.$final->deal_ref);
+            ->describe($description ?? 'Revenue share for '.self::dealName($final));
         $total = Money::of(array_sum($credits));
         $sign > 0 ? $draft->debit($accounts->account('5000'), $total) : $draft->credit($accounts->account('5000'), $total);
         foreach ($credits as $userId => $cents) {
@@ -485,5 +485,13 @@ final class RevenueShareEngine
         }
 
         return app(LedgerService::class)->post($draft)->id;
+    }
+
+    /** The deal as people know it (its street) in journal descriptions, not its internal id. */
+    private static function dealName(Calculation $final): string
+    {
+        $street = DB::connection(Connections::cell())->table('tx_deals')->where('ulid', (string) $final->deal_ref)->value('street');
+
+        return is_string($street) && $street !== '' ? $street : (string) $final->deal_ref;
     }
 }

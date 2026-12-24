@@ -28,6 +28,8 @@ final class InvitationNotification extends Notification
         public readonly string $officeHost = '',
         public readonly string $websiteHost = '',
         public readonly bool $websiteLive = false,
+        /** 'auditor': an outside accountant with read-only access to the books, not a member of the team. */
+        public readonly string $purpose = '',
     ) {
         $this->fromRightAlly = $this->kind === 'owner' && $this->inviterName === null;
     }
@@ -67,6 +69,16 @@ final class InvitationNotification extends Notification
                 ->line("{$first}, our whole team is here for you, from today and for as long as you are with us. If anything is unclear, simply reply to this email and a real person will answer.")
                 ->line("For your security, the button above works once and expires on {$this->expiresOn}. If it has expired, reply to this email and we will send a new one.")
                 ->salutation("Warm regards,  \n**".($signer['name'] ?? 'Sunil')."**  \n".($signer['title'] ?? 'CEO, RightAlly'));
+        }
+        if ($this->purpose === 'auditor') {
+            return (new MailMessage)
+                ->subject(($this->inviterName ?? $this->tenantName)." gave you read-only access to {$this->tenantName}'s books")
+                ->greeting($hello)
+                ->line(($this->inviterName !== null ? "**{$this->inviterName}**" : $this->tenantName)." has given you read-only access to **{$this->tenantName}**'s books in RightAlly, as their outside accountant or auditor.")
+                ->line('You can read the books and download statements and audit packs. You cannot change anything, and your access ends by itself on the date your client chose.')
+                ->action('Accept and set your password', $this->url)
+                ->line("This link works once and expires on {$this->expiresOn}. Didn't expect this email? You can safely ignore it.")
+                ->salutation("Thank you,  \n{$this->tenantName}");
         }
         $role = match ($this->kind) {
             'owner' => 'an owner', 'staff' => 'a member of staff', 'assistant' => 'an assistant', default => 'an agent',

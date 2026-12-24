@@ -92,8 +92,8 @@ final class FinancialStatements
     {
         $rows = DB::connection(Connections::cell())->table('ledger_lines')->join('ledger_journals', 'ledger_journals.id', '=', 'ledger_lines.journal_id')
             ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_lines.account_id')
-            ->where('ledger_lines.tenant_id', $this->tenants->id())->where('ledger_journals.effective_date', '<=', $to->toDateString())
-            ->when($from !== null, fn ($q) => $q->where('ledger_journals.effective_date', '>=', $from?->toDateString()))
+            ->where('ledger_lines.tenant_id', $this->tenants->id())->whereDate('ledger_journals.effective_date', '<=', $to->toDateString())
+            ->when($from !== null, fn ($q) => $q->whereDate('ledger_journals.effective_date', '>=', $from?->toDateString()))
             ->groupByRaw('coalesce(ledger_accounts.parent_id, ledger_accounts.id)')
             ->selectRaw('coalesce(ledger_accounts.parent_id, ledger_accounts.id) as top, sum(ledger_lines.debit_cents) - sum(ledger_lines.credit_cents) as net')->get();
         $out = [];

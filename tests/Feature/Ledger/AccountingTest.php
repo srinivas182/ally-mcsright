@@ -141,4 +141,7 @@ it('reports profit and loss beside last year, and a balance sheet that balances 
     $csv = $this->actingAs($this->owner)->get('/finance/statements.csv?preset=ytd')->assertOk()->streamedContent();
     expect($csv)->toContain('"Net profit",9000.00,6000.00')->toContain('Balance sheet');
     $this->actingAs($this->agent)->get('/finance/statements')->assertForbidden();
+    // An entry dated today is in "this year so far" (the report runs to today, inclusive).
+    $post('cd-today', '2026-06-02', '1000', '4000', 50_000);
+    $this->actingAs($this->owner)->get('/finance/statements?preset=ytd')->assertInertia(fn (Assert $p) => $p->where('pnl.to', '2026-06-02')->where('pnl.revenue_cents', 1_200_000));
 });

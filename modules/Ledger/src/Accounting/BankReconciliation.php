@@ -200,7 +200,7 @@ final class BankReconciliation
         $cash = $this->chart->account('1000');
 
         return array_values($db->table('ledger_lines')->join('ledger_journals', 'ledger_journals.id', '=', 'ledger_lines.journal_id')
-            ->where('ledger_lines.account_id', $cash->id)->where('ledger_journals.effective_date', '<=', $upTo->toDateString())
+            ->where('ledger_lines.account_id', $cash->id)->whereDate('ledger_journals.effective_date', '<=', $upTo->toDateString())
             ->whereNotIn('ledger_lines.id', $db->table('acct_bank_lines')->where('tenant_id', $this->tenants->id())->whereNotNull('ledger_line_id')->select('ledger_line_id'))
             ->orderBy('ledger_journals.effective_date')->limit(1000)
             ->get(['ledger_lines.id', 'ledger_journals.effective_date', 'ledger_journals.description', 'ledger_lines.debit_cents', 'ledger_lines.credit_cents'])
