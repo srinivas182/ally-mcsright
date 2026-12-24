@@ -9,9 +9,10 @@ use Modules\Api\Http\HqPartnersController;
 use Modules\Api\Http\V1Controller;
 use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
+use Modules\Core\Http\Middleware\ScanUploads;
 
 // Public API v1 (API1, specs/api/01): stateless, on each brokerage's own address.
-Route::middleware(['tenant', EnsureTenantWorkspace::class])->prefix('api/v1')->name('api.v1.')->group(function (): void {
+Route::middleware(['tenant', EnsureTenantWorkspace::class, ScanUploads::class])->prefix('api/v1')->name('api.v1.')->group(function (): void {
     Route::get('openapi.json', [DeveloperController::class, 'openapi'])->middleware('throttle:60,1')->name('openapi');
     Route::middleware(ApiAuth::class)->group(function (): void {
         Route::get('me', [V1Controller::class, 'me'])->name('me');

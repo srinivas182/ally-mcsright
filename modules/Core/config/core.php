@@ -71,6 +71,20 @@ return [
     ],
 
     /*
+    | SEC1: virus scanning of every upload. "off" locally and in tests; "clamav" in production with the clamav compose
+    | profile (or a clamd on CORE_VIRUS_SCAN_HOST/PORT, or a unix socket). When the scanner can't be reached: "block"
+    | (default) refuses the upload, "allow" lets it through and logs it.
+    */
+    'virus_scan' => [
+        'driver' => env('CORE_VIRUS_SCAN', 'off'),
+        'host' => env('CORE_VIRUS_SCAN_HOST', 'clamav'),
+        'port' => (int) env('CORE_VIRUS_SCAN_PORT', 3310),
+        'socket' => env('CORE_VIRUS_SCAN_SOCKET', ''),
+        'timeout' => (float) env('CORE_VIRUS_SCAN_TIMEOUT', 30),
+        'when_unavailable' => env('CORE_VIRUS_SCAN_UNAVAILABLE', 'block'),
+    ],
+
+    /*
     | Breached-password check (Have I Been Pwned, k-anonymity) on every new password.
     */
     'breached_password_check' => (bool) env('CORE_BREACHED_PASSWORD_CHECK', true),
