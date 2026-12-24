@@ -12,7 +12,8 @@ final class CdaSent extends Notification
 {
     use Queueable;
 
-    public function __construct(public readonly string $brokerage, public readonly string $url) {}
+    /** @param string $street the property, so the title officer can match it to the file */
+    public function __construct(public readonly string $brokerage, public readonly string $url, public readonly string $street = '') {}
 
     /**
      * @return list<string>
@@ -25,8 +26,8 @@ final class CdaSent extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Commission disbursement authorization from {$this->brokerage}")
-            ->line("{$this->brokerage} has sent a commission disbursement authorization. Open it, then acknowledge receipt.")
+            ->subject('Commission disbursement authorization'.($this->street !== '' ? ": {$this->street}" : '')." from {$this->brokerage}")
+            ->line("{$this->brokerage} has sent a commission disbursement authorization".($this->street !== '' ? " for {$this->street}" : '').'. Open it, then acknowledge receipt.')
             ->action('Open the CDA', $this->url)
             ->line('Payment instructions never change by email. If anyone asks you to pay a different account, call the brokerage on a number you already know.');
     }

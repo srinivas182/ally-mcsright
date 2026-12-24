@@ -15,6 +15,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\Models\Deal;
+use Modules\Transactions\Models\Item;
 
 /**
  * Commission disbursement authorisations (specs/transactions/01): generated from the deal's commission
@@ -110,7 +111,8 @@ final class Cdas
         }
         $token = Str::random(48);
         $db->table('tx_cdas')->where('ulid', $ulid)->update(['status' => 'sent', 'title_company_id' => $title->id, 'token_hash' => hash('sha256', $token), 'sent_at' => now(), 'updated_at' => now()]);
-        Notification::route('mail', (string) $title->email)->notify(new CdaSent((string) $this->tenants->current()->name, $baseUrl.'/cda/'.$token));
+        $street = (string) (Deal::query()->whereKey($cda['deal_id'])->value('street') ?? '');
+        Notification::route('mail', (string) $title->email)->notify(new CdaSent((string) $this->tenants->current()->name, $baseUrl.'/cda/'.$token, $street));
         app(AuditLogger::class)->record('transactions.cda.sent', metadata: ['cda' => $ulid, 'title' => $title->name], severity: 'notice');
     }
 
@@ -139,8 +141,17 @@ final class Cdas
             throw ValidationException::withMessages(['name' => 'Type your full name to acknowledge.']);
         }
 
-        return DB::connection(Connections::cell())->table('tx_cdas')->where('token_hash', hash('sha256', $token))->where('status', 'sent')
-            ->update(['status' => 'acknowledged', 'acknowledged_at' => now(), 'acknowledged_by' => mb_substr(trim($name), 0, 120), 'updated_at' => now()]) > 0;
+        $db = DB::connection(Connections::cell());
+        $cda = $db->table('tx_cdas')->where('token_hash', hash('sha256', $token))->where('status', 'sent')->first();
+        if ($cda === null) {
+            return false;
+        }
+        $db->table('tx_cdas')->where('id', $cda->id)->update(['status' => 'acknowledged', 'acknowledged_at' => now(), 'acknowledged_by' => mb_substr(trim($name), 0, 120), 'updated_at' => now()]);
+        // The CDA was approved by the broker and acknowledged by title inside RightAlly: the checklist's CDA item is done, nothing to upload.
+        Item::query()->where('deal_id', (int) $cda->deal_id)->where('label', 'like', '%disbursement authorization%')->whereIn('status', ['missing', 'fix'])
+            ->update(['status' => 'approved', 'submitted_at' => now(), 'reviewed_at' => now(), 'reviewed_by' => $cda->approved_by, 'fix_reason' => null]);
+
+        return true;
     }
 
     /**
