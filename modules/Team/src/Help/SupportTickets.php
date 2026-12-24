@@ -77,8 +77,8 @@ final class SupportTickets
         if ($open) {
             return false;
         }
-        $needs = self::SWITCH_ON_NEEDS[$feature] ?? null;
-        $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage.".($needs !== null ? " What it needs: {$needs}" : ''), $page);
+        $needs = self::SWITCH_ON_NEEDS[$feature]; // every switch-on feature says what HQ must set up
+        $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage. What it needs: {$needs}", $page);
 
         return true;
     }
