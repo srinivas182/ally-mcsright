@@ -22,6 +22,7 @@ use Modules\Listings\Models\MlsAuthorization;
 use Modules\Listings\Models\MlsSource;
 use Modules\Listings\Models\RulesProfile;
 use Modules\Listings\Sync\ListingSync;
+use Modules\Outreach\Http\MarketingController;
 use Modules\Outreach\Models\CardRequest;
 use Modules\Sites\Models\HomeReport;
 use Modules\Sites\SiteSetup;
@@ -126,4 +127,10 @@ it('queues handwritten cards for the partner and lets HQ export and mark them ma
     $this->actingAs($admin)->post('http://app.rightally.io/hq/cards/sent', ['ids' => [$card->id]])->assertRedirect();
     expect($card->refresh()->status)->toBe('sent');
     $this->actingAs($this->agent)->get('/outreach/cards')->assertInertia(fn (Assert $p) => $p->where('requests.0.status', 'sent'));
+});
+
+it('offers the agent\'s own areas first for content and market reports', function (): void {
+    $this->actingAs($this->agent)->post('/deals', ['type' => 'listing', 'street' => '4512 Evergreen Street', 'city' => 'Bellaire', 'state_code' => 'TX', 'price' => '905000']);
+    $places = [['slug' => 'austin-tx', 'name' => 'Austin, TX'], ['slug' => 'bellaire-tx', 'name' => 'Bellaire, TX'], ['slug' => 'dallas-tx', 'name' => 'Dallas, TX']];
+    expect(array_column(MarketingController::nearFirst($places, $this->agent), 'slug'))->toBe(['bellaire-tx', 'austin-tx', 'dallas-tx']);
 });

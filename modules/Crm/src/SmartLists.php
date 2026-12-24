@@ -128,12 +128,19 @@ final class SmartLists
                 }
             }))
             ->when(! empty($filters['birthday_within_days']), fn ($q) => self::monthDayWithin($q, 'birthday_md', $now, (int) $filters['birthday_within_days']))
-            ->when(! empty($filters['anniversary_within_days']), fn ($q) => self::monthDayWithin($q, 'closed_md', $now, (int) $filters['anniversary_within_days']))
+            // A home anniversary is at least a year after closing: not the closing day itself.
+            ->when(! empty($filters['anniversary_within_days']), function ($q) use ($filters, $now): void {
+                self::monthDayWithin($q, 'closed_md', $now, (int) $filters['anniversary_within_days']);
+                $q->whereDate('closed_on', '<=', $now->subDays(300)->toDateString());
+            })
             ->when(($filters['referral_moment'] ?? false) === true, fn ($q) => $q->whereIn('lifecycle', ['past_client', 'sphere'])
                 ->where(fn ($m) => $m->whereExists(fn ($r) => $r->selectRaw('1')->from('crm_referrals')->whereColumn('crm_referrals.referrer_contact_id', 'crm_contacts.id'))
                     ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('crm_activities')->whereColumn('crm_activities.contact_id', 'crm_contacts.id')
                         ->where('crm_activities.type', 'call')->where('crm_activities.outcome', 'connected')->where('crm_activities.occurred_at', '>=', $now->subDays(7)))
-                    ->orWhere(fn ($d) => self::monthDayWithin($d, 'closed_md', $now, 14))))
+                    ->orWhere(function ($d) use ($now): void {
+                        self::monthDayWithin($d, 'closed_md', $now, 14);
+                        $d->whereDate('closed_on', '<=', $now->subDays(300)->toDateString());
+                    })))
             ->when(! empty($filters['custom']) && is_array($filters['custom']), fn ($q) => $this->custom($q, (array) $filters['custom']))
             ->when(($filters['seller_signal'] ?? false) === true, fn ($q) => app(LikelyToSell::class)->filter($q))
             ->when(($filters['health'] ?? null) !== null, fn ($q) => DatabaseHealth::filter($q, (string) $filters['health']))

@@ -8,10 +8,12 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Branding\EmailSignature;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Connections;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\SmartLists;
@@ -34,7 +36,7 @@ final class MarketingController
     public function content(Request $request, ContentPack $pack): Response
     {
         $user = self::user($request);
-        $places = $pack->places();
+        $places = self::nearFirst($pack->places(), $user);
         $place = is_string($request->query('place')) ? $request->query('place') : ($places[0]['slug'] ?? null);
 
         return Inertia::render('outreach/content', ['places' => $places, 'place' => $place, 'pack' => $place !== null ? $pack->build($user, $place) : null]);
@@ -102,7 +104,7 @@ final class MarketingController
     {
         $user = self::user($request);
 
-        return Inertia::render('outreach/market-reports', ['places' => $pack->places(), 'audiences' => $reports->audiences($user),
+        return Inertia::render('outreach/market-reports', ['places' => self::nearFirst($pack->places(), $user), 'audiences' => $reports->audiences($user),
             'reports' => $reports->summary(self::manager($user) ? null : $user->id)]);
     }
 
@@ -139,5 +141,26 @@ final class MarketingController
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /**
+     * The places the agent (or, for a manager, the brokerage) actually works first: those with their deals, most first,
+     * then the rest in order. An agent in Bellaire is not shown Austin first.
+     *
+     * @param  list<array{slug: string, name: string}>  $places
+     * @return list<array{slug: string, name: string}>
+     */
+    public static function nearFirst(array $places, User $user): array
+    {
+        $cities = DB::connection(Connections::cell())->table('tx_deals')->when(! self::manager($user), fn ($q) => $q->where('agent_user_id', $user->id))
+            ->whereNotNull('city')->groupBy('city')->selectRaw('lower(city) as c, count(*) as n')->pluck('n', 'c')->all();
+        $rows = [];
+        foreach ($places as $i => $p) {
+            $city = mb_strtolower(trim((string) strtok($p['name'], ',(')));
+            $rows[] = ['place' => $p, 'order' => $i, 'deals' => (int) ($cities[$city] ?? 0)];
+        }
+        usort($rows, fn (array $a, array $b): int => [$b['deals'], $a['order']] <=> [$a['deals'], $b['order']]);
+
+        return array_column($rows, 'place');
     }
 }

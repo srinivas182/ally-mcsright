@@ -49,6 +49,10 @@ it('finds birthdays and home anniversaries this week, across the new year', func
     $feb = $this->contacts->create(['first_name' => 'Feb', 'email' => 'feb@x.test'], $this->agent);
     $feb->forceFill(['birthday' => '1985-02-14', 'closed_on' => '2024-03-01'])->save();
 
+    // Closing this week is not a home anniversary: that comes a year later.
+    $new = $this->contacts->create(['first_name' => 'New', 'email' => 'new@x.test'], $this->agent);
+    $new->forceFill(['closed_on' => now()->toDateString()])->save();
+
     expect(listNames($this->agent, 'birthdays-week'))->toBe(['Jan'])
         ->and(listNames($this->agent, 'anniversaries-week'))->toBe(['Jan']);
 });
