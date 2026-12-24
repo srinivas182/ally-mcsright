@@ -31,11 +31,13 @@ export default function Funnels({
     kinds,
     manager,
     funnels,
+    ads_ready = false,
 }: {
     site_live: boolean;
     kinds: Record<string, string>;
     manager: boolean;
     funnels: Funnel[];
+    ads_ready?: boolean;
 }) {
     const [creating, setCreating] = useState(funnels.length === 0);
     const form = useForm({
@@ -222,8 +224,10 @@ export default function Funnels({
                                     </span>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    {f.visits.toLocaleString()} visits ·{' '}
-                                    {f.leads.toLocaleString()} leads
+                                    {f.visits.toLocaleString()}{' '}
+                                    {f.visits === 1 ? 'visit' : 'visits'} ·{' '}
+                                    {f.leads.toLocaleString()}{' '}
+                                    {f.leads === 1 ? 'lead' : 'leads'}
                                     {f.conversion !== null
                                         ? ` · ${f.conversion}% became leads`
                                         : ''}
@@ -255,15 +259,17 @@ export default function Funnels({
                                             </Button>
                                         </>
                                     )}
-                                    {f.status === 'live' && f.url && (
-                                        <Button variant="outline" asChild>
-                                            <Link
-                                                href={`/ads/new?funnel=${f.ulid}`}
-                                            >
-                                                Promote with an ad
-                                            </Link>
-                                        </Button>
-                                    )}
+                                    {f.status === 'live' &&
+                                        f.url &&
+                                        ads_ready && (
+                                            <Button variant="outline" asChild>
+                                                <Link
+                                                    href={`/ads/new?funnel=${f.ulid}`}
+                                                >
+                                                    Promote with an ad
+                                                </Link>
+                                            </Button>
+                                        )}
                                     {f.source !== null && (
                                         <Button variant="outline" asChild>
                                             <Link

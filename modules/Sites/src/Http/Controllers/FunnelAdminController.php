@@ -9,7 +9,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Connect\AppRegistry;
 use Modules\Core\Access\Can;
+use Modules\Core\Connect\AppCatalog;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\Models\LeadSource;
 use Modules\Sites\Funnels\Funnels;
@@ -36,6 +38,8 @@ final class FunnelAdminController
             'site_live' => $site?->status === 'live',
             'kinds' => array_map(fn (array $k): string => $k['label'], Funnels::KINDS),
             'manager' => self::manager($user),
+            // "Promote with an ad" only when RightAlly has Facebook or Google ads connected; otherwise it led to a dead end.
+            'ads_ready' => collect(['meta_ads', 'google_ads'])->contains(fn (string $key): bool => ($app = app(AppCatalog::class)->find($key)) !== null && app(AppRegistry::class)->ready($app)),
             'funnels' => $funnels->map(function (SiteFunnel $f) use ($sources, $base): array {
                 $source = $sources[$f->sourceName()] ?? null;
 

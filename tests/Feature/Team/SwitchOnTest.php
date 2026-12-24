@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Modules\Core\Support\Connections;
@@ -24,7 +25,9 @@ it('sends one request per feature to RightAlly, and asking again adds nothing', 
 
     $tickets = DB::connection(Connections::control())->table('support_tickets')->get();
     expect($tickets)->toHaveCount(1)->and($tickets[0]->subject)->toBe('Please switch on Postcards')->and($tickets[0]->topic)->toBe('idea')
-        ->and($tickets[0]->tenant_id)->toBe($this->tenant->id);
+        ->and($tickets[0]->tenant_id)->toBe($this->tenant->id)
+        // It tells HQ what to set up: a brokerage switch alone may already be on.
+        ->and(Crypt::decryptString((string) $tickets[0]->body))->toContain('What it needs: The direct mail printer under HQ › Services.');
 
     // Another feature is its own request; once RightAlly closes one, it can be asked again.
     $this->actingAs($this->owner)->post('/help/switch-on', ['feature' => 'ads']);

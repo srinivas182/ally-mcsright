@@ -57,6 +57,12 @@ final class SupportTickets
     public const SWITCH_ON = ['studio' => 'Ally Studio', 'social' => 'Social posting', 'ads' => 'Listing ads', 'postcards' => 'Postcards', 'voice' => 'AI voice-overs',
         'property_lookup' => 'Property lookups'];
 
+    /** What HQ sets up for each one, so the request says what to do (a brokerage switch alone may already be on). */
+    public const SWITCH_ON_NEEDS = ['ads' => 'Meta Ads or Google Ads under HQ › Services; then the brokerage connects its own ad account.',
+        'social' => 'The social posting apps (Meta, LinkedIn, Google Business Profile) under HQ › Services.', 'postcards' => 'The direct mail printer under HQ › Services.',
+        'voice' => 'The AI voice service under HQ › Services.', 'studio' => 'Ally Studio for this brokerage under HQ › Switches, and its image services under HQ › Services.',
+        'property_lookup' => 'The property data provider under HQ › Services.'];
+
     /**
      * PG4: "Ask RightAlly to switch it on". One open request per feature per brokerage; asking again does not add another.
      *
@@ -71,7 +77,8 @@ final class SupportTickets
         if ($open) {
             return false;
         }
-        $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage.", $page);
+        $needs = self::SWITCH_ON_NEEDS[$feature] ?? null;
+        $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage.".($needs !== null ? " What it needs: {$needs}" : ''), $page);
 
         return true;
     }
