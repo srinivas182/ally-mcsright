@@ -41,7 +41,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->group(function
     Route::post('finance/trust/match', [PayoutsController::class, 'trustMatch'])->name('payouts.trust.match');
     Route::post('finance/trust/approve', [PayoutsController::class, 'trustApprove'])->middleware('password.confirm')->name('payouts.trust.approve');
     Route::middleware('password.confirm')->group(function (): void {
-        Route::get('finance/tax/export', [PayoutsController::class, 'taxExport'])->name('payouts.tax.export');
+        Route::get('finance/tax/export', [PayoutsController::class, 'taxExport'])->middleware('throttle:10,1')->name('payouts.tax.export'); // SEC1: tax IDs (password already re-checked by the group)
         Route::get('finance/tax/tin-file', [PayoutsController::class, 'tinFile'])->name('payouts.tax.tin-file');
     });
     Route::post('finance/tax/tin-results', [PayoutsController::class, 'tinResults'])->name('payouts.tax.tin-results');

@@ -26,7 +26,7 @@ function lrProduction(): void
 {
     config(['app.env' => 'production', 'app.debug' => false, 'app.url' => 'https://app.rightally.io', 'session.secure' => true, 'session.driver' => 'redis',
         'cache.default' => 'database', 'queue.default' => 'redis', 'mail.default' => 'postmark', 'filesystems.default' => 's3', 'listings.media_disk' => 's3',
-        'core.connections.cell' => config('database.default')]);
+        'core.connections.cell' => config('database.default'), 'core.require_two_factor_for_admins' => true]); // SEC1: required at go-live
     Cache::put(LaunchReadiness::HEARTBEAT, now()->toIso8601String(), 3600);
 }
 

@@ -57,6 +57,7 @@ use Modules\Core\Identity\Events\ImpersonationStopped;
 use Modules\Core\Identity\Events\RepeatedLoginFailures;
 use Modules\Core\Identity\Http\Controllers\ResetLinkController;
 use Modules\Core\Identity\Impersonation;
+use Modules\Core\Identity\Notifications\SignInPausedNotification;
 use Modules\Core\Identity\Security\SignInSecurity;
 use Modules\Core\Identity\Security\TrustedDevices;
 use Modules\Core\Leads\NoVisitorJourneys;
@@ -68,6 +69,7 @@ use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Safeguards\BrokerageKeys;
 use Modules\Core\Safeguards\DedicatedCells;
+use Modules\Core\Security\Shield;
 use Modules\Core\Tenancy\CellRouting;
 use Modules\Core\Tenancy\DomainResolver;
 use Modules\Core\Tenancy\Exceptions\MissingTenantContext;
@@ -384,8 +386,18 @@ final class CoreServiceProvider extends ServiceProvider
 
             if ($count === 20) {
                 RepeatedLoginFailures::dispatch($tenants->id(), $hash, $count);
+                // SEC1: tell the person their sign-in is paused (the login limit allows 20 an hour per account).
+                $user = User::query()->where('email', $email)->first();
+                if ($user instanceof User) {
+                    $user->notify(new SignInPausedNotification(url('/forgot-password')));
+                }
             }
         });
+
+        // SEC1 (24 Dec 2026): wrong passwords and sign-in lockouts count against the address they came from; enough of
+        // them blocks it everywhere for a day (Shield).
+        Event::listen(Failed::class, fn () => $this->app->make(Shield::class)->strike((string) $this->app->make('request')->ip(), 'Many wrong passwords'));
+        Event::listen(Lockout::class, fn (Lockout $e) => $this->app->make(Shield::class)->strike((string) $e->request->ip(), 'Repeated sign-in lockouts', 5));
     }
 
     /**

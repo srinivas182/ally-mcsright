@@ -25,6 +25,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="SECURITY_ADMIN_IDLE_MINUTES" value="0"/>
         <env name="FORMS_LIBRARIES" value="test"/>
         <env name="BILLING_SIGNUP_DNS_CHECK" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
