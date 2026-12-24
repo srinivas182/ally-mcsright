@@ -158,10 +158,11 @@ Route::middleware(['web', EnsureTenantHost::class, 'auth'])->group(function (): 
     Route::post('settings/access-review/items/{item}', [AccessController::class, 'reviewDecide'])->whereNumber('item')->name('access-review.decide');
     Route::post('settings/access-review/complete', [AccessController::class, 'reviewComplete'])->middleware('password.confirm')->name('access-review.complete');
     Route::get('settings/access-review/export', [AccessController::class, 'reviewExport'])->middleware('password.confirm')->name('access-review.export');
-    Route::post('settings/roles', [AccessController::class, 'save'])->name('roles.store');
-    Route::put('settings/roles/{role}', [AccessController::class, 'save'])->name('roles.update');
-    Route::post('users/{user}/roles', [AccessController::class, 'assign'])->name('roles.assign');
-    Route::delete('users/{user}/roles/{role}', [AccessController::class, 'revoke'])->name('roles.revoke');
+    // SEC1: who can do what is changed only after re-confirming the password.
+    Route::post('settings/roles', [AccessController::class, 'save'])->middleware('password.confirm')->name('roles.store');
+    Route::put('settings/roles/{role}', [AccessController::class, 'save'])->middleware('password.confirm')->name('roles.update');
+    Route::post('users/{user}/roles', [AccessController::class, 'assign'])->middleware('password.confirm')->name('roles.assign');
+    Route::delete('users/{user}/roles/{role}', [AccessController::class, 'revoke'])->middleware('password.confirm')->name('roles.revoke');
     Route::get('settings/organisation', [AccessController::class, 'organisation'])->name('organisation.index');
     Route::post('settings/offices', [AccessController::class, 'saveOffice'])->name('offices.store');
     Route::post('settings/teams', [AccessController::class, 'saveTeam'])->name('teams.store');

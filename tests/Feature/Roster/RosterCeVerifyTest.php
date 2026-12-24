@@ -106,8 +106,9 @@ it('checks licenses against state records unless HQ switches it off, and blocks 
 
 it('exports the roster for staff and lets everyone find colleagues in the directory', function (): void {
     $this->roster->add($this->agent, 'eo', ['issuer' => 'RISC', 'expires_on' => '2027-01-01'], $this->owner);
-    $this->actingAs($this->agent)->get('/roster/export.csv')->assertForbidden();
-    $csv = (string) $this->actingAs($this->staff)->get('/roster/export.csv')->assertOk()->getContent();
+    $this->actingAs($this->staff)->get('/roster/export.csv')->assertRedirectContains('confirm-password'); // SEC1: password re-checked first
+    $this->actingAs($this->agent)->withSession(['auth.password_confirmed_at' => time()])->get('/roster/export.csv')->assertForbidden();
+    $csv = (string) $this->actingAs($this->staff)->withSession(['auth.password_confirmed_at' => time()])->get('/roster/export.csv')->assertOk()->getContent();
     expect($csv)->toContain('"Pat Lee"')->toContain('TX 0612345 (exp 2026-12-31)')->toContain('"RISC",2027-01-01');
 
     $this->actingAs($this->agent)->get('/directory?q=pat')->assertInertia(fn (Assert $page) => $page->component('roster/directory')

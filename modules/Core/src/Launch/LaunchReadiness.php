@@ -86,6 +86,10 @@ final class LaunchReadiness
         $paused = TwoFactorPolicy::pausedUntil();
         $checks[] = $this->check('Two-step sign-in on for everyone', $paused === null, $paused === null ? 'Not paused.' : 'Paused for testing until '.$paused->toDateString().'.',
             'Remove SECURITY_TWO_FACTOR_PAUSED_UNTIL from .env and restart.');
+        // SEC1: at go-live, owners, HQ staff and money access must use two-step sign-in.
+        $admins = (bool) config('core.require_two_factor_for_admins');
+        $checks[] = $this->check('Two-step required for owners, HQ and money access', $admins, $admins ? 'Required (14 days to set up).' : 'Optional (test period).',
+            'Set SECURITY_REQUIRE_2FA_FOR_ADMINS=true in .env and restart.');
         $checks[] = $this->check('HQ ready', $hq !== null && $staff > 0 && $twoStep === $staff, $hq === null ? 'No HQ yet.' : "{$twoStep} of {$staff} HQ staff use two-step sign-in.",
             $hq === null ? 'Run php artisan tenants:bootstrap-hq.' : 'Every HQ staff member must turn on two-step sign-in.');
 

@@ -47,7 +47,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => env('SESSION_ENCRYPT', true), // SEC1 (24 Dec 2026): sessions are stored encrypted
 
     /*
     |--------------------------------------------------------------------------

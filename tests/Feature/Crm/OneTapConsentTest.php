@@ -60,6 +60,7 @@ it('emails a one-tap request and records a yes as written consent with proof', f
 
     // Answering again changes nothing; the contact page now says they agreed.
     $this->post($link, ['answer' => 'no'])->assertOk()->assertSee('may now text you');
+    $this->flushSession(); // the agent signs in again (on the phone browser used above)
     $this->actingAs($this->agent)->get('/contacts/'.$this->nia->ulid)->assertInertia(fn (Assert $p) => $p->where('contact.consent.status', 'yes')
         ->where('contact.consent.ask_blocker', 'They already gave written consent.'));
 });
