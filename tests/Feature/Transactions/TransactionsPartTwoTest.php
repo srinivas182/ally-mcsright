@@ -119,13 +119,16 @@ it('generates a CDA that adds up, approved by someone other than the agent and s
     Notification::assertSentOnDemand(CdaSent::class, function (CdaSent $n, array $channels, object $notifiable) use (&$link): bool {
         $link = $n->url;
 
-        return $notifiable->routes['mail'] === 'escrow@lonestar.test';
+        // The title officer can match it to the file: the property is in the subject and the email.
+        return $notifiable->routes['mail'] === 'escrow@lonestar.test' && str_contains((string) $n->toMail($notifiable)->subject, $n->street) && $n->street !== '';
     });
     $path = (string) parse_url((string) $link, PHP_URL_PATH);
     auth()->logout();
     $this->get($path)->assertInertia(fn (Assert $page) => $page->component('public/cda')->where('cda.gci_cents', 1_500_000)->where('cda.payees.0.name', 'Coastal Realty'));
     $this->post($path.'/acknowledge', ['name' => 'Jo Escrow'])->assertRedirect();
     expect(DB::table('tx_cdas')->where('status', 'acknowledged')->value('acknowledged_by'))->toBe('Jo Escrow');
+    // Approved and acknowledged inside RightAlly: the checklist's CDA item is done, nothing to upload.
+    expect(Item::query()->where('label', 'like', '%disbursement authorization%')->pluck('status')->unique()->all())->toBe(['approved']);
 
     // A new version supersedes the old one and kills its link.
     app(Cdas::class)->generate($deal, $this->owner);
