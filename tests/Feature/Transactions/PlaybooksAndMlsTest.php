@@ -212,3 +212,12 @@ it('gives everyone in the portal a calendar feed of their own dates', function (
     auth()->logout();
     $this->get($path)->assertNotFound();
 });
+
+it('does not wrap a message that greets and signs off itself in a second greeting and signature', function (): void {
+    $mail = (new PartyMessageMail('Introductions', "Hello everyone,\n\nThe home is under contract.\n\nThank you,\nPriya Shah", 'Priya Shah', 'priya@x.test', '1 Oak St'))
+        ->toMail(new AnonymousNotifiable);
+    expect($mail->greeting)->toBe('Hello everyone,')->and($mail->introLines)->toBe(['The home is under contract.', 'Thank you,'])
+        ->and($mail->salutation)->toBe('Priya Shah');
+    $plain = (new PartyMessageMail('Hi', 'The appraisal is booked.', 'Priya Shah', 'priya@x.test', '1 Oak St'))->toMail(new AnonymousNotifiable);
+    expect($plain->greeting)->toBe('Hello,')->and($plain->salutation)->toBe('Priya Shah');
+});

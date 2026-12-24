@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Props = {
     statement: {
@@ -58,7 +59,7 @@ export default function Statement({ statement: s }: Props) {
                         <li key={i} className="flex justify-between gap-2 p-3">
                             <span>
                                 <span className="text-muted-foreground">
-                                    {new Date(l.date).toLocaleDateString()}
+                                    {formatDay(l.date)}
                                 </span>{' '}
                                 · {l.text}
                             </span>

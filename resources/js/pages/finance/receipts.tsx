@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Receipt = {
     ulid: string;
@@ -60,7 +61,7 @@ function Row({ deal }: { deal: DealRow }) {
             {deal.receipts.map((r) => (
                 <span key={r.ulid} className="text-muted-foreground">
                     {usd(r.amount_cents)} by {r.method} on{' '}
-                    {new Date(r.received_on).toLocaleDateString()}
+                    {formatDay(r.received_on)}
                     {r.reference ? ` (${r.reference})` : ''} —{' '}
                     {statusText[r.status] ?? r.status}
                     {r.resolution ? `: ${r.resolution}` : ''}

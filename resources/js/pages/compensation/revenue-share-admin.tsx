@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
 import { postJson } from '@/lib/http';
+import { formatDay } from '@/lib/dates';
 
 const reasonText: Record<string, string> = {
     same_phone: 'Same phone number as the agent',
@@ -68,8 +69,8 @@ function Hold({ hold }: { hold: Props['holds'][number] }) {
         <li className="grid gap-2 p-3 text-sm">
             <span>
                 <strong>{usd(hold.amount_cents)}</strong> to {hold.recipient}{' '}
-                from {hold.source}'s closing on{' '}
-                {new Date(hold.date).toLocaleDateString()} (level {hold.level})
+                from {hold.source}'s closing on {formatDay(hold.date)} (level{' '}
+                {hold.level})
             </span>
             <span className="text-muted-foreground">
                 {hold.reasons.map((r) => reasonText[r] ?? r).join(' · ')}

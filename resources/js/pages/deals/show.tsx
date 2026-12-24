@@ -360,10 +360,11 @@ export default function ShowDeal({
     const contract = useForm({
         status: 'under_contract',
         price: deal.price_cents ? String(deal.price_cents / 100) : '',
-        gci: '',
+        // Start from what the deal already knows (an accepted offer, the listing appointment): nothing typed twice.
+        gci: deal.gci_cents ? String(deal.gci_cents / 100) : '',
         buyer_gci: '',
-        contract_date: '',
-        closing_date: '',
+        contract_date: deal.contract_date?.slice(0, 10) ?? '',
+        closing_date: deal.closing_date?.slice(0, 10) ?? '',
     });
     const [reason, setReason] = useState('');
     // QA2: closing asks first, with the day it closed (the expected closing date, or today; never later than today).

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Line = {
     name: string;
@@ -134,7 +135,7 @@ function RunCard({
         <section className="grid gap-2 rounded-lg border p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
-                    Pay on {new Date(run.pay_on).toLocaleDateString()}
+                    Pay on {formatDay(run.pay_on)}
                     {run.same_day ? ' (same day)' : ''} · {usd(run.total_cents)}
                 </span>
                 <span className="flex gap-1">
