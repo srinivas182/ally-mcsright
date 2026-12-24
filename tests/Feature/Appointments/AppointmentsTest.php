@@ -59,6 +59,10 @@ it('records a specific buyer agreement and stops showings until it is signed', f
     $this->actingAs($this->agent)->post('/tasks', ['contact' => $this->buyer->ulid, 'title' => 'Tour 44 Pecan Dr', 'type' => 'showing', 'due' => 'tomorrow'])
         ->assertSessionHasErrors('agreement');
     expect(Task::query()->count())->toBe(0);
+    // Story 4: booking a showing on the Appointments page follows the same rule.
+    $this->actingAs($this->agent)->post('/appointments/book', ['contact' => $this->buyer->ulid, 'kind' => 'showing', 'date' => '2026-06-03', 'time' => '14:00'])
+        ->assertSessionHasErrors('agreement');
+    expect(Task::query()->count())->toBe(0);
 
     $this->actingAs($this->agent)->post('/appointments', ['kind' => 'buyer', 'contact' => $this->buyer->ulid]);
     $ulid = (string) DB::table('appt_consultations')->value('ulid');

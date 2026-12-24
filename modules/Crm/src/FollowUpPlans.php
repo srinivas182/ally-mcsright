@@ -316,6 +316,7 @@ final class FollowUpPlans
         return $plan->shared ? CrmAccess::manager($user) : $plan->owner_user_id === $user->id;
     }
 
+    /** Story 3: a step's task is due within the hour, so a plan started now never shows as overdue the moment it starts. */
     private function createTask(PlanEnrollment $enrollment, PlanStep $step, Contact $contact): void
     {
         $owner = User::query()->find($enrollment->assigned_to);
@@ -325,11 +326,13 @@ final class FollowUpPlans
         // Respect consent: no text without texting consent, no call when Do Not Call.
         if ($type === 'text' && ! $this->consent->canText($contact)) {
             $type = $contact->primary_email !== null ? 'email' : 'call';
-            $title .= ' (sent by '.$type.': no texting consent)';
+            $title .= ' (send by '.$type.': no texting consent)'; // Story 3: a to-do, not something already sent
         }
         if ($type === 'call' && ! $this->consent->canCall($contact)) {
             $type = $contact->primary_email !== null ? 'email' : 'task';
-            $title .= ' (Do Not Call: '.($type === 'email' ? 'email instead' : 'no call').')';
+            // Story 3: someone who gave no phone number is not on Do Not Call; say which it is.
+            $why = $contact->primary_phone === null ? 'no phone number' : 'Do Not Call';
+            $title .= ' ('.$why.': '.($type === 'email' ? 'email instead' : 'no call').')';
         }
 
         $message = $step->message !== null
@@ -338,7 +341,7 @@ final class FollowUpPlans
 
         Task::query()->create([
             'contact_id' => $contact->id, 'assigned_to' => $enrollment->assigned_to, 'type' => $type === 'task' ? 'follow_up' : $type,
-            'title' => mb_substr($title, 0, 200), 'due_at' => CarbonImmutable::now(), 'plan_enrollment_id' => $enrollment->id, 'message' => $message,
+            'title' => mb_substr($title, 0, 200), 'due_at' => CarbonImmutable::now()->addHour(), 'plan_enrollment_id' => $enrollment->id, 'message' => $message,
             'created_by' => null,
         ]);
         $contact->newQuery()->whereKey($contact->id)->update(['next_task_at' => Task::query()->where('contact_id', $contact->id)->whereNull('completed_at')->min('due_at')]);

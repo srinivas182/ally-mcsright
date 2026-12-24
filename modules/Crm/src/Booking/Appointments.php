@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Connect\Calendars;
+use Modules\Core\Deals\BuyerAgreementGuard;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\ContactVisibility;
@@ -90,6 +91,10 @@ final class Appointments
         }
         if ($start->lt(CarbonImmutable::now()->subMinutes(5))) {
             throw ValidationException::withMessages(['start' => 'Choose a time that has not passed.']);
+        }
+        // Story 4: the same rule as tasks (AP1): no showing with a buyer until a written buyer agreement is recorded.
+        if (self::KINDS[$kind]['type'] === 'showing' && ($missing = app(BuyerAgreementGuard::class)->missing($contact->id)) !== null) {
+            throw ValidationException::withMessages(['agreement' => $missing]);
         }
         $agent = $this->agent($by, $agentId);
         $minutes = max(10, min(480, $minutes ?? self::KINDS[$kind]['minutes']));

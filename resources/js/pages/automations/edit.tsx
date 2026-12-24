@@ -238,6 +238,21 @@ export default function EditAutomation({ automation, catalogue }: Props) {
                                 >
                                     {automation.on ? 'On' : 'Off'}
                                 </Badge>
+                                {/* Story 3: switch it on or off here too, not only from the list. */}
+                                <Button
+                                    variant={
+                                        automation.on ? 'outline' : 'default'
+                                    }
+                                    onClick={() =>
+                                        router.post(
+                                            `/automations/${automation.ulid}/switch`,
+                                            { on: !automation.on },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    {automation.on ? 'Switch off' : 'Switch on'}
+                                </Button>
                                 <Button
                                     variant="outline"
                                     onClick={() =>
