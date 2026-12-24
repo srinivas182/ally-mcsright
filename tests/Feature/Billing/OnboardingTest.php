@@ -7,6 +7,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Billing\Onboarding\TryDemo;
+use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Models\Invitation;
 use Modules\Core\Tenancy\Models\Cell;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
@@ -64,4 +66,17 @@ it('lets anyone try RightAlly with made-up clients and no sign-up, only when HQ 
     $this->artisan('billing:demo-cleanup')->assertSuccessful();
     app(TenantContext::class)->runAs($demo, fn () => expect(User::query()->where('email', 'like', '%@'.TryDemo::DOMAIN)->where('kind', 'agent')->count())->toBe(0)
         ->and(Contact::query()->withTrashed()->where('practice', true)->count())->toBe(0));
+});
+
+it("does not tick 'Invite your agents' for the owner's own welcome invitation, only for an agent's", function (): void {
+    $this->onTenantHost('acme');
+    $owner = User::factory()->owner()->create();
+    $invite = fn (string $email, UserKind $kind) => Invitation::query()->create(['email' => $email, 'kind' => $kind, 'role_ids' => [], 'token_hash' => hash('sha256', $email),
+        'expires_at' => now()->addWeek(), 'accepted_at' => $kind === UserKind::Owner ? now() : null]);
+
+    $invite('owner@acme.test', UserKind::Owner); // the welcome email after payment
+    $this->actingAs($owner)->get('/setup')->assertInertia(fn (Assert $p) => $p->where('steps.2.key', 'agents')->where('steps.2.done', false));
+
+    $invite('agent@acme.test', UserKind::Agent);
+    $this->actingAs($owner)->get('/setup')->assertInertia(fn (Assert $p) => $p->where('steps.2.done', true));
 });

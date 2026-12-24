@@ -725,7 +725,8 @@
             f.remove();
             input.focus();
         });
-        f.appendChild(later);
+        // With the assistant switched off there is no chat to carry on, so "Not now, keep chatting" would leave an empty box.
+        if (!form.hidden) f.appendChild(later);
         f.addEventListener('submit', function (e) {
             e.preventDefault();
             if (!f.email.value && !f.phone.value) {
@@ -809,9 +810,10 @@
             website: '',
         }).then(function (d) {
             if (!d.ok) {
+                // Story 0: hide the chat box first, so the contact card knows there is no chat to go back to.
+                form.hidden = true;
                 add({ role: 'ailly', text: t('off') });
                 add({ role: 'contact', want: 'call' });
-                form.hidden = true;
                 return false;
             }
             state.id = d.conversation;
