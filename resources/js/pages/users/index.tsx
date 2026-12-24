@@ -187,6 +187,13 @@ export default function UsersIndex(props: Props) {
         ulid: string;
         name: string;
     } | null>(null);
+    // Story 12: deactivating signs the person out at once, so it asks first; an agent's open deals and clients stay
+    // in their name, so the dialog points to Leaving (offboarding) on the roster, where they are handed over.
+    const [deactivating, setDeactivating] = useState<{
+        ulid: string;
+        name: string;
+        kind: string;
+    } | null>(null);
 
     return (
         <>
@@ -445,12 +452,14 @@ export default function UsersIndex(props: Props) {
                                                     <DropdownMenuItem
                                                         className="text-destructive"
                                                         onSelect={() =>
-                                                            act(
-                                                                `/users/${user.ulid}/deactivate`,
-                                                            )
+                                                            setDeactivating({
+                                                                ulid: user.ulid,
+                                                                name: user.name,
+                                                                kind: user.kind,
+                                                            })
                                                         }
                                                     >
-                                                        Deactivate
+                                                        Deactivate…
                                                     </DropdownMenuItem>
                                                 )}
                                                 {user.kind === 'agent' &&
@@ -476,6 +485,58 @@ export default function UsersIndex(props: Props) {
                         ))}
                     </ul>
                 )}
+
+                <Dialog
+                    open={deactivating !== null}
+                    onOpenChange={(open) => !open && setDeactivating(null)}
+                >
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Deactivate {deactivating?.name}?
+                            </DialogTitle>
+                            <DialogDescription>
+                                They are signed out straight away and can no
+                                longer sign in. You can reactivate them later.
+                            </DialogDescription>
+                        </DialogHeader>
+                        {deactivating?.kind === 'agent' && (
+                            <p className="text-sm">
+                                Is this agent leaving? Their open deals,
+                                listings and clients stay in their name. Use{' '}
+                                <a
+                                    className="font-medium underline"
+                                    href={`/roster/${deactivating.ulid}`}
+                                >
+                                    Start offboarding
+                                </a>{' '}
+                                on their roster page first: it shows what to
+                                hand over and deactivates them when you finish.
+                            </p>
+                        )}
+                        <DialogFooter>
+                            <Button
+                                variant="outline"
+                                onClick={() => setDeactivating(null)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                onClick={() => {
+                                    if (deactivating) {
+                                        act(
+                                            `/users/${deactivating.ulid}/deactivate`,
+                                        );
+                                    }
+                                    setDeactivating(null);
+                                }}
+                            >
+                                Deactivate now
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
 
                 {rejecting && (
                     <RejectRefund

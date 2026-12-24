@@ -129,3 +129,11 @@ it('shows the broker their own agents worth a check-in, with reasons, and quiets
     $this->travel(61)->days();
     expect(app(Retention::class)->risks())->toHaveCount(1);
 });
+
+it('notes "Accepted the invitation." when a recruit already marked Joined accepts, not "Joined → Joined" (Story 12)', function (): void {
+    $r = app(Pipeline::class)->add(['name' => 'Cara Closer', 'email' => 'cara@x.test'], $this->owner);
+    app(Pipeline::class)->move($r, 'joined', $this->owner);
+    $cara = User::factory()->create(['email' => 'cara@x.test', 'first_name' => 'Cara']);
+    event(new UserActivated($this->tenant->id, $cara->id, null));
+    expect($r->notes()->orderByDesc('id')->value('body'))->toBe('Accepted the invitation.');
+});
