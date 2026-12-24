@@ -45,6 +45,7 @@ use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\FollowUpPlan;
 use Modules\Crm\Models\PlanEnrollment;
 use Modules\Crm\Models\Stage;
+use Modules\Crm\Models\Task;
 use Modules\Crm\Pipelines\StageEntry;
 use Modules\Crm\Webhooks\CrmEvents;
 use Modules\Transactions\Events\DealStatusChanged;
@@ -125,7 +126,7 @@ final class CrmServiceProvider extends ServiceProvider
                         'href' => '/contacts/'.$c->ulid])->all());
             });
         $this->app->make(Undo::class)->register('crm.task.complete', function (array $p, User $u): void { // SM1
-            $task = Models\Task::query()->whereKey((int) ($p['task'] ?? 0))->first();
+            $task = Task::query()->whereKey((int) ($p['task'] ?? 0))->first();
             abort_unless($task !== null && app(Tasks::class)->canSee($u, $task), 403);
             app(Tasks::class)->reopen($task);
         });
@@ -271,6 +272,13 @@ final class CrmServiceProvider extends ServiceProvider
             if ($activity !== null) {
                 $this->app->make(Leads\SpeedToLead::class)->activityLogged($activity);
             }
+            // Story 13: a call that got through ticks off this person's open "Call …" tasks for whoever made it,
+            // so a call made from the phone does not leave "Call the new website lead" waiting on the list.
+            if ($activity !== null && $activity->type === 'call' && $activity->outcome === 'connected' && $activity->user_id !== null) {
+                Task::query()->where('contact_id', $e->contactId)->where('assigned_to', $activity->user_id)->whereNull('completed_at')->whereNull('cancelled_at')
+                    ->where('title', 'like', 'Call %')->where('due_at', '<=', now()->endOfDay())->get()
+                    ->each(fn (Task $t) => $t->forceFill(['completed_at' => now(), 'completed_by' => $activity->user_id])->save());
+            }
             // Keep the opportunity score current (cheap, rule-based).
             $scored = Contact::query()->find($e->contactId);
             if ($scored !== null) {
@@ -313,7 +321,7 @@ final class CrmServiceProvider extends ServiceProvider
         // QA 22 Dec (Dinakar BUG-062): "to answer" counts unread ones and ones waiting for a reply, as the list shows them.
         $this->app->make(NavigationRegistry::class)->badge('/inbox', fn (User $u): int => Models\Conversation::query()->where(fn ($q) => $q->where('unread', true)->orWhereNotNull('needs_reply_since'))
             ->whereIn('contact_id', app(ContactVisibility::class)->query($u)->select('crm_contacts.id'))->count());
-        $this->app->make(NavigationRegistry::class)->badge('/tasks', fn (User $u): int => Models\Task::query()->where('assigned_to', $u->id)->whereNull('completed_at')
+        $this->app->make(NavigationRegistry::class)->badge('/tasks', fn (User $u): int => Task::query()->where('assigned_to', $u->id)->whereNull('completed_at')
             ->where('due_at', '<=', CarbonImmutable::now(app(Booking\Availability::class)->timezone())->endOfDay()->utc())->count());
         // Who gets new leads (round robin, one agent, first to claim, the pond), also from Settings, where brokers look for it.
         $this->app->make(NavigationRegistry::class)->add(new NavItem('Settings', 'Lead routing', '/leads/settings', 'workflow', 74,

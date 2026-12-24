@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Core\Messaging\MessagingSettings;
 use Modules\Core\Simple\HomePeople;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Brief\MorningList;
@@ -45,7 +46,13 @@ final class MorningListController
         abort_unless($user instanceof User, 403);
         $on = $request->boolean('on');
         $list->setText($user, $on);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $on ? 'Each weekday morning you\'ll get a text with your list (reply STOP to stop).' : 'Morning text turned off.']);
+        // Story 13: no promise of a text the brokerage cannot send yet.
+        $texting = app(MessagingSettings::class)->smsFor((int) $user->tenant_id);
+        Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
+            ! $on => 'Morning text turned off.',
+            $texting => 'Each weekday morning you\'ll get a text with your list (reply STOP to stop).',
+            default => 'Saved. Texting is not switched on for your brokerage yet, so the morning text starts once it is. Until then, the 7am email has the same list.',
+        }]);
 
         return back();
     }

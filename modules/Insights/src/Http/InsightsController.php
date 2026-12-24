@@ -71,7 +71,7 @@ final class InsightsController
         }
         abort_if($target->kind === UserKind::Assistant, 404);
 
-        $data = $success->for($target);
+        $data = $success->for($target, viewer: $user);
         if (! Fields::visible($user, 'commission', $target->id)) {
             // Roles without commission access see activity, not pay.
             foreach (['ytd', 'last_year'] as $k) {

@@ -112,7 +112,7 @@ final class NavigationRegistry
         '/forms/templates' => 'Fill in and sign contracts', '/deals/money' => 'Commissions due at closing', '/deals/compliance' => 'Checklists every deal must finish',
         '/deals/risk' => 'Deals that may fall through', '/policies' => 'Office rules your agents agree to', '/deals/vendors' => 'Inspectors, lenders and title companies',
         '/deals/playbooks' => 'Steps that repeat on every deal', '/deals/bring-over-files' => 'Move deals from your old system', '/listings' => 'Search homes on the MLS',
-        '/pricing' => 'Suggest a list price for a home', '/listings/demand' => 'How many buyers want a home like this', '/list-iq' => 'A quick value for any address',
+        '/pricing' => 'Suggest a list price for a home', '/listings/demand' => 'How many buyers want a home like this', '/list-iq' => 'Get a listing ready for the MLS',
         '/settings/transactions' => 'Checklists, stages and who reviews',
         '/outreach' => 'Emails and texts to many people', '/automations' => 'Messages that send themselves', '/social' => 'Facebook, Instagram and LinkedIn posts',
         '/studio' => 'Flyers and graphics', '/ads' => 'Paid ads on Google and Facebook', '/postcards' => 'Printed mail', '/funnels' => 'One-page sites for an ad',
@@ -122,7 +122,7 @@ final class NavigationRegistry
         '/settings/website/areas' => 'A page for each area you serve', '/settings/blog-writer' => 'Writes blog posts for you', '/settings/my-website' => 'Your own agent page',
         '/my-blog' => 'Your own blog posts',
         '/users' => 'Everyone on your team', '/recruiting' => 'Agents you want to hire', '/roster/licenses' => 'Who is licensed and when it expires',
-        '/engage/activity' => 'Who is working their leads', '/learn' => 'Courses for your agents', '/roster' => 'Each agent\'s details and joining steps',
+        '/engage/activity' => 'Who is working their leads', '/learn' => 'Short courses and how-to pages', '/roster' => 'Each agent\'s details and joining steps',
         '/directory' => 'Find anyone in the office', '/roster/me' => 'Your licenses and joining steps', '/recruiting/join-page' => 'The page agents sign up on',
         '/recruiting/agents' => 'Agents in your market', '/recruiting/retention' => 'Agents who may leave',
         '/compensation/plans' => 'How each agent is paid', '/finance/payouts' => 'Pay agents after closing', '/compensation/revenue-share' => 'Share paid for bringing in agents',
@@ -151,6 +151,9 @@ final class NavigationRegistry
      *
      * @var array<string, list<array{0: string, 1: string, 2: string}>> page => [title, address, what it is for]
      */
+    /** Story 14: pages inside another that only the brokerage's managers can open, so agents are not shown a dead end. */
+    private const INSIDE_MANAGERS_ONLY = ['/learn/manage'];
+
     private const INSIDE = [
         // QA 22 Dec (Lakshmi B145-B147, B154): every item opens the page it names.
         '/insights' => [['Deal reports', '/insights/reports', 'Deals by month, agent and source'], ['Return on spend', '/insights/roi', 'What each lead source earns back']],
@@ -334,7 +337,7 @@ final class NavigationRegistry
             [$menu, $section] = $place($item);
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
             $groups[$menu][] = ['title' => $title, 'href' => $item->href, 'icon' => $item->icon, 'mobile' => $item->mobile]
-                + ($hq ? ($section !== '' ? ['section' => $section] : []) : self::tenantExtras($item->href, $section))
+                + ($hq ? ($section !== '' ? ['section' => $section] : []) : self::tenantExtras($item->href, $section, $agent))
                 // HQ3: how many things are waiting, on Today › To do.
                 + ($hq && $item->href === '/hq/today' ? ['badge' => self::todoCount($user)] : [])
                 + (! $hq && ($n = $this->badgeFor($user, $item->href)) !== null ? ['badge' => $n] : []);
@@ -402,6 +405,9 @@ final class NavigationRegistry
             $where = $hq ? $menu.($section !== '' ? ' › '.$section : '') : $menu.($section !== '' ? ' › More › '.$section : '');
             $pages[$item->href] = ['title' => $title, 'name' => $item->title, 'where' => $where, 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '').' '.(self::ABOUT[$item->href] ?? '')];
             foreach ($hq ? [] : (self::INSIDE[$item->href] ?? []) as [$inTitle, $inHref, $inAbout]) {
+                if ($agent && in_array($inHref, self::INSIDE_MANAGERS_ONLY, true)) {
+                    continue;
+                }
                 $inside[] = ['page' => $item->href, 'title' => $inTitle, 'href' => $inHref, 'words' => $inAbout];
             }
         }
@@ -512,10 +518,13 @@ final class NavigationRegistry
      *
      * @return array{more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}
      */
-    private static function tenantExtras(string $href, string $group): array
+    private static function tenantExtras(string $href, string $group, bool $agent = false): array
     {
         $inside = [];
         foreach (self::INSIDE[$href] ?? [] as [$title, $address, $about]) {
+            if ($agent && in_array($address, self::INSIDE_MANAGERS_ONLY, true)) {
+                continue;
+            }
             $inside[] = ['title' => $title, 'href' => $address, 'about' => $about];
         }
 

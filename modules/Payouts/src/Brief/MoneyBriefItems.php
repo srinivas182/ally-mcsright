@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Payouts\Brief;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Identity\Enums\UserKind;
@@ -37,7 +38,7 @@ final class MoneyBriefItems
         if (DailyBriefs::manager($user)) {
             foreach (DB::connection(Connections::cell())->table('pay_runs')->where('status', 'draft')->orderBy('pay_on')->limit(5)->get() as $run) {
                 $items[] = ['key' => 'run:'.$run->id, 'title' => 'Approve the payout run of $'.number_format(((int) $run->total_cents) / 100, 2),
-                    'why' => 'Agents are paid on '.substr((string) $run->pay_on, 0, 10).' once it is approved.', 'action' => 'Review and approve',
+                    'why' => 'Agents are paid on '.CarbonImmutable::parse(substr((string) $run->pay_on, 0, 10))->format('M j, Y').' once it is approved.', 'action' => 'Review and approve',
                     'url' => '/finance/payouts', 'urgency' => 3, 'stakes_cents' => (int) $run->total_cents];
             }
         }

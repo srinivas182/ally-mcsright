@@ -158,3 +158,17 @@ it('makes a CMA from an address for the assistant, after "Do it", with the range
         ->and($r['summary'])->toContain('comparable homes')->and($r['link'])->toEndWith('/pricing/cma/'.$cma->ulid);
     expect($tool->forAssistant($this->owner, ['contact_id' => '01J0000000000000000000NONE'] + $args, true))->toHaveKey('error');
 });
+
+it('opens a new CMA from the listing appointment tied to the seller and filled from the home step', function (): void {
+    $linda = Contact::query()->create(['first_name' => 'Linda', 'last_name' => 'Park', 'emails' => [], 'phones' => [], 'origin' => 'company', 'source' => 'website', 'lifecycle' => 'lead', 'owner_user_id' => $this->ann->id]);
+
+    $this->actingAs($this->ann)->get('/pricing?contact='.$linda->ulid.'&street=4512+Evergreen+Street&city=Bellaire&state=TX&zip=77401&beds=4&sqft=2650')
+        ->assertOk()->assertInertia(fn (Assert $p) => $p->component('pricing/index')
+        ->where('prefill.contact', $linda->ulid)->where('prefill.name', 'Linda Park')->where('prefill.street', '4512 Evergreen Street')
+        ->where('prefill.city', 'Bellaire')->where('prefill.zip', '77401')->where('prefill.beds', '4')->where('prefill.sqft', '2650'));
+
+    // Without the home details it falls back to the contact's own address.
+    $linda->forceFill(['address_line1' => '1 Elm St', 'city' => 'Houston'])->save();
+    $this->actingAs($this->ann)->get('/pricing?contact='.$linda->ulid)
+        ->assertInertia(fn (Assert $p) => $p->where('prefill.street', '1 Elm St')->where('prefill.city', 'Houston')->where('prefill.beds', ''));
+});

@@ -111,7 +111,7 @@ final class RecruitingController
                 'campaign' => $e->campaign->ulid, 'name' => $e->campaign->name, 'status' => $e->status, 'step' => min($e->next_step + 1, count($e->campaign->steps)),
                 'steps' => count($e->campaign->steps), 'next_at' => $e->next_at?->toDateString(), 'reason' => $e->stopped_reason])->all(),
             'notes' => $recruit->notes()->orderByDesc('occurred_at')->orderByDesc('id')->limit(100)->get()->map(fn ($n): array => ['kind' => $n->kind, 'body' => $n->body,
-                'at' => $n->occurred_at->toDateTimeString(), 'by' => $n->user_id !== null ? $users->get($n->user_id)?->name : 'RightAlly'])->all(),
+                'at' => $n->occurred_at->toIso8601String(), 'by' => $n->user_id !== null ? $users->get($n->user_id)?->name : 'RightAlly'])->all(),
             'stages' => collect(Recruit::STAGES)->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all(),
             'recruiters' => User::query()->whereIn('kind', [UserKind::Owner, UserKind::Staff])->where('status', 'active')->orderBy('first_name')->get()
                 ->filter(fn (User $u): bool => $u->can('recruiting.manage'))->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->values()->all(),

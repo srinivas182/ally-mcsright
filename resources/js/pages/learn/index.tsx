@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatDay } from '@/lib/dates';
 
 type Course = {
     ulid: string;
@@ -67,7 +68,7 @@ export default function LearnIndex({
             <span className="text-sm">
                 About {c.minutes} minutes
                 {c.enrolled && !c.completed && ` · ${c.percent}% done`}
-                {c.due_on && !c.completed && ` · due ${c.due_on}`}
+                {c.due_on && !c.completed && ` · due ${formatDay(c.due_on)}`}
             </span>
             {c.enrolled && !c.completed && (
                 <span

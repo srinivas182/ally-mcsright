@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Learn\CourseAssigned;
 use Modules\Learn\Library;
 use Modules\Learn\Models\Article;
 use Modules\Learn\Models\Course;
@@ -27,7 +29,14 @@ it('adds a RightAlly starter course, assigns it with a due date, and agents see 
     $this->actingAs($this->owner)->post('/learn/manage/starters/rightally-basics'); // added once only
     expect(Course::query()->count())->toBe(1);
 
+    Notification::fake();
     $this->actingAs($this->owner)->post("/learn/manage/courses/{$course->ulid}/assign", ['people' => [$this->ann->id], 'due_on' => '2026-06-15'])->assertSessionHasNoErrors();
+    // Story 14: Ann is told, with the due date; assigning again does not tell her twice.
+    Notification::assertSentToTimes($this->ann, CourseAssigned::class, 1);
+    Notification::assertSentTo($this->ann, CourseAssigned::class, fn (CourseAssigned $n): bool => str_contains($n->line(), 'by Jun 15, 2026'));
+    $this->actingAs($this->owner)->post("/learn/manage/courses/{$course->ulid}/assign", ['people' => [$this->ann->id], 'due_on' => '2026-06-20']);
+    Notification::assertSentToTimes($this->ann, CourseAssigned::class, 1);
+    $this->actingAs($this->owner)->post("/learn/manage/courses/{$course->ulid}/assign", ['people' => [$this->ann->id], 'due_on' => '2026-06-15']);
     $this->actingAs($this->ann)->get('/learn')->assertInertia(fn (Assert $p) => $p->component('learn/index')
         ->where('courses.0.assigned', true)->where('courses.0.due_on', '2026-06-15')->where('courses.0.percent', 0));
     $this->actingAs($this->bob)->get('/learn')->assertInertia(fn (Assert $p) => $p->where('courses.0.enrolled', false));

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatDay } from '@/lib/dates';
 
 export type Flow = {
     ulid: string;
@@ -36,7 +37,7 @@ export function FlowPanel({
                 <h2 className="font-semibold">
                     {title}
                     {flow.leaving_on
-                        ? ` — leaving ${new Date(flow.leaving_on).toLocaleDateString()}`
+                        ? ` — leaving ${formatDay(flow.leaving_on)}`
                         : ''}
                 </h2>
                 <Badge

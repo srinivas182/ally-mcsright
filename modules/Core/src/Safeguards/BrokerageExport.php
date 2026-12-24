@@ -212,7 +212,9 @@ final class BrokerageExport
 
                 return ['ulid' => (string) $e->ulid, 'kind' => (string) $e->kind, 'status' => (string) $e->status, 'bytes' => $e->bytes !== null ? (int) $e->bytes : null,
                     'tables' => count(array_filter($tables)), 'rows' => (int) array_sum($tables), 'files' => (int) $e->files, 'by' => $e->requested_by_name,
-                    'created_at' => (string) $e->created_at, 'expires_at' => $e->expires_at !== null ? (string) $e->expires_at : null];
+                    // Story 15: ISO times (stored in UTC), so the page shows them in the owner's own time, not UTC.
+                    'created_at' => CarbonImmutable::parse((string) $e->created_at, 'UTC')->toIso8601String(),
+                    'expires_at' => $e->expires_at !== null ? CarbonImmutable::parse((string) $e->expires_at, 'UTC')->toIso8601String() : null];
             })->all());
     }
 }

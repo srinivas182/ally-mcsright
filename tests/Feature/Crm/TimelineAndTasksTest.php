@@ -133,3 +133,24 @@ it('takes the one-tap "what\'s next" reminders after logging a call: tomorrow, F
         'due' => 'next_week'])->assertSessionHasNoErrors();
     expect(Task::query()->where('title', 'Follow up with Pat Buyer')->count())->toBe(2);
 });
+
+it('ticks off today\'s "Call …" task when a call gets through, but not after a voicemail (Story 13)', function (): void {
+    $task = Task::query()->create(['contact_id' => $this->contact->id, 'assigned_to' => $this->agent->id, 'type' => 'call', 'title' => 'Call the new website lead',
+        'due_at' => now(), 'created_by' => $this->agent->id]);
+    $other = Task::query()->create(['contact_id' => $this->contact->id, 'assigned_to' => $this->agent->id, 'type' => 'todo', 'title' => 'Send the market report',
+        'due_at' => now(), 'created_by' => $this->agent->id]);
+    $url = "/contacts/{$this->contact->ulid}/activities";
+
+    $this->actingAs($this->agent)->post($url, ['type' => 'call', 'outcome' => 'left_voicemail'])->assertSessionHasNoErrors();
+    expect($task->fresh()->completed_at)->toBeNull();
+
+    $this->actingAs($this->agent)->post($url, ['type' => 'call', 'outcome' => 'connected', 'body' => 'Coming by Tuesday'])->assertSessionHasNoErrors();
+    expect($task->fresh()->completed_at)->not->toBeNull()->and($task->fresh()->completed_by)->toBe($this->agent->id)
+        ->and($other->fresh()->completed_at)->toBeNull();
+});
+
+it('adds a task for a day and time of the agent\'s choosing, in their own time zone (Story 13)', function (): void {
+    $this->actingAs($this->agent)->post('/tasks', ['title' => 'Walk-through at 12 Oak Lane', 'due' => null, 'due_at' => '2026-11-24T16:00', 'contact' => $this->contact->ulid])
+        ->assertSessionHasNoErrors();
+    expect(Task::query()->where('title', 'Walk-through at 12 Oak Lane')->sole()->due_at->toIso8601String())->toBe('2026-11-24T21:00:00+00:00'); // 4 pm in New York
+});

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatDay } from '@/lib/dates';
 
 type Agent = {
     id: number;
@@ -171,7 +172,9 @@ export default function EngageActivity({
                                         {a.name}
                                     </td>
                                     <td className="p-2">
-                                        {a.last_active ?? 'Never'}
+                                        {a.last_active
+                                            ? formatDay(a.last_active)
+                                            : 'Never'}
                                     </td>
                                     <td className="p-2">{a.outreach_7d}</td>
                                     <td className="p-2">{a.tasks_7d}</td>

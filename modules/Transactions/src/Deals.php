@@ -232,6 +232,46 @@ final class Deals
     }
 
     /**
+     * Story 12: an agent is leaving, so the brokerage hands an open deal to another agent. The new agent takes the
+     * old agent's place (and share, where the deal is split), and the commission is worked out again for them.
+     */
+    public function handOver(Deal $deal, User $to, User $by): void
+    {
+        if (! in_array($deal->status, ['pre_contract', 'under_contract'], true) || $deal->locked_at !== null) {
+            throw ValidationException::withMessages(['to' => 'Only an open deal can be handed to another agent.']);
+        }
+        if ($to->tenant_id !== $deal->tenant_id || ! $to->isActive() || ! $to->isKind(UserKind::Agent, UserKind::Owner)) {
+            throw ValidationException::withMessages(['to' => 'Choose an active agent in this brokerage.']);
+        }
+        $from = (int) $deal->agent_user_id;
+        if ($from === $to->id) {
+            return;
+        }
+        $db = DB::connection(Connections::cell());
+        $db->transaction(function () use ($db, $deal, $from, $to): void {
+            $old = $db->table('tx_deal_agents')->where('deal_id', $deal->id)->where('user_id', $from)->first();
+            $mine = $db->table('tx_deal_agents')->where('deal_id', $deal->id)->where('user_id', $to->id)->first();
+            if ($old !== null && $mine !== null) { // the new agent was already on the deal: their shares join up
+                $db->table('tx_deal_agents')->where('id', $mine->id)->update(['share_percent' => (string) BigDecimal::of((string) $mine->share_percent)
+                    ->plus(BigDecimal::of((string) $old->share_percent))->toScale(4, RoundingMode::HalfUp), 'updated_at' => now()]);
+                $db->table('tx_deal_agents')->where('id', $old->id)->delete();
+                if ($db->table('tx_deal_agents')->where('deal_id', $deal->id)->count() === 1) {
+                    $db->table('tx_deal_agents')->where('deal_id', $deal->id)->delete(); // one agent with 100% needs no split rows
+                }
+            } elseif ($old !== null) {
+                $db->table('tx_deal_agents')->where('id', $old->id)->update(['user_id' => $to->id, 'updated_at' => now()]);
+            }
+            $deal->update(['agent_user_id' => $to->id]);
+        });
+        $this->audit->record('transactions.deal.handed_over', $deal, metadata: ['from' => $from, 'to' => $to->id], severity: 'notice', label: $deal->street);
+        if ($deal->status === 'under_contract' && $deal->gci_cents > 0 && $deal->closing_date !== null) {
+            $calc = $this->calculate($deal, fn () => $this->commissions->calculate($this->input($deal, $deal->gci_cents, $deal->price_cents,
+                CarbonImmutable::parse($deal->closing_date->toDateString())), $deal->ulid, $by->id, 'Handed to another agent'));
+            $deal->update(['calculation_id' => $calc->id]);
+        }
+    }
+
+    /**
      * CM5: the agents on a deal and their share of the commission (the deal's agent with 100% when none are set).
      *
      * @return list<array{user_id: int, share_percent: string}>

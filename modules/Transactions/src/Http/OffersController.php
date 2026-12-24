@@ -100,7 +100,8 @@ final class OffersController
     {
         $user = self::authorise($request, $deal);
         $data = $request->validate(['kind' => ['required', 'in:multiple,highest_best'], 'message' => ['required', 'string', 'max:3000'], 'deadline' => ['nullable', 'date']]);
-        $n = $offers->notify($deal, $data['kind'], $data['message'], isset($data['deadline']) ? CarbonImmutable::parse($data['deadline']) : null, $user);
+        // The agent types the deadline in the brokerage's own time (5:00 PM in Texas is 5:00 PM Central, not UTC).
+        $n = $offers->notify($deal, $data['kind'], $data['message'], isset($data['deadline']) ? CarbonImmutable::parse($data['deadline'], self::timezone()) : null, $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => "Sent to {$n} buyer's agent(s) at the same moment."]);
 
         return back();
@@ -183,7 +184,7 @@ final class OffersController
             'earnest_cents' => $cents('earnest'), 'option_fee_cents' => $cents('option_fee'), 'option_days' => $d['option_days'] ?? null, 'concessions_cents' => $cents('concessions'),
             'buyer_agent_cents' => $cents('buyer_agent'), 'closing_date' => $d['closing_date'] ?? null, 'contingencies' => $d['contingencies'] ?? [], 'appraisal_gap_cents' => $cents('appraisal_gap'),
             'escalation_cap_cents' => $cents('escalation_cap'), 'escalation_step_cents' => $cents('escalation_step'), 'proof' => $d['proof'] ?? null,
-            'leaseback_days' => $d['leaseback_days'] ?? null, 'expires_at' => isset($d['expires_at']) ? CarbonImmutable::parse($d['expires_at']) : null, 'notes' => $d['notes'] ?? null];
+            'leaseback_days' => $d['leaseback_days'] ?? null, 'expires_at' => isset($d['expires_at']) ? CarbonImmutable::parse($d['expires_at'], self::timezone())->utc() : null, 'notes' => $d['notes'] ?? null];
         if (($terms['escalation_cap_cents'] === null) !== ($terms['escalation_step_cents'] === null)) {
             throw ValidationException::withMessages(['escalation_cap' => 'An escalation clause needs both the cap and the step.']);
         }
@@ -197,5 +198,11 @@ final class OffersController
         abort_unless($user instanceof User && DealAccess::canSee($user, $deal), 403);
 
         return $user;
+    }
+
+    /** The brokerage's time zone: times typed on offer forms are in it. */
+    private static function timezone(): string
+    {
+        return Compare::timezone();
     }
 }

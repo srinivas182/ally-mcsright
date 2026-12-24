@@ -30,6 +30,7 @@ use Modules\Crm\Leads\LeadIntake;
 use Modules\Crm\Leads\LeadRouting;
 use Modules\Crm\Leads\LeadSources;
 use Modules\Crm\Leads\PortalEmail;
+use Modules\Crm\Leads\SpeedToLead;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Conversation;
 use Modules\Crm\Models\Lead;
@@ -99,7 +100,7 @@ it('takes leads by API, never twice for the same external id, and rotates them b
         ->and([$leads[0]->assigned_user_id, $leads[1]->assigned_user_id])->toBe([$this->ann->id, $this->bob->id]);
     $jane = Contact::query()->where('primary_email', 'jane@x.test')->sole();
     expect($jane->origin->value)->toBe('company')->and($jane->owner_user_id)->toBe($this->ann->id)->and($jane->primary_phone)->toBe('+15125550199');
-    Notification::assertSentTo($this->ann, LeadAlert::class, fn (LeadAlert $n): bool => str_contains($n->line, 'buying around 78704 $450,000 (via facebook, from the austin page)'));
+    Notification::assertSentTo($this->ann, LeadAlert::class, fn (LeadAlert $n): bool => str_contains($n->line, 'buying around 78704 up to $450,000 (via facebook, from the austin page)'));
 
     $this->postJson('/api/leads', ['name' => 'X'], $headers)->assertUnprocessable()->assertJsonValidationErrors('email');
     $this->postJson('/api/leads', ['name' => 'X', 'email' => 'x@x.test'], ['Authorization' => 'Bearer nope'])->assertUnauthorized();
@@ -426,4 +427,20 @@ it('starts automations and plans for a brand-new lead given to an agent by a rul
 
     expect($lead->refresh()->assigned_user_id)->toBe($this->ann->id);
     Event::assertDispatched(ContactCreated::class, fn ($e) => $e->contactId === $lead->contact_id && $e->byUserId === $this->ann->id);
+});
+
+it('says what a lead\'s figure is: a seller\'s home value or a buyer\'s budget (Story 13)', function (): void {
+    $sell = new Lead(['intent' => 'sell', 'property' => '12 Oak Ln 78704', 'price_max' => 715_000, 'source' => 'website', 'landing_url' => '/go/home-value-austin']);
+    $buy = new Lead(['intent' => 'buy', 'zip' => '78704', 'price_max' => 450_000, 'source' => 'zillow']);
+    expect(SpeedToLead::summary($sell))->toBe('selling their home at 12 Oak Ln 78704, worth about $715,000 (via website, from a funnel page)')
+        ->and(SpeedToLead::summary($buy))->toBe('buying around 78704 up to $450,000 (via Zillow)');
+});
+
+it('lists a person who asked twice once on Today, not once per lead (Story 14)', function (): void {
+    $source = $this->sources->create(['name' => 'Site', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+    $first = app(LeadIntake::class)->receive($source, ['name' => 'Maria Lopez', 'email' => 'maria@x.test'], assignTo: $this->ann);
+    $second = app(LeadIntake::class)->receive($source, ['name' => 'Maria Lopez', 'email' => 'maria@x.test', 'message' => 'Also, can we see it Saturday?'], assignTo: $this->ann);
+    expect($second->contact_id)->toBe($first->contact_id)->and($second->id)->not->toBe($first->id);
+    $titles = array_column(CrmBriefItems::items($this->ann), 'title');
+    expect(collect($titles)->filter(fn (string $t): bool => str_contains($t, 'Maria Lopez'))->count())->toBe(1);
 });

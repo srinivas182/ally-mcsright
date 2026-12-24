@@ -63,6 +63,8 @@ it('marks Fair Housing, missing brokerage, wrong MLS facts, promises and financi
     $clean = app(AdCheck::class)->run('Acme Realty presents 12 Oak St: 3 bedrooms, 2 baths, approx. 1,850 sq ft, $425,000. Big shady backyard.', 'social', 'MLS100');
     expect($clean['findings'])->toBe([])->and($clean['ready'])->toBeTrue();
     expect(app(AdCheck::class)->run('Acme Realty: new listing', 'ad', 'NOPE')['findings'][0]['rule'])->toBe('mls');
+    // A promise at the end of a sentence is caught too.
+    expect(array_column(app(AdCheck::class)->run('Acme Realty: thinking of selling? I can get you the same result, guaranteed.', 'social')['findings'], 'rule'))->toContain('claims');
     expect(DB::table('crm_fair_housing_log')->where('channel', 'ads')->count())->toBe(1);
 });
 

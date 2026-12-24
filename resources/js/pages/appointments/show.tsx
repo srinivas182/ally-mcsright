@@ -178,6 +178,27 @@ function Fields({
     );
 }
 
+/** The CMA link for the price step: tied to this seller and filled from "The home", so the CMA shows up here afterwards. */
+function cmaLink(c: C): string {
+    const home = c.answers.home ?? {};
+    const q = new URLSearchParams();
+    if (c.contact) {
+        q.set('contact', c.contact.ulid);
+    }
+    for (const key of ['street', 'city', 'state', 'zip', 'beds', 'sqft']) {
+        const v = home[key];
+        if (typeof v === 'string' || typeof v === 'number') {
+            const text = String(v).trim();
+            if (text !== '') {
+                q.set(key, text);
+            }
+        }
+    }
+    const s = q.toString();
+
+    return s === '' ? '/pricing' : `/pricing?${s}`;
+}
+
 function Step({ c, step }: { c: C; step: string }) {
     if (c.kind === 'listing') {
         switch (step) {
@@ -215,7 +236,7 @@ function Step({ c, step }: { c: C; step: string }) {
                         {(c.cmas ?? []).length === 0 ? (
                             <p className="text-muted-foreground">
                                 No CMA for this seller yet.{' '}
-                                <a className="underline" href="/pricing">
+                                <a className="underline" href={cmaLink(c)}>
                                     Make one in CMA and estimates
                                 </a>
                                 , then come back.

@@ -155,7 +155,11 @@ final class Consultations implements BuyerAgreementGuard
             }
             $deal = app(Deals::class)->create(['type' => 'listing', 'street' => (string) $home['street'], 'city' => ($home['city'] ?? '') ?: null, 'state_code' => (string) $home['state'],
                 'postal_code' => ($home['zip'] ?? '') ?: null, 'price_cents' => (int) round((float) ($answers['price']['list_price'] ?? 0) * 100)], $user, $user, $contact);
-            $deal->forceFill(['listing_expires_on' => CarbonImmutable::today()->addMonthsNoOverflow(max(1, min(24, (int) ($answers['terms']['months'] ?? 6))))->toDateString()])->save();
+            // The commission the seller agreed in "The listing agreement" becomes the deal's expected GCI (the agent can change it on the deal).
+            $pct = (float) ($answers['terms']['listing_pct'] ?? 0);
+            $gci = $pct > 0 && $pct <= 20 ? (int) round($deal->price_cents * $pct / 100) : 0;
+            $deal->forceFill(['listing_expires_on' => CarbonImmutable::today()->addMonthsNoOverflow(max(1, min(24, (int) ($answers['terms']['months'] ?? 6))))->toDateString()]
+                + ($gci > 0 ? ['gci_cents' => $gci] : []))->save();
             DB::connection(Connections::cell())->table('appt_consultations')->where('id', $row->id)->update(['deal_id' => $deal->id]);
             $dealUlid = $deal->ulid;
         }
@@ -186,17 +190,20 @@ final class Consultations implements BuyerAgreementGuard
     /** The "agreement needed" guard for showings (Core contract). */
     public function missing(int $contactId): ?string
     {
-        $db = DB::connection(Connections::cell());
-        $today = CarbonImmutable::today()->toDateString();
-        $signed = $db->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')
-            ->where('agreement_status', 'signed')->where(fn ($q) => $q->whereNull('agreement_ends_on')->orWhere('agreement_ends_on', '>=', $today))->exists();
-        if ($signed) {
+        if ($this->hasSigned($contactId)) {
             return null;
         }
+        $db = DB::connection(Connections::cell());
         $buyer = $db->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')->exists()
             || Lead::query()->where('contact_id', $contactId)->where('intent', 'buy')->exists();
 
         return $buyer ? 'A written buyer agreement is needed before touring a home with this buyer (NAR settlement). Do the buyer consultation and record the signed agreement first.' : null;
+    }
+
+    public function hasSigned(int $contactId): bool
+    {
+        return DB::connection(Connections::cell())->table('appt_consultations')->where('tenant_id', $this->tenants->id())->where('contact_id', $contactId)->where('kind', 'buyer')
+            ->where('agreement_status', 'signed')->where(fn ($q) => $q->whereNull('agreement_ends_on')->orWhere('agreement_ends_on', '>=', CarbonImmutable::today()->toDateString()))->exists();
     }
 
     public function file(string $ulid, User $user): ?string

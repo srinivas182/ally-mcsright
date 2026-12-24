@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Transactions\Offers;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -147,10 +148,14 @@ final class Compare
                 'escalation_cap_cents' => $o->escalation_cap_cents !== null ? (int) $o->escalation_cap_cents : null,
                 'financing' => self::FINANCING[(string) $o->financing] ?? 'Not stated', 'down_percent' => $o->down_percent !== null ? (float) $o->down_percent : null,
                 'proof' => self::PROOF[(string) $o->proof] ?? 'None', 'earnest_cents' => $o->earnest_cents !== null ? (int) $o->earnest_cents : null,
-                'option_days' => $o->option_days !== null ? (int) $o->option_days : null, 'closing_date' => $o->closing_date !== null ? substr((string) $o->closing_date, 0, 10) : null,
+                'option_days' => $o->option_days !== null ? (int) $o->option_days : null, 'option_fee_cents' => $o->option_fee_cents !== null ? (int) $o->option_fee_cents : null,
+                // The terms that change the seller's net: the "Terms and counter" form starts from them, so saving it never wipes them.
+                'concessions_cents' => $o->concessions_cents !== null ? (int) $o->concessions_cents : null, 'buyer_agent_cents' => $o->buyer_agent_cents !== null ? (int) $o->buyer_agent_cents : null,
+                'escalation_step_cents' => $o->escalation_step_cents !== null ? (int) $o->escalation_step_cents : null, 'closing_date' => $o->closing_date !== null ? substr((string) $o->closing_date, 0, 10) : null,
                 'contingencies' => array_values(array_map(fn ($k): string => self::CONTINGENCIES[$k] ?? (string) $k, array_filter((array) json_decode((string) ($o->contingencies ?? '[]'), true), 'is_string'))),
                 'appraisal_gap_cents' => $o->appraisal_gap_cents !== null ? (int) $o->appraisal_gap_cents : null, 'leaseback_days' => $o->leaseback_days !== null ? (int) $o->leaseback_days : null,
-                'expires_at' => $o->expires_at !== null ? CarbonImmutable::parse((string) $o->expires_at)->toIso8601String() : null,
+                // In the brokerage's time zone, so the edit form shows (and saves back) the time as it was typed.
+                'expires_at' => $o->expires_at !== null ? CarbonImmutable::parse((string) $o->expires_at, 'UTC')->setTimezone(self::timezone())->toIso8601String() : null,
                 'net' => $net, 'certainty' => self::certainty($o, $deal->price_cents)];
             if ($forAgent) {
                 $row += ['agent_name' => $o->agent_name, 'agent_email' => $o->agent_email, 'agent_phone' => $o->agent_phone, 'brokerage' => $o->brokerage,
@@ -162,5 +167,11 @@ final class Compare
         usort($rows, fn (array $a, array $b): int => $b['net']['net_cents'] <=> $a['net']['net_cents']);
 
         return $rows;
+    }
+
+    /** The brokerage's time zone: offer times are typed and shown in it. */
+    public static function timezone(): string
+    {
+        return (string) (app(TenantContext::class)->current()->timezone ?: 'America/Chicago');
     }
 }

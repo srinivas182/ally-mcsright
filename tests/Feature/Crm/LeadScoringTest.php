@@ -48,7 +48,7 @@ it('scores every lead with its reasons, and alerts the agent the moment a lead t
 
     $jane = lead($this, ['name' => 'Jane Doe', 'phone' => '5125550199', 'intent' => 'sell', 'property' => '12 Oak St', 'price' => 450000, 'message' => 'Thinking of selling this spring, what is it worth?']);
     expect($jane->score)->toBe(50)->and($jane->score_label)->toBe('warm')
-        ->and($jane->score_reasons)->toBe(['Wants to sell', 'Asked about 12 Oak St', 'Gave a price ($450,000)', 'Wrote a message', 'Gave email and phone']);
+        ->and($jane->score_reasons)->toBe(['Wants to sell', 'Asked about 12 Oak St', 'Home worth about $450,000', 'Wrote a message', 'Gave email and phone']);
     Notification::assertNotSentTo([$this->ann, $this->bob], LeadAlert::class, fn (LeadAlert $n): bool => str_starts_with($n->subject, 'Hot lead'));
 
     // The AI learns they are pre-approved and moving next month; they reply asking to see it.

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Node = {
     ulid: string;
@@ -252,8 +253,7 @@ export default function RevenueShare({
                                 >
                                     <span>
                                         {usd(m.amount_cents)} · level {m.level}{' '}
-                                        ·{' '}
-                                        {new Date(m.date).toLocaleDateString()}
+                                        · {formatDay(m.date)}
                                     </span>
                                     <span className="text-muted-foreground">
                                         {m.why}

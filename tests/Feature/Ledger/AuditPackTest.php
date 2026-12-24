@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Identity\Actions\AcceptInvitation;
 use Modules\Core\Identity\Models\Invitation;
+use Modules\Core\Identity\Notifications\InvitationNotification;
 use Modules\Ledger\ChartOfAccounts;
 use Modules\Ledger\JournalDraft;
 use Modules\Ledger\LedgerService;
@@ -67,6 +68,14 @@ it('lets the owner give an auditor read-only access that ends by itself', functi
         ->assertSessionHasErrors('days');
     $this->actingAs($this->owner)->post('/finance/audit/auditors', ['email' => 'cpa@firm.test', 'first_name' => 'Casey', 'last_name' => 'Auditor', 'firm' => 'Firm LLP', 'days' => 14])
         ->assertSessionHasNoErrors();
+    // The email explains read-only access to the books, not "join as a member of staff" or the brokerage website.
+    Notification::assertSentOnDemand(InvitationNotification::class, function ($n, $c, $to): bool {
+        $mail = $n->toMail($to);
+        $text = implode(' ', $mail->introLines);
+
+        return $n->purpose === 'auditor' && str_contains((string) $mail->subject, 'read-only access') && str_contains($text, 'cannot change anything')
+            && ! str_contains($text, 'member of staff') && ! str_contains(implode(' ', $mail->outroLines), 'website');
+    });
     $auditor = fh2Accept();
 
     $this->actingAs($auditor)->get('/finance/journals')->assertOk();

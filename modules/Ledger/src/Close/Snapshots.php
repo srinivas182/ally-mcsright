@@ -65,7 +65,7 @@ final class Snapshots
     public function trialBalance(LedgerPeriod $period): array
     {
         $rows = DB::connection(Connections::cell())->table('ledger_lines')->join('ledger_journals', 'ledger_journals.id', '=', 'ledger_lines.journal_id')
-            ->where('ledger_lines.tenant_id', $period->tenant_id)->where('ledger_journals.effective_date', '<=', $period->ends_on->toDateString())
+            ->where('ledger_lines.tenant_id', $period->tenant_id)->whereDate('ledger_journals.effective_date', '<=', $period->ends_on->toDateString())
             ->groupBy('ledger_lines.account_id')->selectRaw('ledger_lines.account_id as id, sum(ledger_lines.debit_cents) - sum(ledger_lines.credit_cents) as net')
             ->pluck('net', 'id');
         $out = [];

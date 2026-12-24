@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatDay } from '@/lib/dates';
 
 export type CeProgress = {
     state: string;
@@ -85,7 +86,7 @@ export function CePanel({
                                 {c.title}
                                 {c.provider ? ` (${c.provider})` : ''}
                                 {c.topic ? ` · ${c.topic}` : ''} · {c.hours} h ·{' '}
-                                {new Date(c.completed_on).toLocaleDateString()}
+                                {formatDay(c.completed_on)}
                                 {canManage && (
                                     <button
                                         type="button"

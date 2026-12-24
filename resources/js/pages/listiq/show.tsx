@@ -454,10 +454,10 @@ export default function ListIqShow({
 
                 <section
                     className="grid gap-3 rounded-lg border p-4"
-                    aria-labelledby="showings"
+                    aria-labelledby="showings-title"
                     id="showings"
                 >
-                    <h2 id="showings" className="font-semibold">
+                    <h2 id="showings-title" className="font-semibold">
                         Showings
                     </h2>
                     <div

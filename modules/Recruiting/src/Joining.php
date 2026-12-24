@@ -52,6 +52,8 @@ final class Joining
         $from = Recruit::STAGES[$recruit->stage];
         $recruit->fill(['user_id' => $user->id, 'joined_on' => CarbonImmutable::today(), 'stage' => 'joined', 'stage_changed_on' => CarbonImmutable::today(),
             'next_step' => null, 'next_step_on' => null])->save();
-        RecruitNote::query()->create(['recruit_id' => $recruit->id, 'kind' => 'stage', 'body' => "{$from} → Joined: accepted the invitation.", 'occurred_at' => now()]);
+        // Story 12: a recruit already marked Joined reads "Accepted the invitation.", not "Joined → Joined".
+        $body = $from === Recruit::STAGES['joined'] ? 'Accepted the invitation.' : "{$from} → Joined: accepted the invitation.";
+        RecruitNote::query()->create(['recruit_id' => $recruit->id, 'kind' => 'stage', 'body' => $body, 'occurred_at' => now()]);
     }
 }

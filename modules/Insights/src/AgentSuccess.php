@@ -26,8 +26,11 @@ final class AgentSuccess
     /**
      * @return array<string, mixed>
      */
-    public function for(User $agent, ?CarbonImmutable $today = null): array
+    public function for(User $agent, ?CarbonImmutable $today = null, ?User $viewer = null): array
     {
+        // Story 14: the broker looking at an agent reads "Marcus has…", not "you have…", and no link to the broker's own lists.
+        $own = $viewer === null || $viewer->id === $agent->id;
+        $first = $agent->first_name !== '' ? $agent->first_name : $agent->name;
         $today ??= CarbonImmutable::today();
         $ytd = $this->numbers->totals($this->numbers->closed([$agent->id], $today->startOfYear(), $today)->get());
         $last = $this->numbers->totals($this->numbers->closed([$agent->id], $today->subYear()->startOfYear(), $today->subYear())->get());
@@ -43,21 +46,24 @@ final class AgentSuccess
 
         $week = [];
         if ($waiting > 0) {
-            $week[] = ['text' => "{$waiting} new ".($waiting === 1 ? 'lead is' : 'leads are').' waiting for your first reply', 'href' => '/leads', 'urgent' => true];
+            $week[] = ['text' => "{$waiting} new ".($waiting === 1 ? 'lead is' : 'leads are').' waiting for '.($own ? 'your' : $first.'\'s').' first reply', 'href' => '/leads', 'urgent' => true];
         }
         foreach ($pending->filter(fn (Deal $d): bool => $d->status === 'under_contract' && $d->closing_date !== null && $d->closing_date->lte($today->addDays(7))) as $d) {
             $missing = count(app(Deals::class)->missing($d));
             $week[] = ['text' => 'Closing '.$d->closing_date?->format('l').': '.$d->street.($missing > 0 ? " ({$missing} still needed)" : ''), 'href' => '/deals/'.$d->ulid, 'urgent' => $missing > 0];
         }
         if ($overdue > 0) {
-            $week[] = ['text' => "{$overdue} overdue ".($overdue === 1 ? 'task' : 'tasks'), 'href' => '/tasks', 'urgent' => false];
+            $week[] = ['text' => "{$overdue} overdue ".($overdue === 1 ? 'task' : 'tasks'), 'href' => $own ? '/tasks' : null, 'urgent' => false];
         }
         if ($due > 0) {
-            $week[] = ['text' => "{$due} ".($due === 1 ? 'person is' : 'people are').' due a check-in', 'href' => '/contacts?list=keep-in-touch', 'urgent' => false];
+            $week[] = ['text' => "{$due} ".($due === 1 ? 'person is' : 'people are').' due a check-in', 'href' => $own ? '/contacts?list=keep-in-touch' : null, 'urgent' => false];
         }
         if ($goal['sides'] !== null && $ytd['sides'] < (int) floor($goal['sides'] * $share)) {
             $behind = (int) floor($goal['sides'] * $share) - $ytd['sides'];
-            $week[] = ['text' => "You are {$behind} ".($behind === 1 ? 'closing' : 'closings').' behind your goal pace: plan two more appointments this week', 'href' => '/contacts', 'urgent' => false];
+            $closings = $behind.' '.($behind === 1 ? 'closing' : 'closings');
+            $week[] = $own
+                ? ['text' => "You are {$closings} behind your goal pace: plan two more appointments this week", 'href' => '/contacts', 'urgent' => false]
+                : ['text' => "{$first} is {$closings} behind their goal pace: a good week to talk about appointments", 'href' => null, 'urgent' => false];
         }
 
         return [

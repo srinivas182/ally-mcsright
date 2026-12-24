@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatDay } from '@/lib/dates';
 
 type Stage = { key: string; label: string };
 type Card = {
@@ -57,7 +58,8 @@ function RecruitCard({ r }: { r: Card }) {
                 )}
                 {r.sides !== null && (
                     <span className="text-sm">
-                        {r.sides} sides · {money(r.volume_cents ?? 0)}
+                        {r.sides} {r.sides === 1 ? 'side' : 'sides'} ·{' '}
+                        {money(r.volume_cents ?? 0)}
                         {r.trend !== null && (
                             <span
                                 className={
@@ -87,7 +89,7 @@ function RecruitCard({ r }: { r: Card }) {
                         className={`text-sm ${r.overdue ? 'font-medium text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
                     >
                         Next: {r.next_step}
-                        {r.next_step_on && ` · ${r.next_step_on}`}
+                        {r.next_step_on && ` · ${formatDay(r.next_step_on)}`}
                     </span>
                 )}
                 {r.owner && (

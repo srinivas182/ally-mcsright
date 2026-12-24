@@ -50,9 +50,15 @@ final class Progress
             throw ValidationException::withMessages(['due_on' => 'Choose a due date in the future.']);
         }
         $n = 0;
+        $dueOn = $due !== null && $due !== '' ? CarbonImmutable::parse($due)->format('M j, Y') : null;
         foreach (User::query()->whereIn('id', $userIds)->get() as $u) {
+            $fresh = Enrolment::query()->where('course_id', $course->id)->where('user_id', $u->id)->doesntExist();
             $this->enrol($course, $u, $by, $due);
             $n++;
+            // Story 14: tell them, once (assigning again only changes the due date), and never the broker themselves.
+            if ($fresh && $u->id !== $by->id) {
+                $u->notify(new CourseAssigned($course->title, $by->name, $dueOn, (int) ($course->minutes ?? 0), url('/learn/courses/'.$course->ulid)));
+            }
         }
         app(AuditLogger::class)->record('learn.course.assigned', metadata: ['course' => $course->ulid, 'people' => $n, 'due_on' => $due]);
 

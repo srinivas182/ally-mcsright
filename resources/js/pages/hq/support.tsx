@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatMoment } from '@/lib/dates';
 
 type Ticket = {
     ulid: string;
@@ -66,7 +67,8 @@ export default function HqSupport({
                             <Badge>{t.status}</Badge>
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {t.name} · {t.brokerage} · {t.created_at}
+                            {t.name} · {t.brokerage} ·{' '}
+                            {formatMoment(t.created_at)}
                             {t.page ? ` · from ${t.page}` : ''}
                         </p>
                         <p className="whitespace-pre-wrap">{t.body}</p>

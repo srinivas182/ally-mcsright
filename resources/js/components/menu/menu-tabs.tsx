@@ -106,6 +106,21 @@ function useFit(count: number) {
  * second row of pages where the menu has sections (Accounting, Settings), and on the right the menu's guide button
  * ("Close more deals"), which opens its help panel.
  */
+/** Story 15: your own account pages, which have the settings side menu of their own. */
+const ACCOUNT_PAGES = [
+    '/settings/profile',
+    '/settings/security',
+    '/settings/appearance',
+];
+
+function path(url: string): string {
+    try {
+        return new URL(url, 'http://x').pathname;
+    } catch {
+        return url;
+    }
+}
+
 export function MenuTabs() {
     const { simple, tenant } = usePage().props;
     const { group, item, inside } = useCurrentMenu();
@@ -213,12 +228,20 @@ export function MenuTabs() {
     // UX2 (owner's design, Dec 2026): a brokerage page has no row of tabs (its pages are in the left menu). Instead
     // the top says where you are and what the page is for, with buttons for the pages that open from inside it.
     if (!hq && item) {
-        const crumbs = [
-            // A page named like its menu (Dashboard › Dashboard) shows the name once.
-            ...(group.label !== item.title || inside ? [group.label] : []),
-            ...(item.more && !inside ? ['More'] : []),
-            ...(inside ? [item.title] : []),
-        ];
+        // Story 15: Profile, Security and Appearance are your own account pages, with their own side menu: the top
+        // reads "Settings › Your account › Security", not "› My availability ›", and has no second row of buttons.
+        const account =
+            inside !== null && ACCOUNT_PAGES.includes(path(inside.href));
+        const crumbs = account
+            ? [group.label, 'Your account']
+            : [
+                  // A page named like its menu (Dashboard › Dashboard) shows the name once.
+                  ...(group.label !== item.title || inside
+                      ? [group.label]
+                      : []),
+                  ...(item.more && !inside ? ['More'] : []),
+                  ...(inside ? [item.title] : []),
+              ];
         const about = inside ? inside.about : item.about;
 
         return (
@@ -234,7 +257,9 @@ export function MenuTabs() {
                                     key={`${c}-${n}`}
                                     className="inline-flex items-center gap-1"
                                 >
-                                    {n === crumbs.length - 1 && inside ? (
+                                    {n === crumbs.length - 1 &&
+                                    inside &&
+                                    !account ? (
                                         <Link
                                             href={item.href}
                                             className="hover:text-foreground hover:underline"
@@ -265,7 +290,7 @@ export function MenuTabs() {
                     </div>
                     {helpers}
                 </div>
-                {(item.inside ?? []).length > 0 && (
+                {!account && (item.inside ?? []).length > 0 && (
                     <div
                         className="flex flex-wrap gap-2 pb-3"
                         aria-label={`Also in ${item.title}`}
