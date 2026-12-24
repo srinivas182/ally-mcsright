@@ -427,3 +427,12 @@ it('starts automations and plans for a brand-new lead given to an agent by a rul
     expect($lead->refresh()->assigned_user_id)->toBe($this->ann->id);
     Event::assertDispatched(ContactCreated::class, fn ($e) => $e->contactId === $lead->contact_id && $e->byUserId === $this->ann->id);
 });
+
+it('lists a person who asked twice once on Today, not once per lead (Story 14)', function (): void {
+    $source = $this->sources->create(['name' => 'Site', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+    $first = app(LeadIntake::class)->receive($source, ['name' => 'Maria Lopez', 'email' => 'maria@x.test'], assignTo: $this->ann);
+    $second = app(LeadIntake::class)->receive($source, ['name' => 'Maria Lopez', 'email' => 'maria@x.test', 'message' => 'Also, can we see it Saturday?'], assignTo: $this->ann);
+    expect($second->contact_id)->toBe($first->contact_id)->and($second->id)->not->toBe($first->id);
+    $titles = array_column(CrmBriefItems::items($this->ann), 'title');
+    expect(collect($titles)->filter(fn (string $t): bool => str_contains($t, 'Maria Lopez'))->count())->toBe(1);
+});

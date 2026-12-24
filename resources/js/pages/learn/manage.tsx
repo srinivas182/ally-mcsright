@@ -109,8 +109,11 @@ export default function LearnManage({
                                         : 'Draft'}
                                 </Badge>
                                 <span className="text-sm text-muted-foreground">
-                                    {c.lessons} lesson(s) · {c.finished} of{' '}
-                                    {c.people} finished
+                                    {c.lessons}{' '}
+                                    {c.lessons === 1 ? 'lesson' : 'lessons'} ·{' '}
+                                    {c.people === 0
+                                        ? 'not assigned yet'
+                                        : `${c.finished} of ${c.people} finished`}
                                     {c.late > 0 && ` · ${c.late} late`}
                                 </span>
                                 {c.status === 'published' && (

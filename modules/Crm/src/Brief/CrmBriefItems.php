@@ -54,13 +54,15 @@ final class CrmBriefItems
         $now = CarbonImmutable::now();
         foreach (Lead::query()->where('assigned_user_id', $user->id)->whereNull('responded_at')->whereIn('status', ['assigned', 'offered'])->with('contact')->latest('id')->limit(10)->get() as $lead) {
             $c = $lead->contact;
-            if ($c === null) {
+            // Story 14: one person who asked twice (two leads) is one thing to do, not two.
+            if ($c === null || isset($items['lead-contact:'.$c->id])) {
                 continue;
             }
             $mins = (int) ($lead->assigned_at ?? $lead->created_at)->diffInMinutes($now);
-            $items[] = ['key' => 'lead:'.$lead->id, 'title' => 'Answer '.$c->name.', a new lead', 'why' => 'Waiting '.self::ago($mins).'. The first agent to answer usually wins the client.',
+            $items['lead-contact:'.$c->id] = ['key' => 'lead:'.$lead->id, 'title' => 'Answer '.$c->name.', a new lead', 'why' => 'Waiting '.self::ago($mins).'. The first agent to answer usually wins the client.',
                 'action' => 'Open', 'url' => '/contacts/'.$c->ulid, 'urgency' => 3, 'stakes_cents' => self::stakes($lead), 'reach' => self::reach($c)];
         }
+        $items = array_values($items);
         // QA 16 Dec (Lakshmi B027): a new lead's first message is already "Answer X, a new lead": not listed twice.
         $newLeadContacts = array_map(fn (array $i): string => (string) $i['url'], $items);
         foreach (Conversation::query()->where('assigned_user_id', $user->id)->whereNotNull('needs_reply_since')->with('contact')->orderBy('needs_reply_since')->limit(10)->get() as $conv) {

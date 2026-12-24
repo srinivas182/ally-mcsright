@@ -79,4 +79,10 @@ it('gives every agent their own success dashboard with this week\'s priorities',
             && collect($w)->contains(fn ($i) => str_contains($i['text'], 'behind your goal pace'))));
     $this->actingAs($this->ann)->getJson('/insights/deals?metric=closed&range=ytd')->assertJsonCount(2, 'deals');
     $this->actingAs($this->ann)->get("/insights/agents/{$this->ben->ulid}")->assertForbidden();
+    // Story 14: the broker reads the same list about Ann, not "you", and without links to the broker's own lists.
+    $this->actingAs($this->owner)->get("/insights/agents/{$this->ann->ulid}")->assertInertia(fn (Assert $page) => $page
+        ->where('isSelf', false)
+        ->where('week', fn ($w) => collect($w)->contains(fn ($i) => $i['text'] === '1 overdue task' && $i['href'] === null)
+            && collect($w)->contains(fn ($i) => str_starts_with($i['text'], $this->ann->first_name.' is ') && str_contains($i['text'], 'behind their goal pace'))
+            && ! collect($w)->contains(fn ($i) => str_contains($i['text'], 'your'))));
 });
