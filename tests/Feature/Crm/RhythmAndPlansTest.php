@@ -73,8 +73,9 @@ it('runs a plan: steps arrive as tasks on their day, texts respect consent, mess
 
     $tasks = Task::query()->whereNotNull('plan_enrollment_id')->orderBy('id')->get();
     expect($tasks->pluck('type')->all())->toBe(['call', 'email'])
-        ->and($tasks[1]->title)->toContain('no texting consent')
-        ->and($tasks[1]->message)->toStartWith("Hi Sam, it's Maria.");
+        ->and($tasks[1]->title)->toContain('(send by email: no texting consent)') // Story 3: a to-do, not "sent"
+        ->and($tasks[1]->message)->toStartWith("Hi Sam, it's Maria.")
+        ->and($tasks[0]->due_at->isFuture())->toBeTrue(); // Story 3: not overdue the moment the plan starts
 
     $this->travel(1)->days();
     $this->artisan('crm:run-plans')->assertSuccessful();
