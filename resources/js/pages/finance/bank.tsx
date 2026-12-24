@@ -156,7 +156,7 @@ export default function Bank({
                             <dt className="text-muted-foreground">
                                 − payments not cleared yet
                             </dt>
-                            <dd>{usd(-s.outstanding_cents)}</dd>
+                            <dd>{usd(Math.abs(s.outstanding_cents))}</dd>
                             <dt className="text-muted-foreground">
                                 = adjusted bank balance
                             </dt>

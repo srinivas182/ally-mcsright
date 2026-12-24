@@ -135,7 +135,8 @@ final class ManageInvitations
         $url = ($host !== null ? 'https://'.$host : rtrim((string) config('app.url'), '/')).'/invitations/'.$token;
         $this->lastLink = $url;
         // WS1: owners and staff also get the website's address, so they do not mistake the back office for it.
-        $website = in_array($invitation->kind->value, ['owner', 'staff'], true) ? WebsiteAddress::current() : null;
+        $purpose = (string) (((array) ($invitation->extras ?? []))['purpose'] ?? '');
+        $website = in_array($invitation->kind->value, ['owner', 'staff'], true) && $purpose === '' ? WebsiteAddress::current() : null;
 
         Notification::route('mail', $invitation->email)->notify(new InvitationNotification(
             $url,
@@ -147,6 +148,7 @@ final class ManageInvitations
             (string) ($host ?? ''),
             (string) ($website['host'] ?? ''),
             (bool) ($website['live'] ?? false),
+            $purpose,
         ));
     }
 }

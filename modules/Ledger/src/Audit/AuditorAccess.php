@@ -40,7 +40,7 @@ final class AuditorAccess
             throw ValidationException::withMessages(['days' => 'Choose between '.self::MIN_DAYS.' and '.self::MAX_DAYS.' days.']);
         }
         $email = mb_strtolower(trim($email));
-        $invitation = app(ManageInvitations::class)->invite($email, $firstName, $lastName, UserKind::Staff, $by);
+        $invitation = app(ManageInvitations::class)->invite($email, $firstName, $lastName, UserKind::Staff, $by, extras: ['purpose' => 'auditor']);
         $ulid = (string) Str::ulid();
         DB::connection(Connections::cell())->table('ledger_auditor_access')->insert(['ulid' => $ulid, 'tenant_id' => $this->tenants->id(), 'email' => $email,
             'name' => mb_substr(trim($firstName.' '.$lastName), 0, 160), 'firm' => mb_substr(trim($firm), 0, 160), 'invitation_id' => $invitation->id,

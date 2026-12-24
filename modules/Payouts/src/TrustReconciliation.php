@@ -183,7 +183,7 @@ final class TrustReconciliation
         $trust = $this->accounts()->account('1010');
 
         return $db->table('ledger_lines')->join('ledger_journals', 'ledger_journals.id', '=', 'ledger_lines.journal_id')
-            ->where('ledger_lines.account_id', $trust->id)->where('ledger_journals.effective_date', '<=', $upTo->toDateString())
+            ->where('ledger_lines.account_id', $trust->id)->whereDate('ledger_journals.effective_date', '<=', $upTo->toDateString())
             ->whereNotIn('ledger_lines.id', $db->table('trust_matches')->select('ledger_line_id'))->orderBy('ledger_journals.effective_date')
             ->get(['ledger_lines.id', 'ledger_journals.effective_date', 'ledger_journals.description', 'ledger_lines.debit_cents', 'ledger_lines.credit_cents'])
             ->map(fn ($l): array => ['id' => (int) $l->id, 'date' => (string) $l->effective_date, 'description' => (string) $l->description,
@@ -222,7 +222,7 @@ final class TrustReconciliation
     private function creditBalance(int $accountId, CarbonImmutable $asOf): int
     {
         $row = DB::connection(Connections::cell())->table('ledger_lines')->join('ledger_journals', 'ledger_journals.id', '=', 'ledger_lines.journal_id')
-            ->where('ledger_lines.account_id', $accountId)->where('ledger_journals.effective_date', '<=', $asOf->toDateString())
+            ->where('ledger_lines.account_id', $accountId)->whereDate('ledger_journals.effective_date', '<=', $asOf->toDateString())
             ->selectRaw('coalesce(sum(credit_cents), 0) - coalesce(sum(debit_cents), 0) as bal')->value('bal');
 
         return (int) $row;
