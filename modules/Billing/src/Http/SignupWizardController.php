@@ -123,7 +123,11 @@ final class SignupWizardController
             'slug' => ['required', 'string', 'max:40'],
             // QA 15 Dec (Deeksha B009): the state decides the license check and the MLS boards offered.
             'state' => ['required', 'string', 'size:2', 'alpha'], 'boards' => ['nullable', 'array', 'max:20'], 'boards.*' => ['string', 'size:26'],
-        ], ['state.required' => 'Choose your state.']);
+        ], ['state.required' => 'Choose your state.'], [
+            // Story 0: plain names in the "Please check these" list (it said "slug" and "brokerage field").
+            'slug' => 'website address', 'brokerage' => 'brokerage name', 'owner_name' => "owner's name", 'owner_email' => "owner's email",
+            'phone' => 'office phone', 'name' => 'name', 'email' => 'email',
+        ]);
         // LV1/LV2: at least one state where they hold a licence, with its number, checked in the state's records
         // (LicenceCheck says what each result means). LP1: boards are optional, and only in states with a good licence;
         // without one the website is a landing page until a board is added.
