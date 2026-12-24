@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Audit\AuditLogger;
@@ -18,6 +19,10 @@ use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
+use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Enums\Origin;
+use Modules\Crm\Leads\LeadAlert;
+use Modules\Crm\Models\Contact;
 use Modules\Roster\Agreements;
 use Modules\Roster\Compliance;
 use Modules\Roster\ContinuingEducation;
@@ -28,6 +33,7 @@ use Modules\Roster\MlsIds;
 use Modules\Roster\Roster;
 use Modules\Roster\UpdateRequests;
 use Modules\Roster\Verification;
+use Modules\Transactions\Deals;
 use Modules\Transactions\Models\Deal;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -73,12 +79,79 @@ final class RosterController
             'customFields' => app(CustomFields::class)->valuesFor('agent', $target->id, $user, $target->id),
             // ML1: the agent sees and changes their own MLS ID here (checked against the MLS, like on the dashboard).
             'mlsId' => $target->id === $user->id ? app(MlsIds::class)->forAgent($user) : null,
-            'onboarding' => $flows->view($target, 'onboarding'), 'offboarding' => $flows->view($target, 'offboarding'),
+            'onboarding' => $flows->view($target, 'onboarding'), 'offboarding' => $offboarding = $flows->view($target, 'offboarding'),
+            'handover' => Roster::manages($user) && ($offboarding['status'] ?? null) === 'open' ? $this->openWork($target) : null,
             'toSign' => $target->id === $user->id ? array_values(array_filter([$agreements->latest('agreement'), $agreements->latest('policy')],
                 fn ($a) => $a !== null && ! $agreements->signed($target, $a['kind']))) : [],
             'requests' => app(UpdateRequests::class)->pending($target->id),
             'ce' => app(ContinuingEducation::class)->progress($target),
             'canVerify' => Roster::manages($user) && app(Verification::class)->available()]);
+    }
+
+    /**
+     * Story 12: what a leaving agent still has in their name — open deals and the brokerage's clients — so the broker
+     * can hand each one over before finishing offboarding (deactivating leaves them with someone who cannot sign in).
+     *
+     * @return array{deals: list<array{ulid: string, street: string, status: string}>, contacts: list<array{ulid: string, name: string}>, contacts_total: int, choices: list<array{ulid: string, name: string}>}
+     */
+    private function openWork(User $agent): array
+    {
+        $cell = DB::connection(Connections::cell());
+        $deals = Deal::query()->where('agent_user_id', $agent->id)->whereIn('status', ['pre_contract', 'under_contract'])->orderBy('id')->limit(25)->get()
+            ->map(fn (Deal $d): array => ['ulid' => (string) $d->ulid, 'street' => (string) $d->street, 'status' => $d->status === 'under_contract' ? 'Under contract' : 'Before contract'])->all();
+        // The agent's own (personal) contacts leave with them; the brokerage's stay and need a new agent.
+        $contacts = $cell->table('crm_contacts')->where('tenant_id', $agent->tenant_id)->where('owner_user_id', $agent->id)->where('origin', '!=', 'personal')->whereNull('deleted_at');
+        $total = (clone $contacts)->count();
+        $list = $contacts->orderBy('id')->limit(10)->get(['ulid', 'first_name', 'last_name'])
+            ->map(fn (object $c): array => ['ulid' => (string) $c->ulid, 'name' => trim($c->first_name.' '.$c->last_name)])->all();
+
+        $choices = User::query()->whereIn('kind', [UserKind::Agent, UserKind::Owner])->where('status', UserStatus::Active)->whereKeyNot($agent->id)
+            ->orderBy('first_name')->get()->map(fn (User $u): array => ['ulid' => (string) $u->ulid, 'name' => $u->name])->all();
+
+        return ['deals' => array_values($deals), 'contacts' => array_values($list), 'contacts_total' => $total, 'choices' => array_values($choices)];
+    }
+
+    /**
+     * Story 12: hands everything still in a leaving agent's name — open deals and the brokerage's clients — to one
+     * agent, while offboarding is open. Each client's open leads and conversations follow, and the agent is told.
+     */
+    public function handOver(Request $request, string $agent): RedirectResponse
+    {
+        $by = $this->manager($request);
+        $from = User::query()->where('ulid', $agent)->firstOrFail();
+        $data = $request->validate(['to' => ['required', 'string']]);
+        $to = User::query()->where('ulid', $data['to'])->first();
+        if (! $to instanceof User || $to->id === $from->id) {
+            throw ValidationException::withMessages(['to' => 'Choose the agent who takes over.']);
+        }
+        if ((app(Flows::class)->view($from, 'offboarding')['status'] ?? null) !== 'open') {
+            throw ValidationException::withMessages(['to' => 'Start offboarding first.']);
+        }
+        $deals = Deal::query()->where('agent_user_id', $from->id)->whereIn('status', ['pre_contract', 'under_contract'])->whereNull('locked_at')->get();
+        foreach ($deals as $deal) {
+            app(Deals::class)->handOver($deal, $to, $by);
+        }
+        $contacts = Contact::query()->where('owner_user_id', $from->id)->where('origin', Origin::Company)->get();
+        foreach ($contacts as $contact) {
+            app(ManageContacts::class)->assignOwner($contact, $to, $by, tell: false);
+        }
+        // One message for the lot, not one email per client.
+        if (($deals->count() > 0 || $contacts->count() > 0) && $to->id !== $by->id) {
+            $what = self::count($deals->count(), 'open deal').' and '.self::count($contacts->count(), 'client');
+            $to->notify(new LeadAlert("{$from->first_name}'s work is now yours", "{$by->name} gave you {$from->name}'s {$what}, as {$from->first_name} is leaving. "
+                .'Say hello to each client soon, so they know who is looking after them now.', url('/contacts'), 'Open your contacts'));
+        }
+        app(AuditLogger::class)->record('roster.handover', $from, metadata: ['to' => $to->id, 'deals' => $deals->count(), 'contacts' => $contacts->count()],
+            severity: 'notice', label: $from->name);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Handed to {$to->name}: ".self::count($deals->count(), 'open deal').' and '.self::count($contacts->count(), 'client').'.']);
+
+        return back();
+    }
+
+    private static function count(int $n, string $word): string
+    {
+        return $n.' '.$word.($n === 1 ? '' : 's');
     }
 
     public function add(Request $request, string $agent, Roster $roster): RedirectResponse
@@ -189,7 +262,12 @@ final class RosterController
     public function completeFlow(Request $request, string $agent, string $kind, Flows $flows): RedirectResponse
     {
         abort_unless(in_array($kind, ['onboarding', 'offboarding'], true), 404);
-        $flows->complete(User::query()->where('ulid', $agent)->firstOrFail(), $kind, $this->manager($request));
+        $target = User::query()->where('ulid', $agent)->firstOrFail();
+        $flows->complete($target, $kind, $this->manager($request));
+        // Story 12: say what finishing did, especially that a leaving agent can no longer sign in.
+        Inertia::flash('toast', ['type' => 'success', 'message' => $kind === 'offboarding'
+            ? "Offboarding is complete. {$target->name} is deactivated and signed out; you can reactivate them if they come back."
+            : "Onboarding is complete for {$target->name}."]);
 
         return back();
     }

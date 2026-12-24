@@ -50,6 +50,8 @@ type Props = {
     isOwner: boolean;
     onboarding: Flow | null;
     offboarding: Flow | null;
+    /** Story 12: what a leaving agent still has in their name (open offboarding only). */
+    handover?: Handover | null;
     toSign: Agreement[];
     requests: {
         ulid: string;
@@ -180,6 +182,142 @@ function Row({
 }
 
 /** One agent's licences, E&O, memberships and documents. */
+type Handover = {
+    deals: { ulid: string; street: string; status: string }[];
+    contacts: { ulid: string; name: string }[];
+    contacts_total: number;
+    choices: { ulid: string; name: string }[];
+};
+
+/** Story 12: open deals and the brokerage's clients still with a leaving agent, each a link to hand it over. */
+function HandoverList({
+    agent,
+    agentUlid,
+    data,
+}: {
+    agent: string;
+    agentUlid: string;
+    data: Handover;
+}) {
+    const first = agent.split(' ')[0];
+    const give = useForm({ to: '' });
+    if (data.deals.length === 0 && data.contacts_total === 0) {
+        return (
+            <p className="rounded-lg border p-4 text-sm">
+                Nothing to hand over: {first} has no open deals and none of the
+                brokerage&apos;s clients.
+            </p>
+        );
+    }
+
+    return (
+        <section
+            aria-labelledby="handover-heading"
+            className="grid gap-3 rounded-lg border p-4 text-sm"
+        >
+            <h2 id="handover-heading" className="font-medium">
+                Still in {first}&apos;s name
+            </h2>
+            <p className="text-muted-foreground">
+                Give them to another agent before you finish: all at once below,
+                or a client at a time from their page.
+            </p>
+            {data.deals.length > 0 && (
+                <div className="grid gap-1">
+                    <h3 className="font-medium">
+                        Open deals ({data.deals.length})
+                    </h3>
+                    <ul className="grid gap-1">
+                        {data.deals.map((d) => (
+                            <li key={d.ulid}>
+                                <a
+                                    className="underline"
+                                    href={`/deals/${d.ulid}`}
+                                >
+                                    {d.street}
+                                </a>{' '}
+                                <span className="text-muted-foreground">
+                                    {d.status}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {data.contacts_total > 0 && (
+                <div className="grid gap-1">
+                    <h3 className="font-medium">
+                        The brokerage&apos;s clients ({data.contacts_total})
+                    </h3>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                        {data.contacts.map((c) => (
+                            <li key={c.ulid}>
+                                <a
+                                    className="underline"
+                                    href={`/contacts/${c.ulid}`}
+                                >
+                                    {c.name}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                    {data.contacts_total > data.contacts.length && (
+                        <p className="text-muted-foreground">
+                            And {data.contacts_total - data.contacts.length}{' '}
+                            more.
+                        </p>
+                    )}
+                </div>
+            )}
+            <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    give.post(`/roster/${agentUlid}/handover`, {
+                        preserveScroll: true,
+                    });
+                }}
+            >
+                <label className="grid gap-1">
+                    <span className="font-medium">Or give all of it to</span>
+                    <select
+                        className="h-10 min-w-48 rounded-md border bg-background px-3"
+                        value={give.data.to}
+                        onChange={(e) => give.setData('to', e.target.value)}
+                    >
+                        <option value="">Choose an agent…</option>
+                        {data.choices.map((c) => (
+                            <option key={c.ulid} value={c.ulid}>
+                                {c.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <Button
+                    type="submit"
+                    size="lg"
+                    disabled={give.data.to === '' || give.processing}
+                >
+                    Hand over
+                </Button>
+                {give.errors.to && (
+                    <p className="w-full text-destructive" role="alert">
+                        {give.errors.to}
+                    </p>
+                )}
+            </form>
+            <p className="text-muted-foreground">
+                Each client&apos;s open leads and messages go with them, and the
+                new agent is told.
+            </p>
+            <p className="text-muted-foreground">
+                {first}&apos;s own contacts leave with them: if they have any,
+                they are emailed a private link to download them.
+            </p>
+        </section>
+    );
+}
+
 export default function RosterAgent({
     agent,
     records,
@@ -188,6 +326,7 @@ export default function RosterAgent({
     isOwner,
     onboarding,
     offboarding,
+    handover = null,
     toSign,
     requests,
     ce,
@@ -258,6 +397,13 @@ export default function RosterAgent({
                                       )
                                 : undefined
                         }
+                    />
+                )}
+                {handover && (
+                    <HandoverList
+                        agent={agent.name}
+                        agentUlid={agent.ulid}
+                        data={handover}
                     />
                 )}
                 {canManage && !isSelf && (

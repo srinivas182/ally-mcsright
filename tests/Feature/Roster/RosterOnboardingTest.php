@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Crm\Leads\LeadAlert;
+use Modules\Crm\Models\Contact;
 use Modules\Payouts\AgentBilling;
 use Modules\Payouts\BankAccounts;
 use Modules\Payouts\W9s;
@@ -19,6 +21,7 @@ use Modules\Roster\Flows;
 use Modules\Roster\Roster;
 use Modules\Roster\UpdateDecided;
 use Modules\Roster\UpdateRequests;
+use Modules\Transactions\Deals;
 
 beforeEach(function (): void {
     Storage::fake('local');
@@ -126,4 +129,54 @@ it('refuses a licence that has already expired, with what to do instead (Story 1
     $this->actingAs($this->agent)->post('/roster/me/requests', ['kind' => 'licence', 'state_code' => 'TX', 'number' => '0612345', 'expires_on' => now()->subMonth()->toDateString(), 'file' => $file()])
         ->assertSessionHasErrors(['expires_on' => 'That date has already passed. Send your renewed document with its new expiry date.']);
     expect(app(UpdateRequests::class)->pending())->toBe([]);
+});
+
+it('shows the broker what a leaving agent still has in their name while offboarding is open (Story 12)', function (): void {
+    $deal = app(Deals::class)->create(['type' => 'buyer', 'street' => '12 Elm Street', 'city' => 'Austin', 'state_code' => 'TX'], $this->agent, $this->agent);
+    Contact::query()->create(['first_name' => 'James', 'last_name' => 'Ortiz', 'origin' => 'company', 'source' => 'manual', 'owner_user_id' => $this->agent->id, 'emails' => [], 'phones' => []]);
+    Contact::query()->create(['first_name' => 'Own', 'last_name' => 'Friend', 'origin' => 'personal', 'source' => 'manual', 'owner_user_id' => $this->agent->id, 'emails' => [], 'phones' => []]);
+
+    $this->actingAs($this->owner)->get("/roster/{$this->agent->ulid}")->assertInertia(fn (Assert $p) => $p->where('handover', null));
+
+    $this->flows->start($this->agent, 'offboarding', $this->owner, CarbonImmutable::parse('2026-06-30'), 'Moving to Austin');
+    $this->actingAs($this->owner)->get("/roster/{$this->agent->ulid}")->assertInertia(fn (Assert $p) => $p
+        ->where('handover.deals.0.street', '12 Elm Street')->where('handover.deals.0.ulid', $deal->ulid)
+        ->where('handover.contacts_total', 1)->where('handover.contacts.0.name', 'James Ortiz'));
+    // The agent never sees the list (only the brokerage hands work over).
+    $this->actingAs($this->agent)->get('/roster/me')->assertInertia(fn (Assert $p) => $p->where('handover', null));
+});
+
+it('hands a leaving agent\'s open deals and the brokerage\'s clients to another agent in one go (Story 12)', function (): void {
+    Notification::fake();
+    $priya = User::factory()->create(['first_name' => 'Priya']);
+    $deal = app(Deals::class)->create(['type' => 'buyer', 'street' => '12 Elm Street', 'city' => 'Austin', 'state_code' => 'TX'], $this->agent, $this->agent);
+    $client = Contact::query()->create(['first_name' => 'James', 'last_name' => 'Ortiz', 'origin' => 'company', 'source' => 'manual', 'owner_user_id' => $this->agent->id, 'emails' => [], 'phones' => []]);
+    $own = Contact::query()->create(['first_name' => 'Own', 'last_name' => 'Friend', 'origin' => 'personal', 'source' => 'manual', 'owner_user_id' => $this->agent->id, 'emails' => [], 'phones' => []]);
+
+    // Only while offboarding is open, only by the brokerage.
+    $this->actingAs($this->owner)->post("/roster/{$this->agent->ulid}/handover", ['to' => $priya->ulid])->assertSessionHasErrors('to');
+    $this->flows->start($this->agent, 'offboarding', $this->owner, CarbonImmutable::parse('2026-06-30'), 'Moving to Austin');
+    $this->actingAs($this->agent)->post("/roster/{$this->agent->ulid}/handover", ['to' => $priya->ulid])->assertForbidden();
+
+    $this->actingAs($this->owner)->post("/roster/{$this->agent->ulid}/handover", ['to' => $priya->ulid])->assertSessionHasNoErrors();
+    Notification::assertSentToTimes($priya, LeadAlert::class, 1); // one summary, not one email per client
+    expect($deal->fresh()->agent_user_id)->toBe($priya->id)
+        ->and($client->fresh()->owner_user_id)->toBe($priya->id)
+        ->and($own->fresh()->owner_user_id)->toBe($this->agent->id); // their own contacts leave with them
+    $this->actingAs($this->owner)->get("/roster/{$this->agent->ulid}")->assertInertia(fn (Assert $p) => $p->where('handover.deals', [])->where('handover.contacts_total', 0));
+});
+
+it('keeps a split when a deal is handed over: the new agent takes the old agent\'s share (Story 12)', function (): void {
+    $priya = User::factory()->create();
+    $sam = User::factory()->create();
+    $deals = app(Deals::class);
+    $deal = $deals->create(['type' => 'buyer', 'street' => '9 Oak Lane', 'city' => 'Austin', 'state_code' => 'TX'], $this->agent, $this->agent);
+    $deals->setAgents($deal, [['user' => $this->agent->ulid, 'share' => 60], ['user' => $sam->ulid, 'share' => 40]], $this->owner);
+
+    $deals->handOver($deal, $priya, $this->owner);
+    expect(collect($deals->agents($deal->fresh()))->mapWithKeys(fn (array $a) => [$a['user_id'] => (float) $a['share_percent']])->all())
+        ->toBe([$priya->id => 60.0, $sam->id => 40.0]);
+
+    $deals->handOver($deal->fresh(), $sam, $this->owner); // Sam was already on it: one agent, 100%
+    expect($deals->agents($deal->fresh()))->toHaveCount(1)->and($deal->fresh()->agent_user_id)->toBe($sam->id);
 });

@@ -751,8 +751,13 @@ export default function RecruitPage({
                         {notes.map((n, i) => (
                             <li key={i} className="rounded border p-3 text-sm">
                                 <span className="text-muted-foreground">
-                                    {kindLabel[n.kind] ?? n.kind} · {n.at} ·{' '}
-                                    {n.by ?? ''}
+                                    {kindLabel[n.kind] ?? n.kind} ·{' '}
+                                    {/* Story 12: a readable local time, not a raw database timestamp. */}
+                                    {new Date(n.at).toLocaleString(undefined, {
+                                        dateStyle: 'medium',
+                                        timeStyle: 'short',
+                                    })}{' '}
+                                    · {n.by ?? ''}
                                 </span>
                                 <p className="whitespace-pre-line">{n.body}</p>
                             </li>

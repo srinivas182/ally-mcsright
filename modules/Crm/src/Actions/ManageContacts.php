@@ -118,7 +118,8 @@ final class ManageContacts
         return $contact;
     }
 
-    public function assignOwner(Contact $contact, User $newOwner, User $by): Contact
+    /** @param  bool  $tell  false when the caller sends one summary instead (Story 12: a leaving agent's clients handed over together) */
+    public function assignOwner(Contact $contact, User $newOwner, User $by, bool $tell = true): Contact
     {
         $allowed = CrmAccess::manager($by) || app(Permissions::class)->allows($by, 'crm.contacts.reassign', $contact);
         if (! $allowed || $contact->origin !== Origin::Company) {
@@ -137,7 +138,7 @@ final class ManageContacts
             ->each(fn (Lead $l) => $l->forceFill(['assigned_user_id' => $newOwner->id, 'status' => 'assigned', 'offered_to' => null])->save());
         Conversation::query()->where('contact_id', $contact->id)->update(['assigned_user_id' => $newOwner->id]);
         // QA (Lakshmi B041): the agent is told (email and notification).
-        if ($newOwner->id !== $by->id) {
+        if ($tell && $newOwner->id !== $by->id) {
             $newOwner->notify(new LeadAlert("{$contact->name} is now yours", "{$by->name} gave you {$contact->name}. Reach out soon: a quick first reply wins most clients.",
                 url('/contacts/'.$contact->ulid), 'Open '.$contact->first_name));
         }
