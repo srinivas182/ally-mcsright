@@ -360,9 +360,12 @@ it('starts the listing agent\'s "Terms and counter" form from every term, so sav
 it('reads the highest-and-best deadline and offer expiry in the brokerage\'s time zone', function (): void {
     $this->tenant->forceFill(['timezone' => 'America/Chicago'])->save();
     $link = offerLink($this);
-    sendOffer($this, $link, ['agent_name' => 'Ann', 'agent_email' => 'ann@buyers.test', 'price' => '455000', 'financing' => 'cash', 'proof' => 'proof_of_funds', 'expires_at' => '2026-06-02T18:00']);
+    $revise = sendOffer($this, $link, ['agent_name' => 'Ann', 'agent_email' => 'ann@buyers.test', 'price' => '455000', 'financing' => 'cash', 'proof' => 'proof_of_funds', 'expires_at' => '2026-06-02T18:00']);
     sendOffer($this, $link, ['agent_name' => 'Bob', 'agent_email' => 'bob@buyers.test', 'price' => '460000', 'financing' => 'cash', 'proof' => 'proof_of_funds']);
     expect(substr((string) DB::table('tx_offers')->where('label', 'A')->value('expires_at'), 0, 16))->toBe('2026-06-02 23:00'); // 6:00 PM CDT
+    // Both forms show it back as typed, so saving again does not move it.
+    $this->get("/offer/revise/{$revise}")->assertInertia(fn (Assert $page) => $page->where('offer.expires_at', '2026-06-02T18:00'));
+    $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}/offers")->assertInertia(fn (Assert $page) => $page->where('offers.1.expires_at', '2026-06-02T18:00:00-05:00'));
     Notification::fake();
     $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/offers/notify", ['kind' => 'highest_best', 'message' => 'Highest and best please.', 'deadline' => '2026-06-03T17:00'])->assertRedirect();
     expect(substr((string) DB::table('tx_offer_notices')->value('deadline_at'), 0, 16))->toBe('2026-06-03 22:00'); // 5:00 PM CDT

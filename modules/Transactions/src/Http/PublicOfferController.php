@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Transactions\Http;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -65,6 +66,7 @@ final class PublicOfferController
             'deadline' => $deal !== null ? app(Offers::class)->openDeadline($deal->id)?->toIso8601String() : null,
             // Contingencies first: "+" keeps the left value, and the stored column is JSON text, which the form would post back as text.
             'offer' => $offer !== null ? ['contingencies' => array_values(array_filter((array) json_decode((string) ($offer->contingencies ?? '[]'), true), 'is_string'))]
+                + ['expires_at' => $offer->expires_at !== null ? CarbonImmutable::parse((string) $offer->expires_at, 'UTC')->setTimezone(Compare::timezone())->format('Y-m-d\\TH:i') : null]
                 + array_intersect_key((array) $offer, array_flip([...Offers::TERMS, 'label'])) : null,
             'options' => ['financing' => Compare::FINANCING, 'proof' => Compare::PROOF, 'contingencies' => Compare::CONTINGENCIES],
         ])->toResponse($request);

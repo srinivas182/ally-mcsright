@@ -15,7 +15,6 @@ use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Modules\Core\Access\Fields;
 use Modules\Core\Support\Connections;
-use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\DealAccess;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Offers\Compare;
@@ -204,6 +203,6 @@ final class OffersController
     /** The brokerage's time zone: times typed on offer forms are in it. */
     private static function timezone(): string
     {
-        return (string) (app(TenantContext::class)->current()->timezone ?: 'America/Chicago');
+        return Compare::timezone();
     }
 }

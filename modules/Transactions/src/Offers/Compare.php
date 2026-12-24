@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Transactions\Offers;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -153,7 +154,8 @@ final class Compare
                 'escalation_step_cents' => $o->escalation_step_cents !== null ? (int) $o->escalation_step_cents : null, 'closing_date' => $o->closing_date !== null ? substr((string) $o->closing_date, 0, 10) : null,
                 'contingencies' => array_values(array_map(fn ($k): string => self::CONTINGENCIES[$k] ?? (string) $k, array_filter((array) json_decode((string) ($o->contingencies ?? '[]'), true), 'is_string'))),
                 'appraisal_gap_cents' => $o->appraisal_gap_cents !== null ? (int) $o->appraisal_gap_cents : null, 'leaseback_days' => $o->leaseback_days !== null ? (int) $o->leaseback_days : null,
-                'expires_at' => $o->expires_at !== null ? CarbonImmutable::parse((string) $o->expires_at)->toIso8601String() : null,
+                // In the brokerage's time zone, so the edit form shows (and saves back) the time as it was typed.
+                'expires_at' => $o->expires_at !== null ? CarbonImmutable::parse((string) $o->expires_at, 'UTC')->setTimezone(self::timezone())->toIso8601String() : null,
                 'net' => $net, 'certainty' => self::certainty($o, $deal->price_cents)];
             if ($forAgent) {
                 $row += ['agent_name' => $o->agent_name, 'agent_email' => $o->agent_email, 'agent_phone' => $o->agent_phone, 'brokerage' => $o->brokerage,
@@ -165,5 +167,11 @@ final class Compare
         usort($rows, fn (array $a, array $b): int => $b['net']['net_cents'] <=> $a['net']['net_cents']);
 
         return $rows;
+    }
+
+    /** The brokerage's time zone: offer times are typed and shown in it. */
+    public static function timezone(): string
+    {
+        return (string) (app(TenantContext::class)->current()->timezone ?: 'America/Chicago');
     }
 }
