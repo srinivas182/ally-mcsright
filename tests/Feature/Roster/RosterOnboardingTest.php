@@ -120,3 +120,10 @@ it('lets agents send renewals that take effect only when the brokerage approves'
     app(UpdateRequests::class)->decide($eo, false, 'That certificate expired in 2025', $this->staff);
     Notification::assertSentTo($this->agent, UpdateDecided::class, fn (UpdateDecided $n): bool => ! $n->approved && $n->note === 'That certificate expired in 2025');
 });
+
+it('refuses a licence that has already expired, with what to do instead (Story 1)', function (): void {
+    $file = fn () => UploadedFile::fake()->createWithContent('licence.pdf', "%PDF-1.4\n%%EOF");
+    $this->actingAs($this->agent)->post('/roster/me/requests', ['kind' => 'licence', 'state_code' => 'TX', 'number' => '0612345', 'expires_on' => now()->subMonth()->toDateString(), 'file' => $file()])
+        ->assertSessionHasErrors(['expires_on' => 'That date has already passed. Send your renewed document with its new expiry date.']);
+    expect(app(UpdateRequests::class)->pending())->toBe([]);
+});

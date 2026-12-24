@@ -49,7 +49,7 @@ final class Setup
                 'done' => $site !== null && $site->status === 'live', 'href' => '/setup/website', 'action' => 'Publish my website'],
         ];
         if (! $solo) {
-            $steps[] = ['key' => 'agents', 'title' => 'Invite your agents', 'why' => 'Each agent gets an email with their own sign-in link. Add one at a time or from a spreadsheet.',
+            $steps[] = ['key' => 'agents', 'title' => 'Invite your agents', 'why' => 'Each agent gets an email with their own sign-in link. Add them one at a time, or send us your spreadsheet and we invite them for you.',
                 // Story 0: the owner's own welcome invitation is not an agent invitation, so it does not tick this step.
                 'done' => User::query()->where('kind', UserKind::Agent)->exists()
                     || Invitation::query()->whereNull('revoked_at')->where('kind', '!=', UserKind::Owner->value)->exists(), 'href' => '/users', 'action' => 'Invite agents'];

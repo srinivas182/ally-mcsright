@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Team;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Assistant\Handoffs;
@@ -13,8 +14,10 @@ use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Navigation\NavigationRegistry;
 use Modules\Core\Navigation\NavItem;
 use Modules\Core\Notices\NoticeTypes;
+use Modules\Sites\Events\AgentSiteCreated;
 use Modules\Team\Help\HelpCentre;
 use Modules\Team\Help\SupportTickets;
+use Modules\Team\Profile\ProfileFinish;
 
 /** Team (CH1, specs/team/01): team chat, the help centre and support requests to RightAlly HQ. */
 final class TeamServiceProvider extends ServiceProvider
@@ -58,6 +61,13 @@ final class TeamServiceProvider extends ServiceProvider
             $this->commands([Console\CleanupConcierge::class]); // SX6
         }
         $this->app->make(NoticeTypes::class)->register(MentionMail::class, 'Unread @mentions in team chat', 'Team');
+        // Story 1: a new agent website starts from the agent's finished profile (never fails the website's creation).
+        Event::listen(AgentSiteCreated::class, function (AgentSiteCreated $e): void {
+            $user = User::query()->find($e->userId);
+            if ($user instanceof User) {
+                rescue(fn () => app(ProfileFinish::class)->fillNewWebsite($user), null, true);
+            }
+        });
         $this->app->make(NoticeTypes::class)->register(Ideas\IdeaMail::class, 'Updates on ideas you suggested', 'Team');
         self::handoffs($this->app->make(Handoffs::class)); // AS1
         $nav = $this->app->make(NavigationRegistry::class);

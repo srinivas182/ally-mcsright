@@ -159,6 +159,35 @@ final class ProfileFinish
         ])));
     }
 
+    /**
+     * Story 1: a new agent website starts from the finished profile. Fills only the empty boxes (title as the tagline,
+     * phone, areas, bio and Instagram) and uses the profile photo, so an agent never types the same things twice.
+     */
+    public function fillNewWebsite(User $user): void
+    {
+        $site = $user->isKind(UserKind::Agent) ? app(AgentSites::class)->forUser($user) : null;
+        if ($site === null) {
+            return;
+        }
+        $d = $this->kits->forUser($user)['details'];
+        $info = (array) $site->info;
+        foreach (['title' => 'tagline', 'phone' => 'phone', 'areas' => 'areas', 'bio' => 'bio'] as $from => $to) {
+            $value = trim((string) ($d[$from] ?? ''));
+            if ($value !== '' && trim((string) ($info[$to] ?? '')) === '') {
+                $info[$to] = $value;
+            }
+        }
+        if (trim((string) ($d['instagram'] ?? '')) !== '') {
+            $info['social'] = SocialLinks::clean((array) ($info['social'] ?? []) + ['instagram' => (string) $d['instagram']]);
+        }
+        $site->info = $info;
+        $site->save();
+        if (empty($info['photo'])) {
+            $this->syncWebsitePhoto($user);
+        }
+        Cache::forget(self::key($user));
+    }
+
     /** Dec 2026: an agent's website uses the photo they picked too. */
     public function syncWebsitePhoto(User $user): void
     {

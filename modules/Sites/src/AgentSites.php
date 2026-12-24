@@ -15,6 +15,7 @@ use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\Models\TenantDomain;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\SocialLinks;
+use Modules\Sites\Events\AgentSiteCreated;
 use Modules\Sites\Models\Site;
 use Modules\Sites\Models\SitePage;
 
@@ -113,8 +114,9 @@ final class AgentSites
                 ['type' => 'contact', 'id' => 'contact', 'props' => ['title' => 'Talk to '.$first, 'body' => 'Send a message and '.$first.' will get back to you shortly.']],
             ])]);
         app(AuditLogger::class)->record('sites.agent_site_created', $site, metadata: ['user' => $agent->id]);
+        AgentSiteCreated::dispatch($site->id, $agent->id);
 
-        return $site;
+        return $site->refresh();
     }
 
     /**
