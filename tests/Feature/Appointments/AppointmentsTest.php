@@ -48,7 +48,8 @@ it('walks a listing appointment from the home to a listing deal and emails the s
     $this->actingAs($this->agent)->post("/appointments/{$ulid}/finish", ['send_guide' => true])->assertRedirect();
     $deal = Deal::query()->sole();
     expect($deal->type)->toBe('listing')->and($deal->street)->toBe('12 Oak St')->and($deal->price_cents)->toBe(45_000_000)
-        ->and((string) $deal->getAttribute('listing_expires_on'))->toStartWith('2026-12-01')->and($deal->contact_id)->toBe($this->seller->id);
+        ->and((string) $deal->getAttribute('listing_expires_on'))->toStartWith('2026-12-01')->and($deal->contact_id)->toBe($this->seller->id)
+        ->and($deal->gci_cents)->toBe(1_350_000); // the agreed 3% of $450,000 is the deal's expected commission
     Mail::assertSent(GuideMail::class, fn (GuideMail $m): bool => $m->hasTo('sam@x.test') && $m->kind === 'listing');
     expect(DB::table('appt_consultations')->value('status'))->toBe('done');
 });

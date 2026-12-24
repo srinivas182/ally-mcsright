@@ -25,7 +25,9 @@ final class FairHousing
 
     public const FLAGS = ['safe neighborhood', 'safe neighbourhood', 'safe area', 'safe community', 'safe place to live', 'family-friendly', 'family friendly', 'good for families', 'perfect for families', 'ideal for families', 'young professionals', 'empty nesters',
         'perfect for young', 'great for kids', 'church', 'mosque', 'synagogue', 'integrated', 'exclusive neighborhood', 'no children',
-        'adults only', 'walking distance to temple', 'traditional neighborhood', 'ethnic', 'bachelor pad', 'handicap'];
+        'adults only', 'walking distance to temple', 'traditional neighborhood', 'ethnic', 'bachelor pad', 'handicap',
+        // Familial status, as people actually write it ("Perfect for a young family", "a growing family").
+        'young family', 'young families', 'young couple', 'growing family', 'growing families', 'great for families', 'kid-friendly', 'kid friendly'];
 
     /**
      * @return list<string> the risky phrases found

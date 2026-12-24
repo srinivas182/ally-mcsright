@@ -6,10 +6,12 @@ namespace Modules\ListIq;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Connections;
 use Modules\Crm\FairHousing;
 use Modules\ListIq\Models\Photo;
 use Modules\ListIq\Models\Prep;
@@ -44,7 +46,7 @@ final class Preps
         }
         $prep = Prep::query()->create(['owner_user_id' => $by->id, 'deal_id' => $deal?->id, 'street' => mb_substr($street, 0, 150), 'city' => $deal->city ?? ($in['city'] ?? null),
             'state' => strtoupper((string) ($deal->state_code ?? $in['state'] ?? '')) ?: null, 'zip' => $deal->postal_code ?? ($in['zip'] ?? null),
-            'facts' => self::facts($in + ['price' => $deal !== null ? intdiv($deal->price_cents, 100) : null]), 'manual' => []]);
+            'facts' => self::facts(self::withDealFacts($in, $deal)), 'manual' => []]);
         app(AuditLogger::class)->record('listiq.listing.created', $prep);
 
         return $prep;
@@ -110,7 +112,7 @@ final class Preps
             ['key' => 'photos', 'label' => 'At least '.self::MIN_PHOTOS.' photos', 'done' => $originals->count() >= self::MIN_PHOTOS, 'auto' => true, 'hint' => $originals->count().' so far.'],
             ['key' => 'description', 'label' => 'Description chosen', 'done' => $prep->description !== null, 'auto' => true, 'hint' => 'Write it, or pick one of the AI drafts.'],
             ['key' => 'fair_housing', 'label' => 'Description clear of Fair Housing wording', 'done' => $prep->description !== null && $flags === [], 'auto' => true,
-                'hint' => $flags === [] ? 'Checked.' : 'Change: '.implode(', ', $flags).'.'],
+                'hint' => $prep->description === null ? 'Checked once the description is saved.' : ($flags === [] ? 'Checked: nothing found.' : 'Change: '.implode(', ', $flags).'.')],
             ['key' => 'showing', 'label' => 'Showing instructions', 'done' => trim((string) $prep->showing) !== '', 'auto' => true, 'hint' => 'Lockbox, notice needed, pets.'],
             ...array_map(fn (string $k, string $label): array => ['key' => $k, 'label' => $label, 'done' => (bool) ($manual[$k] ?? false), 'auto' => false, 'hint' => 'Tick when done.'],
                 array_keys(self::MANUAL), self::MANUAL),
@@ -156,6 +158,31 @@ final class Preps
         $zip->close();
 
         return $file;
+    }
+
+    /**
+     * Starting from a listing deal: a fact left empty in the form comes from the deal (its price) or from the listing
+     * appointment that created it (beds, baths, size), so nothing is typed twice and the listing page shows them.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    private static function withDealFacts(array $in, ?Deal $deal): array
+    {
+        if ($deal === null) {
+            return $in;
+        }
+        $answers = DB::connection(Connections::cell())->table('appt_consultations')->where('deal_id', $deal->id)->where('kind', 'listing')->orderByDesc('id')->value('answers');
+        $home = (array) (json_decode((string) $answers, true)['home'] ?? []);
+        $known = ['price' => $deal->price_cents > 0 ? intdiv($deal->price_cents, 100) : null, 'beds' => $home['beds'] ?? null, 'baths' => $home['baths'] ?? null,
+            'sqft' => $home['sqft'] ?? null, 'features' => $home['updates'] ?? null];
+        foreach ($known as $k => $v) {
+            if ((! isset($in[$k]) || trim((string) $in[$k]) === '') && $v !== null && $v !== '') {
+                $in[$k] = $v;
+            }
+        }
+
+        return $in;
     }
 
     /**

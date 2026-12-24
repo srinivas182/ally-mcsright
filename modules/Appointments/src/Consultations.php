@@ -155,7 +155,11 @@ final class Consultations implements BuyerAgreementGuard
             }
             $deal = app(Deals::class)->create(['type' => 'listing', 'street' => (string) $home['street'], 'city' => ($home['city'] ?? '') ?: null, 'state_code' => (string) $home['state'],
                 'postal_code' => ($home['zip'] ?? '') ?: null, 'price_cents' => (int) round((float) ($answers['price']['list_price'] ?? 0) * 100)], $user, $user, $contact);
-            $deal->forceFill(['listing_expires_on' => CarbonImmutable::today()->addMonthsNoOverflow(max(1, min(24, (int) ($answers['terms']['months'] ?? 6))))->toDateString()])->save();
+            // The commission the seller agreed in "The listing agreement" becomes the deal's expected GCI (the agent can change it on the deal).
+            $pct = (float) ($answers['terms']['listing_pct'] ?? 0);
+            $gci = $pct > 0 && $pct <= 20 ? (int) round($deal->price_cents * $pct / 100) : 0;
+            $deal->forceFill(['listing_expires_on' => CarbonImmutable::today()->addMonthsNoOverflow(max(1, min(24, (int) ($answers['terms']['months'] ?? 6))))->toDateString()]
+                + ($gci > 0 ? ['gci_cents' => $gci] : []))->save();
             DB::connection(Connections::cell())->table('appt_consultations')->where('id', $row->id)->update(['deal_id' => $deal->id]);
             $dealUlid = $deal->ulid;
         }

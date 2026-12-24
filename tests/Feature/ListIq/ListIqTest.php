@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\AI\Models\AiFeatureRoute;
@@ -12,11 +13,13 @@ use Modules\AI\Models\AiModel;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Billing\Credits\CreditLedger;
 use Modules\Core\Mcp\McpToolbox;
+use Modules\Crm\Actions\ManageContacts;
 use Modules\ListIq\Descriptions;
 use Modules\ListIq\Models\Photo;
 use Modules\ListIq\Models\Prep;
 use Modules\ListIq\Preps;
 use Modules\ListIq\Staging\VirtualStager;
+use Modules\Transactions\Models\Deal;
 use Tests\Fixtures\FakeAiProvider;
 
 /* LI1: List-IQ — checklist, guided shoot, photo order, AI descriptions with Fair Housing checks, labelled staging, MLS package. */
@@ -100,6 +103,9 @@ it('writes three descriptions within the MLS limit, from the notes only, and fla
     $this->actingAs($this->ann)->patch("/list-iq/{$prep->ulid}", ['description' => 'Family-friendly home in a safe neighborhood.']);
     expect(Descriptions::check('Family-friendly home in a safe neighborhood.'))->toHaveCount(2)
         ->and(collect(app(Preps::class)->checklist($prep->fresh() ?? $prep))->firstWhere('key', 'fair_housing')['done'])->toBeFalse();
+    // Familial status as agents actually write it is caught too; plain facts about the home are not.
+    expect(collect(Descriptions::check('Perfect for a young family, with a kid-friendly yard.'))->pluck('phrase')->all())->toContain('young family', 'kid-friendly')
+        ->and(Descriptions::check('Four bedrooms, mature trees and a big family room.'))->toBe([]);
 });
 
 it('stages a photo for credits, labels it in the image, keeps the original, refunds when it fails, and packages it all', function (): void {
@@ -147,4 +153,26 @@ it('writes listing descriptions for the assistant, after "Do it", with a Spanish
     expect($r['drafts'])->toHaveCount(3)->and($r['spanish'])->toBe('Bienvenido a una casa con cocina de cuarzo nueva.')
         ->and($prep->owner_user_id)->toBe($this->ann->id)->and($prep->notes)->toBe('New quartz kitchen, big shady backyard.')->and($r['page'])->toEndWith('/list-iq/'.$prep->ulid);
     expect($tool->forAssistant($this->ann, ['street' => null] + $args, true)['error'])->toContain('deal id or its street address');
+});
+
+it('starts a listing from the deal made at the listing appointment with its price, beds, baths and size, even when the form sends them empty', function (): void {
+    $seller = app(ManageContacts::class)->create(['first_name' => 'Linda', 'last_name' => 'Park', 'email' => 'linda@x.test'], $this->ann);
+    $this->actingAs($this->ann)->post('/appointments', ['kind' => 'listing', 'contact' => $seller->ulid])->assertRedirect();
+    $appt = (string) DB::table('appt_consultations')->value('ulid');
+    $this->actingAs($this->ann)->post("/appointments/{$appt}/save", ['step' => 'home', 'values' => ['street' => '4512 Evergreen Street', 'city' => 'Bellaire', 'state' => 'TX', 'zip' => '77401',
+        'beds' => 4, 'baths' => 3, 'sqft' => 2650, 'updates' => 'New roof 2023']]);
+    $this->actingAs($this->ann)->post("/appointments/{$appt}/save", ['step' => 'price', 'values' => ['list_price' => 905000]]);
+    $this->actingAs($this->ann)->post("/appointments/{$appt}/finish", ['send_guide' => false])->assertRedirect();
+    $deal = Deal::query()->sole();
+
+    // The start form posts every field, empty ones included.
+    $this->actingAs($this->ann)->post('/list-iq', ['deal' => $deal->ulid, 'beds' => '', 'baths' => '', 'sqft' => '', 'year_built' => '', 'price' => ''])->assertRedirect();
+    $facts = Prep::query()->sole()->facts;
+    expect($facts['price'])->toBe(905000)->and($facts['beds'])->toBe(4)->and($facts['baths'])->toBe('3')->and($facts['sqft'])->toBe(2650)
+        ->and($facts['features'])->toBe('New roof 2023');
+
+    // What the agent types wins.
+    Prep::query()->delete();
+    $this->actingAs($this->ann)->post('/list-iq', ['deal' => $deal->ulid, 'beds' => '5', 'price' => '899000']);
+    expect(Prep::query()->sole()->facts)->toMatchArray(['beds' => 5, 'price' => 899000, 'sqft' => 2650]);
 });

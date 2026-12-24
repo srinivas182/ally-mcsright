@@ -112,7 +112,7 @@ final class NavigationRegistry
         '/forms/templates' => 'Fill in and sign contracts', '/deals/money' => 'Commissions due at closing', '/deals/compliance' => 'Checklists every deal must finish',
         '/deals/risk' => 'Deals that may fall through', '/policies' => 'Office rules your agents agree to', '/deals/vendors' => 'Inspectors, lenders and title companies',
         '/deals/playbooks' => 'Steps that repeat on every deal', '/deals/bring-over-files' => 'Move deals from your old system', '/listings' => 'Search homes on the MLS',
-        '/pricing' => 'Suggest a list price for a home', '/listings/demand' => 'How many buyers want a home like this', '/list-iq' => 'A quick value for any address',
+        '/pricing' => 'Suggest a list price for a home', '/listings/demand' => 'How many buyers want a home like this', '/list-iq' => 'Get a listing ready for the MLS',
         '/settings/transactions' => 'Checklists, stages and who reviews',
         '/outreach' => 'Emails and texts to many people', '/automations' => 'Messages that send themselves', '/social' => 'Facebook, Instagram and LinkedIn posts',
         '/studio' => 'Flyers and graphics', '/ads' => 'Paid ads on Google and Facebook', '/postcards' => 'Printed mail', '/funnels' => 'One-page sites for an ad',

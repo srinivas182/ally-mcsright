@@ -172,6 +172,19 @@ export default function ListingsBoard({
     );
 }
 
+/** "2027-06-24" → "June 24, 2027" (noon, so no time zone moves it a day). */
+function longDate(iso: string): string {
+    const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+
+    return Number.isNaN(d.getTime())
+        ? iso
+        : d.toLocaleDateString('en-US', {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+          });
+}
+
 function ListingCard({ card, column }: { card: Card; column: string }) {
     const [editing, setEditing] = useState(false);
     const form = useForm({
@@ -287,7 +300,7 @@ function ListingCard({ card, column }: { card: Card; column: string }) {
                         onClick={() => setEditing(true)}
                     >
                         {card.expires_on
-                            ? `Agreement ends ${card.expires_on} (change)`
+                            ? `Agreement ends ${longDate(card.expires_on)} (change)`
                             : 'Add agreement end date'}
                     </Button>
                 ))}

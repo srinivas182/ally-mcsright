@@ -38,8 +38,10 @@ final class PricingController
             'sheets' => $mine(Sheet::query())->orderByDesc('updated_at')->limit(50)->get()->map(fn (Sheet $s): array => ['ulid' => $s->ulid, 'title' => $s->title,
                 'monthly_cents' => (int) ($s->result['monthly_total_cents'] ?? 0), 'updated' => $s->updated_at->toDateString()])->all(),
             'sold' => $comps->sources(app(TenantContext::class)->id())['sold'],
-            'prefill' => $contact !== null ? ['contact' => $contact->ulid, 'name' => $contact->name, 'street' => (string) $contact->address_line1, 'city' => (string) $contact->city,
-                'state' => (string) $contact->state, 'zip' => (string) $contact->zip] : ($request->filled('listing') ? ['listing' => (string) $request->query('listing')] : null),
+            'prefill' => $contact !== null ? ['contact' => $contact->ulid, 'name' => $contact->name, 'street' => self::given($request, 'street', (string) $contact->address_line1),
+                'city' => self::given($request, 'city', (string) $contact->city), 'state' => self::given($request, 'state', (string) $contact->state),
+                'zip' => self::given($request, 'zip', (string) $contact->zip), 'beds' => self::given($request, 'beds', ''), 'sqft' => self::given($request, 'sqft', '')]
+                : ($request->filled('listing') ? ['listing' => (string) $request->query('listing')] : null),
             'defaults' => $defaults->values(), 'broker' => $user->isKind(UserKind::Owner),
         ]);
     }
@@ -174,5 +176,13 @@ final class PricingController
         abort_unless($user instanceof User && ($user->isKind(UserKind::Agent) || $user->isKind(UserKind::Owner)), 403);
 
         return $user;
+    }
+
+    /** A short value passed in the link (from the listing appointment's "The home" step), else the contact's own. */
+    private static function given(Request $request, string $key, string $fallback): string
+    {
+        $v = $request->query($key);
+
+        return is_string($v) && trim($v) !== '' ? mb_substr(trim($v), 0, 120) : $fallback;
     }
 }
