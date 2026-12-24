@@ -54,6 +54,8 @@ export default function Features({ areas, people }: Props) {
                                         <input
                                             type="checkbox"
                                             className="size-5"
+                                            // Story 15: each switch says which feature it is (screen readers, voice control).
+                                            aria-label={a.label}
                                             checked={!a.brokerage_off}
                                             onChange={(e) =>
                                                 router.post(

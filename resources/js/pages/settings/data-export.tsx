@@ -76,7 +76,15 @@ export default function DataExport({
                                 key={e.ulid}
                                 className="flex flex-wrap items-center gap-2 rounded border p-3"
                             >
-                                <span>{e.created_at.slice(0, 16)}</span>
+                                <span>
+                                    {new Date(e.created_at).toLocaleString(
+                                        undefined,
+                                        {
+                                            dateStyle: 'medium',
+                                            timeStyle: 'short',
+                                        },
+                                    )}
+                                </span>
                                 <Badge
                                     variant={
                                         e.status === 'ready'
