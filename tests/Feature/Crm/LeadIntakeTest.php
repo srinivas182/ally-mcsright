@@ -6,6 +6,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,7 @@ use Modules\Core\Support\Connections;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Brief\CrmBriefItems;
+use Modules\Crm\Events\ContactCreated;
 use Modules\Crm\Leads\Attribution;
 use Modules\Crm\Leads\LeadAlert;
 use Modules\Crm\Leads\LeadIntake;
@@ -399,4 +401,29 @@ it('keeps a new person\'s name and email when only their phone matches someone e
     $again = app(LeadIntake::class)->receive($source, ['name' => 'Dawn Card Lead', 'phone' => '713-555-0197']);
     $again2 = app(LeadIntake::class)->receive($source, ['name' => 'Dawn', 'phone' => '713-555-0197']);
     expect($again2->contact_id)->toBe($again->contact_id);
+});
+
+it('starts automations for a new lead that no rule matches and goes straight to the pond, and says why (Story 3)', function (): void {
+    Event::fake([ContactCreated::class]);
+    $routing = app(LeadRouting::class);
+    $routing->saveSettings(['respond_minutes' => 5, 'max_passes' => 1, 'fallback' => 'pond'], $this->owner);
+    $routing->saveRule(['name' => 'Buyers', 'method' => 'round_robin', 'intent' => 'buy', 'agent_ids' => [$this->ann->id, $this->bob->id]], $this->owner);
+    $source = $this->sources->create(['name' => 'Form', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+
+    $lead = app(LeadIntake::class)->receive($source, ['name' => 'Sofia Ramirez', 'email' => 'sofia@x.test', 'message' => 'Just looking']);
+
+    expect($lead->refresh()->status)->toBe('pond');
+    Event::assertDispatched(ContactCreated::class, fn ($e) => $e->contactId === $lead->contact_id);
+    expect(DB::table('crm_activities')->where('contact_id', $lead->contact_id)->pluck('body')->implode(' '))->toContain('no rule matched this lead');
+});
+
+it('starts automations and plans for a brand-new lead given to an agent by a rule (Story 3)', function (): void {
+    Event::fake([ContactCreated::class]);
+    app(LeadRouting::class)->saveRule(['name' => 'Buyers', 'method' => 'agent', 'intent' => 'buy', 'agent_ids' => [$this->ann->id]], $this->owner);
+    $source = $this->sources->create(['name' => 'Site', 'kind' => 'api', 'source' => 'website'], $this->owner)['source'];
+
+    $lead = app(LeadIntake::class)->receive($source, ['name' => 'Kevin Tran', 'email' => 'kevin@x.test', 'intent' => 'buy']);
+
+    expect($lead->refresh()->assigned_user_id)->toBe($this->ann->id);
+    Event::assertDispatched(ContactCreated::class, fn ($e) => $e->contactId === $lead->contact_id && $e->byUserId === $this->ann->id);
 });
