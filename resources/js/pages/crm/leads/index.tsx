@@ -398,14 +398,19 @@ export default function Leads({
                     )}
                     {(!alerts.sms_allowed || !alerts.voice_allowed) && (
                         <p className="text-xs text-muted-foreground">
-                            Some alerts are not switched on for your brokerage
-                            yet.
+                            {/* Story 2: say what is missing and what still works. */}
+                            Texts and calls start once your brokerage's texting
+                            is approved; RightAlly sets this up with you. Until
+                            then every new lead reaches you by email.
                         </p>
                     )}
                     {!alerts.phone && (
                         <p className="text-xs text-muted-foreground">
-                            Add your mobile number to your profile to get texts
-                            or calls.
+                            Add your phone in{' '}
+                            <Link href="/profile/finish" className="underline">
+                                your profile
+                            </Link>{' '}
+                            to get texts or calls.
                         </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
