@@ -58,6 +58,9 @@ it('lets the owner download everything, password-protected and without secrets, 
 
     $e = DB::connection(Connections::control())->table('brokerage_exports')->sole();
     expect($e->status)->toBe('ready')->and($e->kind)->toBe('portable');
+    // Story 15: the list gives a full time with its zone, shown in the owner's own time by the page.
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->get('/settings/data-export')
+        ->assertInertia(fn ($p) => $p->where('exports.0.created_at', fn (string $at): bool => str_ends_with($at, '+00:00') && str_contains($at, 'T')));
     $page = $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post("/settings/data-export/{$e->ulid}/password")->getSession()->get('exportPassword');
 
     $zip = openZip((string) $e->path, $page['password']);
