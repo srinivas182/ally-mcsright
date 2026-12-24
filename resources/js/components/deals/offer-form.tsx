@@ -290,6 +290,12 @@ export function OfferForm({
             {form.errors.escalation_cap && (
                 <p className="text-destructive">{form.errors.escalation_cap}</p>
             )}
+            {Object.keys(form.errors).length > 0 && (
+                <p role="alert" className="text-destructive">
+                    The offer was not sent. Please check:{' '}
+                    {Object.values(form.errors).join(' ')}
+                </p>
+            )}
             <Button
                 type="submit"
                 className="justify-self-start"

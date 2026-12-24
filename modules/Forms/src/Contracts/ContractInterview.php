@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
+use Modules\Core\Deals\BuyerAgreementGuard;
 use Modules\Core\Support\Connections;
 use Modules\Forms\Packets;
 use Modules\Forms\Templates;
@@ -522,6 +523,8 @@ final class ContractInterview
             ->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')
             ->where('form_packets.deal_id', $deal->id)->where('form_packets.status', 'completed')
             ->where(fn ($q) => $q->where('form_templates.name', 'like', '%buyer%representation%')->orWhere('form_templates.name', 'like', '%buyer%agreement%'))->exists();
+        // Also signed and recorded at the buyer consultation (Appointments) for this deal's client.
+        $agreement = $agreement || ($deal->contact_id !== null && app(BuyerAgreementGuard::class)->hasSigned((int) $deal->contact_id));
         if (! $agreement) {
             $w[] = $texas ? 'No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.'
                 : 'No signed buyer agreement is on this deal. MLS rules (since August 2024) require a written agreement with the buyer before you show homes.';

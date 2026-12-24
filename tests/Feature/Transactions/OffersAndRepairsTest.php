@@ -26,6 +26,7 @@ use Modules\Transactions\Offers\Compare;
 use Modules\Transactions\Offers\OfferNoticeMail;
 use Modules\Transactions\Offers\OfferReader;
 use Modules\Transactions\Offers\OfferReceivedMail;
+use Modules\Transactions\Offers\Offers;
 use Modules\Transactions\Offers\OfferSummary;
 use Modules\Transactions\Portal\PortalCodeMail;
 use Modules\Transactions\Portal\PortalMail;
@@ -134,7 +135,8 @@ it('takes offers from buyers\' agents through the listing\'s link, never indexed
     expect($offer->label)->toBe('A')->and((int) $offer->price_cents)->toBe(45_500_000)->and($offer->file_path)->not->toBeNull()
         ->and(Document::query()->where('deal_id', $this->deal->id)->count())->toBe(0); // an offer is not a deal document
 
-    $this->get("/offer/revise/{$revise}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('offer.label', 'A')->where('offer.price_cents', 45_500_000));
+    $this->get("/offer/revise/{$revise}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('offer.label', 'A')->where('offer.price_cents', 45_500_000)
+        ->where('offer.contingencies', ['inspection', 'financing'])); // a list the form can post back, not the stored JSON text
     $this->post("/offer/revise/{$revise}", ['price' => '458000', 'financing' => 'conventional', 'proof' => 'preapproval', 'contingencies' => ['inspection']])->assertRedirect();
     $offer = DB::table('tx_offers')->first();
     expect((int) $offer->price_cents)->toBe(45_800_000)->and($offer->agent_name)->toBe('Ann Agent')->and(count(json_decode((string) $offer->history, true)))->toBe(1);
@@ -207,7 +209,8 @@ it('drafts a counter-offer and accepting tells everyone else at once', function 
         ->and($deal->closing_date?->toDateString())->toBe('2026-07-10')->and($deal->financing)->toBe('fha')
         ->and(DB::table('tx_parties')->where('deal_id', $deal->id)->pluck('role')->all())->toBe(['co_op_agent', 'buyer', 'buyer'])
         ->and(Item::query()->where('deal_id', $deal->id)->where('label', 'FHA amendatory clause')->exists())->toBeTrue()
-        ->and(DB::table('tx_offers')->where('label', 'B')->value('status'))->toBe('declined');
+        ->and(DB::table('tx_offers')->where('label', 'B')->value('status'))->toBe('declined')
+        ->and($deal->gci_cents)->toBe(1_383_000); // 3% listing side of the accepted price
     Notification::assertSentOnDemandTimes(OfferNoticeMail::class, 1);
     Notification::assertSentOnDemand(OfferNoticeMail::class, fn (OfferNoticeMail $m, $c, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'bob@buyers.test' && $m->url === null);
 });
@@ -344,4 +347,31 @@ it('starts a new deal from a contract attached in the assistant, after "Do it"',
     $deal = Deal::query()->where('ulid', $started['deal_id'])->sole();
     expect($deal->setup_status)->toBe('reading')->and($deal->agent_user_id)->toBe($this->agent->id)->and($started['setup'])->toEndWith('/deals/'.$deal->ulid.'/setup');
     expect(dealSkill('deal_from_contract')->forAssistant(User::factory()->create(), ['attachment_id' => $file['id']], true)['error'])->toContain('no longer here');
+});
+
+it('starts the listing agent\'s "Terms and counter" form from every term, so saving it keeps the seller\'s net', function (): void {
+    sendOffer($this, offerLink($this), ['agent_name' => 'Tom Reyes', 'agent_email' => 'tom@buyers.test', 'price' => '915000', 'financing' => 'conventional', 'proof' => 'preapproval',
+        'option_fee' => '500', 'concessions' => '12000', 'buyer_agent' => '22875', 'escalation_cap' => '930000', 'escalation_step' => '2000', 'contingencies' => ['inspection']]);
+    $this->actingAs($this->agent)->get("/deals/{$this->deal->ulid}/offers")->assertInertia(fn (Assert $page) => $page
+        ->where('offers.0.option_fee_cents', 50_000)->where('offers.0.concessions_cents', 1_200_000)->where('offers.0.buyer_agent_cents', 2_287_500)
+        ->where('offers.0.escalation_step_cents', 200_000));
+});
+
+it('reads the highest-and-best deadline and offer expiry in the brokerage\'s time zone', function (): void {
+    $this->tenant->forceFill(['timezone' => 'America/Chicago'])->save();
+    $link = offerLink($this);
+    sendOffer($this, $link, ['agent_name' => 'Ann', 'agent_email' => 'ann@buyers.test', 'price' => '455000', 'financing' => 'cash', 'proof' => 'proof_of_funds', 'expires_at' => '2026-06-02T18:00']);
+    sendOffer($this, $link, ['agent_name' => 'Bob', 'agent_email' => 'bob@buyers.test', 'price' => '460000', 'financing' => 'cash', 'proof' => 'proof_of_funds']);
+    expect(substr((string) DB::table('tx_offers')->where('label', 'A')->value('expires_at'), 0, 16))->toBe('2026-06-02 23:00'); // 6:00 PM CDT
+    Notification::fake();
+    $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/offers/notify", ['kind' => 'highest_best', 'message' => 'Highest and best please.', 'deadline' => '2026-06-03T17:00'])->assertRedirect();
+    expect(substr((string) DB::table('tx_offer_notices')->value('deadline_at'), 0, 16))->toBe('2026-06-03 22:00'); // 5:00 PM CDT
+    Notification::assertSentOnDemand(OfferNoticeMail::class, fn (OfferNoticeMail $m): bool => $m->deadline?->format('g:i A T') === '5:00 PM CDT');
+});
+
+it('reads buyers\' names as people sign them', function (): void {
+    expect(Offers::buyerNames('Daniel and Mei Chen'))->toBe(['Daniel Chen', 'Mei Chen'])
+        ->and(Offers::buyerNames('John Smith & Mary Smith'))->toBe(['John Smith', 'Mary Smith'])
+        ->and(Offers::buyerNames('R. Alvarez Family Trust'))->toBe(['R. Alvarez Family Trust'])
+        ->and(Offers::buyerNames('Ann, Bob and Cy Lee'))->toBe(['Ann Lee', 'Bob Lee', 'Cy Lee']);
 });

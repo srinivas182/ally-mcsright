@@ -13,4 +13,7 @@ interface BuyerAgreementGuard
 {
     /** @return string|null a plain-words reason a tour needs an agreement first, or null when it may go ahead */
     public function missing(int $contactId): ?string;
+
+    /** True when a signed buyer agreement that has not ended is on file for this contact. */
+    public function hasSigned(int $contactId): bool;
 }

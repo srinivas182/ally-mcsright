@@ -63,7 +63,9 @@ final class PublicOfferController
             'sent' => $sent,
             'listing' => $deal !== null ? ['street' => $deal->street, 'city' => $deal->city, 'state' => $deal->state_code, 'brokerage' => app(TenantContext::class)->current()->name] : null,
             'deadline' => $deal !== null ? app(Offers::class)->openDeadline($deal->id)?->toIso8601String() : null,
-            'offer' => $offer !== null ? array_intersect_key((array) $offer, array_flip([...Offers::TERMS, 'label'])) + ['contingencies' => (array) json_decode((string) ($offer->contingencies ?? '[]'), true)] : null,
+            // Contingencies first: "+" keeps the left value, and the stored column is JSON text, which the form would post back as text.
+            'offer' => $offer !== null ? ['contingencies' => array_values(array_filter((array) json_decode((string) ($offer->contingencies ?? '[]'), true), 'is_string'))]
+                + array_intersect_key((array) $offer, array_flip([...Offers::TERMS, 'label'])) : null,
             'options' => ['financing' => Compare::FINANCING, 'proof' => Compare::PROOF, 'contingencies' => Compare::CONTINGENCIES],
         ])->toResponse($request);
         $response->headers->add(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'private, no-store']);
