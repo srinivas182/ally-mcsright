@@ -174,7 +174,7 @@ final class Funnels
         $owner = $funnel->owner_user_id !== null ? User::query()->find($funnel->owner_user_id) : null;
         $lead = app(SiteLeads::class)->capture($site, $source, [
             'name' => (string) ($in['name'] ?? ''), 'email' => (string) ($in['email'] ?? ''), 'phone' => (string) ($in['phone'] ?? ''),
-            'intent' => $template['intent'], 'message' => mb_substr(trim($funnel->headline.'. '.implode(' ', $notes)), 0, 4000),
+            'intent' => $template['intent'], 'message' => mb_substr(trim(self::sentence($funnel->headline).' '.implode(' ', $notes)), 0, 4000),
             'sms_consent' => (bool) ($in['sms_consent'] ?? false), 'referrer' => mb_substr((string) ($in['first_referrer'] ?? ''), 0, 500),
             'landing_url' => mb_substr((string) ($in['landing_url'] ?? ''), 0, 500), 'zip' => (string) ($in['zip'] ?? ''), 'price' => $in['price'],
             'property' => (string) ($in['property'] ?? ''),
@@ -219,5 +219,13 @@ final class Funnels
         $clean = preg_replace('/[^0-9.]/', '', (string) (is_scalar($value) ? $value : ''));
 
         return is_numeric($clean) && (float) $clean >= 1000 ? min(100_000_000, (int) round((float) $clean)) : null;
+    }
+
+    /** Story 13: a headline as a sentence: "Worth today?" stays as it is, instead of becoming "Worth today?." */
+    private static function sentence(string $text): string
+    {
+        $text = trim($text);
+
+        return $text === '' || preg_match('/[.!?]$/u', $text) === 1 ? $text : $text.'.';
     }
 }

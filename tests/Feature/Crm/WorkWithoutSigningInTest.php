@@ -97,3 +97,11 @@ it('takes a spreadsheet for concierge setup, lets only HQ download it (audited),
     $this->artisan('team:concierge-cleanup')->assertSuccessful();
     expect(Storage::disk('local')->exists((string) $t->file_path))->toBeFalse();
 });
+
+it('does not promise a morning text while texting is off for the brokerage (Story 13)', function (): void {
+    $this->actingAs($this->agent)->post('/brief/morning-text', ['on' => true])
+        ->assertInertiaFlash('toast.message', 'Each weekday morning you\'ll get a text with your list (reply STOP to stop).');
+    DB::connection(Connections::control())->table('hq_messaging_tenants')->where('tenant_id', $this->tenant->id)->update(['sms' => false]);
+    $this->actingAs($this->agent)->post('/brief/morning-text', ['on' => true])
+        ->assertInertiaFlash('toast.message', 'Saved. Texting is not switched on for your brokerage yet, so the morning text starts once it is. Until then, the 7am email has the same list.');
+});

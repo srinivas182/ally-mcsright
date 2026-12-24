@@ -47,7 +47,9 @@ final class LeadScoring
             $add(10, 'Asked about '.$lead->property);
         }
         if ($lead->price_min !== null || $lead->price_max !== null) {
-            $add(5, 'Gave a price ($'.number_format((int) ($lead->price_max ?? $lead->price_min)).')');
+            $price = '$'.number_format((int) ($lead->price_max ?? $lead->price_min));
+            // Story 11: a seller's price is what their home is worth (often our own estimate), not a price they named.
+            $add(5, $lead->intent === 'sell' ? "Home worth about {$price}" : "Gave a price ({$price})");
         }
         if ($lead->message !== null && mb_strlen($lead->message) >= 20) {
             $add(5, 'Wrote a message');

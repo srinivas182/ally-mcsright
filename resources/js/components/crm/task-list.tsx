@@ -134,14 +134,21 @@ export function TaskList({
     );
 }
 
-/** Add a task in one line: title, then Today / Tomorrow / Next week. */
+/** Add a task in one line: title, then Today / Tomorrow / Next week, or a day and time of your own. */
 export function AddTask({ contactUlid }: { contactUlid?: string }) {
     const form = useForm({
         title: '',
         due: 'tomorrow',
+        due_at: '',
         remind: false,
         contact: contactUlid ?? '',
     });
+    // Story 13: "Tuesday at 4pm" needs its own day and time, not just the quick choices.
+    form.transform((data) =>
+        data.due === 'exact'
+            ? { ...data, due: null, due_at: data.due_at }
+            : { ...data, due_at: null },
+    );
 
     return (
         <form
@@ -151,6 +158,11 @@ export function AddTask({ contactUlid }: { contactUlid?: string }) {
                 // QA 22 Dec (Lakshmi B156): an empty task says why nothing happened.
                 if (form.data.title.trim() === '') {
                     form.setError('title', 'Type what the task is.');
+
+                    return;
+                }
+                if (form.data.due === 'exact' && form.data.due_at === '') {
+                    form.setError('due', 'Choose the day and time.');
 
                     return;
                 }
@@ -170,6 +182,11 @@ export function AddTask({ contactUlid }: { contactUlid?: string }) {
             {form.errors.title && (
                 <p className="text-sm text-destructive">{form.errors.title}</p>
             )}
+            {(form.errors.due || form.errors.due_at) && (
+                <p className="text-sm text-destructive">
+                    {form.errors.due ?? form.errors.due_at}
+                </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
                 {(['today', 'tomorrow', 'next_week'] as const).map((due) => (
                     <Button
@@ -186,6 +203,23 @@ export function AddTask({ contactUlid }: { contactUlid?: string }) {
                               : 'Next week'}
                     </Button>
                 ))}
+                <Button
+                    type="button"
+                    size="sm"
+                    variant={form.data.due === 'exact' ? 'default' : 'outline'}
+                    onClick={() => form.setData('due', 'exact')}
+                >
+                    Pick a day
+                </Button>
+                {form.data.due === 'exact' && (
+                    <Input
+                        type="datetime-local"
+                        aria-label="Day and time"
+                        className="w-auto"
+                        value={form.data.due_at}
+                        onChange={(e) => form.setData('due_at', e.target.value)}
+                    />
+                )}
                 <label className="flex items-center gap-1 text-sm">
                     <input
                         type="checkbox"

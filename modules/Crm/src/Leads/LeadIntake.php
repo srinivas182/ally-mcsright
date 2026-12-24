@@ -171,7 +171,7 @@ final class LeadIntake
             $current = $lead->contact?->owner_user_id !== null ? User::query()->find($lead->contact->owner_user_id) : null;
             if ($assignTo !== null && ($current === null || ($current->id !== $assignTo->id && ! $current->isKind(UserKind::Agent)))) {
                 // QA 17 Dec (Lakshmi B068, Dinakar FB-23): says how they came to this agent (their card, page, sign or chat).
-                $this->routing->assign($lead, $assignTo, 'came through '.mb_strtolower($source->name === 'Website' ? 'their page' : $source->name));
+                $this->routing->assign($lead, $assignTo, 'came through '.($source->name === 'Website' ? 'their page' : lcfirst($source->name)));
             } else {
                 $this->routing->route($lead);
             }

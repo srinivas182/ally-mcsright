@@ -27,6 +27,7 @@ final class PageOrigin
             str_starts_with($path, '/homes/') => 'a home for sale on the website',
             $path === '/homes' => 'the home search',
             str_starts_with($path, '/home-value') => 'the home value page',
+            str_starts_with($path, '/go/') => 'a funnel page', // Story 13: not "the go home value bellaire page"
             str_starts_with($path, '/blog') => 'the blog',
             str_starts_with($path, '/market') => 'a market report',
             $path === '/' => 'the home page',
