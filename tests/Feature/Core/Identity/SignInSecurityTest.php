@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Identity\Models\TrustedDevice;
 use Modules\Core\Identity\Notifications\NewSignInNotification;
+use Modules\Core\Identity\Notifications\SecurityChangedNotification;
 use Modules\Core\Identity\Notifications\SecurityResetNotification;
 use Modules\Core\Identity\Security\TrustedDevices;
 use PragmaRX\Google2FA\Google2FA;
@@ -145,6 +146,19 @@ it('signs out other devices when the password changes', function (): void {
     ])->assertSessionHasNoErrors();
 
     expect(DB::table('sessions')->where('id', 'old-laptop')->exists())->toBeFalse();
+    // SEC2: and emails them, with "Not you? Secure my account".
+    Notification::assertSentTo($agent, SecurityChangedNotification::class, fn (SecurityChangedNotification $n): bool => $n->change === 'password_changed'
+        && str_contains($n->secureUrl, 'signature='));
+});
+
+it('emails the person when two-step sign-in is turned off (SEC2)', function (): void {
+    $agent = User::factory()->create();
+    withTwoFactor($agent);
+
+    $this->actingAs($agent)->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])->delete('/user/two-factor-authentication');
+
+    expect($agent->fresh()?->two_factor_secret)->toBeNull();
+    Notification::assertSentTo($agent, SecurityChangedNotification::class, fn (SecurityChangedNotification $n): bool => $n->change === 'two_step_off');
 });
 
 it('lets an owner reset a locked-out user\'s sign-in security, but not their own', function (): void {

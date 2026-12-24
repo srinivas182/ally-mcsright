@@ -16,6 +16,7 @@ use Modules\Core\Identity\Events\UserSecurityReset;
 use Modules\Core\Identity\Events\UserSignedOutEverywhere;
 use Modules\Core\Identity\Models\KnownDevice;
 use Modules\Core\Identity\Notifications\NewSignInNotification;
+use Modules\Core\Identity\Notifications\SecurityChangedNotification;
 use Modules\Core\Identity\Notifications\SecurityResetNotification;
 
 /**
@@ -88,6 +89,17 @@ final class SignInSecurity
         Password::broker()->sendResetLink(['email' => $user->email]);
         $user->notify(new SecurityResetNotification($by->name));
         UserSecurityReset::dispatch($user->tenant_id, $user->id, $by->id);
+    }
+
+    /**
+     * SEC2: tells the person their sign-in changed (password, two-step), with "Not you? Secure my account".
+     *
+     * @param  'password_changed'|'password_reset'|'two_step_off'  $change
+     */
+    public function tellChanged(User $user, string $change): void
+    {
+        $secureUrl = URL::temporarySignedRoute('security.secure-account', CarbonImmutable::now()->addDay(), ['user' => $user->ulid]);
+        $user->notify(new SecurityChangedNotification($change, $secureUrl));
     }
 
     /**
