@@ -128,5 +128,6 @@ it('promotes a funnel with a Boost ad that links to its page and reaches its are
     expect($c->listing_ulid)->toBeNull()->and($c->site_funnel_id)->toBe($f->id)->and($c->listing_label)->toBe('Funnel: New homes for sale in 78704')
         ->and($c->link)->toStartWith('https://')->toContain('/go/'.$f->slug.'?utm_source=facebook&utm_medium=paid_social&utm_campaign=rightally-')
         ->and((float) $c->latitude)->toEqualWithDelta(30.23, 0.001)->and($c->status)->toBe('active');
-    $this->actingAs($this->owner)->get('/funnels')->assertInertia(fn (Assert $p) => $p->where('funnels.0.status', 'live')->where('funnels.0.url', fn (?string $u) => $u !== null)); // the page offers "Promote with an ad"
+    $this->actingAs($this->owner)->get('/funnels')->assertInertia(fn (Assert $p) => $p->where('funnels.0.status', 'live')->where('funnels.0.url', fn (?string $u) => $u !== null)
+        ->where('ads_ready', false)); // "Promote with an ad" only once RightAlly connects Facebook or Google ads
 });
