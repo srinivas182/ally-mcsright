@@ -38,7 +38,10 @@ export default function Pond({
                     description={
                         settings.enabled
                             ? `Company leads not contacted within ${settings.after_days} days. You can claim ${claimsLeft} more today.`
-                            : 'The lead pond is off.'
+                            : // Story 2: routing still sends leads nobody took here, so never say the pond is "off".
+                              isManager
+                              ? 'Leads no agent took in time wait here for anyone to claim. Quiet contacts are not moved here by themselves until you turn that on below.'
+                              : 'Leads no agent took in time. Claim one and it is yours.'
                     }
                 />
                 {isManager && (
