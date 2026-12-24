@@ -106,3 +106,10 @@ it('starts a new agent website from the finished profile, without overwriting wh
     expect($info['tagline'])->toBe('Buyer Specialist')->and($info['areas'])->toBe('Katy, Cypress')->and($info['bio'])->toBe('Ann helps first-time buyers in Katy.')
         ->and(Phone::format((string) $info['phone']))->toBe('(713) 555-0142')->and($info['photo'])->not->toBeEmpty();
 });
+
+it('uses the profile phone as the agent mobile for lead alerts when none is set, never replacing one (Story 2)', function (): void {
+    $this->actingAs($this->agent)->post('/profile/finish', ['phone' => '(713) 555-0188'])->assertSessionHasNoErrors();
+    expect($this->agent->fresh()->phone)->toBe('+17135550188');
+    $this->actingAs($this->agent)->post('/profile/finish', ['phone' => '(713) 555-0199'])->assertSessionHasNoErrors();
+    expect($this->agent->fresh()->phone)->toBe('+17135550188');
+});
