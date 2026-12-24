@@ -118,3 +118,9 @@ it('finds a page by what it is for, and pages inside other pages, with where the
     expect($hits[0])->toBe(['title' => 'Lead routing', 'subtitle' => 'CRM › More › Setup', 'href' => '/leads/settings']);
     expect(collect(app(NavigationRegistry::class)->find($owner, 'lead pond', 5))->pluck('href')->all())->toContain('/contacts/pond');
 });
+
+it('does not show agents a page inside Training they cannot open (Story 14)', function (): void {
+    $inside = fn (User $u): array => array_column(collect(app(NavigationRegistry::class)->for($u))->flatMap(fn (array $g) => $g['items'])->firstWhere('href', '/learn')['inside'] ?? [], 'href');
+    expect($inside(User::factory()->owner()->create()))->toContain('/learn/manage')
+        ->and($inside(User::factory()->create()))->not->toContain('/learn/manage')->toContain('/learn/practice');
+});

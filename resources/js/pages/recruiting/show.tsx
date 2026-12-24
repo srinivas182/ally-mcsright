@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDay } from '@/lib/dates';
 
 type Stage = { key: string; label: string };
 type Recruit = {
@@ -375,7 +376,7 @@ export default function RecruitPage({
                         )}
                         {joining.joined_on ? (
                             <p className="text-sm">
-                                Joined on {joining.joined_on}.
+                                Joined on {formatDay(joining.joined_on)}.
                             </p>
                         ) : joining.invited_on ? (
                             <p className="text-sm">
@@ -435,7 +436,7 @@ export default function RecruitPage({
                                     <strong>{e.name}</strong>
                                     <span className="text-muted-foreground">
                                         {e.status === 'active'
-                                            ? `step ${e.step} of ${e.steps}${e.next_at ? `, next on ${e.next_at}` : ''}`
+                                            ? `step ${e.step} of ${e.steps}${e.next_at ? `, next on ${formatDay(e.next_at)}` : ''}`
                                             : e.status === 'finished'
                                               ? 'finished'
                                               : `stopped${e.reason ? `: ${e.reason}` : ''}`}

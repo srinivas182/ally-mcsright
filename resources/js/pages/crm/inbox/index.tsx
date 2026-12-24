@@ -784,6 +784,33 @@ function Thread({
                         {blocks.map((b) => (
                             <li key={b}>{b}</li>
                         ))}
+                        {/* Story 13: texting off for the brokerage is a dead end without a way to ask for it. */}
+                        {blocks.some((b) =>
+                            b.startsWith('Texting is not switched on'),
+                        ) && (
+                            <li className="text-foreground">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        router.post(
+                                            '/help/switch-on',
+                                            {
+                                                feature: 'texting',
+                                                page: window.location.pathname,
+                                            },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    Ask RightAlly to switch on texting
+                                </Button>{' '}
+                                <span className="text-sm text-muted-foreground">
+                                    RightAlly replies by email.
+                                </span>
+                            </li>
+                        )}
                     </ul>
                 )}
                 {note && <p className="text-amber-600">{note}</p>}

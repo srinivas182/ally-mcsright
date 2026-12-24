@@ -30,11 +30,13 @@ final class AccessController
         $this->authorise($request, 'core.roles.manage');
         $roles = $this->roles->all();
         $holders = DB::connection(Connections::cell())->table('user_roles')->selectRaw('role_id, count(*) as n')->groupBy('role_id')->pluck('n', 'role_id');
+        // Story 15: the locked Owner role is held by the brokerage's owners themselves, not by assignment ("Owner: 0 people").
+        $owners = User::query()->where('kind', UserKind::Owner)->where('status', 'active')->count();
 
         return Inertia::render('settings/roles', [
             'roles' => $roles->map(fn (Role $r): array => [
                 'ulid' => $r->ulid, 'name' => $r->name, 'description' => $r->description, 'locked' => $r->is_locked,
-                'template' => $r->template_key, 'members' => (int) ($holders[$r->id] ?? 0), 'permissions' => (object) $this->roles->permissionsOf($r),
+                'template' => $r->template_key, 'members' => (int) ($holders[$r->id] ?? 0) + ($r->is_locked ? $owners : 0), 'permissions' => (object) $this->roles->permissionsOf($r),
                 'preview' => $this->roles->describe($this->roles->permissionsOf($r), $r->is_locked),
             ])->values(),
             // HQ2: HQ's own permissions are not for brokerages' roles.

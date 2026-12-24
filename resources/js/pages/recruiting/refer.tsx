@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Textarea } from '@/components/ui/textarea';
 import { postJson } from '@/lib/http';
+import { formatDay } from '@/lib/dates';
 
 type Suggestion = {
     id: number;
@@ -274,7 +275,7 @@ export default function Refer({
                                     <strong>{m.name}</strong>
                                     <Badge variant="outline">{m.stage}</Badge>
                                     <span className="text-muted-foreground">
-                                        since {m.since}
+                                        since {formatDay(m.since)}
                                     </span>
                                 </li>
                             ))}

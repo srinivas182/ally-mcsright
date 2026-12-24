@@ -151,6 +151,9 @@ final class NavigationRegistry
      *
      * @var array<string, list<array{0: string, 1: string, 2: string}>> page => [title, address, what it is for]
      */
+    /** Story 14: pages inside another that only the brokerage's managers can open, so agents are not shown a dead end. */
+    private const INSIDE_MANAGERS_ONLY = ['/learn/manage'];
+
     private const INSIDE = [
         // QA 22 Dec (Lakshmi B145-B147, B154): every item opens the page it names.
         '/insights' => [['Deal reports', '/insights/reports', 'Deals by month, agent and source'], ['Return on spend', '/insights/roi', 'What each lead source earns back']],
@@ -334,7 +337,7 @@ final class NavigationRegistry
             [$menu, $section] = $place($item);
             $title = $hq ? (self::HQ_TITLES[$item->href] ?? $item->title) : ($agent ? (self::AGENT_TITLES[$item->href] ?? self::TENANT_TITLES[$item->href] ?? $item->title) : (self::TENANT_TITLES[$item->href] ?? $item->title));
             $groups[$menu][] = ['title' => $title, 'href' => $item->href, 'icon' => $item->icon, 'mobile' => $item->mobile]
-                + ($hq ? ($section !== '' ? ['section' => $section] : []) : self::tenantExtras($item->href, $section))
+                + ($hq ? ($section !== '' ? ['section' => $section] : []) : self::tenantExtras($item->href, $section, $agent))
                 // HQ3: how many things are waiting, on Today › To do.
                 + ($hq && $item->href === '/hq/today' ? ['badge' => self::todoCount($user)] : [])
                 + (! $hq && ($n = $this->badgeFor($user, $item->href)) !== null ? ['badge' => $n] : []);
@@ -402,6 +405,9 @@ final class NavigationRegistry
             $where = $hq ? $menu.($section !== '' ? ' › '.$section : '') : $menu.($section !== '' ? ' › More › '.$section : '');
             $pages[$item->href] = ['title' => $title, 'name' => $item->title, 'where' => $where, 'words' => $item->title.' '.(self::KEYWORDS[$item->href] ?? '').' '.(self::ABOUT[$item->href] ?? '')];
             foreach ($hq ? [] : (self::INSIDE[$item->href] ?? []) as [$inTitle, $inHref, $inAbout]) {
+                if ($agent && in_array($inHref, self::INSIDE_MANAGERS_ONLY, true)) {
+                    continue;
+                }
                 $inside[] = ['page' => $item->href, 'title' => $inTitle, 'href' => $inHref, 'words' => $inAbout];
             }
         }
@@ -512,10 +518,13 @@ final class NavigationRegistry
      *
      * @return array{more?: string, about?: string, inside?: list<array{title: string, href: string, about: string}>}
      */
-    private static function tenantExtras(string $href, string $group): array
+    private static function tenantExtras(string $href, string $group, bool $agent = false): array
     {
         $inside = [];
         foreach (self::INSIDE[$href] ?? [] as [$title, $address, $about]) {
+            if ($agent && in_array($address, self::INSIDE_MANAGERS_ONLY, true)) {
+                continue;
+            }
             $inside[] = ['title' => $title, 'href' => $address, 'about' => $about];
         }
 

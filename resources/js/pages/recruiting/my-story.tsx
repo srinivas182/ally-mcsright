@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDay } from '@/lib/dates';
 
 /** An agent's own words for the brokerage's careers page (RC2), only with their consent, removable any time. */
 export default function MyStory({
@@ -30,7 +31,7 @@ export default function MyStory({
                 />
                 {story && (
                     <p className="rounded border p-3 text-sm">
-                        On the careers page since {story.since}
+                        On the careers page since {formatDay(story.since)}
                         {live && url ? (
                             <>
                                 {' '}

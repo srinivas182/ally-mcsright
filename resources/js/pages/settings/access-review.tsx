@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDay } from '@/lib/dates';
 
 type Item = {
     id: number;
@@ -76,7 +77,7 @@ export default function AccessReview({
                 )}
                 {completed ? (
                     <p className="rounded-lg border p-3 text-sm">
-                        Signed off on {completed.slice(0, 10)}
+                        Signed off on {formatDay(completed.slice(0, 10))}
                         {completedBy ? ` by ${completedBy}` : ''}.
                         {note ? ` Note: ${note}` : ''}
                     </p>
@@ -233,7 +234,8 @@ export default function AccessReview({
                                 key={h.quarter}
                                 className="text-muted-foreground"
                             >
-                                {h.quarter}: signed off {h.completed_at}
+                                {h.quarter}: signed off{' '}
+                                {formatDay(h.completed_at.slice(0, 10))}
                             </p>
                         ))}
                     </section>

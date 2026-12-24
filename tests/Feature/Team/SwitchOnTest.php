@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Modules\Core\Support\Connections;
+use Modules\Team\Help\SupportTickets;
 
 /*
 | PG4: a page whose feature is off asks RightAlly to switch it on, once per brokerage while the request is open.
@@ -39,4 +40,12 @@ it('sends one request per feature to RightAlly, and asking again adds nothing', 
 it('refuses features it does not know', function (): void {
     $this->actingAs($this->agent)->post('/help/switch-on', ['feature' => 'bank_transfers'])->assertSessionHasErrors('feature');
     expect(DB::connection(Connections::control())->table('support_tickets')->count())->toBe(0);
+});
+
+it('lets the brokerage ask for texting from Messages, saying what HQ must set up', function (): void {
+    expect(array_keys(SupportTickets::SWITCH_ON))->toEqualCanonicalizing(array_keys(SupportTickets::SWITCH_ON_NEEDS)); // every feature says what it needs
+    $this->actingAs($this->owner)->post('/help/switch-on', ['feature' => 'texting', 'page' => '/inbox'])->assertSessionHasNoErrors();
+    $t = DB::connection(Connections::control())->table('support_tickets')->sole();
+    expect($t->subject)->toBe('Please switch on Texting')
+        ->and(Crypt::decryptString((string) $t->body))->toContain('HQ › Texts and calls');
 });

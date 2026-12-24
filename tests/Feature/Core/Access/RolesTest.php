@@ -36,7 +36,7 @@ it('changes nobody\'s access until roles are assigned', function (): void {
         ->and($this->agent->can('core.audit.view'))->toBeFalse();
 
     $this->actingAs($this->owner)->get('/settings/roles')->assertInertia(fn (Assert $page) => $page
-        ->component('settings/roles')->where('roles.0.name', 'Owner')->where('roles.0.locked', true)
+        ->component('settings/roles')->where('roles.0.name', 'Owner')->where('roles.0.locked', true)->where('roles.0.members', 1) // Story 15: the owner holds it
         ->where('roles', fn ($roles) => collect($roles)->pluck('name')->contains('Bookkeeper (read-only)')));
     $this->actingAs($this->agent)->get('/settings/roles')->assertForbidden();
     expect(fn () => $this->roles->save(role('owner'), 'Owner', null, [], $this->owner))->toThrow(ValidationException::class);
