@@ -50,7 +50,9 @@ final class Setup
         ];
         if (! $solo) {
             $steps[] = ['key' => 'agents', 'title' => 'Invite your agents', 'why' => 'Each agent gets an email with their own sign-in link. Add one at a time or from a spreadsheet.',
-                'done' => User::query()->where('kind', UserKind::Agent)->exists() || Invitation::query()->whereNull('revoked_at')->exists(), 'href' => '/users', 'action' => 'Invite agents'];
+                // Story 0: the owner's own welcome invitation is not an agent invitation, so it does not tick this step.
+                'done' => User::query()->where('kind', UserKind::Agent)->exists()
+                    || Invitation::query()->whereNull('revoked_at')->where('kind', '!=', UserKind::Owner->value)->exists(), 'href' => '/users', 'action' => 'Invite agents'];
         }
         $steps[] = ['key' => 'people', 'title' => 'Bring your people', 'why' => 'Add your contacts and past clients yourself, or send us your spreadsheet and we will do it for you.',
             'done' => $cell->table('crm_contacts')->where('practice', false)->exists()
