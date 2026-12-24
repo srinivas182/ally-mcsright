@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Props = {
     wallet: Wallet;
@@ -257,7 +258,7 @@ export default function MyMoney({
                                     <span className="flex items-center gap-2">
                                         {usd(i.total_cents - i.paid_cents)}{' '}
                                         {i.status === 'open'
-                                            ? `due ${new Date(i.due_on).toLocaleDateString()}`
+                                            ? `due ${formatDay(i.due_on)}`
                                             : 'paid'}
                                         {i.status === 'open' && payOnline && (
                                             <Button

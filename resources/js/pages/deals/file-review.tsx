@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatMoment } from '@/lib/dates';
 
 type Finding = {
     id: number;
@@ -47,9 +48,10 @@ function Row({ f }: { f: Finding }) {
                 {f.message}
             </span>
             <span className="text-xs text-muted-foreground">
-                {f.check}
+                {/* Internal keys such as "checklist.later" mean nothing to a broker: show only real descriptions. */}
+                {/^[a-z_]+(\.[a-z_]+)+$/.test(f.check) ? '' : f.check}
                 {f.accuracy !== null &&
-                    ` · this check has been right ${f.accuracy}% of the time`}
+                    `${/^[a-z_]+(\.[a-z_]+)+$/.test(f.check) ? 'This' : ' · this'} check has been right ${f.accuracy}% of the time`}
                 {f.dismiss_reason && ` · dismissed: “${f.dismiss_reason}”`}
                 {f.evidence && (
                     <>
@@ -103,13 +105,13 @@ export default function FileReview({
                 />
                 <p className="text-muted-foreground">
                     {file.approved_at
-                        ? `Approved ${file.approved_at}.`
+                        ? `Approved ${formatMoment(file.approved_at)}.`
                         : file.submitted_at
-                          ? `Sent for review ${file.submitted_at}.`
+                          ? `Sent for review ${formatMoment(file.submitted_at)}.`
                           : 'Not sent for review yet.'}
                     {file.returned_at &&
                         !file.submitted_at &&
-                        ` Sent back ${file.returned_at}: “${file.return_note}”`}
+                        ` Sent back ${formatMoment(file.returned_at)}: “${file.return_note}”`}
                 </p>
                 <section className="grid gap-2 rounded-lg border p-4">
                     <div className="flex flex-wrap items-center gap-2">

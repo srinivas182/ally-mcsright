@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Props = {
     token: string;
@@ -56,9 +57,7 @@ export default function PublicCda({ token, cda }: Props) {
                     <span>
                         <strong>Price:</strong> {usd(cda.price_cents)} ·{' '}
                         <strong>Closing:</strong>{' '}
-                        {cda.closing_date
-                            ? new Date(cda.closing_date).toLocaleDateString()
-                            : '—'}
+                        {cda.closing_date ? formatDay(cda.closing_date) : '—'}
                     </span>
                 </section>
                 <section className="grid gap-1 rounded-lg border p-4">

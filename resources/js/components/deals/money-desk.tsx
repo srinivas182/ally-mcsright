@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 export type Deposit = {
     ulid: string;
@@ -121,8 +122,7 @@ export function MoneyDesk({
                             </Badge>
                             {d.due_on && d.status === 'expected' && (
                                 <span className="text-muted-foreground">
-                                    due{' '}
-                                    {new Date(d.due_on).toLocaleDateString()}
+                                    due {formatDay(d.due_on)}
                                 </span>
                             )}
                             {can.trust && d.status === 'expected' && (

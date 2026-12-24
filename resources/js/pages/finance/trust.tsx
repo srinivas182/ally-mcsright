@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Item = { id: number; date: string; description: string; amount: number };
 type Props = {
@@ -175,8 +176,7 @@ export default function Trust({ summary: s, ledger }: Props) {
                                 key={u.id}
                                 className="flex flex-wrap items-center gap-2"
                             >
-                                {new Date(u.date).toLocaleDateString()} ·{' '}
-                                {u.description} ·{' '}
+                                {formatDay(u.date)} · {u.description} ·{' '}
                                 <strong>{signed(u.cents)}</strong>
                                 {!locked &&
                                     ledger.filter((l) => l.amount === u.cents)

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 
 type Props = {
     settings: {
@@ -428,7 +429,7 @@ export default function AgentBilling({
                                 </span>
                                 <span className="flex items-center gap-2">
                                     {usd(i.total_cents)} · due{' '}
-                                    {new Date(i.due_on).toLocaleDateString()}{' '}
+                                    {formatDay(i.due_on)}{' '}
                                     <Badge
                                         variant={
                                             i.status === 'paid'

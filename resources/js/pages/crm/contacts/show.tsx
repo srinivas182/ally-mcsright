@@ -44,6 +44,7 @@ import { WhyCanISee } from '@/components/why-can-i-see';
 import { CustomFieldsPanel } from '@/components/custom-fields-panel';
 import type { CustomFieldValue } from '@/components/custom-fields-panel';
 import { words } from '@/lib/words';
+import { formatDay } from '@/lib/dates';
 
 type Contact = {
     ulid: string;
@@ -337,10 +338,10 @@ function OpportunityPanel({
                         {i.summary}
                         {i.due_on && (
                             <span className="block text-xs text-muted-foreground">
-                                {new Date(i.due_on).toLocaleDateString(
-                                    undefined,
-                                    { month: 'short', year: 'numeric' },
-                                )}
+                                {formatDay(i.due_on, {
+                                    month: 'short',
+                                    year: 'numeric',
+                                })}
                             </span>
                         )}
                     </span>
