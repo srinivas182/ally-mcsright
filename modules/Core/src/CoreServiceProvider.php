@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Passkeys\Actions\VerifyPasskey;
@@ -369,6 +370,11 @@ final class CoreServiceProvider extends ServiceProvider
             if ($request->boolean('remember_device')) {
                 $this->app->make(TrustedDevices::class)->trust($event->user, $request);
             }
+        });
+
+        // SEC2: two-step sign-in turned off — the person hears about it at once.
+        Event::listen(TwoFactorAuthenticationDisabled::class, function (TwoFactorAuthenticationDisabled $event): void {
+            $this->app->make(SignInSecurity::class)->tellChanged($event->user, 'two_step_off');
         });
 
         Event::listen(Failed::class, function (Failed $event): void {

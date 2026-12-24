@@ -17,6 +17,7 @@ use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Identity\Events\RepeatedLoginFailures;
 use Modules\Core\Identity\Events\UserDeactivated;
 use Modules\Core\Identity\Events\UserSuspended;
+use Modules\Core\Identity\Notifications\SecurityChangedNotification;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 
@@ -168,6 +169,8 @@ it('keeps password-reset links separate per brokerage', function (): void {
     ])->assertSessionHasNoErrors();
 
     expect(Hash::check('brand-new-password-1', (string) $acmePat->fresh()?->password))->toBeTrue();
+    // SEC2: a reset signs out every session and says so by email.
+    Notification::assertSentTo($acmePat, SecurityChangedNotification::class, fn (SecurityChangedNotification $n): bool => $n->change === 'password_reset');
     $otherPassword = app(TenantContext::class)->runAs($this->other, fn () => $otherPat->fresh()?->password);
     expect(Hash::check('brand-new-password-1', (string) $otherPassword))->toBeFalse();
 });

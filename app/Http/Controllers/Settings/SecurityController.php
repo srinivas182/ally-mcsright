@@ -77,6 +77,7 @@ class SecurityController extends Controller
 
         // Changing the password signs out every other session and forgets trusted devices.
         app(SignInSecurity::class)->signOutOthers($user, $request->session()->getId());
+        app(SignInSecurity::class)->tellChanged($user, 'password_changed'); // SEC2
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

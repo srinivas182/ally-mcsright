@@ -167,7 +167,7 @@ it('checks public forms for bots when bot protection is on, and lets forms throu
 
 it('shows HQ the SOC 2 controls with live evidence and a download', function (): void {
     $this->actingAs($this->staff)->get('http://app.rightally.io/hq/controls')->assertInertia(fn (Assert $p) => $p->component('hq/controls')
-        ->where('controls', fn ($c): bool => collect($c)->firstWhere('id', 'CC6.1')['status'] === 'met' && count($c) === 15
+        ->where('controls', fn ($c): bool => collect($c)->firstWhere('id', 'CC6.1')['status'] === 'met' && count($c) === 16
         // Sprint 62: isolation, vulnerable packages, security configuration and AI (no red-team run yet: attention).
         && collect($c)->firstWhere('id', 'CC6.1-2')['status'] === 'met' && collect($c)->firstWhere('id', 'CC6.8')['status'] === 'process'
         && collect($c)->firstWhere('id', 'C1.1')['status'] === 'attention'

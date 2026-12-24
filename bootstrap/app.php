@@ -17,6 +17,7 @@ use Modules\Core\Http\Middleware\EnsureHqConsole;
 use Modules\Core\Http\Middleware\EnsureTenantWorkspace;
 use Modules\Core\Http\Middleware\HqPermissions;
 use Modules\Core\Http\Middleware\PreloadLinks;
+use Modules\Core\Http\Middleware\ScanUploads;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Http\Middleware\ThrottleRequestsPerRoute;
 use Modules\Core\Http\Middleware\TrustLoadBalancer;
@@ -61,6 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveTenant::class,
             PasskeysForThisHost::class, // QA1: passkeys belong to the address the person signs in at
         ], append: [
+            ScanUploads::class, // SEC1: every uploaded file is checked for viruses before any page sees it
             EnsureValidSignedInUser::class,
             GuardSession::class, // SEC1: stolen sessions and idle owner/HQ/money sessions end
             EnsureSecondFactor::class,

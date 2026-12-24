@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Core\Security\Uploads\VirusScanner;
 use Modules\Core\Services\Catalog;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Enums\TenantStatus;
@@ -51,6 +52,7 @@ final class Controls
         $csp = $control->table('csp_reports')->where('last_seen_at', '>', now()->subDays(14))->selectRaw('surface, directive, blocked, sum(count) as n')
             ->groupBy('surface', 'directive', 'blocked')->orderByDesc('n')->limit(5)->get();
         $cspMode = ContentSecurityPolicy::mode();
+        $scanner = app(VirusScanner::class); // SEC1
 
         return [
             ['id' => 'CC6.1', 'area' => 'Access', 'control' => 'HQ staff sign in with two steps (password and authenticator app).',
@@ -62,7 +64,11 @@ final class Controls
             ['id' => 'CC6.1-2', 'area' => 'Isolation', 'control' => 'Each brokerage sees only its own data: every page checks its address, every record and every database query is limited to the signed-in brokerage, and the one way across brokerages is audited.',
                 'evidence' => "All {$routes} web addresses are checked on every change (public ones against a reviewed list); the database guard is on; cross-brokerage reads are written to the audit log.", 'status' => 'met'],
             ['id' => 'CC6.8', 'area' => 'Protection', 'control' => 'A package with a known vulnerability stops a release; updates are proposed automatically.',
-                'evidence' => 'Every pull request runs composer audit and npm audit (high and above fail); Dependabot proposes updates.', 'status' => 'process'],
+                'evidence' => 'Every pull request runs composer audit and npm audit (high and above fail), a daily run checks for newly announced ones, and Dependabot proposes PHP, JavaScript and GitHub Actions updates (security fixes at once).', 'status' => 'process'],
+            ['id' => 'CC6.8-AV', 'area' => 'Protection', 'control' => 'Every uploaded file is checked for viruses before it is stored; an infected file is refused and logged.',
+                'evidence' => $scanner->enabled() ? ($scanner->reachable() ? 'Virus scanning is on and the scanner answers.' : 'Virus scanning is on but the scanner is not answering (uploads '.(config('core.virus_scan.when_unavailable') === 'allow' ? 'go through and are logged' : 'wait until it is back').').')
+                    : 'Virus scanning is off (set CORE_VIRUS_SCAN=clamav and start the clamav service).',
+                'status' => $scanner->enabled() && $scanner->reachable() ? 'met' : 'attention'],
             ['id' => 'CC7.1', 'area' => 'Protection', 'control' => 'Pages are served with browser security headers, public forms are rate-limited, and addresses RightAlly calls for customers are checked to be public.',
                 'evidence' => 'Security headers on every response (nosniff, same-site framing, referrer and permissions policies, HSTS); rate limits on every public form; webhook and stream addresses checked at every send.', 'status' => 'met'],
             ['id' => 'CC7.1-CSP', 'area' => 'Protection', 'control' => 'Pages may run only RightAlly\'s own scripts and a short list of outside ones (content security policy), so a script slipped into a page cannot run or send data away.',

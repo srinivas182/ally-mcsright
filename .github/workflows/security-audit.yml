@@ -1,0 +1,39 @@
+# SEC3: a daily check for newly published vulnerabilities in the PHP and JavaScript packages RightAlly ships.
+#
+# The pull-request checks (ci.yml) already stop a change that adds a vulnerable package; this run catches a
+# vulnerability announced later in a package that hasn't changed. A failure emails the repository's watchers, and
+# Dependabot opens the security update as a pull request.
+name: Daily package vulnerability check
+
+on:
+  schedule:
+    - cron: '41 4 * * *' # 04:41 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer
+          coverage: none
+
+      - name: PHP packages (composer audit)
+        run: composer audit --no-interaction --locked --format=plain
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: JavaScript packages the app ships (npm audit)
+        run: npm audit --omit=dev --audit-level=high

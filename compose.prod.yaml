@@ -24,7 +24,9 @@ x-app: &app
         DB_PORT: 3306
         REDIS_HOST: redis
         CACHE_STORE: redis
-        SESSION_DRIVER: redis
+        # SEC2: sessions in the database, so "Where you're signed in", ending one session and "Sign out everywhere"
+        # really end them (with Redis they were listed nowhere and kept working). Switching signs everyone out once.
+        SESSION_DRIVER: database
         QUEUE_CONNECTION: redis
         LOG_CHANNEL: stderr
         FPM_MAX_CHILDREN: ${FPM_MAX_CHILDREN:-16}
@@ -97,6 +99,23 @@ services:
         cpus: 0.5
         healthcheck: { disable: true }
 
+    # SEC1: virus scanning of every upload (CORE_VIRUS_SCAN=clamav in .env). Opt-in with
+    # `--profile clamav` because ClamAV needs about 1.2 GB of memory for its virus database.
+    clamav:
+        image: clamav/clamav:1.4
+        profiles: ['clamav']
+        volumes:
+            - clamav-db:/var/lib/clamav
+        healthcheck:
+            test: ['CMD-SHELL', 'clamdcheck.sh']
+            interval: 60s
+            retries: 3
+            start_period: 180s
+        mem_limit: ${CLAMAV_MEMORY:-1536m}
+        cpus: ${CLAMAV_CPUS:-0.5}
+        restart: unless-stopped
+        logging: *logs
+
     mysql:
         image: mysql:8.4
         command:
@@ -166,3 +185,4 @@ volumes:
     storage-app:
     mysql-data:
     redis-data:
+    clamav-db:
