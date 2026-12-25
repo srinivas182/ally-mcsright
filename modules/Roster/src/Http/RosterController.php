@@ -263,7 +263,8 @@ final class RosterController
     {
         abort_unless(in_array($kind, ['onboarding', 'offboarding'], true), 404);
         $target = User::query()->where('ulid', $agent)->firstOrFail();
-        $flows->complete($target, $kind, $this->manager($request));
+        $data = $request->validate(['leave_open' => ['nullable', 'string', 'max:500']]);
+        $flows->complete($target, $kind, $this->manager($request), $data['leave_open'] ?? null);
         // Story 12: say what finishing did, especially that a leaving agent can no longer sign in.
         Inertia::flash('toast', ['type' => 'success', 'message' => $kind === 'offboarding'
             ? "Offboarding is complete. {$target->name} is deactivated and signed out; you can reactivate them if they come back."

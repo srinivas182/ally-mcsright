@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
+use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Enums\UserStatus;
+use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
@@ -66,22 +69,69 @@ final class SupportTickets
 
     /**
      * PG4: "Ask RightAlly to switch it on". One open request per feature per brokerage; asking again does not add another.
+     * Cory decision 2 (Dec 2026): a paid tool can cost the brokerage, so a request from anyone but an owner waits for an
+     * owner's OK before it reaches RightAlly.
      *
-     * @return bool true when a new request was sent
+     * @return 'sent'|'to_owner'|'already'
      */
-    public function askToSwitchOn(User $by, string $feature, ?string $page): bool
+    public function askToSwitchOn(User $by, string $feature, ?string $page): string
     {
         $name = self::SWITCH_ON[$feature] ?? throw ValidationException::withMessages(['feature' => 'Unknown feature.']);
         $subject = "Please switch on {$name}";
-        $open = DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('subject', $subject)
-            ->where('status', 'open')->exists();
-        if ($open) {
-            return false;
+        $asked = DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('subject', $subject)
+            ->whereIn('status', ['open', 'waiting'])->orderBy('id')->first();
+        if ($asked !== null) {
+            // The owner asking for what an agent asked for is the owner's OK.
+            if ($asked->status === 'waiting' && $by->isKind(UserKind::Owner)) {
+                $this->decide((string) $asked->ulid, $by, true);
+
+                return 'sent';
+            }
+
+            return 'already';
         }
         $needs = self::SWITCH_ON_NEEDS[$feature]; // every switch-on feature says what HQ must set up
-        $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage. What it needs: {$needs}", $page);
+        $ulid = $this->open($by, 'idea', $subject, "{$by->name} asked to switch on {$name} for this brokerage. What it needs: {$needs}", $page);
+        if ($by->isKind(UserKind::Owner)) {
+            return 'sent';
+        }
+        DB::connection(Connections::control())->table('support_tickets')->where('ulid', $ulid)->update(['status' => 'waiting', 'updated_at' => now()]);
+        foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
+            app(Notices::class)->add($owner, 'switch_on_request', "{$by->name} asked to switch on {$name}",
+                'It may cost the brokerage. Approve it on the Help page and RightAlly sets it up, or decline it.', '/help', true);
+        }
 
-        return true;
+        return 'to_owner';
+    }
+
+    /**
+     * Requests from the brokerage's people that wait for an owner's OK (Cory decision 2).
+     *
+     * @return list<array{ulid: string, subject: string, by: string, created_at: string}>
+     */
+    public function awaitingOwner(): array
+    {
+        return array_values(DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('status', 'waiting')
+            ->orderBy('id')->get()->map(fn (\stdClass $t): array => ['ulid' => (string) $t->ulid, 'subject' => (string) $t->subject, 'by' => (string) $t->user_name,
+                'created_at' => (string) $t->created_at])->all());
+    }
+
+    /** An owner approves (it goes to RightAlly) or declines (the person who asked is told) a waiting request. */
+    public function decide(string $ulid, User $owner, bool $approve): void
+    {
+        abort_unless($owner->isKind(UserKind::Owner), 403);
+        $db = DB::connection(Connections::control())->table('support_tickets');
+        $t = (clone $db)->where('ulid', $ulid)->where('tenant_id', $this->tenants->id())->where('status', 'waiting')->first();
+        if ($t === null) {
+            throw ValidationException::withMessages(['request' => 'That request has already been decided.']);
+        }
+        (clone $db)->where('ulid', $ulid)->update(['status' => $approve ? 'open' : 'declined', 'updated_at' => now()]);
+        app(AuditLogger::class)->record($approve ? 'team.support.switch_on_approved' : 'team.support.switch_on_declined', metadata: ['ticket' => $ulid, 'by' => $owner->id]);
+        $asker = User::query()->find($t->user_id);
+        if ($asker instanceof User) {
+            app(Notices::class)->add($asker, 'switch_on_request', $approve ? "{$owner->name} approved: ".$t->subject : "{$owner->name} declined: ".$t->subject,
+                $approve ? 'RightAlly will reply by email.' : 'Talk to your broker if you still need it.', '/help');
+        }
     }
 
     /**

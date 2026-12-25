@@ -24,12 +24,20 @@ export default function Help({
     sections,
     requests,
     topics,
+    awaiting = [],
 }: {
     q: string;
     results: Hit[] | null;
     sections: Record<string, Hit[]>;
     requests: Request[];
     topics: Record<string, string>;
+    /** Cory decision 2: requests to switch on a paid tool, waiting for the owner's OK. */
+    awaiting?: {
+        ulid: string;
+        subject: string;
+        by: string;
+        created_at: string;
+    }[];
 }) {
     const ask = useForm({ topic: 'how_to', subject: '', body: '', page: '' });
 
@@ -41,6 +49,60 @@ export default function Help({
                     title="Help"
                     description="Short how-to guides, and a person to ask when you need one."
                 />
+                {awaiting.length > 0 && (
+                    <section
+                        aria-labelledby="awaiting-heading"
+                        className="grid gap-2 rounded-lg border border-amber-500/50 p-4"
+                    >
+                        <h2
+                            id="awaiting-heading"
+                            className="text-lg font-semibold"
+                        >
+                            Waiting for your OK
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            These may cost the brokerage. Approve one and
+                            RightAlly sets it up; decline it and we tell them.
+                        </p>
+                        <ul className="grid gap-2">
+                            {awaiting.map((a) => (
+                                <li
+                                    key={a.ulid}
+                                    className="flex flex-wrap items-center gap-2"
+                                >
+                                    <span className="grow">
+                                        {a.subject}, asked by {a.by}
+                                    </span>
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            router.post(
+                                                `/help/switch-on/${a.ulid}`,
+                                                { approve: true },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        Approve
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            router.post(
+                                                `/help/switch-on/${a.ulid}`,
+                                                { approve: false },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        Decline
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
                 <form
                     role="search"
                     className="flex gap-2"
@@ -201,9 +263,13 @@ export default function Help({
                                     >
                                         {r.status === 'open'
                                             ? 'Waiting for an answer'
-                                            : r.status === 'answered'
-                                              ? 'Answered'
-                                              : 'Closed'}
+                                            : r.status === 'waiting'
+                                              ? 'Waiting for your broker'
+                                              : r.status === 'declined'
+                                                ? 'Declined by your broker'
+                                                : r.status === 'answered'
+                                                  ? 'Answered'
+                                                  : 'Closed'}
                                     </Badge>
                                 </summary>
                                 <p className="mt-2 text-sm whitespace-pre-wrap text-muted-foreground">

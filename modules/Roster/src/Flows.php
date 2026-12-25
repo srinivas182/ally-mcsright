@@ -17,6 +17,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Workflows\Workflows;
 use Modules\Ledger\ChartOfAccounts;
 use Modules\Ledger\LedgerService;
+use Modules\Transactions\Models\Deal;
 
 /**
  * Onboarding and offboarding (specs/roster/01, additions 3 and 4): checklists with agent tasks that tick
@@ -112,7 +113,11 @@ final class Flows
     }
 
     /** Completes a flow when every task is done; offboarding then deactivates the account (owner). */
-    public function complete(User $agent, string $kind, User $by): void
+    /**
+     * @param  string|null  $leaveOpen  Cory decision 1 (Dec 2026): offboarding stops while open deals are still in the
+     *                                  agent's name, unless the owner says why they stay with them (kept in the audit log)
+     */
+    public function complete(User $agent, string $kind, User $by, ?string $leaveOpen = null): void
     {
         $view = $this->view($agent, $kind);
         if ($view === null || $view['status'] !== 'open') {
@@ -124,6 +129,17 @@ final class Flows
         if ($kind === 'offboarding') {
             if (! $by->isKind(UserKind::Owner)) {
                 throw ValidationException::withMessages(['flow' => 'An owner completes offboarding, which deactivates the account.']);
+            }
+            $open = Deal::query()->where('agent_user_id', $agent->id)->whereIn('status', ['pre_contract', 'under_contract'])->orderBy('id')->pluck('street', 'ulid');
+            $reason = trim((string) $leaveOpen);
+            if ($open->isNotEmpty() && mb_strlen($reason) < 5) {
+                $first = $agent->first_name !== '' ? $agent->first_name : $agent->name;
+                throw ValidationException::withMessages(['leave_open' => $open->count().' open '.($open->count() === 1 ? 'deal is' : 'deals are')
+                    ." still in {$first}'s name (".$open->implode(', ')."). Hand them over first, or tick \"Leave these with {$first}\" and say why."]);
+            }
+            if ($open->isNotEmpty()) {
+                app(AuditLogger::class)->record('roster.offboarding.left_open', $agent, metadata: ['deals' => $open->keys()->all(), 'reason' => mb_substr($reason, 0, 500)],
+                    severity: 'warning', label: $agent->name);
             }
             app(ManageUserStatus::class)->deactivate($agent, $by);
         }

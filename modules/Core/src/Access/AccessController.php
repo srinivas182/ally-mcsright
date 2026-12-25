@@ -225,6 +225,13 @@ final class AccessController
             'name' => $data['name'], 'office_id' => isset($data['office']) ? Office::query()->where('ulid', $data['office'])->value('id') : null,
             'leader_user_id' => isset($data['leader']) ? User::query()->where('ulid', $data['leader'])->value('id') : null,
         ]);
+        // Cory decision 3 (Dec 2026): the lead is a member of their own team. The team split never applies to the lead's
+        // own deals (CommissionService skips the team a person leads).
+        if ($team->leader_user_id !== null) {
+            DB::connection(Connections::cell())->table('team_members')->insertOrIgnore(['tenant_id' => $team->getAttribute('tenant_id'), 'team_id' => $team->id,
+                'user_id' => $team->leader_user_id, 'joined_at' => now()]);
+            app(Permissions::class)->forget();
+        }
         app(AuditLogger::class)->record('core.team.created', $team, label: $team->name);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Team added: '.$team->name.'.']);
 

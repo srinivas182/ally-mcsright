@@ -21,6 +21,8 @@ type Mine = {
     from_pool: number;
     pool_open: boolean;
     cap: number | null;
+    /** Cory decision 5: given from this month's included credits, so they end with the month. */
+    ending?: number;
 };
 type Entry = {
     at: string;
@@ -496,6 +498,8 @@ function AgentRow({ agent }: { agent: { id: number; name: string } & Mine }) {
                     · has {n(agent.available)} · used {n(agent.used)} this month
                     {agent.from_pool > 0 &&
                         ` (${n(agent.from_pool)} from the brokerage)`}
+                    {(agent.ending ?? 0) > 0 &&
+                        ` · ${n(agent.ending ?? 0)} end at the end of the month`}
                 </span>
             </span>
             <span className="flex items-center gap-2">

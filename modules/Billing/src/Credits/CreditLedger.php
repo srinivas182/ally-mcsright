@@ -154,6 +154,11 @@ final class CreditLedger
             if ($pool->included_balance > 0) {
                 $this->write($pool->id, 'expire', -$pool->included_balance, -$pool->included_balance, null, null, false, 'expire:'.$period, 'Included credits from last month', null);
             }
+            // Cory decision 5: included credits given to agents end with the month too.
+            foreach (CreditAccount::query()->whereNotNull('user_id')->where('included_balance', '>', 0)->lockForUpdate()->get() as $account) {
+                $this->write($account->id, 'expire', -$account->included_balance, -$account->included_balance, null, $account->user_id, false, 'expire:'.$period.':'.$account->user_id,
+                    'Credits given from last month\'s included credits', null);
+            }
             if ($credits > 0) {
                 $this->write($pool->id, 'grant_included', $credits, $credits, null, null, false, $key, 'Included in your package', null);
             } else {
@@ -180,14 +185,21 @@ final class CreditLedger
         app(AuditLogger::class)->record('billing.credits.'.$type, metadata: ['user' => $userId, 'credits' => $credits, 'note' => $note], severity: 'notice');
     }
 
-    /** Moves credits from the brokerage pool to an agent (or back, with a negative number). */
-    public function allot(User $agent, int $credits, User $by): void
+    /**
+     * Moves credits from the brokerage pool to an agent (or back, with a negative number). Cory decision 5 (Dec 2026):
+     * given credits keep the end date of the credits they came from. This month's included credits go first, and they
+     * end with the month in the agent's hands too; bought credits keep their 12 months.
+     *
+     * @return int how many of the credits given end at the end of this month
+     */
+    public function allot(User $agent, int $credits, User $by): int
     {
+        $ending = 0;
         if ($credits === 0) {
             throw ValidationException::withMessages(['credits' => 'Enter how many credits to give.']);
         }
         $key = 'allot:'.Str::ulid();
-        DB::connection(Connections::cell())->transaction(function () use ($agent, $credits, $by, $key): void {
+        DB::connection(Connections::cell())->transaction(function () use ($agent, $credits, $by, $key, &$ending): void {
             $pool = $this->lock(null);
             $mine = $this->lock($agent->id);
             if ($credits > 0 && $pool->balance < $credits) {
@@ -196,13 +208,16 @@ final class CreditLedger
             if ($credits < 0 && $mine->balance < -$credits) {
                 throw ValidationException::withMessages(['credits' => $agent->first_name.' has only '.number_format($mine->balance).' credits to take back.']);
             }
-            // Included credits stay in the pool; what moves is carried over (it does not expire with the month).
-            $fromIncluded = $credits > 0 ? min($pool->included_balance, $credits) : 0;
+            // Included credits move first and stay "included" (ending with the month); taking back returns them the same way.
+            $fromIncluded = $credits > 0 ? min($pool->included_balance, $credits) : -min($mine->included_balance, -$credits);
             $this->write($pool->id, 'allocate_out', -$credits, -$fromIncluded, null, $agent->id, false, $key.':out', 'To '.$agent->name, $by->id);
             $this->drawLots($pool, $credits - $fromIncluded);
-            $this->write($mine->id, 'allocate_in', $credits, 0, null, $agent->id, false, $key.':in', 'From the brokerage', $by->id);
+            $this->write($mine->id, 'allocate_in', $credits, $fromIncluded, null, $agent->id, false, $key.':in', 'From the brokerage', $by->id);
+            $ending = max(0, $fromIncluded);
         });
-        app(AuditLogger::class)->record('billing.credits.allotted', metadata: ['agent' => $agent->id, 'credits' => $credits], severity: 'notice');
+        app(AuditLogger::class)->record('billing.credits.allotted', metadata: ['agent' => $agent->id, 'credits' => $credits, 'ending_this_month' => $ending], severity: 'notice');
+
+        return $ending;
     }
 
     /**
@@ -290,7 +305,7 @@ final class CreditLedger
      * userSummary() for many people in four queries (PS2: the credits page did four queries per agent).
      *
      * @param  list<int>  $userIds
-     * @return array<int, array{available: int, used: int, from_pool: int, pool_open: bool, cap: int|null}>
+     * @return array<int, array{available: int, used: int, from_pool: int, pool_open: bool, cap: int|null, ending: int}>
      */
     public function userSummaries(array $userIds): array
     {
@@ -304,7 +319,7 @@ final class CreditLedger
         $out = [];
         foreach ($userIds as $id) {
             $out[$id] = ['available' => (int) ($accounts->get($id)->balance ?? 0), 'used' => -(int) ($used[$id] ?? 0), 'from_pool' => -(int) ($fromPool[$id] ?? 0),
-                'pool_open' => $policy['agents_use_pool'], 'cap' => $policy['agent_monthly_cap']];
+                'pool_open' => $policy['agents_use_pool'], 'cap' => $policy['agent_monthly_cap'], 'ending' => (int) ($accounts->get($id)->included_balance ?? 0)];
         }
 
         return $out;

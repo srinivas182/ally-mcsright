@@ -80,8 +80,9 @@ final class CreditsController
         $user = self::manager($request);
         $data = $request->validate(['user_id' => ['required', 'integer'], 'credits' => ['required', 'integer', 'between:-1000000,1000000', 'not_in:0']]);
         $agent = User::query()->whereKey($data['user_id'])->where('kind', UserKind::Agent)->firstOrFail();
-        $this->ledger->allot($agent, (int) $data['credits'], $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => ($data['credits'] > 0 ? 'Gave ' : 'Took back ').number_format(abs((int) $data['credits'])).' credits '.($data['credits'] > 0 ? 'to ' : 'from ').$agent->first_name.'.']);
+        $ending = $this->ledger->allot($agent, (int) $data['credits'], $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($data['credits'] > 0 ? 'Gave ' : 'Took back ').number_format(abs((int) $data['credits'])).' credits '.($data['credits'] > 0 ? 'to ' : 'from ').$agent->first_name.'.'
+            .($ending > 0 ? ' '.number_format($ending).' of them are this month\'s included credits and end on '.now()->endOfMonth()->format('M j').'.' : '')]);
 
         return back();
     }

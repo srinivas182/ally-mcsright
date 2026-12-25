@@ -227,3 +227,24 @@ it('shows HQ the economics behind each action and lets HQ set prices', function 
 
     $this->actingAs($this->owner)->get('http://acme.'.config('core.tenant_base_domain', 'rightally.io').'/hq/credits')->assertStatus(404);
 });
+
+it('gives an agent this month\'s included credits first, and they end with the month; added credits carry over (Cory decision 5)', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-06-10 12:00', 'UTC'));
+    $ledger = ($this->ledger)();
+    $ledger->grantIncluded(100);
+    poolCredits(50);
+
+    $this->actingAs($this->owner)->post('/settings/credits/allot', ['user_id' => $this->agent->id, 'credits' => 120])
+        ->assertInertiaFlash('toast.message', 'Gave 120 credits to '.$this->agent->first_name.'. 100 of them are this month\'s included credits and end on Jun 30.');
+    expect($ledger->userSummaries([$this->agent->id])[$this->agent->id])->toMatchArray(['available' => 120, 'ending' => 100])
+        ->and($ledger->poolSummary())->toMatchArray(['available' => 30, 'included' => 0]);
+
+    // Taking back returns included credits as included.
+    $ledger->allot($this->agent, -10, $this->owner);
+    expect($ledger->userSummaries([$this->agent->id])[$this->agent->id]['ending'])->toBe(90)
+        ->and($ledger->poolSummary()['included'])->toBe(10);
+
+    $this->travelTo(CarbonImmutable::parse('2026-07-01 01:00', 'UTC'));
+    $ledger->grantIncluded(100);
+    expect($ledger->userSummaries([$this->agent->id])[$this->agent->id])->toMatchArray(['available' => 20, 'ending' => 0]);
+});
