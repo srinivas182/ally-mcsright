@@ -79,10 +79,10 @@ final class SupportTickets
         $name = self::SWITCH_ON[$feature] ?? throw ValidationException::withMessages(['feature' => 'Unknown feature.']);
         $subject = "Please switch on {$name}";
         $asked = DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('subject', $subject)
-            ->whereIn('status', ['open', 'awaiting_owner'])->orderBy('id')->first();
+            ->whereIn('status', ['open', 'waiting'])->orderBy('id')->first();
         if ($asked !== null) {
             // The owner asking for what an agent asked for is the owner's OK.
-            if ($asked->status === 'awaiting_owner' && $by->isKind(UserKind::Owner)) {
+            if ($asked->status === 'waiting' && $by->isKind(UserKind::Owner)) {
                 $this->decide((string) $asked->ulid, $by, true);
 
                 return 'sent';
@@ -95,7 +95,7 @@ final class SupportTickets
         if ($by->isKind(UserKind::Owner)) {
             return 'sent';
         }
-        DB::connection(Connections::control())->table('support_tickets')->where('ulid', $ulid)->update(['status' => 'awaiting_owner', 'updated_at' => now()]);
+        DB::connection(Connections::control())->table('support_tickets')->where('ulid', $ulid)->update(['status' => 'waiting', 'updated_at' => now()]);
         foreach (User::query()->where('kind', UserKind::Owner)->where('status', UserStatus::Active)->get() as $owner) {
             app(Notices::class)->add($owner, 'switch_on_request', "{$by->name} asked to switch on {$name}",
                 'It may cost the brokerage. Approve it on the Help page and RightAlly sets it up, or decline it.', '/help', true);
@@ -111,7 +111,7 @@ final class SupportTickets
      */
     public function awaitingOwner(): array
     {
-        return array_values(DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('status', 'awaiting_owner')
+        return array_values(DB::connection(Connections::control())->table('support_tickets')->where('tenant_id', $this->tenants->id())->where('status', 'waiting')
             ->orderBy('id')->get()->map(fn (\stdClass $t): array => ['ulid' => (string) $t->ulid, 'subject' => (string) $t->subject, 'by' => (string) $t->user_name,
                 'created_at' => (string) $t->created_at])->all());
     }
@@ -121,7 +121,7 @@ final class SupportTickets
     {
         abort_unless($owner->isKind(UserKind::Owner), 403);
         $db = DB::connection(Connections::control())->table('support_tickets');
-        $t = (clone $db)->where('ulid', $ulid)->where('tenant_id', $this->tenants->id())->where('status', 'awaiting_owner')->first();
+        $t = (clone $db)->where('ulid', $ulid)->where('tenant_id', $this->tenants->id())->where('status', 'waiting')->first();
         if ($t === null) {
             throw ValidationException::withMessages(['request' => 'That request has already been decided.']);
         }

@@ -263,7 +263,7 @@ export default function Help({
                                     >
                                         {r.status === 'open'
                                             ? 'Waiting for an answer'
-                                            : r.status === 'awaiting_owner'
+                                            : r.status === 'waiting'
                                               ? 'Waiting for your broker'
                                               : r.status === 'declined'
                                                 ? 'Declined by your broker'
