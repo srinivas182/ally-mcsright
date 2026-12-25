@@ -35,6 +35,8 @@ final class InsightsController
 
         return Inertia::render('insights/index', $this->numbers->dashboard($user, $people, $from, $to) + [
             'canSetGoal' => $people === null && Fields::visible($user, 'commission'),
+            // Cory decision 4 (Dec 2026): from 1 November the brokerage can also set next year's goal.
+            'nextYearGoal' => now()->month >= 11 ? Goals::for(null, now()->year + 1) + ['year' => now()->year + 1] : null,
             'preset' => (string) $request->query('range', 'ytd'),
         ]);
     }

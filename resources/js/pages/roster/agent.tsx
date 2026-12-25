@@ -1,5 +1,5 @@
 import { MlsIdCard, type MlsIdData } from '@/components/roster/mls-id-card';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 
 import { CePanel, type CeProgress } from '@/components/roster/ce-panel';
 import { FlowPanel, type Flow } from '@/components/roster/flow-panel';
@@ -347,6 +347,11 @@ export default function RosterAgent({
         file: null,
     });
     const opts = { preserveScroll: true };
+    // Cory decision 1: offboarding stops while deals are still in the agent's name, unless the owner says why.
+    const [leaveTick, setLeaveTick] = useState(false);
+    const [leaveWhy, setLeaveWhy] = useState('');
+    const pageErrors = (usePage().props as { errors?: Record<string, string> })
+        .errors;
 
     return (
         <>
@@ -392,7 +397,11 @@ export default function RosterAgent({
                                 ? () =>
                                       router.post(
                                           `/roster/${agent.ulid}/flows/offboarding/complete`,
-                                          {},
+                                          {
+                                              leave_open: leaveTick
+                                                  ? leaveWhy
+                                                  : null,
+                                          },
                                           { preserveScroll: true },
                                       )
                                 : undefined
@@ -405,6 +414,43 @@ export default function RosterAgent({
                         agentUlid={agent.ulid}
                         data={handover}
                     />
+                )}
+                {handover && handover.deals.length > 0 && isOwner && (
+                    <section
+                        aria-labelledby="leave-open-heading"
+                        className="grid gap-2 rounded-lg border border-amber-500/50 p-4 text-sm"
+                    >
+                        <h2 id="leave-open-heading" className="font-medium">
+                            Keeping a deal with {agent.name.split(' ')[0]}?
+                        </h2>
+                        <p className="text-muted-foreground">
+                            Offboarding cannot finish while deals are still in
+                            their name, unless you say why. They will show on
+                            Risk until another agent has them.
+                        </p>
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                className="size-5"
+                                checked={leaveTick}
+                                onChange={(e) => setLeaveTick(e.target.checked)}
+                            />
+                            Leave these with {agent.name.split(' ')[0]}
+                        </label>
+                        {leaveTick && (
+                            <Input
+                                aria-label="Why these deals stay"
+                                placeholder="For example: closing on Friday, they finish it as agreed"
+                                value={leaveWhy}
+                                onChange={(e) => setLeaveWhy(e.target.value)}
+                            />
+                        )}
+                        {pageErrors?.leave_open && (
+                            <p role="alert" className="text-destructive">
+                                {pageErrors.leave_open}
+                            </p>
+                        )}
+                    </section>
                 )}
                 {canManage && !isSelf && (
                     <FlowStarter

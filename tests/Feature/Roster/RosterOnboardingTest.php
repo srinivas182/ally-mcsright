@@ -22,6 +22,7 @@ use Modules\Roster\Roster;
 use Modules\Roster\UpdateDecided;
 use Modules\Roster\UpdateRequests;
 use Modules\Transactions\Deals;
+use Modules\Transactions\Risk\DealRisk;
 
 beforeEach(function (): void {
     Storage::fake('local');
@@ -179,4 +180,23 @@ it('keeps a split when a deal is handed over: the new agent takes the old agent\
 
     $deals->handOver($deal->fresh(), $sam, $this->owner); // Sam was already on it: one agent, 100%
     expect($deals->agents($deal->fresh()))->toHaveCount(1)->and($deal->fresh()->agent_user_id)->toBe($sam->id);
+});
+
+it('will not finish offboarding while deals are in the agent\'s name, unless the owner says why; such deals show on Risk (Cory decision 1)', function (): void {
+    $deal = app(Deals::class)->create(['type' => 'buyer', 'street' => '12 Elm Street', 'city' => 'Austin', 'state_code' => 'TX'], $this->agent, $this->agent);
+    $this->flows->start($this->agent, 'offboarding', $this->owner, CarbonImmutable::parse('2026-06-30'), 'Moving to Austin');
+    foreach ($this->flows->view($this->agent, 'offboarding')['tasks'] as $t) {
+        if (! $t['automatic']) {
+            $this->flows->mark($t['id'], true, $this->owner);
+        }
+    }
+    $url = "/roster/{$this->agent->ulid}/flows/offboarding/complete";
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post($url)
+        ->assertSessionHasErrors(['leave_open' => '1 open deal is still in '.$this->agent->first_name.'\'s name (12 Elm Street). Hand them over first, or tick "Leave these with '.$this->agent->first_name.'" and say why.']);
+    expect($this->agent->fresh()->status)->toBe(UserStatus::Active);
+
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->post($url, ['leave_open' => 'Closing Friday; they finish it as agreed'])->assertSessionHasNoErrors();
+    expect($this->agent->fresh()->status)->toBe(UserStatus::Deactivated)
+        ->and(DB::table('audit_events')->where('action', 'roster.offboarding.left_open')->exists())->toBeTrue()
+        ->and(DealRisk::forDeals([$deal->id])[$deal->id]['reasons'])->toContain('its agent has left the brokerage: give it to another agent');
 });

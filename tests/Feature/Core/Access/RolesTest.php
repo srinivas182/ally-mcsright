@@ -139,3 +139,9 @@ it('lets a custom role manage CRM settings', function (): void {
     app(Permissions::class)->forget();
     $this->actingAs($this->agent->fresh())->post('/contacts/pond/settings', ['enabled' => true, 'after_days' => 3, 'daily_claims' => 5])->assertSessionHasNoErrors();
 });
+
+it('makes a new team\'s lead a member of it (Cory decision 3)', function (): void {
+    $this->actingAs($this->owner)->post('/settings/teams', ['name' => 'Listing team', 'leader' => $this->agent->ulid, 'split_percent' => 20])->assertSessionHasNoErrors();
+    $team = Team::query()->where('name', 'Listing team')->sole();
+    expect(DB::table('team_members')->where('team_id', $team->id)->pluck('user_id')->all())->toBe([$this->agent->id]);
+});

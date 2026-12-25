@@ -12,6 +12,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Crm\Practice\PracticeClients;
 use Modules\Team\Chat;
@@ -34,7 +35,8 @@ final class HelpController
         }
 
         return Inertia::render('team/help', ['q' => $q, 'results' => $q !== '' ? $help->search($q, $leader) : null, 'sections' => $sections,
-            'requests' => $tickets->mine($user), 'topics' => SupportTickets::TOPICS]);
+            'requests' => $tickets->mine($user), 'topics' => SupportTickets::TOPICS,
+            'awaiting' => $user->isKind(UserKind::Owner) ? $tickets->awaitingOwner() : []]);
     }
 
     public function article(Request $request, string $slug, HelpCentre $help): Response
@@ -121,10 +123,22 @@ final class HelpController
     public function switchOn(Request $request, SupportTickets $tickets): RedirectResponse
     {
         $data = $request->validate(['feature' => ['required', 'string', 'in:'.implode(',', array_keys(SupportTickets::SWITCH_ON))], 'page' => ['nullable', 'string', 'max:200']]);
-        $new = $tickets->askToSwitchOn(self::user($request), $data['feature'], $data['page'] ?? null);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $new
-            ? 'Thanks. We have asked RightAlly to switch it on. RightAlly will reply by email.'
-            : 'Your brokerage has already asked for this. RightAlly will reply by email.']);
+        $result = $tickets->askToSwitchOn(self::user($request), $data['feature'], $data['page'] ?? null);
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ($result) {
+            'sent' => 'Thanks. We have asked RightAlly to switch it on. RightAlly will reply by email.',
+            'to_owner' => 'Thanks. We have asked your broker to approve it first, as it may cost the brokerage.',
+            default => 'Your brokerage has already asked for this.',
+        }]);
+
+        return back();
+    }
+
+    /** Cory decision 2: an owner approves or declines a request to switch on a paid tool. */
+    public function decideSwitchOn(Request $request, string $ticket, SupportTickets $tickets): RedirectResponse
+    {
+        $approve = $request->boolean('approve');
+        $tickets->decide($ticket, self::user($request), $approve);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $approve ? 'Approved. RightAlly will set it up and reply by email.' : 'Declined. We have told them.']);
 
         return back();
     }

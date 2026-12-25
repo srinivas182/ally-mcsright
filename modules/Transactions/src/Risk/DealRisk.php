@@ -7,6 +7,7 @@ namespace Modules\Transactions\Risk;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
 use Modules\Transactions\Models\Deal;
 
@@ -32,6 +33,9 @@ final class DealRisk
         $findings = $db->table('tx_findings')->whereIn('deal_id', $dealIds)->where('status', 'open')->get(['deal_id', 'severity']);
         $dates = $db->table('tx_dates')->whereIn('deal_id', $dealIds)->whereNull('done_at')->get(['deal_id', 'due_on']);
         $closing = Deal::query()->whereIn('id', $dealIds)->pluck('closing_date', 'id');
+        // Cory decision 1 (Dec 2026): an open deal whose agent has left the brokerage needs another agent.
+        $agents = Deal::query()->whereIn('id', $dealIds)->pluck('agent_user_id', 'id');
+        $gone = User::query()->whereIn('id', $agents->filter()->unique()->values()->all() ?: [0])->where('status', UserStatus::Deactivated)->pluck('id')->all();
         $out = [];
         foreach ($dealIds as $id) {
             $blockers = $findings->where('deal_id', $id)->where('severity', 'blocker')->count();
@@ -46,8 +50,9 @@ final class DealRisk
                 $missed > 0 ? $missed.' missed '.($missed === 1 ? 'date' : 'dates') : null,
                 $soon > 0 ? $soon.' '.($soon === 1 ? 'date' : 'dates').' in the next 3 days' : null,
                 $closingSoon ? 'closing within a week with blockers open' : null,
+                ($left = in_array($agents->get($id), $gone, true)) ? 'its agent has left the brokerage: give it to another agent' : null,
             ]));
-            $score = min(100, $blockers * 25 + $warnings * 8 + $missed * 15 + $soon * 5 + ($closingSoon ? 15 : 0));
+            $score = min(100, $blockers * 25 + $warnings * 8 + $missed * 15 + $soon * 5 + ($closingSoon ? 15 : 0) + ($left ? 50 : 0));
             $out[$id] = ['score' => $score, 'level' => $score >= 50 ? 'high' : ($score >= 20 ? 'medium' : 'low'), 'reasons' => $reasons];
         }
 

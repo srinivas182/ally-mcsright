@@ -234,6 +234,11 @@ export default function Organisation({ offices, teams, people }: Props) {
                                 {team.errors.name}
                             </p>
                         )}
+                        <p className="w-full text-sm text-muted-foreground">
+                            The lead joins the team. The team split is a share
+                            of each member&apos;s commission paid to the lead;
+                            it is never taken from the lead&apos;s own deals.
+                        </p>
                     </form>
                 </section>
                 <section className="grid gap-2">

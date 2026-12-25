@@ -86,3 +86,12 @@ it('gives every agent their own success dashboard with this week\'s priorities',
             && collect($w)->contains(fn ($i) => str_starts_with($i['text'], $this->ann->first_name.' is ') && str_contains($i['text'], 'behind their goal pace'))
             && ! collect($w)->contains(fn ($i) => str_contains($i['text'], 'your'))));
 });
+
+it('lets the owner set next year\'s goal from 1 November (Cory decision 4)', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-10-31 12:00'));
+    $this->actingAs($this->owner)->get('/insights')->assertInertia(fn (Assert $p) => $p->where('nextYearGoal', null));
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 12:00'));
+    $this->actingAs($this->owner)->post('/insights/goals', ['for' => 'brokerage', 'year' => 2027, 'gci' => 600000, 'sides' => 30])->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->get('/insights')->assertInertia(fn (Assert $p) => $p->where('nextYearGoal.year', 2027)
+        ->where('nextYearGoal.gci_cents', 60_000_000)->where('nextYearGoal.sides', 30));
+});

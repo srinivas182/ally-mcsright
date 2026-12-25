@@ -70,6 +70,11 @@ type Props = {
           }[]
         | null;
     canSetGoal: boolean;
+    nextYearGoal?: {
+        year: number;
+        gci_cents: number | null;
+        sides: number | null;
+    } | null;
 };
 
 const ranges: [string, string][] = [
@@ -94,6 +99,7 @@ export default function Numbers(props: Props) {
         gci: props.goal?.gci_cents ? String(props.goal.gci_cents / 100) : '',
         sides: props.goal?.sides ? String(props.goal.sides) : '',
     });
+    const [goalYear, setGoalYear] = useState<number | null>(null);
     const open = (title: string, query: Record<string, string>) => {
         setDrill({ title, deals: null });
         const q = new URLSearchParams({
@@ -228,6 +234,38 @@ export default function Numbers(props: Props) {
                         )}
                         {props.canSetGoal && (
                             <span className="flex flex-wrap items-end gap-2">
+                                {props.nextYearGoal && (
+                                    <select
+                                        aria-label="Goal for"
+                                        className="h-9 rounded-md border bg-background px-2 text-sm"
+                                        value={goalYear ?? ''}
+                                        onChange={(e) => {
+                                            const next =
+                                                e.target.value === ''
+                                                    ? null
+                                                    : Number(e.target.value);
+                                            setGoalYear(next);
+                                            const g =
+                                                next === null
+                                                    ? props.goal
+                                                    : props.nextYearGoal;
+                                            setGoal({
+                                                gci: g?.gci_cents
+                                                    ? String(g.gci_cents / 100)
+                                                    : '',
+                                                sides: g?.sides
+                                                    ? String(g.sides)
+                                                    : '',
+                                            });
+                                        }}
+                                    >
+                                        <option value="">This year</option>
+                                        <option value={props.nextYearGoal.year}>
+                                            Next year ({props.nextYearGoal.year}
+                                            )
+                                        </option>
+                                    </select>
+                                )}
                                 <Input
                                     aria-label="Yearly GCI goal ($)"
                                     placeholder="GCI goal ($)"
@@ -263,6 +301,7 @@ export default function Numbers(props: Props) {
                                             {
                                                 for: 'brokerage',
                                                 year:
+                                                    goalYear ??
                                                     props.goal?.year ??
                                                     new Date().getFullYear(),
                                                 gci: goal.gci || null,
