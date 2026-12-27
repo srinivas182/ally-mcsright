@@ -1320,6 +1320,7 @@ export default function ContactShow({
                                                 <AuditEventRow
                                                     key={e.ulid}
                                                     e={e}
+                                                    plain
                                                 />
                                             ))}
                                         </ul>
