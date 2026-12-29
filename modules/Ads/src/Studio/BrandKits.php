@@ -62,7 +62,13 @@ final class BrandKits
         $a = $this->row($user->id);
         $locked = (bool) ($b->brand_lock ?? false);
         $pick = fn (string $col) => $this->json($locked ? null : ($a->{$col} ?? null)) ?? $this->json($b->{$col} ?? null);
-        $details = array_merge(['display_name' => trim($user->first_name.' '.$user->last_name), 'phone' => (string) ($user->getAttribute('phone') ?? ''),
+        // QA 28 Dec (N007): no phone of their own yet? Start with the office phone typed at sign-up, so it is typed once.
+        $phone = (string) ($user->getAttribute('phone') ?? '');
+        if ($phone === '') {
+            $office = Site::query()->where('kind', 'brokerage')->first();
+            $phone = (string) ($office?->info['phone'] ?? '');
+        }
+        $details = array_merge(['display_name' => trim($user->first_name.' '.$user->last_name), 'phone' => $phone,
             'email' => (string) $user->email, 'licence_line' => self::licenceLine($user)], array_filter($this->json($b->details ?? null) ?? []), array_filter($this->json($a->details ?? null) ?? []));
 
         // Locked: agents use the brokerage's style, or one of the styles the brokerage allows.

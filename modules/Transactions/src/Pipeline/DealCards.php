@@ -56,8 +56,13 @@ final class DealCards
         $stage = Stage::query()->where('pipeline_id', $pipeline->id)->where('name', $name)->first();
         $opp = app(Opportunities::class)->open($contact, $pipeline, null, ['title' => ($kind === 'seller' ? 'Selling: ' : 'Buying: ').$deal->street,
             'property' => $deal->street, 'value_cents' => $deal->price_cents > 0 ? $deal->price_cents : null, 'source' => 'deal', 'owner_user_id' => $deal->agent_user_id], $stage);
-        if ($opp->deal_id === null) {
-            $opp->update(['deal_id' => $deal->id]);
+        // QA 28 Dec (BUG-088): the person already had a card (from their lead) with no value. It takes the deal's
+        // price and home, so the card and the forecast show $1,850,000, not $0.
+        $fill = array_filter(['deal_id' => $opp->deal_id === null ? $deal->id : null,
+            'value_cents' => $opp->value_cents === null && $deal->price_cents > 0 ? $deal->price_cents : null,
+            'property' => ($opp->property ?? '') === '' && $deal->street !== null ? $deal->street : null], fn ($v): bool => $v !== null);
+        if ($fill !== []) {
+            $opp->update($fill);
         }
 
         return $opp;

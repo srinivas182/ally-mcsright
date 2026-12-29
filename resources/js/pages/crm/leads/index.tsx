@@ -196,9 +196,10 @@ export default function Leads({
                         <EmptyState
                             title="No leads yet"
                             description={
+                                // QA 28 Dec (S6-8 #3): people added by hand are contacts, so they are not listed here.
                                 canManage
-                                    ? 'Leads from your website form and chat arrive here. Add other sources (Zillow, Facebook and more) under Lead sources and routing.'
-                                    : 'New leads assigned to you appear here.'
+                                    ? 'Enquiries from your website, chat and lead sources (Zillow, Facebook and more) arrive here. People you add yourself are in Contacts, under the Lead stage.'
+                                    : 'New enquiries given to you appear here. People you add yourself are in Contacts, under the Lead stage.'
                             }
                         />
                     ) : (

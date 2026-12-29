@@ -78,7 +78,7 @@
                     @foreach ($byState[$code] as $b)
                         <label><input type="checkbox" name="boards[]" value="{{ $b['ulid'] }}" data-fee="{{ (int) $b['fee_cents'] }}" @checked(in_array($b['ulid'], $picked, true))>
                             <span>{{ $b['name'] }} @if ($b['region'])<span class="muted small">({{ $b['region'] }})</span>@endif<br>
-                            <span class="muted small">{{ $usd((int) $b['fee_cents']) }} a month as an extra board. Approval usually takes {{ $b['approval'] }}.</span></span>
+                            <span class="muted small"><span data-board-price data-extra="{{ $usd((int) $b['fee_cents']) }} a month as an extra board.">Your first board is included in your plan; any other board is {{ $usd((int) $b['fee_cents']) }} a month.</span> Approval usually takes {{ $b['approval'] }}.</span></span>
                         </label>
                     @endforeach
                 </div>
@@ -128,6 +128,14 @@
         var seen = {}, fees = [];
         box.querySelectorAll('input[name="boards[]"]:checked').forEach(function (i) { if (!seen[i.value]) { seen[i.value] = 1; fees.push(+i.getAttribute('data-fee')); } });
         fees.sort(function (a, b) { return b - a; });
+        // QA 28 Dec (N001, N003): the board that is included says so; only the others show their monthly fee.
+        var included = null;
+        box.querySelectorAll('input[name="boards[]"]:checked').forEach(function (i) { if (included === null && +i.getAttribute('data-fee') === fees[0]) included = i.value; });
+        box.querySelectorAll('input[name="boards[]"]').forEach(function (i) {
+            var p = i.parentNode.querySelector('[data-board-price]'); if (!p) return;
+            if (!p.getAttribute('data-first')) p.setAttribute('data-first', p.textContent);
+            p.textContent = i.value === included ? 'Included in your plan.' : (included === null ? p.getAttribute('data-first') : p.getAttribute('data-extra'));
+        });
         var out = document.getElementById('idx-total');
         if (fees.length === 0) { out.textContent = 'No board: your website starts as a landing page, without listings.'; return; }
         var extra = fees.slice(1).reduce(function (a, b) { return a + b; }, 0);

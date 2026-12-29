@@ -444,3 +444,10 @@ it('lists a person who asked twice once on Today, not once per lead (Story 14)',
     $titles = array_column(CrmBriefItems::items($this->ann), 'title');
     expect(collect($titles)->filter(fn (string $t): bool => str_contains($t, 'Maria Lopez'))->count())->toBe(1);
 });
+
+it('keeps the response window the owner saves, and says it saved (QA 28 Dec N030)', function (): void {
+    $this->actingAs($this->owner)->get('/leads/settings')->assertOk();
+    $this->actingAs($this->owner)->post('/leads/settings', ['respond_minutes' => 12, 'max_passes' => 3, 'fallback' => 'broker', 'fallback_user_id' => ''])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    $this->actingAs($this->owner)->get('/leads/settings')->assertInertia(fn (Assert $p) => $p->where('settings.respond_minutes', 12)->where('settings.max_passes', 3));
+});

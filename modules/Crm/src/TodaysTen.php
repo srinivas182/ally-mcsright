@@ -61,8 +61,11 @@ final class TodaysTen
             $add($intent->contact, 40, 'Said: "'.$intent->summary.'" ('.$intent->due_on?->format('M j').')');
         }
 
-        foreach ($base()->where('lifecycle', Lifecycle::Lead)->whereNull('last_activity_at')->where('created_at', '>=', $now->subDays(2))->limit(20)->get() as $c) {
-            $add($c, 45, 'New lead, not contacted yet');
+        // QA 28 Dec (BUG-076): every new lead not contacted yet in the last 30 days, not only the last 2; the longer one
+        // waits, the higher it comes, matching the dashboard's "Waiting 3 days".
+        foreach ($base()->where('lifecycle', Lifecycle::Lead)->whereNull('last_activity_at')->where('created_at', '>=', $now->subDays(30))->orderBy('created_at')->limit(20)->get() as $c) {
+            $days = (int) $c->created_at->diffInDays($now);
+            $add($c, 45 + min(15, $days * 3), $days >= 1 ? 'New lead, waiting '.$days.' '.($days === 1 ? 'day' : 'days') : 'New lead, not contacted yet');
         }
 
         foreach ($this->lists->apply($base(), ['birthday_within_days' => 1])->limit(10)->get() as $c) {

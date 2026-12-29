@@ -16,6 +16,15 @@ type Proposal = {
     tags: string[];
     task_title: string;
     task_due: string | null;
+    pipeline_stage?: { id: number; name: string } | null;
+};
+
+const lifecycleWords: Record<string, string> = {
+    lead: 'Lead',
+    active: 'Active client',
+    under_contract: 'Under contract',
+    past_client: 'Past client',
+    sphere: 'Sphere',
 };
 
 const outcomes: Record<string, string> = {
@@ -37,6 +46,7 @@ export function QuickUpdate({
     // Dec 2026: after a confirmed update with no follow-up task, one tap for what comes next.
     const [next, setNext] = useState(false);
     const [proposal, setProposal] = useState<Proposal | null>(null);
+    const [moveStage, setMoveStage] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +61,7 @@ export function QuickUpdate({
                 { text: value },
             );
             setProposal(p);
+            setMoveStage(true);
         } catch (e) {
             setError((e as Error).message);
         } finally {
@@ -111,8 +122,25 @@ export function QuickUpdate({
                     {proposal.call_outcome && (
                         <p>Call: {outcomes[proposal.call_outcome]}</p>
                     )}
+                    {/* QA 28 Dec (BUG-078): plain words, and the pipeline stage the update points to. */}
                     {proposal.lifecycle && (
-                        <p>Stage: {proposal.lifecycle.replace('_', ' ')}</p>
+                        <p>
+                            Contact type:{' '}
+                            {lifecycleWords[proposal.lifecycle] ??
+                                proposal.lifecycle.replace(/_/g, ' ')}
+                        </p>
+                    )}
+                    {proposal.pipeline_stage && (
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                className="size-4"
+                                checked={moveStage}
+                                onChange={(e) => setMoveStage(e.target.checked)}
+                            />
+                            Move to {proposal.pipeline_stage.name} in the
+                            pipeline
+                        </label>
                     )}
                     {proposal.tags.length > 0 && (
                         <p>Tags: {proposal.tags.join(', ')}</p>
@@ -142,7 +170,12 @@ export function QuickUpdate({
                             onClick={() =>
                                 router.post(
                                     `/contacts/${contactUlid}/voice-log`,
-                                    proposal,
+                                    {
+                                        ...proposal,
+                                        pipeline_stage: moveStage
+                                            ? (proposal.pipeline_stage ?? null)
+                                            : null,
+                                    },
                                     {
                                         preserveScroll: true,
                                         onSuccess: () => {

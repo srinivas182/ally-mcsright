@@ -327,6 +327,17 @@ final class StarterSite
         ];
     }
 
+    /** The main places in the areas of the MLS boards RightAlly starts with (StarterDirectory regions), as "City, ST". */
+    public const REGION_PLACES = [
+        'Greater Houston' => ['Houston TX', 'Katy TX', 'Sugar Land TX', 'The Woodlands TX', 'Pearland TX', 'Cypress TX', 'Bellaire TX', 'League City TX'],
+        'Dallas–Fort Worth' => ['Dallas TX', 'Fort Worth TX', 'Plano TX', 'Frisco TX', 'Arlington TX', 'McKinney TX', 'Irving TX', 'Denton TX'],
+        'San Antonio' => ['San Antonio TX', 'New Braunfels TX', 'Boerne TX', 'Schertz TX', 'Helotes TX', 'Converse TX'],
+        'Austin and Central Texas' => ['Austin TX', 'Round Rock TX', 'Cedar Park TX', 'Georgetown TX', 'Pflugerville TX', 'Leander TX', 'Kyle TX', 'San Marcos TX'],
+        'South Florida' => ['Miami FL', 'Fort Lauderdale FL', 'Coral Gables FL', 'Hollywood FL', 'Miami Beach FL', 'Doral FL', 'Homestead FL', 'Aventura FL'],
+        'Central and West Florida' => ['Tampa FL', 'Orlando FL', 'St. Petersburg FL', 'Clearwater FL', 'Sarasota FL', 'Lakeland FL', 'Kissimmee FL', 'Brandon FL'],
+        'Jacksonville and Northeast Florida' => ['Jacksonville FL', 'St. Augustine FL', 'Orange Park FL', 'Fernandina Beach FL', 'Ponte Vedra Beach FL'],
+    ];
+
     /**
      * The cities (as market page slugs, "houston-tx") in the brokerage's state, for the Explore sections.
      *
@@ -335,6 +346,14 @@ final class StarterSite
      */
     public static function places(array $info): array
     {
+        // QA 28 Dec (N017): "Explore Greater Houston" shows places in Greater Houston (the MLS board's area), not the
+        // state's other big cities.
+        $area = mb_strtolower(trim((string) ($info['area'] ?? '')));
+        foreach (self::REGION_PLACES as $region => $cities) {
+            if ($area !== '' && $area === mb_strtolower($region)) {
+                return array_map(fn (string $c): string => Str::slug($c), $cities);
+            }
+        }
         $state = self::state($info);
         $markets = $state !== null ? (SampleHomes::MARKETS[$state] ?? []) : array_merge(...array_values(SampleHomes::MARKETS));
         $out = [];

@@ -10,11 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Modules\AI\AiGateway;
 use Modules\AI\Data\AiTask;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Actions\Opportunities;
 use Modules\Crm\Actions\Tags;
 use Modules\Crm\Actions\Tasks;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Opportunity;
+use Modules\Crm\Models\Stage;
 
 /**
  * Speak or type an update; the AI proposes a note, call outcome, stage, tags and follow-up task;
@@ -46,7 +49,39 @@ final class VoiceUpdates
             inputs: ['contact_name' => $contact->name, 'text' => mb_substr(trim($text), 0, 4000)],
             outputSchema: ['type' => 'object', 'required' => ['note'], 'properties' => ['note' => ['type' => 'string']]], userId: $user->id));
 
-        return self::clean((array) $result->json);
+        return self::clean((array) $result->json) + ['pipeline_stage' => self::suggestStage($contact, $text)];
+    }
+
+    /**
+     * QA 28 Dec (BUG-078): the pipeline stage the update points to ("wants to see homes Sunday" → Showing), when the
+     * person's open card is in an earlier stage. The agent sees it in the preview and can untick it.
+     *
+     * @return array{id: int, name: string}|null
+     */
+    public static function suggestStage(Contact $contact, string $text): ?array
+    {
+        $t = mb_strtolower($text);
+        $want = match (true) {
+            preg_match('/\b(offer|offered|bid)\b/', $t) === 1 => ['offer'],
+            preg_match('/\b(showing|show(ed)? (him|her|them)|see (the )?homes?|tour|viewing)\b/', $t) === 1 => ['showing', 'touring'],
+            preg_match('/\b(appointment|consultation|meeting|meet)\b/', $t) === 1 => ['appointment', 'consultation'],
+            default => [],
+        };
+        if ($want === []) {
+            return null;
+        }
+        $opp = Opportunity::query()->where('contact_id', $contact->id)->where('status', 'open')->latest('id')->first();
+        if ($opp === null) {
+            return null;
+        }
+        $stages = Stage::query()->where('pipeline_id', $opp->pipeline_id)->orderBy('sort')->get();
+        $current = $stages->firstWhere('id', $opp->stage_id);
+        $target = $stages->first(fn (Stage $s): bool => collect($want)->contains(fn (string $w): bool => str_contains(mb_strtolower($s->name), $w)));
+        if ($target === null || ($current !== null && (int) $target->sort <= (int) $current->sort)) {
+            return null;
+        }
+
+        return ['id' => (int) $target->id, 'name' => (string) $target->name];
     }
 
     /**
@@ -70,6 +105,13 @@ final class VoiceUpdates
             }
             if ($p['task_title'] !== '') {
                 $this->tasks->create($contact, ['title' => $p['task_title'], 'due' => $p['task_due'] ?? 'tomorrow'], $user);
+            }
+            // BUG-078: the suggested pipeline stage, only if it is still one of this person's pipeline stages.
+            $stageId = is_array($proposal['pipeline_stage'] ?? null) ? (int) ($proposal['pipeline_stage']['id'] ?? 0) : 0;
+            if ($stageId > 0 && $this->visibility->canManage($user, $contact)
+                && ($stage = Stage::query()->find($stageId)) !== null
+                && Opportunity::query()->where('contact_id', $contact->id)->where('pipeline_id', $stage->pipeline_id)->where('status', 'open')->exists()) {
+                app(Opportunities::class)->moveContact($contact, $stage, $user);
             }
         });
     }

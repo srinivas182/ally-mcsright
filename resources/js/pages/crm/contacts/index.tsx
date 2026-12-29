@@ -475,6 +475,12 @@ export default function ContactsIndex({
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
+                            {/* QA 28 Dec (N010): add many at once from a spreadsheet. */}
+                            <Button variant="outline" asChild>
+                                <Link href="/apps/csv_import">
+                                    Import contacts
+                                </Link>
+                            </Button>
                             <Button onClick={() => setAdding(true)}>
                                 <PlusIcon aria-hidden="true" /> Add contact
                             </Button>
@@ -516,7 +522,7 @@ export default function ContactsIndex({
                     >
                         <SelectTrigger
                             aria-label="Filter by origin"
-                            className="w-40"
+                            className="w-auto min-w-40"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -588,12 +594,14 @@ export default function ContactsIndex({
                         description={
                             active
                                 ? 'Try another search.'
-                                : 'Add your first contact, or import a list later.'
+                                : 'Use Add contact at the top for one person, or bring a list from a spreadsheet.'
                         }
                         action={
                             !active && (
-                                <Button onClick={() => setAdding(true)}>
-                                    Add contact
+                                <Button variant="outline" asChild>
+                                    <Link href="/apps/csv_import">
+                                        Import a spreadsheet (CSV)
+                                    </Link>
                                 </Button>
                             )
                         }

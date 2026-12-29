@@ -98,7 +98,7 @@ export function CreditMeter() {
                                     />
                                 )}
                                 {credits.usage && (
-                                    <span className="text-[11px] text-muted-foreground">
+                                    <span className="text-[11px] break-words whitespace-normal text-muted-foreground">
                                         {Object.entries(credits.usage)
                                             .filter(
                                                 ([, u]) =>

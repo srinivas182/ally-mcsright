@@ -7,6 +7,7 @@ namespace Modules\Sites\Content;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Support\Connections;
+use Modules\Listings\Idx\FooterDisclosures;
 use Modules\Listings\Samples\SampleHomes;
 use Modules\Listings\Search\MarketStats;
 
@@ -34,6 +35,8 @@ final class AreaTiles
             }
         }
         $stats = app(MarketStats::class);
+        // QA 28 Dec (N018): before an MLS board is live the counts come from sample homes, and say so.
+        $sample = FooterDisclosures::for($tenantId)['sample'];
         $out = [];
         foreach (array_slice(array_values(array_unique($places)), 0, self::MAX) as $i => $slug) {
             $m = $stats->forPlace($tenantId, $slug);
@@ -44,8 +47,8 @@ final class AreaTiles
             $active = is_array($m) ? (int) $m['active'] : 0;
             $out[] = ['name' => $name, 'href' => $active > 0 ? '/market/'.$slug : '/homes?q='.rawurlencode($name),
                 'photo' => DemoPhotos::url($photo, 'card'),
-                'line' => $active > 0 ? number_format($active).' homes for sale' : 'See homes for sale',
-                'fine' => is_array($m) && ($m['median_price'] ?? null) ? 'Median $'.number_format((int) $m['median_price']) : null];
+                'line' => $active > 0 ? ($sample ? number_format($active).' sample homes (not for sale)' : number_format($active).' homes for sale') : 'See homes for sale',
+                'fine' => ! $sample && is_array($m) && ($m['median_price'] ?? null) ? 'Median $'.number_format((int) $m['median_price']) : null];
         }
 
         return $out;

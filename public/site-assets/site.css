@@ -5926,3 +5926,7 @@ body {
     flex-wrap: wrap;
     gap: 0.5rem;
 }
+/* QA 28 Dec (BUG-096): room under the footer for the floating "Your agent" bubble, so it never covers the notices. */
+body:has(.your-agent:not([hidden])) .site-footer {
+    padding-bottom: 5.5rem;
+}

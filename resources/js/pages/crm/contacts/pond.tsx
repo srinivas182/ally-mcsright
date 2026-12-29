@@ -145,8 +145,10 @@ export default function Pond({
 }
 
 Pond.layout = {
+    // QA 28 Dec (S6-8 #2): the same path as the menu above the page (CRM › Leads › Lead pond).
     breadcrumbs: [
-        { title: 'Contacts', href: '/contacts' },
+        { title: 'CRM', href: '/contacts' },
+        { title: 'Leads', href: '/leads' },
         { title: 'Lead pond', href: '/contacts/pond' },
     ],
 };

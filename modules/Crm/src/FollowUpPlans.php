@@ -92,12 +92,14 @@ final class FollowUpPlans
             [3, 'email', 'Enviar algunas casas que le pueden gustar', 'Hola {first_name}, aquí tiene algunas casas que creo que le gustarán. ¿Quiere ver alguna esta semana? — {agent_first_name}'],
             [5, 'call', 'Tercer intento de llamada', null],
             [7, 'text', 'Texto de seguimiento', 'Hola {first_name}, ¿sigue buscando? Puedo crearle una búsqueda que le avise de casas nuevas el mismo día. — {agent_first_name}'],
+            [10, 'email', 'Ofrecer una llamada corta para planear', 'Hola {first_name}, ¿le ayudaría una llamada de 10 minutos para planear los próximos pasos? — {agent_first_name}'],
         ]],
         'seller_lead_es' => ['Prospecto vendedor (14 días, en español)', 'Para dueños que preguntaron por el valor de su casa o quieren vender.', [
             [0, 'call', 'Llamar: agradecer y preguntar por sus planes', null],
             [0, 'email', 'Enviar el valor estimado y qué lo afecta', 'Hola {first_name}, gracias por preguntar por el valor de su casa. Aquí ve en cuánto se vendieron casas parecidas cerca. — {agent_first_name}'],
             [2, 'call', 'Ofrecer una visita gratuita para un precio exacto', null],
             [5, 'text', 'Mensaje de seguimiento', 'Hola {first_name}, con gusto visito su casa y le doy un precio exacto, sin compromiso. ¿Le queda bien esta semana? — {agent_first_name}'],
+            [9, 'email', 'Contar cómo vendería su casa', 'Hola {first_name}, así es como yo vendería su casa: el precio, las fotos y las primeras dos semanas. — {agent_first_name}'],
             [14, 'call', 'Llamada de seguimiento', null],
         ]],
         'past_client_es' => ['Cliente anterior — primer año (en español)', 'Cuidar a los nuevos dueños y ganar referidos.', [
@@ -140,6 +142,8 @@ final class FollowUpPlans
         $keys = $existing->pluck('template_key')->filter()->all();
         foreach (self::TEMPLATES as $key => [$name, $description, $steps]) {
             if (in_array($key, $keys, true)) {
+                $this->topUp($existing->firstWhere('template_key', $key), $steps);
+
                 continue;
             }
             $same = $existing->first(fn (FollowUpPlan $p): bool => $p->template_key === null && $p->name === $name);
@@ -155,6 +159,34 @@ final class FollowUpPlans
                 }
             });
         }
+    }
+
+    /**
+     * QA 28 Dec (BUG-082): a ready-made plan gets a step added to RightAlly's version later, when nobody changed its
+     * steps (every step it has is the template's own, same day and title). A plan someone edited stays as it is.
+     *
+     * @param  list<array{0: int, 1: string, 2: string, 3: string|null}>  $steps
+     */
+    private function topUp(?FollowUpPlan $plan, array $steps): void
+    {
+        if ($plan === null) {
+            return;
+        }
+        $have = PlanStep::query()->where('plan_id', $plan->id)->orderBy('sort')->get(['day', 'title']);
+        $want = collect($steps);
+        // People part-way through keep the steps they started with (their place is a step number).
+        if (PlanEnrollment::query()->where('plan_id', $plan->id)->where('status', 'active')->exists()) {
+            return;
+        }
+        if ($have->count() >= $want->count() || $have->contains(fn ($s): bool => ! $want->contains(fn (array $w): bool => $w[0] === (int) $s->day && $w[2] === (string) $s->title))) {
+            return;
+        }
+        DB::transaction(function () use ($plan, $steps): void {
+            PlanStep::query()->where('plan_id', $plan->id)->delete();
+            foreach ($steps as $i => [$day, $type, $title, $message]) {
+                PlanStep::query()->create(['plan_id' => $plan->id, 'sort' => $i, 'day' => $day, 'type' => $type, 'title' => $title, 'message' => $message]);
+            }
+        });
     }
 
     /**

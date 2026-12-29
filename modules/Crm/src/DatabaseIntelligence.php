@@ -17,6 +17,7 @@ use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\ContactScore;
 use Modules\Crm\Models\Intent;
 use Modules\Crm\Models\Lead;
+use Modules\Crm\Models\Message;
 use Modules\Crm\Models\Pipeline;
 use Modules\Crm\Models\Task;
 use Throwable;
@@ -198,7 +199,9 @@ final class DatabaseIntelligence
         }
         if ($contact->last_activity_at !== null && $contact->last_activity_at->gte($now->subDays(7))) {
             $buyer >= $seller ? $buyer += 10 : $seller += 10;
-            $reasons[] = 'Spoke recently';
+            // QA 28 Dec (BUG-080): our own email is not a conversation; "Heard from them" only when they wrote back.
+            $reasons[] = Message::query()->where('contact_id', $contact->id)->where('direction', 'in')->where('channel', '!=', 'web')
+                ->where('created_at', '>=', $now->subDays(7))->exists() ? 'Heard from them this week' : 'Contacted this week';
         }
 
         // A scored lead (grow/07) feeds the opportunity score with its strongest reason.

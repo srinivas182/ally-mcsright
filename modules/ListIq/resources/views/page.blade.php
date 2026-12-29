@@ -68,9 +68,14 @@
                 @if ($video)
                     <video controls playsinline preload="none" poster="{{ $video['poster'] }}" style="width:100%;max-width:360px;border-radius:12px;margin:12px 0" aria-label="Video of {{ $prep->street }}"><source src="{{ $video['url'] }}" type="video/mp4"><track kind="captions" src="{{ $video['captions'] }}" srclang="en" label="English" default></video>
                 @endif
-                @if ($agent)
-                    <p class="lead-muted">Listed by {{ $agent['details']['display_name'] ?? '' }}, {{ $agent['brokerage'] ?? '' }}@if (! empty($agent['details']['phone'])) · {{ $agent['details']['phone'] }}@endif</p>
+                @if (! empty($openHouses))
+                    <h3>Open house</h3>
+                    <ul>@foreach ($openHouses as $oh)<li>{{ $oh }}</li>@endforeach</ul>
                 @endif
+                @if ($agent)
+                    <p class="lead-muted">Listed by {{ $agent['details']['display_name'] ?? '' }}, {{ $agent['brokerage'] ?? '' }}@if (! empty($agent['details']['phone'])) · {{ \Modules\Core\Support\Phone::format((string) $agent['details']['phone']) }}@endif</p>
+                @endif
+                <p class="lead-muted small" role="note">@if ($mlsNumber)MLS# {{ $mlsNumber }}. @endif Listing information is provided by {{ $boards !== [] ? implode(' and ', $boards) : 'the MLS' }} for consumers' personal, non-commercial use and may not be used for any purpose other than to identify properties consumers may be interested in buying. Information is deemed reliable but not guaranteed and should be independently verified. Listing courtesy of {{ $site->displayName() }}.</p>
             </div>
             <div class="form-card">
                 @if ($sent)

@@ -54,11 +54,15 @@ final class BrokerageLicences
      *
      * @return array{status: string, expires_on: string|null, message: string|null, blocking: bool}
      */
+    /** The made-up license numbers in the story guides (broker, company, agents). Accepted only while payments are in test mode. */
+    public const DEMO_NUMBERS = ['0590123', '9004567', '0712345', '0734567', '214578'];
+
     public static function assess(string $state, string $stateName, string $number, string $holder, bool $isNew = false, bool $testMode = false): array
     {
         $state = strtoupper($state);
         $number = mb_substr(trim($number), 0, 40);
-        if ($testMode && mb_strtolower($number) === 'test') {
+        // QA 28 Dec (N002): the story guides' made-up numbers pass on the test site too, like "test".
+        if ($testMode && (mb_strtolower($number) === 'test' || in_array($number, self::DEMO_NUMBERS, true))) {
             return ['status' => 'test', 'expires_on' => null, 'message' => null, 'blocking' => false];
         }
         if (preg_match('/^[A-Za-z0-9 .\-]{3,40}$/', $number) !== 1) {

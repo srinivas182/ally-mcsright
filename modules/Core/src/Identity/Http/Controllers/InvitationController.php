@@ -54,7 +54,7 @@ final class InvitationController
             'first_name' => ['required', 'string', 'max:80'],
             'last_name' => ['required', 'string', 'max:80'],
             'password' => ['required', 'confirmed', Password::defaults()],
-        ]);
+        ], ['first_name.required' => 'Type your first name.', 'last_name.required' => 'Type your last name.']);
 
         $user = $accept->handle($invitation, $data['first_name'], $data['last_name'], $data['password']);
 
