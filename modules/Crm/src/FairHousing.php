@@ -42,8 +42,25 @@ final class FairHousing
 
         // A phrase counts where a word starts ("seniors", "churches"), so "seniority" style words inside others still
         // match only when they begin a word.
-        return array_values(array_filter(self::FLAGS, fn (string $flag): bool => preg_match('/(?<![\p{L}])'.preg_quote($flag, '/').'/u', $lower) === 1));
+        $found = array_values(array_filter(self::FLAGS, fn (string $flag): bool => preg_match('/(?<![\p{L}])'.preg_quote($flag, '/').'/u', $lower) === 1));
+        // QA 28 Dec (BUG-094): "perfect for retirees and a couple", "ideal for newlyweds or singles": who it is "for",
+        // a few words apart. "Single-story" and "single-family" are about the home, not the buyer.
+        foreach (self::FOR_WHOM as $label => $who) {
+            if (! in_array($label, $found, true)
+                && preg_match('/\b(perfect|ideal|great|suited|made|best|meant)\s+for\b[^.!?\n]{0,50}?\b'.$who.'/u', $lower) === 1) {
+                $found[] = $label;
+            }
+        }
+
+        return $found;
     }
+
+    /** Who a home is said to be "for", matched a few words after "perfect for" (label => pattern). */
+    private const FOR_WHOM = [
+        'for a couple' => 'couples?\b',
+        'for singles' => 'singles?\b(?![\s-]*(story|stories|level|family|car|garage))',
+        'for retirees' => '(retired|retirement)\b',
+    ];
 
     /**
      * The check, recorded: what it found, counted for the channel, and logged when it acted.

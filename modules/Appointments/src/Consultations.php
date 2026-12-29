@@ -249,8 +249,12 @@ final class Consultations implements BuyerAgreementGuard
             if (! array_key_exists($k, $v) || $v[$k] === '' || $v[$k] === null) {
                 return;
             }
-            if (! is_numeric($v[$k]) || (float) $v[$k] <= 0 || (float) $v[$k] > $max) {
+            if (! is_numeric($v[$k]) || (float) $v[$k] <= 0) {
                 $errors[$k] = "{$what} must be more than 0.";
+            } elseif ((float) $v[$k] > $max) {
+                // QA 28 Dec: a number that is too big is told so, not "must be more than 0".
+                $errors[$k] = $max <= 100 ? "{$what} can't be more than ".rtrim(rtrim(number_format($max, 2), '0'), '.').'%. Check the number (for example 3).'
+                    : "{$what} looks too high. Check the number.";
             }
         };
         if (in_array($step, ['home', 'needs'], true)) {

@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -150,7 +151,7 @@ export default function Statements({ pnl, balance, preset }: Props) {
                 {tab === 'pnl' ? (
                     <section className="grid gap-4">
                         <p className="text-muted-foreground">
-                            {pnl.from} to {pnl.to}
+                            {formatDay(pnl.from)} to {formatDay(pnl.to)}
                         </p>
                         <div className="grid gap-3 sm:grid-cols-3">
                             <Big

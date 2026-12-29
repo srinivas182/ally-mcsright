@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { formatUsPhone } from '@/components/ui/number-inputs';
 
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -72,7 +73,7 @@ export default function Directory({
                                             className="underline"
                                             href={`tel:${p.phone}`}
                                         >
-                                            {p.phone}
+                                            {formatUsPhone(p.phone)}
                                         </a>
                                     </>
                                 ) : null}

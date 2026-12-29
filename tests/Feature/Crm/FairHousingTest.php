@@ -17,3 +17,9 @@ it('tidies a stray comma at the end of an address (QA 28 Dec Story 7 #5, #6)', f
         ->and(Deal::tidy('12 Oak St., Apt 4'))->toBe('12 Oak St., Apt 4')
         ->and(Consultations::tidyAddress('4512  Evergreen Street,,'))->toBe('4512 Evergreen Street');
 });
+
+it('catches who a home is "for" a few words apart, but not single-story homes (QA 28 Dec BUG-094 retest)', function (): void {
+    expect(FairHousing::flags('Perfect for retirees and a couple looking to downsize. Ideal for newlyweds or singles.'))
+        ->toContain('retiree', 'newlyweds', 'for a couple', 'for singles')
+        ->and(FairHousing::flags('Perfect for anyone who wants a single-story home with a single car garage.'))->toBe([]);
+});

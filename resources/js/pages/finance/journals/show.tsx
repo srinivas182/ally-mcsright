@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -54,7 +55,7 @@ export default function ShowJournal({ journal, lines, can }: Props) {
                             {journal.description ?? 'Journal'}
                         </h1>
                         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                            <span>{journal.date}</span>
+                            <span>{formatDay(journal.date)}</span>
                             <span className="text-xs">
                                 {journalType(journal.type)}
                             </span>

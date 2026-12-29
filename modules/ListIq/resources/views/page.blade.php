@@ -83,7 +83,7 @@
                 @else
                     <h2 class="form-title">Ask about this home or book a showing</h2>
                     @if ($formError)<p class="form-error" role="alert">{{ $formError }}</p>@endif
-                    <form method="post" action="/_listing/{{ $prep->ulid }}">
+                    <form method="post" action="/_listing/{{ $prep->ulid }}" novalidate>
                         <label>Name <input name="name" required autocomplete="name"></label>
                         <label>Email <input type="email" name="email" autocomplete="email"></label>
                         <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>

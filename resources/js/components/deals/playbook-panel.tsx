@@ -4,6 +4,19 @@ import { formatDay } from '@/lib/dates';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
+/** QA 28 Dec: who a playbook message goes to, in plain words (never "co-op_agent"). */
+const ROLE_WORDS: Record<string, string> = {
+    title: 'title company',
+    escrow: 'escrow officer',
+    lender: 'lender',
+    co_op_agent: 'the other agent',
+    attorney: 'attorney',
+    buyer: 'buyers',
+    seller: 'sellers',
+    tc: 'transaction coordinator',
+    inspector: 'inspector',
+};
+
 export type PlaybookProps = {
     key: string;
     name: string;
@@ -152,7 +165,11 @@ export function PlaybookPanel({
                             <span>
                                 {s.subject} →{' '}
                                 {s.to
-                                    .map((r) => r.replace('_', '-'))
+                                    .map(
+                                        (r) =>
+                                            ROLE_WORDS[r] ??
+                                            r.replaceAll('_', ' '),
+                                    )
                                     .join(', ')}{' '}
                                 ({s.recipients} with an email)
                                 {s.status === 'waiting' && (

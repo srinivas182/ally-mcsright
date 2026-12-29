@@ -123,7 +123,7 @@ export default function Leads({
             <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Leads"
-                    description="Every new lead, who has it and how fast they were contacted. Unanswered leads move to the next agent."
+                    description="Every new lead, who has it and how fast they were contacted. Unanswered leads move to the next agent. People you add yourself are in Contacts, under the Lead stage."
                     actions={
                         canManage ? (
                             <span className="flex flex-wrap gap-2">

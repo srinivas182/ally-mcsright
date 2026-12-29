@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -147,7 +148,7 @@ export default function Audit({
                             >
                                 <div>
                                     <p className="font-medium">
-                                        {p.from} to {p.to}
+                                        {formatDay(p.from)} to {formatDay(p.to)}
                                     </p>
                                     <p className="text-sm text-muted-foreground">
                                         Made by {p.requested_by}
@@ -300,7 +301,8 @@ export default function Audit({
                                             {a.firm ? `, ${a.firm}` : ''}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
-                                            {a.email} · ends {a.expires_at}
+                                            {a.email} · ends{' '}
+                                            {formatDay(a.expires_at)}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-3">

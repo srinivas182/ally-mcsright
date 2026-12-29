@@ -26,7 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { PhoneInput } from '@/components/ui/number-inputs';
+import { PhoneInput, formatUsPhone } from '@/components/ui/number-inputs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -134,7 +134,9 @@ function QuickAdd({
                                         phone: contact.phone,
                                         source: contact.source,
                                     });
-                                    setPhoneDisplay(contact.phone);
+                                    setPhoneDisplay(
+                                        formatUsPhone(contact.phone),
+                                    );
                                 } catch {
                                     // keep the form as typed
                                 }
@@ -624,7 +626,12 @@ export default function ContactsIndex({
                                             {c.name}
                                         </span>
                                         <span className="text-sm text-muted-foreground">
-                                            {[c.email, c.phone]
+                                            {[
+                                                c.email,
+                                                c.phone
+                                                    ? formatUsPhone(c.phone)
+                                                    : null,
+                                            ]
                                                 .filter(Boolean)
                                                 .join(' · ') ||
                                                 'No contact details'}

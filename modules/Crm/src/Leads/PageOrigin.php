@@ -30,7 +30,9 @@ final class PageOrigin
             str_starts_with($path, '/go/') => 'a funnel page', // Story 13: not "the go home value bellaire page"
             str_starts_with($path, '/blog') => 'the blog',
             str_starts_with($path, '/market') => 'a market report',
+            str_starts_with($path, '/l/') => 'the online enquiry form', // QA 28 Dec: never the form's private link code
             $path === '/' => 'the home page',
+            preg_match('#/[A-Za-z0-9_-]{20,}#', $path) === 1 => 'a page on the website', // a link code is not a page name
             default => 'the '.trim(str_replace(['/', '-'], [' ', ' '], $path)).' page',
         };
     }

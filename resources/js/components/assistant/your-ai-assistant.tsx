@@ -87,20 +87,16 @@ function usePageHint(): { hint: string | null; closeHint: () => void } {
         if (text === null || seen) {
             return;
         }
-        const t = window.setTimeout(() => {
-            try {
-                window.sessionStorage.setItem(key, '1');
-                window.localStorage.setItem('ally-hint:day', today);
-            } catch {
-                // Private windows can refuse storage; the hint then shows on each visit.
-            }
-        }, 1500);
+        // Counted as shown the moment it appears, so leaving the page at once doesn't bring it back on the next.
+        try {
+            window.sessionStorage.setItem(key, '1');
+            window.localStorage.setItem('ally-hint:day', today);
+        } catch {
+            // Private windows can refuse storage; the hint then shows on each visit.
+        }
         const hide = window.setTimeout(() => setExpired(true), 12000);
 
-        return () => {
-            window.clearTimeout(t);
-            window.clearTimeout(hide);
-        };
+        return () => window.clearTimeout(hide);
     }, [key, seen, text, today]);
 
     return {

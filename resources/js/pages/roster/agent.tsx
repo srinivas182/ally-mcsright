@@ -174,8 +174,8 @@ function title(c: Credential) {
     return c.kind === 'licence'
         ? `${c.state_code} license ${c.number ?? ''}`
         : c.kind === 'eo'
-          ? `E&O — ${c.issuer}${c.coverage_cents ? ` (${usd(c.coverage_cents)})` : ''}`
-          : `${c.issuer}${c.number ? ` · ${c.number}` : ''}`;
+          ? `E&O — ${c.issuer ?? 'insurer not named'}${c.coverage_cents ? ` (${usd(c.coverage_cents)})` : ''}`
+          : `${c.issuer ?? 'Name not given'}${c.number ? ` · ${c.number}` : ''}`;
 }
 
 function Row({

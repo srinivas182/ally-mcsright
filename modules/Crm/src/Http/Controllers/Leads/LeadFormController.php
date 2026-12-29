@@ -47,7 +47,9 @@ final class LeadFormController
                 $shown = 0;
             }
             if (time() - $shown < 3) {
-                return $thanks; // filled faster than a person can
+                // QA 28 Dec (N014): autofill can be this quick: asked to send again, details kept, never a false "thank you".
+                return $this->page($source, $tenants, $request->only(['first_name', 'last_name', 'email', 'phone', 'message', 'intent', 'zip']),
+                    ['form' => ['Please check your details and press Send again.']], 422);
             }
         }
         $referer = (string) $request->headers->get('referer', '');

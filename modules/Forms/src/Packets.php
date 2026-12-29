@@ -268,7 +268,8 @@ final class Packets
         $data['agent.licence'] = $agent !== null ? (string) ($db->table('roster_credentials')->where('user_id', $agent->id)->where('kind', 'licence')->where('status', 'current')
             ->orderByRaw('case when state_code = ? then 0 else 1 end', [strtoupper((string) $deal->state_code)])->value('number') ?? '') : '';
         $data['brokerage.licence'] = (string) ($info['licence'] ?? '') ?: (string) ($db->table('brokerage_licences')->where('state', strtoupper((string) $deal->state_code))->orderBy('id')->value('number') ?? '');
-        $data['brokerage.address'] = trim(implode(', ', array_filter([(string) ($info['street'] ?? ''), (string) ($info['city'] ?? ''),
+        // QA 28 Dec: no street means no address to give ("Address: TX" helps nobody); the box stays for the agent.
+        $data['brokerage.address'] = trim((string) ($info['street'] ?? '')) === '' ? '' : trim(implode(', ', array_filter([(string) ($info['street'] ?? ''), (string) ($info['city'] ?? ''),
             trim(((string) ($info['state'] ?? '')).' '.((string) ($info['zip'] ?? '')))])));
         $contact = $deal->contact_id !== null ? Contact::query()->find($deal->contact_id) : null;
         foreach (['buyer' => $deal->type !== 'listing', 'seller' => $deal->type === 'listing'] as $role => $client) {

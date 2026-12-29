@@ -21,6 +21,14 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class PublicOfferController
 {
+    /** QA 28 Dec: plain messages for buyers' agents, not the framework's defaults. */
+    private const MESSAGES = [
+        'agent_name.required' => 'Type your name.', 'agent_email.required' => 'Type your email address.',
+        'agent_email.email' => 'Check the email address, for example name@example.com.',
+        'price.required' => 'Type the offer price.', 'price.numeric' => 'The offer price: numbers only, for example 455000.',
+        'price.min' => 'The offer price must be more than $0.', 'file.max' => 'The file is too big. The most is 25 MB.',
+    ];
+
     public function show(Request $request, string $token, Offers $offers): Response
     {
         $deal = $offers->dealForLink($token);
@@ -31,7 +39,7 @@ final class PublicOfferController
     public function store(Request $request, string $token, Offers $offers, OfferReader $reader): RedirectResponse
     {
         $deal = $offers->dealForLink($token) ?? abort(404);
-        $request->validate(['file' => ['nullable', 'file', 'max:25600'], 'agent_name' => ['required', 'string'], 'agent_email' => ['required', 'email'], 'price' => ['required', 'numeric', 'min:1']]);
+        $request->validate(['file' => ['nullable', 'file', 'max:25600'], 'agent_name' => ['required', 'string'], 'agent_email' => ['required', 'email'], 'price' => ['required', 'numeric', 'min:1']], self::MESSAGES);
         $result = $offers->submit($deal, OffersController::terms($request), $request->file('file'), 'link');
         if ($result['offer']->file_path !== null) {
             $reader->read($result['offer'], null);
@@ -51,7 +59,7 @@ final class PublicOfferController
     public function revise(Request $request, string $token, Offers $offers): RedirectResponse
     {
         $offer = $offers->forUpdate($token) ?? abort(404);
-        $request->validate(['file' => ['nullable', 'file', 'max:25600'], 'price' => ['required', 'numeric', 'min:1']]);
+        $request->validate(['file' => ['nullable', 'file', 'max:25600'], 'price' => ['required', 'numeric', 'min:1']], self::MESSAGES);
         $offers->revise($offer, OffersController::terms($request), $request->file('file'));
 
         return redirect('/offer/revise/'.$token.'?sent=1');

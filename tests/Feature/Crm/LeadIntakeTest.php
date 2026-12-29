@@ -245,7 +245,7 @@ it('serves a fast, server-rendered hosted form and takes leads from it and from 
 
     // Bots: honeypot and too-fast submissions look successful but create nothing.
     $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 'website' => 'spam'])->assertRedirect($url.'/thanks');
-    $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 't' => Crypt::encryptString((string) time())])->assertRedirect($url.'/thanks');
+    $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 't' => Crypt::encryptString((string) time())])->assertStatus(422)->assertSee('press Send again'); // QA 28 Dec N014
     expect(Lead::query()->count())->toBe(0);
 
     $this->post($url, ['first_name' => 'Jane'])->assertStatus(422)->assertSee('Enter an email address or a US phone number.');

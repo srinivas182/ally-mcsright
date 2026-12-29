@@ -33,6 +33,7 @@
     <div class="card">
         <h1>{{ $source->heading }}</h1>
         <p class="lead">Leave your details and an agent from {{ $brokerage }} will get back to you shortly.</p>
+        @isset($errors['form'])<p class="err" role="alert">{{ $errors['form'][0] }}</p>@endisset
         <form method="post" action="{{ $action }}" novalidate>
             <div class="row">
                 <div>

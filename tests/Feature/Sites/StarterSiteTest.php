@@ -124,3 +124,12 @@ it('replaces the old number strip on websites that still show it unchanged, and 
         ->and(collect($page->fresh()->sections)->firstWhere('id', 'promise')['type'])->toBe('features')
         ->and(RefreshStarterContent::refresh())->toBe(0);
 });
+
+it('shows the MLS area places on sites built with the old state-wide Explore list (QA 28 Dec N017)', function (): void {
+    $info = ['area' => 'Greater Houston', 'state' => 'TX'];
+
+    expect(StarterSite::upgradedPlaces(['houston-tx', 'austin-tx', 'dallas-tx', 'san-antonio-tx'], $info))
+        ->toContain('katy-tx', 'sugar-land-tx')->not->toContain('austin-tx')
+        ->and(StarterSite::upgradedPlaces(['austin-tx', 'houston-tx'], $info))->toBe(['austin-tx', 'houston-tx']) // broker's own pick kept
+        ->and(StarterSite::upgradedPlaces([], $info))->toBe([]);
+});

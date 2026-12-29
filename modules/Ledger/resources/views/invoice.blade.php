@@ -17,7 +17,7 @@
 <table class="head"><tr>
     <td>@if (! empty($from['logo']))<img src="{{ $from['logo'] }}" alt="" style="max-height:48px;max-width:180px;margin-bottom:6px"><br>@endif<h1>{{ $brokerage }}</h1>
         <div class="muted">@if (! empty($from['street'])){{ $from['street'] }}<br>@endif @if (! empty($from['city'])){{ $from['city'] }}<br>@endif @if (! empty($from['phone'])){{ $from['phone'] }}@endif @if (! empty($from['phone']) && ! empty($from['email'])) · @endif @if (! empty($from['email'])){{ $from['email'] }}@endif</div></td>
-    <td style="text-align:right"><strong>Invoice {{ $inv['number'] }}</strong><br>Issued {{ $inv['issue_date'] }}<br>Due {{ $inv['due_date'] }}@if ($inv['status'] === 'paid')<br><strong>Paid {{ $inv['paid_on'] }}</strong>@endif</td>
+    <td style="text-align:right"><strong>Invoice {{ $inv['number'] }}</strong><br>Issued {{ $inv['issue_date'] ? \Carbon\CarbonImmutable::parse($inv['issue_date'])->format('m/d/Y') : '' }}<br>Due {{ $inv['due_date'] ? \Carbon\CarbonImmutable::parse($inv['due_date'])->format('m/d/Y') : '' }}@if ($inv['status'] === 'paid')<br><strong>Paid {{ $inv['paid_on'] ? \Carbon\CarbonImmutable::parse($inv['paid_on'])->format('m/d/Y') : '' }}</strong>@endif</td>
 </tr></table>
 <p style="margin-top:18px"><span class="muted">Bill to</span><br><strong>{{ $inv['customer'] }}</strong>@if ($inv['customer_address'])<br>{!! nl2br(e($inv['customer_address'])) !!}@endif @if ($inv['customer_email'])<br>{{ $inv['customer_email'] }}@endif</p>
 <table>

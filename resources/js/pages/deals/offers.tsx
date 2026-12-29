@@ -776,6 +776,7 @@ export default function Offers(p: Props) {
                         </p>
                         <form
                             className="grid gap-2 md:grid-cols-5"
+                            noValidate // QA 28 Dec (#22): RightAlly's own message under the box, not the browser's pop-up
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 sheet.post(`${base}/sheet`, {

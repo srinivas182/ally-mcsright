@@ -4,7 +4,7 @@
     @else
         @if (! empty($heading))<h2 class="form-title">{{ $heading }}</h2>@endif
         @if ($formError)<p class="form-error" role="alert">{{ $formError }}</p>@endif
-        <form method="post" action="/_lead" data-lead>
+        <form method="post" action="/_lead" data-lead novalidate>
             <label>Name <input name="name" required autocomplete="name" value="{{ ($old ?? [])['name'] ?? '' }}"></label>
             <label>Email <input type="email" name="email" autocomplete="email" value="{{ ($old ?? [])['email'] ?? '' }}"></label>
             <label>Mobile phone <input type="tel" name="phone" autocomplete="tel" value="{{ ($old ?? [])['phone'] ?? '' }}"></label>

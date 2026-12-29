@@ -217,7 +217,8 @@ export default function Inbox({
                 <div className="grid overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100vh-15rem)] md:min-h-[32rem] md:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
                     <aside
                         aria-label="Conversations"
-                        className={`grid min-h-0 grid-rows-[auto_auto_1fr] border-b md:border-r md:border-b-0 ${current ? 'hidden md:grid' : ''}`}
+                        // QA 28 Dec (BUG-077): the list keeps to its own column and never runs under the conversation.
+                        className={`grid min-h-0 min-w-0 grid-rows-[auto_auto_1fr] overflow-hidden border-b md:border-r md:border-b-0 ${current ? 'hidden md:grid' : ''}`}
                     >
                         <div className="border-b p-3">
                             <label className="relative block">
@@ -237,7 +238,7 @@ export default function Inbox({
                             </label>
                         </div>
                         <div
-                            className="flex gap-1 border-b px-3 py-2"
+                            className="flex flex-wrap gap-1 border-b px-3 py-2"
                             role="tablist"
                             aria-label="Show"
                         >
@@ -267,7 +268,7 @@ export default function Inbox({
                                       : 'No conversations here yet. Open a contact and choose Message to start one.'}
                             </p>
                         ) : (
-                            <ul className="min-h-0 divide-y overflow-y-auto">
+                            <ul className="min-h-0 min-w-0 divide-y overflow-x-hidden overflow-y-auto">
                                 {shown.map((c) => {
                                     const on = current?.ulid === c.ulid;
 
@@ -499,7 +500,10 @@ function Thread({
                         {current.contact.email && (
                             <span className="inline-flex items-center gap-1">
                                 <Mail className="size-3.5" aria-hidden="true" />
-                                <span className="break-all">
+                                <span
+                                    className="max-w-[14rem] truncate xl:max-w-none"
+                                    title={current.contact.email}
+                                >
                                     {current.contact.email}
                                 </span>
                             </span>

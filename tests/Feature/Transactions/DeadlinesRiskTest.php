@@ -19,6 +19,7 @@ use Modules\Core\Support\Connections;
 use Modules\Transactions\Compliance\ComplianceScan;
 use Modules\Transactions\Deadlines\BrokerAlert;
 use Modules\Transactions\Deadlines\Deadlines;
+use Modules\Transactions\Deadlines\MissedWording;
 use Modules\Transactions\Models\Deal;
 
 require_once __DIR__.'/../Contracts/contract-helpers.php';
@@ -148,7 +149,7 @@ it('flags missed dates, financing without an appraisal, inspection without a rep
 
     $f = DB::table('tx_findings')->where('deal_id', $this->deal->id)->where('status', 'open')->where('code', 'like', 'risk.%')->pluck('severity', 'message')->all();
     expect($f)->toMatchArray([
-        'Missed: Option period ends was due 05/28/2026. Tick it off if it is done, or agree an extension.' => 'blocker',
+        'Missed: Option period ended 05/28/2026. Tick it off if it is done, or agree an extension.' => 'blocker',
         'Financing deadline in 4 days, and no appraisal is on file.' => 'warning',
         'Inspection period ends tomorrow, and no inspection report or waiver is on file.' => 'blocker',
         'Closing in 3 days, and no closing disclosure or settlement statement is on file.' => 'warning',
@@ -206,4 +207,11 @@ it('sends the new pages the data they need', function (): void {
     assertPageContract($this->actingAs($this->agent)->get('/deals'), 'deals/index');
     assertPageContract($this->actingAs($this->owner)->get('/deals/risk'), 'deals/risk');
     assertPageContract($this->actingAs($this->owner)->get('/deals/compliance'), 'deals/compliance');
+});
+
+it('words missed dates plainly: was due, ended, was planned for (QA 28 Dec #21 retest)', function (): void {
+    expect(MissedWording::phrase('Earnest money due', '12/22/2026'))->toBe('Earnest money was due 12/22/2026')
+        ->and(MissedWording::phrase('Option period ends', '12/26/2026'))->toBe('Option period ended 12/26/2026')
+        ->and(MissedWording::phrase('Order title (target)', '12/21/2026'))->toBe('Order title was planned for 12/21/2026')
+        ->and(MissedWording::phrase('Survey delivered', '01/02/2027'))->toBe('Survey delivered was due 01/02/2027');
 });

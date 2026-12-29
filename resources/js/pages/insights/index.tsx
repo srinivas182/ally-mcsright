@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 import { useState } from 'react';
 import { Bar, BarChart, XAxis, YAxis } from 'recharts';
 
@@ -138,7 +139,7 @@ export default function Numbers(props: Props) {
             <div className="flex flex-col gap-4 p-4 md:p-6">
                 <PageHeader
                     title="Numbers"
-                    description={`Closed sales, pipeline and people for ${props.scope}, ${props.range.from} to ${props.range.to}. Click any number to see the deals behind it.`}
+                    description={`Closed sales, pipeline and people for ${props.scope}, ${formatDay(props.range.from)} to ${formatDay(props.range.to)}. Click any number to see the deals behind it.`}
                 />
                 <div
                     className="flex flex-wrap gap-2"

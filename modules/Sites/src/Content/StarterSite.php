@@ -354,6 +354,34 @@ final class StarterSite
                 return array_map(fn (string $c): string => Str::slug($c), $cities);
             }
         }
+
+        return self::statePlaces($info);
+    }
+
+    /**
+     * Sites built before 28 Dec saved the state's big cities in their Explore section. When a saved list is exactly
+     * that old default and the office has a known MLS area, the area's own places are shown instead. A list the
+     * broker picked themselves is never changed.
+     *
+     * @param  list<string>  $saved
+     * @param  array<string, mixed>  $info
+     * @return list<string>
+     */
+    public static function upgradedPlaces(array $saved, array $info): array
+    {
+        if ($saved === [] || $saved !== self::statePlaces($info)) {
+            return $saved;
+        }
+
+        return self::places($info);
+    }
+
+    /**
+     * @param  array<string, mixed>  $info
+     * @return list<string>
+     */
+    private static function statePlaces(array $info): array
+    {
         $state = self::state($info);
         $markets = $state !== null ? (SampleHomes::MARKETS[$state] ?? []) : array_merge(...array_values(SampleHomes::MARKETS));
         $out = [];

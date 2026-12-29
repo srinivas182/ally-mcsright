@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -244,11 +245,11 @@ function BillRow({ bill, category }: { bill: Bill; category: string }) {
                 <span className="text-muted-foreground">{category}</span>
                 <span className="font-semibold">{usd(bill.amount_cents)}</span>
                 <span className="text-muted-foreground">
-                    due {bill.due_date}
+                    due {formatDay(bill.due_date)}
                 </span>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                     {bill.status === 'paid' && (
-                        <Badge>Paid {bill.paid_on}</Badge>
+                        <Badge>Paid {formatDay(bill.paid_on ?? '')}</Badge>
                     )}
                     {bill.status === 'void' && (
                         <Badge variant="outline">Void</Badge>

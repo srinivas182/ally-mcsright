@@ -253,7 +253,9 @@ final class SiteController
         if (time() - $shown < 3) {
             BotProtection::dropped('website', 'too fast', $this->tenants->idOrNull());
 
-            return redirect($back.'?sent=1', 303); // faster than a person can type
+            // QA 28 Dec (N014): someone using the browser's autofill can be this quick. They are asked to press Send
+            // again (their details stay), never shown a "thank you" for an enquiry nobody receives.
+            return FormNotice::back($back, 'Please check your details and press Send again.', 'contact', $request->all());
         }
         if (! RateLimiter::attempt('site-lead:'.$request->ip(), 10, fn (): bool => true)) {
             BotProtection::dropped('website', 'too many', $this->tenants->idOrNull());

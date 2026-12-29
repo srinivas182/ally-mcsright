@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -74,7 +75,9 @@ export default function JournalsIndex({ journals }: Props) {
                                     key={journal.ulid}
                                     className="border-t hover:bg-muted/30"
                                 >
-                                    <td className="p-3">{journal.date}</td>
+                                    <td className="p-3">
+                                        {formatDay(journal.date)}
+                                    </td>
                                     <td className="p-3">
                                         <Link
                                             href={`/finance/journals/${journal.ulid}`}

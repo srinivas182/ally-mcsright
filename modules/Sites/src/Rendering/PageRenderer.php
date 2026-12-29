@@ -13,6 +13,7 @@ use Modules\Listings\Search\ListingSearch;
 use Modules\Sites\AgentSites;
 use Modules\Sites\Content\AreaTiles;
 use Modules\Sites\Content\SocialLinks;
+use Modules\Sites\Content\StarterSite;
 use Modules\Sites\Http\Controllers\SiteController;
 use Modules\Sites\Http\SiteExtensions;
 use Modules\Sites\Models\Site;
@@ -45,6 +46,9 @@ final class PageRenderer
             if ($s['type'] === 'neighbourhoods') {
                 // UX1: photo tiles for each area, including every state the brokerage has an MLS board in.
                 $places = array_values(array_map('strval', (array) $s['props']['places']));
+                if ($agent === null) {
+                    $places = StarterSite::upgradedPlaces($places, (array) ($brokerage->info ?? [])); // QA 28 Dec N017, sites built earlier
+                }
                 $own = $places === [] && $agent !== null && $agent['areas'] !== [];
                 if ($own) {
                     // Owner's request (Dec 2026): "My neighborhoods" shows the areas on the agent's profile.

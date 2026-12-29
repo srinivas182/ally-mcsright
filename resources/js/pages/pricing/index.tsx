@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -238,7 +239,7 @@ export default function PricingIndex({
                                             {c.likely_cents > 0
                                                 ? `About ${usd(c.likely_cents)}`
                                                 : 'No price yet'}{' '}
-                                            · {c.updated}
+                                            · {formatDay(c.updated)}
                                             {c.shared &&
                                                 ` · shared${c.views > 0 ? `, opened ${c.views}×` : ', not opened yet'}`}
                                         </span>
@@ -264,7 +265,7 @@ export default function PricingIndex({
                                         <strong>{s.title}</strong>
                                         <span className="text-sm text-muted-foreground">
                                             {usd(s.monthly_cents)} a month ·{' '}
-                                            {s.updated}
+                                            {formatDay(s.updated)}
                                         </span>
                                     </Link>
                                 </li>

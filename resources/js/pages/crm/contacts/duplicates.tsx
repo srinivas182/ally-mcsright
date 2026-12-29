@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { formatUsPhone } from '@/components/ui/number-inputs';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -17,7 +18,9 @@ function Card({ side }: { side: Side }) {
         <span className="grid gap-0.5 text-sm">
             <span className="font-medium">{side.name}</span>
             <span className="text-muted-foreground">
-                {[side.email, side.phone].filter(Boolean).join(' · ') || '—'}
+                {[side.email, side.phone ? formatUsPhone(side.phone) : null]
+                    .filter(Boolean)
+                    .join(' · ') || '—'}
             </span>
         </span>
     );
