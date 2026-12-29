@@ -63,9 +63,9 @@ export default function HqHealthChecks({ checks }: { checks: Row[] }) {
                                 {checks.map((c) => (
                                     <tr key={c.ulid} className="border-t">
                                         <td className="py-2">
-                                            {new Date(
-                                                c.at,
-                                            ).toLocaleDateString()}
+                                            {new Date(c.at).toLocaleDateString(
+                                                'en-US',
+                                            )}
                                         </td>
                                         <td className="py-2">
                                             <a

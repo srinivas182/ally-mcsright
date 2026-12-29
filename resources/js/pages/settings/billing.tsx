@@ -98,7 +98,7 @@ export default function Billing({
                                 Payment failed — update your card by{' '}
                                 {new Date(
                                     current.grace_until,
-                                ).toLocaleDateString()}
+                                ).toLocaleDateString('en-US')}
                                 .
                             </span>
                         )}

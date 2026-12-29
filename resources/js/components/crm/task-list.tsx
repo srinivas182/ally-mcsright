@@ -26,7 +26,7 @@ export type TaskRow = {
 };
 
 const dueLabel = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         weekday: 'short',
         month: 'short',
         day: 'numeric',

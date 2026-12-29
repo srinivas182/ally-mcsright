@@ -106,7 +106,7 @@ const filters = [
 ] as const;
 
 const time = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
         hour: 'numeric',
@@ -167,11 +167,11 @@ const shortTime = (iso: string) => {
     const today = new Date();
 
     return d.toDateString() === today.toDateString()
-        ? d.toLocaleTimeString(undefined, {
+        ? d.toLocaleTimeString('en-US', {
               hour: 'numeric',
               minute: '2-digit',
           })
-        : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
 /**
@@ -600,7 +600,7 @@ function Thread({
                     </li>
                 )}
                 {current.messages.map((m) => {
-                    const day = new Date(m.at).toLocaleDateString(undefined, {
+                    const day = new Date(m.at).toLocaleDateString('en-US', {
                         weekday: 'long',
                         month: 'short',
                         day: 'numeric',

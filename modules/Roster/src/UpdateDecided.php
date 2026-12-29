@@ -25,7 +25,7 @@ final class UpdateDecided extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $what = match ($this->kind) {
-            'licence' => 'licence', 'eo' => 'E&O', default => 'membership'
+            'licence' => 'license', 'eo' => 'E&O', default => 'membership'
         };
         $mail = (new MailMessage)->subject($this->approved ? "Your {$what} update was approved" : "Your {$what} update needs another look");
 

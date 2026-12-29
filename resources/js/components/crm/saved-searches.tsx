@@ -66,7 +66,7 @@ export function SavedSearches({
                         <span className="text-xs text-muted-foreground">
                             {s.sent_count} alerts sent
                             {s.last_sent_at
-                                ? `, last ${new Date(s.last_sent_at).toLocaleDateString()}`
+                                ? `, last ${new Date(s.last_sent_at).toLocaleDateString('en-US')}`
                                 : ''}
                         </span>
                         <select

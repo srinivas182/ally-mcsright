@@ -182,9 +182,18 @@ export default function RosterIndex({
                         {requests.map((r) => (
                             <p key={r.ulid}>
                                 {r.agent} sent a new{' '}
-                                {r.kind === 'eo' ? 'E&O' : r.kind} (
-                                {new Date(r.submitted_at).toLocaleDateString()})
-                                — open the agent to approve.
+                                {r.kind === 'eo'
+                                    ? 'E&O'
+                                    : r.kind === 'licence'
+                                      ? 'license'
+                                      : r.kind === 'mls'
+                                        ? 'MLS membership'
+                                        : 'association membership'}{' '}
+                                (
+                                {new Date(r.submitted_at).toLocaleDateString(
+                                    'en-US',
+                                )}
+                                ) — open the agent to approve.
                             </p>
                         ))}
                     </section>

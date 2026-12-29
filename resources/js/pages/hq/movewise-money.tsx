@@ -91,7 +91,7 @@ const MODELS: Record<string, string> = {
 };
 
 const usd = (cents: number) =>
-    `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function InvoiceRow({ i }: { i: Invoice }) {
     const [note, setNote] = useState('');

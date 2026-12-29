@@ -56,6 +56,9 @@ type InvitationRow = {
     kind_label: string;
     expires_at: string;
     expired: boolean;
+    comp_plan?: string | null;
+    seat?: string | null;
+    is_agent?: boolean;
 };
 
 type Props = {
@@ -123,7 +126,7 @@ function lastActive(value: string | null): string {
     if (!value) {
         return 'Never';
     }
-    return new Date(value).toLocaleDateString(undefined, {
+    return new Date(value).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -203,7 +206,10 @@ export default function UsersIndex(props: Props) {
                     <div>
                         <h1 className="text-2xl font-semibold">People</h1>
                         <p className="text-sm text-muted-foreground">
-                            {users.total} people can sign in here
+                            {/* QA 28 Dec (#17): 1 person, 2 people. */}
+                            {users.total}{' '}
+                            {users.total === 1 ? 'person can' : 'people can'}{' '}
+                            sign in here
                         </p>
                     </div>
                     {can.invite && (
@@ -222,6 +228,16 @@ export default function UsersIndex(props: Props) {
                         <h2 className="text-sm font-medium">
                             Waiting to accept ({invitations.length})
                         </h2>
+                        {seats && seats.total > 0 && (
+                            <p
+                                className={`text-sm ${seats.left === 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}
+                            >
+                                {seats.used} of {seats.total} covered seats
+                                used, invitations included.
+                                {seats.left === 0 &&
+                                    ' Anyone else you invite pays for their own seat.'}
+                            </p>
+                        )}
                         {invitations.map((invitation) => (
                             <div
                                 key={invitation.ulid}
@@ -232,6 +248,18 @@ export default function UsersIndex(props: Props) {
                                     <span className="text-muted-foreground">
                                         {invitation.email} ·{' '}
                                         {invitation.kind_label}
+                                        {invitation.is_agent && (
+                                            <>
+                                                {' · '}
+                                                {invitation.seat
+                                                    ? `Seat paid by you (${seats?.plans.find((p) => p.ulid === invitation.seat)?.name ?? 'covered'})`
+                                                    : 'Pays for their own seat'}
+                                                {' · '}
+                                                {invitation.comp_plan
+                                                    ? `Commission plan: ${plans.find((p) => p.ulid === invitation.comp_plan)?.name ?? 'chosen'}`
+                                                    : 'Commission plan: your default'}
+                                            </>
+                                        )}
                                     </span>{' '}
                                     {invitation.expired && (
                                         <Badge variant="secondary">
@@ -281,9 +309,31 @@ export default function UsersIndex(props: Props) {
                         aria-label="Search people"
                         placeholder="Search name or email"
                         className="max-w-xs"
+                        type="search"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            // QA 28 Dec (#16): emptying the box shows everyone again.
+                            if (
+                                e.target.value === '' &&
+                                filters.search !== ''
+                            ) {
+                                apply({ search: '' });
+                            }
+                        }}
                     />
+                    {filters.search !== '' && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                                setSearch('');
+                                apply({ search: '' });
+                            }}
+                        >
+                            Clear search
+                        </Button>
+                    )}
                     <Select
                         value={filters.kind || ALL}
                         onValueChange={(kind) => apply({ kind })}

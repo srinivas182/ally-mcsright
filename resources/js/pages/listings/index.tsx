@@ -83,7 +83,7 @@ const sortLabels: Record<string, string> = {
 export const money = (n: number | null) =>
     n === null
         ? '—'
-        : n.toLocaleString(undefined, {
+        : n.toLocaleString('en-US', {
               style: 'currency',
               currency: 'USD',
               maximumFractionDigits: 0,

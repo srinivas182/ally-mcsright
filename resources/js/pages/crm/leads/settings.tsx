@@ -176,7 +176,7 @@ export default function LeadSettings({
                                     )}
                                     <span className="ml-auto text-xs text-muted-foreground">
                                         {src.last_lead_at
-                                            ? `Last lead ${new Date(src.last_lead_at).toLocaleDateString()}`
+                                            ? `Last lead ${new Date(src.last_lead_at).toLocaleDateString('en-US')}`
                                             : 'No leads yet'}
                                     </span>
                                 </div>

@@ -461,7 +461,7 @@ export default function ShowDeal({
                             (deal.closed_on ?? deal.closing_date)
                                 ? new Date(
                                       `${deal.closed_on ?? deal.closing_date}T00:00:00`,
-                                  ).toLocaleDateString()
+                                  ).toLocaleDateString('en-US')
                                 : '—'
                         }
                     />

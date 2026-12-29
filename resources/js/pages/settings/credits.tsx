@@ -337,10 +337,10 @@ function Purchases({
                                     · {p.for}
                                     {manager && ` · ${p.buyer}`}
                                     {p.paid_at &&
-                                        ` · ${new Date(p.paid_at).toLocaleDateString()}`}
+                                        ` · ${new Date(p.paid_at).toLocaleDateString('en-US')}`}
                                     {p.status === 'paid' &&
                                         p.expires_at &&
-                                        ` · ${n(p.remaining)} left until ${new Date(p.expires_at).toLocaleDateString()}`}
+                                        ` · ${n(p.remaining)} left until ${new Date(p.expires_at).toLocaleDateString('en-US')}`}
                                 </span>
                                 {p.status === 'refunded' && (
                                     <Badge variant="outline" className="ml-2">
@@ -442,7 +442,7 @@ function History({ entries }: { entries: Entry[] }) {
                             {e.amount > 0 ? '+' : ''}
                             {n(e.amount)}
                         </span>{' '}
-                        · {new Date(e.at).toLocaleDateString()}
+                        · {new Date(e.at).toLocaleDateString('en-US')}
                     </span>
                 </li>
             ))}

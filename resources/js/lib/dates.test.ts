@@ -30,7 +30,7 @@ describe('asDay', () => {
 describe('formatMoment', () => {
     it('reads database times as UTC', () => {
         expect(formatMoment('2026-12-24 18:53:50')).toBe(
-            new Date('2026-12-24T18:53:50Z').toLocaleString(undefined, {
+            new Date('2026-12-24T18:53:50Z').toLocaleString('en-US', {
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',

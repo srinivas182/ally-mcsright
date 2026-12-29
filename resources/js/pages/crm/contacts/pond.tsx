@@ -122,7 +122,7 @@ export default function Pond({
                                         {l.source}
                                         {l.city ? ` · ${l.city}` : ''}
                                         {l.in_pond_since
-                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleDateString()}`
+                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleDateString('en-US')}`
                                             : ''}
                                     </span>
                                 </span>

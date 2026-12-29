@@ -49,7 +49,7 @@ export function WelcomeHero({
     const timeZone = (
         usePage().props as { auth?: { user?: { timezone?: string | null } } }
     ).auth?.user?.timezone;
-    const today = now.toLocaleDateString(undefined, {
+    const today = now.toLocaleDateString('en-US', {
         weekday: 'long',
         month: 'long',
         day: 'numeric',

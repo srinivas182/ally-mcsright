@@ -120,7 +120,7 @@ function PlanRow({ plan }: { plan: Plan }) {
             {plan.pending && (
                 <span className="text-xs text-muted-foreground">
                     A price increase reaches existing agents on{' '}
-                    {new Date(plan.pending).toLocaleDateString()}.
+                    {new Date(plan.pending).toLocaleDateString('en-US')}.
                 </span>
             )}
             <span className="flex gap-2">

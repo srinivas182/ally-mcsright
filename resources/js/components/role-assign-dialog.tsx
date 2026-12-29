@@ -59,7 +59,7 @@ export function RoleAssignDialog({
                                         · until{' '}
                                         {new Date(
                                             g.expires_at,
-                                        ).toLocaleDateString()}
+                                        ).toLocaleDateString('en-US')}
                                     </span>
                                 )}
                             </span>

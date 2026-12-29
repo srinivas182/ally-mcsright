@@ -75,6 +75,27 @@ final class Flows
         return $ulid;
     }
 
+    /**
+     * QA 28 Dec (N022): offboarding started by mistake, or the agent stays after all. The open flow is closed as
+     * cancelled (kept for the record); nothing it did is undone, as offboarding changes nothing until it is completed.
+     */
+    public function cancel(User $agent, string $kind, User $by, string $why): void
+    {
+        if (! Roster::manages($by)) {
+            throw ValidationException::withMessages(['flow' => 'Cancelling needs the roster permission.']);
+        }
+        if (mb_strlen(trim($why)) < 3) {
+            throw ValidationException::withMessages(['flow' => "Say why it is cancelled (the agent's record keeps it)."]);
+        }
+        $db = DB::connection(Connections::cell());
+        $flow = $db->table('roster_flows')->where('user_id', $agent->id)->where('kind', $kind)->where('status', 'open')->first();
+        if ($flow === null) {
+            throw ValidationException::withMessages(['flow' => 'Nothing is in progress.']);
+        }
+        $db->table('roster_flows')->where('id', $flow->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        app(AuditLogger::class)->record('roster.'.$kind.'.cancelled', $agent, metadata: ['why' => mb_substr(trim($why), 0, 200)], severity: 'notice', label: $agent->name);
+    }
+
     public function mark(int $taskId, bool $done, User $by): void
     {
         if (! Roster::manages($by)) {

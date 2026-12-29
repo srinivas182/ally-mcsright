@@ -234,7 +234,7 @@ function Details({ node }: { node: Node }) {
                         {node.joined
                             ? new Date(
                                   `${node.joined}T00:00:00`,
-                              ).toLocaleDateString()
+                              ).toLocaleDateString('en-US')
                             : '—'}
                     </dd>
                     <dt className="text-muted-foreground">Status</dt>

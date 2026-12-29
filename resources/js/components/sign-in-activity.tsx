@@ -22,7 +22,7 @@ export type TrustedDeviceRow = {
 };
 
 const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
     });

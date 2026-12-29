@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
+import { formatDay } from '@/lib/dates';
 import { CustomFieldsPanel } from '@/components/custom-fields-panel';
 import type { CustomFieldValue } from '@/components/custom-fields-panel';
 
@@ -62,7 +63,96 @@ type Props = {
     }[];
     ce: CeProgress[];
     canVerify: boolean;
+    updates?: Update[];
 };
+
+type Update = {
+    ulid: string;
+    kind: string;
+    detail: string;
+    sent_on: string;
+    expires_on: string | null;
+    status: string;
+    note: string | null;
+    document: string | null;
+};
+
+/** QA 28 Dec (N024, N025): every license, E&O or membership update sent, and what happened to it. */
+function UpdatesTable({ updates, who }: { updates: Update[]; who: string }) {
+    return (
+        <section className="grid gap-2 rounded-lg border p-4 text-sm">
+            <h2 className="font-semibold">
+                Updates {who === 'you' ? 'you' : who} sent
+            </h2>
+            <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                    <thead className="text-muted-foreground">
+                        <tr>
+                            <th className="py-1 pr-3 font-medium">Document</th>
+                            <th className="py-1 pr-3 font-medium">
+                                Number or detail
+                            </th>
+                            <th className="py-1 pr-3 font-medium">Sent on</th>
+                            <th className="py-1 pr-3 font-medium">Expires</th>
+                            <th className="py-1 pr-3 font-medium">Status</th>
+                            <th className="py-1 font-medium">File</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                        {updates.map((u) => (
+                            <tr key={u.ulid} className="align-top">
+                                <td className="py-1.5 pr-3">
+                                    {kinds[u.kind] ?? u.kind}
+                                </td>
+                                <td className="py-1.5 pr-3">
+                                    {u.detail || '—'}
+                                </td>
+                                <td className="py-1.5 pr-3">
+                                    {formatDay(u.sent_on)}
+                                </td>
+                                <td className="py-1.5 pr-3">
+                                    {u.expires_on
+                                        ? formatDay(u.expires_on)
+                                        : '—'}
+                                </td>
+                                <td className="py-1.5 pr-3">
+                                    <Badge
+                                        variant={
+                                            u.status === 'Rejected'
+                                                ? 'destructive'
+                                                : u.status === 'Approved'
+                                                  ? 'secondary'
+                                                  : 'outline'
+                                        }
+                                    >
+                                        {u.status}
+                                    </Badge>
+                                    {u.note && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {u.note}
+                                        </span>
+                                    )}
+                                </td>
+                                <td className="py-1.5">
+                                    {u.document ? (
+                                        <a
+                                            className="underline"
+                                            href={`/roster/documents/${u.document}`}
+                                        >
+                                            Open
+                                        </a>
+                                    ) : (
+                                        '—'
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    );
+}
 
 const kinds: Record<string, string> = {
     licence: 'License',
@@ -106,10 +196,7 @@ function Row({
                 {c.expires_on && (
                     <span className="text-muted-foreground">
                         {/* Story 1: a date-only value read at midday, so it never shows a day early west of UTC. */}
-                        expires{' '}
-                        {new Date(
-                            `${c.expires_on.slice(0, 10)}T12:00:00`,
-                        ).toLocaleDateString()}
+                        expires {formatDay(c.expires_on.slice(0, 10))}
                     </span>
                 )}
                 <Badge
@@ -333,6 +420,7 @@ export default function RosterAgent({
     canVerify,
     customFields,
     mlsId = null,
+    updates = [],
 }: Props) {
     const add = useForm({
         kind: 'licence',
@@ -387,11 +475,16 @@ export default function RosterAgent({
                         }
                     />
                 )}
-                {offboarding && (
+                {offboarding && offboarding.status !== 'cancelled' && (
                     <FlowPanel
                         title="Offboarding"
                         flow={offboarding}
                         canManage={canManage}
+                        cancelUrl={
+                            canManage
+                                ? `/roster/${agent.ulid}/flows/offboarding/cancel`
+                                : undefined
+                        }
                         onComplete={
                             isOwner
                                 ? () =>
@@ -577,6 +670,12 @@ export default function RosterAgent({
                         )}
                     </form>
                 )}
+                {updates.length > 0 && (
+                    <UpdatesTable
+                        updates={updates}
+                        who={isSelf ? 'you' : agent.name.split(' ')[0]}
+                    />
+                )}
                 <section className="grid gap-2 rounded-lg border p-4 text-sm">
                     <h2 className="font-semibold">Documents</h2>
                     {records.documents.length === 0 ? (
@@ -695,6 +794,8 @@ function FlowStarter({
         leaving_on: new Date().toISOString().slice(0, 10),
         reason: '',
     });
+    // QA 28 Dec (N022): a second press to confirm, so offboarding never starts by accident.
+    const [confirming, setConfirming] = useState(false);
 
     return (
         <section className="flex flex-wrap items-center gap-2 text-sm">
@@ -713,13 +814,18 @@ function FlowStarter({
                     Start onboarding
                 </Button>
             )}
-            {(!offboarding || offboarding.status === 'complete') && (
+            {(!offboarding || offboarding.status !== 'open') && (
                 <form
                     className="flex flex-wrap items-center gap-2"
                     onSubmit={(e) => {
                         e.preventDefault();
+                        if (!confirming) {
+                            setConfirming(true);
+                            return;
+                        }
                         off.post(`/roster/${agent}/flows`, {
                             preserveScroll: true,
+                            onSuccess: () => setConfirming(false),
                         });
                     }}
                 >
@@ -740,14 +846,36 @@ function FlowStarter({
                         value={off.data.reason}
                         onChange={(e) => off.setData('reason', e.target.value)}
                     />
-                    <Button
-                        type="submit"
-                        size="sm"
-                        variant="ghost"
-                        disabled={off.data.reason.length < 3}
-                    >
-                        Start offboarding
-                    </Button>
+                    {confirming ? (
+                        <span
+                            role="alert"
+                            className="flex flex-wrap items-center gap-2 rounded border border-amber-500/60 px-2 py-1"
+                        >
+                            Start offboarding, leaving on{' '}
+                            {formatDay(off.data.leaving_on)}? You can cancel it
+                            until it is completed.
+                            <Button type="submit" size="sm">
+                                Yes, start
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setConfirming(false)}
+                            >
+                                No
+                            </Button>
+                        </span>
+                    ) : (
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="ghost"
+                            disabled={off.data.reason.length < 3}
+                        >
+                            Start offboarding
+                        </Button>
+                    )}
                 </form>
             )}
         </section>
@@ -763,10 +891,18 @@ function Requests({
 }) {
     // Story 1: one reason per update, so typing a reason for one row never fills in the others.
     const [notes, setNotes] = useState<Record<string, string>>({});
+    // QA 28 Dec (N026): why an approval did not go through, next to the updates.
+    const errors = (usePage().props as { errors?: Record<string, string> })
+        .errors;
 
     return (
         <section className="grid gap-2 rounded-lg border border-amber-300 p-4 text-sm">
             <h2 className="font-semibold">Updates waiting for approval</h2>
+            {(errors?.request || errors?.note || errors?.roster) && (
+                <p role="alert" className="text-destructive">
+                    {errors.request || errors.note || errors.roster}
+                </p>
+            )}
             {requests.map((r) => (
                 <div key={r.ulid} className="flex flex-wrap items-center gap-2">
                     <span>
@@ -775,7 +911,7 @@ function Requests({
                         {r.data.number ? ` ${r.data.number}` : ''}
                         {r.data.issuer ? ` — ${r.data.issuer}` : ''}
                         {r.data.expires_on
-                            ? `, expires ${r.data.expires_on}`
+                            ? `, expires ${formatDay(r.data.expires_on)}`
                             : ''}
                     </span>
                     {r.document && (
@@ -838,6 +974,7 @@ function Requests({
 }
 
 function UpdateForm() {
+    const [fileKey, setFileKey] = useState(0);
     const form = useForm<{
         kind: string;
         state_code: string;
@@ -862,7 +999,11 @@ function UpdateForm() {
                 form.post('/roster/me/requests', {
                     forceFormData: true,
                     preserveScroll: true,
-                    onSuccess: () => form.reset(),
+                    // QA 28 Dec (#18): the file box empties too, ready for the next document.
+                    onSuccess: () => {
+                        form.reset();
+                        setFileKey((k) => k + 1);
+                    },
                 });
             }}
         >
@@ -925,6 +1066,7 @@ function UpdateForm() {
                 />
                 <input
                     aria-label="Document"
+                    key={fileKey}
                     type="file"
                     accept="application/pdf,image/*"
                     onChange={(e) =>

@@ -459,7 +459,9 @@ export default function Deals({
                                                 {d.closing_date
                                                     ? new Date(
                                                           `${d.closing_date}T00:00:00`,
-                                                      ).toLocaleDateString()
+                                                      ).toLocaleDateString(
+                                                          'en-US',
+                                                      )
                                                     : '—'}
                                             </td>
                                             <td className="px-4 py-3">

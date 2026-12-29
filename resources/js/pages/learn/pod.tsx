@@ -32,7 +32,7 @@ export default function PodPage({ pod }: { pod: Pod }) {
             <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 text-base md:p-6">
                 <PageHeader
                     title={pod.name}
-                    description={`Week of ${new Date(pod.week + 'T12:00:00').toLocaleDateString()}`}
+                    description={`Week of ${new Date(pod.week + 'T12:00:00').toLocaleDateString('en-US')}`}
                 />
                 {me && (
                     <form

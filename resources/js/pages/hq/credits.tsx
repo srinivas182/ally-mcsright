@@ -1122,7 +1122,7 @@ export default function HqCredits(props: Props) {
                                             {usd(r.total_cents)} ·{' '}
                                             {new Date(
                                                 r.paid_at,
-                                            ).toLocaleDateString()}
+                                            ).toLocaleDateString('en-US')}
                                         </span>
                                     </li>
                                 ))}

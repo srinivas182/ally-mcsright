@@ -75,7 +75,7 @@ const statusLabels: Record<string, string> = {
 };
 
 const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
         hour: 'numeric',

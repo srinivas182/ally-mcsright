@@ -881,7 +881,8 @@ function QueueRow({
                     </Badge>
                     {q.since && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                            since {new Date(q.since).toLocaleDateString()}
+                            since{' '}
+                            {new Date(q.since).toLocaleDateString('en-US')}
                         </p>
                     )}
                 </div>
@@ -902,7 +903,7 @@ function QueueRow({
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     <span className="text-muted-foreground">
                         {q.signing
-                            ? `Waiting for ${q.signing.names.join(' and ')} (${q.signing.emails.join(', ')})${q.signing.sent_at ? `, emailed ${new Date(q.signing.sent_at).toLocaleDateString()}` : ''}.`
+                            ? `Waiting for ${q.signing.names.join(' and ')} (${q.signing.emails.join(', ')})${q.signing.sent_at ? `, emailed ${new Date(q.signing.sent_at).toLocaleDateString('en-US')}` : ''}.`
                             : q.by_hand
                               ? 'No "Send the signed agreement to" address on this board: the paperwork is done by hand.'
                               : 'The agreement has not gone out yet.'}

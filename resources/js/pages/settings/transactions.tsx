@@ -181,7 +181,7 @@ export default function TransactionsSettings({
                     </h2>
                     <p>
                         {wire.last4
-                            ? `${wire.bank} account ending ${wire.last4}, verified ${wire.verified_at ? new Date(wire.verified_at).toLocaleDateString() : ''}`
+                            ? `${wire.bank} account ending ${wire.last4}, verified ${wire.verified_at ? new Date(wire.verified_at).toLocaleDateString('en-US') : ''}`
                             : 'Not set.'}{' '}
                         Only the last four digits are kept.
                     </p>

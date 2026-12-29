@@ -986,7 +986,7 @@ function Signing({ board: b }: { board: Board }) {
         );
     }
     const when = b.signing.sent_at
-        ? new Date(b.signing.sent_at).toLocaleDateString(undefined, {
+        ? new Date(b.signing.sent_at).toLocaleDateString('en-US', {
               day: 'numeric',
               month: 'short',
           })

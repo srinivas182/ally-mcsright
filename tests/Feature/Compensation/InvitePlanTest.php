@@ -67,3 +67,10 @@ it('gives a plan to someone invited but not joined yet, from the plans page (QA2
     $pat = app(AcceptInvitation::class)->handle($invitation->fresh(), 'Pat', 'Kim', 'a-Long-password-123!');
     expect(PlanAssignment::query()->where('agent_user_id', $pat->id)->sole()->plan_id)->toBe($this->flat->id);
 });
+
+it('counts the owner among the people who can sign in, and says "person" for one (QA 28 Dec N021, #17)', function (): void {
+    User::query()->whereKeyNot($this->owner->id)->delete();
+    $this->actingAs($this->owner)->get('/users')->assertOk()
+        ->assertInertia(fn ($p) => $p->where('users.total', 1)->where('users.data.0.is_me', true));
+    $this->actingAs($this->owner)->get('/users?search=zzz')->assertInertia(fn ($p) => $p->where('users.total', 0));
+});
