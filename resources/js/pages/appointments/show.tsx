@@ -7,6 +7,7 @@ import {
 } from '@/components/appointments/recorder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatDay } from '@/lib/dates';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
@@ -116,21 +117,40 @@ function Fields({
 }: {
     c: C;
     step: string;
-    fields: { key: string; label: string; type?: string; hint?: string }[];
+    fields: {
+        key: string;
+        label: string;
+        type?: string;
+        hint?: string;
+        /** QA 28 Dec (BUG-092): the starting value when nothing is saved yet. */
+        start?: string;
+        /** QA 28 Dec (FB-32): show the dollar amount with commas under the box. */
+        money?: boolean;
+    }[];
 }) {
     const initial = Object.fromEntries(
         fields.map((f) => [
             f.key,
-            c.answers[step]?.[f.key] ?? (f.type === 'checkbox' ? false : ''),
+            c.answers[step]?.[f.key] ??
+                (f.type === 'checkbox' ? false : (f.start ?? '')),
         ]),
     );
     const form =
         useForm<Record<string, string | number | boolean | null>>(initial);
-    const save = () =>
+    // QA 28 Dec (#19, #27): each box's own error, kept until it is fixed; "Saved" only when Save is pressed.
+    const save = (quiet = true) =>
         router.post(
             `/appointments/${c.ulid}/save`,
-            { step, values: form.data },
-            { preserveScroll: true, preserveState: true },
+            { step, values: form.data, quiet },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => form.clearErrors(),
+                onError: (err) => {
+                    form.clearErrors();
+                    form.setError(err as Record<string, string>);
+                },
+            },
         );
 
     return (
@@ -145,7 +165,7 @@ function Fields({
                             onChange={(e) =>
                                 form.setData(f.key, e.target.checked)
                             }
-                            onBlur={save}
+                            onBlur={() => save()}
                         />
                         {f.label}
                     </label>
@@ -154,13 +174,30 @@ function Fields({
                         {f.label}
                         <Input
                             type={f.type ?? 'text'}
+                            min={f.type === 'number' ? 0 : undefined}
                             className="text-base"
+                            aria-invalid={Boolean(form.errors[f.key])}
                             value={String(form.data[f.key] ?? '')}
                             onChange={(e) =>
                                 form.setData(f.key, e.target.value)
                             }
-                            onBlur={save}
+                            onBlur={() => save()}
                         />
+                        {form.errors[f.key] && (
+                            <span role="alert" className="text-destructive">
+                                {form.errors[f.key]}
+                            </span>
+                        )}
+                        {f.money &&
+                            Number(form.data[f.key]) > 0 &&
+                            !form.errors[f.key] && (
+                                <span className="text-sm text-muted-foreground">
+                                    $
+                                    {Number(form.data[f.key]).toLocaleString(
+                                        'en-US',
+                                    )}
+                                </span>
+                            )}
                         {f.hint && (
                             <span className="text-sm text-muted-foreground">
                                 {f.hint}
@@ -170,7 +207,7 @@ function Fields({
                 ),
             )}
             <div>
-                <Button variant="outline" onClick={save}>
+                <Button variant="outline" onClick={() => save(false)}>
                     Save
                 </Button>
             </div>
@@ -185,7 +222,15 @@ function cmaLink(c: C): string {
     if (c.contact) {
         q.set('contact', c.contact.ulid);
     }
-    for (const key of ['street', 'city', 'state', 'zip', 'beds', 'sqft']) {
+    for (const key of [
+        'street',
+        'city',
+        'state',
+        'zip',
+        'beds',
+        'baths',
+        'sqft',
+    ]) {
         const v = home[key];
         if (typeof v === 'string' || typeof v === 'number') {
             const text = String(v).trim();
@@ -254,14 +299,24 @@ function Step({ c, step }: { c: C; step: string }) {
                                         >
                                             {m.title}
                                         </a>
-                                        {m.likely_cents !== null && (
-                                            <span>
-                                                {' '}
-                                                · likely {usd(m.likely_cents)} (
-                                                {usd(m.low_cents ?? 0)} –{' '}
-                                                {usd(m.high_cents ?? 0)})
-                                            </span>
-                                        )}
+                                        {m.likely_cents !== null &&
+                                            m.likely_cents <= 0 && (
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    · no comparable homes found,
+                                                    no price yet
+                                                </span>
+                                            )}
+                                        {m.likely_cents !== null &&
+                                            m.likely_cents > 0 && (
+                                                <span>
+                                                    {' '}
+                                                    · likely{' '}
+                                                    {usd(m.likely_cents)} (
+                                                    {usd(m.low_cents ?? 0)} –{' '}
+                                                    {usd(m.high_cents ?? 0)})
+                                                </span>
+                                            )}
                                     </li>
                                 ))}
                             </ul>
@@ -274,6 +329,7 @@ function Step({ c, step }: { c: C; step: string }) {
                                     key: 'list_price',
                                     label: 'List price we agreed ($)',
                                     type: 'number',
+                                    money: true,
                                 },
                             ]}
                         />
@@ -290,6 +346,7 @@ function Step({ c, step }: { c: C; step: string }) {
                                     key: 'payoff',
                                     label: 'Mortgage still owed ($)',
                                     type: 'number',
+                                    money: true,
                                     hint: "From the seller's lender statement. Stays private.",
                                 },
                             ]}
@@ -363,12 +420,14 @@ function Step({ c, step }: { c: C; step: string }) {
                                     key: 'listing_pct',
                                     label: 'Listing brokerage commission (%)',
                                     type: 'number',
+                                    start: '3',
                                     hint: 'Not set by law; fully negotiable.',
                                 },
                                 {
                                     key: 'months',
                                     label: 'How long the listing agreement lasts (months)',
                                     type: 'number',
+                                    start: '6',
                                 },
                                 {
                                     key: 'buyer_pct',
@@ -412,6 +471,7 @@ function Step({ c, step }: { c: C; step: string }) {
                             key: 'budget',
                             label: 'Top budget ($)',
                             type: 'number',
+                            money: true,
                         },
                         {
                             key: 'preapproved',
@@ -458,8 +518,12 @@ function Agreement({ c }: { c: C }) {
                     },
                     {
                         preserveScroll: true,
-                        onError: (err) =>
-                            form.setError(err as Record<string, string>),
+                        // QA 28 Dec (BUG-084): the red message goes once it saves.
+                        onSuccess: () => form.clearErrors(),
+                        onError: (err) => {
+                            form.clearErrors();
+                            form.setError(err as Record<string, string>);
+                        },
                     },
                 );
             }}
@@ -548,8 +612,8 @@ function Sign({ c }: { c: C }) {
     if (c.agreement.status === 'signed') {
         return (
             <p className="flex flex-wrap items-center gap-2">
-                <Badge>Signed {c.agreement.signed_on}</Badge> Good until{' '}
-                {c.agreement.ends_on}.
+                <Badge>Signed {formatDay(String(c.agreement.signed_on))}</Badge>{' '}
+                Good until {formatDay(String(c.agreement.ends_on))}.
                 {c.agreement.has_file && (
                     <a
                         className="underline"

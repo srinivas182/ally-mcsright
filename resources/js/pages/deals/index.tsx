@@ -194,10 +194,12 @@ function StartDeal({
                 {byHand && (
                     <div className="mt-2 grid gap-2">
                         <p className="text-muted-foreground">
-                            Deals without a signed contract stay in{' '}
-                            <Link href="/opportunities" className="underline">
-                                CRM › Opportunities
+                            {/* QA 28 Dec (BUG-087): the menu's real names. */}
+                            Deals without a signed contract wait in{' '}
+                            <Link href="/pipeline" className="underline">
+                                Transactions › Pipeline
                             </Link>{' '}
+                            (and on the client&rsquo;s card in CRM › Pipeline)
                             until the contract is signed.
                         </p>
                         <NewDealForm
@@ -333,7 +335,7 @@ export default function Deals({
                             href="/opportunities"
                             className="font-medium underline"
                         >
-                            CRM › Opportunities
+                            CRM › Pipeline
                         </Link>{' '}
                         (deals with no client named yet are{' '}
                         <Link href="/pipeline" className="underline">
