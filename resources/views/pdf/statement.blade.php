@@ -8,7 +8,7 @@ h1 { font-size: 16px; } table { width: 100%; border-collapse: collapse; } td, th
 <p>Opening: owed to you ${{ number_format($s['opening']['owed_to_you'] / 100, 2) }} · you owe ${{ number_format($s['opening']['you_owe'] / 100, 2) }}</p>
 <table><tr><th>Date</th><th>What</th><th class="r">Amount</th></tr>
 @foreach ($s['lines'] as $l)
-<tr><td>{{ $l['date'] }}</td><td>{{ $l['text'] }}</td><td class="r">{{ $l['cents'] === 0 ? '' : ($l['cents'] < 0 ? '−' : '').'$'.number_format(abs($l['cents']) / 100, 2) }}</td></tr>
+<tr><td>{{ $l['date'] !== '' ? \Carbon\CarbonImmutable::parse($l['date'])->format('m/d/Y') : '' }}</td><td>{{ $l['text'] }}</td><td class="r">{{ $l['cents'] === 0 ? '' : ($l['cents'] < 0 ? '−' : '').'$'.number_format(abs($l['cents']) / 100, 2) }}</td></tr>
 @endforeach
 </table>
 <p>Closing: owed to you ${{ number_format($s['closing']['owed_to_you'] / 100, 2) }} · you owe ${{ number_format($s['closing']['you_owe'] / 100, 2) }}</p>

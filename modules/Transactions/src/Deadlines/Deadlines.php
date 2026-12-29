@@ -141,7 +141,7 @@ final class Deadlines
                 }
             }
             if ($days < 0 && $settings['broker_on_missed'] && $this->once((int) $d->id, 'missed', 'email')) {
-                $counts['broker'] += $this->toBroker((string) $d->street, $agent, "{$d->label} was due ".CarbonImmutable::parse((string) $d->due_on)->format('m/d/Y').' and is not ticked off.', (string) $d->ulid);
+                $counts['broker'] += $this->toBroker((string) $d->street, $agent, self::noDue((string) $d->label).' was due '.CarbonImmutable::parse((string) $d->due_on)->format('m/d/Y').' and is not ticked off.', (string) $d->ulid);
             }
         }
 
@@ -239,5 +239,11 @@ final class Deadlines
         $lines[] = 'END:VCALENDAR';
 
         return implode("\r\n", $lines)."\r\n";
+    }
+
+    /** QA 28 Dec (Story 8 #21): "Earnest money due was due" reads "Earnest money was due". */
+    private static function noDue(string $label): string
+    {
+        return (string) preg_replace('/\s+due$/i', '', trim($label));
     }
 }

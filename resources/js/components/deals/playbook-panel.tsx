@@ -1,4 +1,5 @@
 import { Link, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -156,7 +157,8 @@ export function PlaybookPanel({
                                 ({s.recipients} with an email)
                                 {s.status === 'waiting' && (
                                     <span className="text-muted-foreground">
-                                        , due {s.due}
+                                        , due{' '}
+                                        {formatDay(String(s.due).slice(0, 10))}
                                         {s.auto ? ', sends by itself' : ''}
                                     </span>
                                 )}

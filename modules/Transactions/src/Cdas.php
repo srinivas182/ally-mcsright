@@ -101,6 +101,33 @@ final class Cdas
         app(AuditLogger::class)->record('transactions.cda.approved', $deal, metadata: ['cda' => $ulid], severity: 'notice', label: $deal->street);
     }
 
+    /**
+     * QA 28 Dec (Story 8 #24): the title company working on this deal, from its closing place, its people and its portal
+     * invitations, and the matching company in Settings › Transactions (verified or not). Null when the deal names none.
+     *
+     * @return array{name: string, ulid: string|null, verified: bool}|null
+     */
+    public static function dealTitle(Deal $deal): ?array
+    {
+        $db = DB::connection(Connections::cell());
+        $names = collect([(string) ($deal->getAttribute('closing_place') ?? '')])
+            ->merge($db->table('tx_parties')->where('deal_id', $deal->id)->where('role', 'title')->get(['name', 'company'])->flatMap(fn ($p): array => [(string) $p->company, (string) $p->name]))
+            ->merge($db->table('tx_portal_access')->where('deal_id', $deal->id)->where('role', 'title')->whereNull('revoked_at')->pluck('name')->map(fn ($n): string => (string) $n))
+            ->map(fn (string $n): string => trim($n))->filter()->values();
+        if ($names->isEmpty()) {
+            return null;
+        }
+        $norm = fn (string $s): string => (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower($s));
+        foreach ($db->table('tx_title_companies')->orderBy('name')->get() as $t) {
+            $tn = $norm((string) $t->name);
+            if ($tn !== '' && $names->contains(fn (string $n): bool => str_contains($norm($n), $tn) || str_contains($tn, $norm($n)))) {
+                return ['name' => (string) $t->name, 'ulid' => (string) $t->ulid, 'verified' => $t->verified_at !== null];
+            }
+        }
+
+        return ['name' => (string) $names->first(), 'ulid' => null, 'verified' => false];
+    }
+
     public function send(string $ulid, string $titleUlid, User $by, string $baseUrl): void
     {
         $cda = $this->find($ulid, ['approved']);
@@ -108,6 +135,12 @@ final class Cdas
         $title = $db->table('tx_title_companies')->where('ulid', $titleUlid)->first();
         if ($title === null || $title->verified_at === null) {
             throw ValidationException::withMessages(['title' => 'Send CDAs only to a title company verified by call-back.']);
+        }
+        // Story 8 #24: never to a company that is not on this deal.
+        $dealTitle = ($deal = Deal::query()->find($cda['deal_id'])) !== null ? self::dealTitle($deal) : null;
+        if ($dealTitle !== null && $dealTitle['ulid'] !== $title->ulid) {
+            throw ValidationException::withMessages(['title' => 'This deal closes with '.$dealTitle['name'].'. Send the CDA to them'
+                .($dealTitle['ulid'] === null || ! $dealTitle['verified'] ? ' once they are added and verified by call-back in Settings › Transactions.' : '.')]);
         }
         $token = Str::random(48);
         $db->table('tx_cdas')->where('ulid', $ulid)->update(['status' => 'sent', 'title_company_id' => $title->id, 'token_hash' => hash('sha256', $token), 'sent_at' => now(), 'updated_at' => now()]);

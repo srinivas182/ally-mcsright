@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 import { roleLabel } from '@/lib/deal-roles';
 import { useState } from 'react';
 
@@ -147,7 +148,7 @@ export function PortalPanel({
                             )}
                             <span className="text-muted-foreground">
                                 {p.last_seen
-                                    ? `Last visit ${p.last_seen}`
+                                    ? `Last visit ${formatDay(p.last_seen.slice(0, 10))}`
                                     : 'Not visited yet'}
                             </span>
                             {p.active && p.devices > 0 && (

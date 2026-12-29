@@ -40,6 +40,7 @@ type Offer = OfferTerms & {
     read: Record<string, { value: string; page: number; quote: string }>;
 };
 type Props = {
+    timeZone?: string;
     deal: {
         ulid: string;
         street: string;
@@ -79,6 +80,7 @@ type Props = {
 
 const open = (s: string) =>
     ['received', 'shortlisted', 'countered'].includes(s);
+let officeZone = 'America/Chicago';
 const when = (iso: string) =>
     new Date(iso).toLocaleString('en-US', {
         weekday: 'short',
@@ -87,7 +89,19 @@ const when = (iso: string) =>
         hour: 'numeric',
         minute: '2-digit',
         timeZoneName: 'short',
+        timeZone: officeZone,
     });
+/** "America/Chicago" → "Central time", for the deadline box. */
+const zoneWords = (tz: string) =>
+    (
+        {
+            'America/Chicago': 'Central time',
+            'America/New_York': 'Eastern time',
+            'America/Denver': 'Mountain time',
+            'America/Phoenix': 'Arizona time',
+            'America/Los_Angeles': 'Pacific time',
+        } as Record<string, string>
+    )[tz] ?? tz.replace('America/', '').replace('_', ' ') + ' time';
 /** "2027-02-12" → "Feb 12, 2027" (noon, so no time zone moves it a day). */
 const day = (iso: string) =>
     new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', {
@@ -224,6 +238,7 @@ function SummaryForm({
 
 /** Offers on a listing: compare, run rounds fairly, counter, accept, and explain it to the seller (specs/ai/02, DQ4). */
 export default function Offers(p: Props) {
+    officeZone = p.timeZone ?? 'America/Chicago';
     const base = `/deals/${p.deal.ulid}/offers`;
     const file = useRef<HTMLInputElement>(null);
     const [editing, setEditing] = useState<string | null>(null);
@@ -700,9 +715,12 @@ export default function Offers(p: Props) {
                                     notice.setData('message', e.target.value)
                                 }
                             />
+                            <span className="text-sm text-muted-foreground">
+                                Deadline, in {zoneWords(officeZone)}
+                            </span>
                             <Input
                                 type="datetime-local"
-                                aria-label="Deadline"
+                                aria-label={`Deadline (${zoneWords(officeZone)})`}
                                 className="max-w-xs"
                                 value={notice.data.deadline}
                                 onChange={(e) =>
@@ -770,6 +788,7 @@ export default function Offers(p: Props) {
                                     Listing side (%)
                                 </span>
                                 <Input
+                                    min={0}
                                     type="number"
                                     step="0.01"
                                     value={sheet.data.listing_percent}
@@ -780,12 +799,21 @@ export default function Offers(p: Props) {
                                         )
                                     }
                                 />
+                                {sheet.errors.listing_percent && (
+                                    <span
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {sheet.errors.listing_percent}
+                                    </span>
+                                )}
                             </label>
                             <label className="grid gap-1">
                                 <span className="text-muted-foreground">
                                     Title and closing (%)
                                 </span>
                                 <Input
+                                    min={0}
                                     type="number"
                                     step="0.01"
                                     value={sheet.data.title_percent}
@@ -796,30 +824,56 @@ export default function Offers(p: Props) {
                                         )
                                     }
                                 />
+                                {sheet.errors.title_percent && (
+                                    <span
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {sheet.errors.title_percent}
+                                    </span>
+                                )}
                             </label>
                             <label className="grid gap-1">
                                 <span className="text-muted-foreground">
                                     Mortgage payoff ($)
                                 </span>
                                 <Input
+                                    min={0}
                                     type="number"
                                     value={sheet.data.payoff}
                                     onChange={(e) =>
                                         sheet.setData('payoff', e.target.value)
                                     }
                                 />
+                                {sheet.errors.payoff && (
+                                    <span
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {sheet.errors.payoff}
+                                    </span>
+                                )}
                             </label>
                             <label className="grid gap-1">
                                 <span className="text-muted-foreground">
                                     Other costs ($)
                                 </span>
                                 <Input
+                                    min={0}
                                     type="number"
                                     value={sheet.data.other}
                                     onChange={(e) =>
                                         sheet.setData('other', e.target.value)
                                     }
                                 />
+                                {sheet.errors.other && (
+                                    <span
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {sheet.errors.other}
+                                    </span>
+                                )}
                             </label>
                             <Button
                                 type="submit"

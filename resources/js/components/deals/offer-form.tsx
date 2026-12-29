@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatUsPhone } from '@/components/ui/number-inputs';
 
 export type OfferOptions = {
     financing: Record<string, string>;
@@ -117,7 +118,15 @@ export function OfferForm({
                 type={type}
                 inputMode={type === 'number' ? 'decimal' : undefined}
                 value={form.data[k]}
-                onChange={(e) => form.setData(k, e.target.value)}
+                onChange={(e) =>
+                    form.setData(
+                        k,
+                        // QA 28 Dec (Story 8 #23): (713) 555-0111 as it is typed.
+                        type === 'tel'
+                            ? formatUsPhone(e.target.value)
+                            : e.target.value,
+                    )
+                }
             />
             {hint && (
                 <span className="text-xs text-muted-foreground">{hint}</span>

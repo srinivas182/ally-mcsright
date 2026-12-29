@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Support\Connections;
 use Modules\Ledger\ChartOfAccounts;
 use Modules\Ledger\LedgerService;
+use Modules\Transactions\Models\Deal;
 
 /**
  * Monthly agent statements (specs/finance/02, addition 4): opening and closing balances from the ledger,
@@ -31,7 +32,7 @@ final class Statements
         foreach ($db->table('pay_recognitions')->whereBetween('created_at', [$from, $to->endOfDay()])->get() as $r) {
             $cents = (int) (((array) json_decode((string) $r->payables, true))[(string) $agent->id] ?? 0);
             $direct = (int) (((array) json_decode((string) ($r->paid_by_title ?? '[]'), true))[(string) $agent->id] ?? 0);
-            $street = (string) $db->table('tx_deals')->where('id', $r->deal_id)->value('street');
+            $street = Deal::tidy((string) $db->table('tx_deals')->where('id', $r->deal_id)->value('street')); // QA 28 Dec: no stray comma
             if ($cents > 0) {
                 $lines[] = ['date' => substr((string) $r->created_at, 0, 10), 'text' => "Commission for {$street}", 'cents' => $cents];
             }
