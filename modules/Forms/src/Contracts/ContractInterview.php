@@ -316,7 +316,30 @@ final class ContractInterview
             'contract.check.possession_lease' => $tick(in_array($a['possession'] ?? null, ['buyer_lease', 'seller_lease'], true)),
             'contract.check.buyer_lease' => $tick(($a['possession'] ?? null) === 'buyer_lease'), 'contract.check.seller_lease' => $tick(($a['possession'] ?? null) === 'seller_lease'),
             'contract.check.other_sale' => $tick(($a['other_sale'] ?? null) === true),
-            'contract.check.lead_paint' => $tick(isset($a['year_built']) && (int) $a['year_built'] > 0 && (int) $a['year_built'] < 1978)];
+            'contract.check.lead_paint' => $tick(isset($a['year_built']) && (int) $a['year_built'] > 0 && (int) $a['year_built'] < 1978),
+            // QA 28 Dec (#13, #14, #31–#33): survey payer, As Is, water disclosure, Non-Realty Items Addendum.
+            'contract.check.survey_fallback_seller' => $tick(($a['survey'] ?? null) === 'existing' && ($a['survey_fallback'] ?? null) === 'seller'),
+            'contract.check.survey_fallback_buyer' => $tick(($a['survey'] ?? null) === 'existing' && ($a['survey_fallback'] ?? null) === 'buyer'),
+            'contract.check.as_is' => $tick(($a['condition'] ?? null) === 'as_is'), 'contract.check.as_is_repairs' => $tick(($a['condition'] ?? null) === 'as_is_repairs'),
+            'contract.check.water_received' => $tick(($a['water'] ?? null) === 'received'), 'contract.check.water_not_received' => $tick(($a['water'] ?? null) === 'not_received'),
+            'contract.check.water_exempt' => $tick(($a['water'] ?? null) === 'not_required'),
+            'contract.check.non_realty' => $tick(trim((string) ($a['stays'] ?? '')) !== '')];
+        // Paragraph 6C: the survey days go in the line for the survey chosen.
+        foreach (['existing' => 'contract.survey_days_existing', 'new_buyer' => 'contract.survey_days_new_buyer', 'new_seller' => 'contract.survey_days_new_seller'] as $kind => $bind) {
+            $out[$bind] = ($a['survey'] ?? null) === $kind && isset($a['survey_days']) ? (string) $a['survey_days'] : '';
+        }
+        // The Third Party Financing Addendum: the loan term, rate and charges in the lines for that kind of loan.
+        foreach (['conventional', 'fha', 'va', 'usda', 'other'] as $kind) {
+            $on = ($a['financing'] ?? null) === $kind;
+            $pct = fn (string $k): string => $on && isset($a[$k]) ? rtrim(rtrim(number_format((float) $a[$k], 3), '0'), '.') : '';
+            $out['contract.loan_years.'.$kind] = $on && isset($a['loan_years']) ? (string) $a['loan_years'] : '';
+            $out['contract.rate_years.'.$kind] = $out['contract.loan_years.'.$kind];
+            $out['contract.max_rate.'.$kind] = $pct('max_rate');
+            $out['contract.max_origination.'.$kind] = $pct('max_origination');
+        }
+        $two = fn (string $text): array => ($l = explode("\n", wordwrap((string) preg_replace('/\s+/', ' ', trim($text)), 70, "\n", true))) !== [''] ? [$l[0] ?? '', implode(' ', array_slice($l, 1))] : ['', ''];
+        [$out['contract.excluded_1'], $out['contract.excluded_2']] = $two((string) ($a['excluded'] ?? ''));
+        [$out['contract.repairs_1'], $out['contract.repairs_2']] = ($a['condition'] ?? null) === 'as_is_repairs' ? $two((string) ($a['repairs'] ?? '')) : ['', ''];
         $closing = isset($a['closing_date']) ? CarbonImmutable::parse((string) $a['closing_date']) : null;
         $out['contract.closing_month_day'] = $closing?->format('F j') ?? '';
         $out['contract.closing_year'] = $closing?->format('y') ?? '';
@@ -402,6 +425,9 @@ final class ContractInterview
         return match ($q['type']) {
             'money' => ($cents = self::cents($s)) !== null ? $cents : $fail('Type an amount, like 5,000.'),
             'days' => ctype_digit($s) && (int) $s <= 365 ? (int) $s : $fail('Type a number of days.'),
+            'years' => ctype_digit($s) && (int) $s >= 1 && (int) $s <= 40 ? (int) $s : $fail('Type the number of years, like 30.'),
+            'percent' => is_numeric(str_replace('%', '', $s)) && (float) str_replace('%', '', $s) > 0 && (float) str_replace('%', '', $s) <= 30
+                ? round((float) str_replace('%', '', $s), 3) : $fail('Type a percent, like 7.25.'),
             'year' => ctype_digit($s) && (int) $s >= 1700 && (int) $s <= (int) date('Y') + 2 ? (int) $s : $fail('Type the year, like 1985.'),
             'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) === 1 && strtotime($s) !== false ? $s : $fail('Choose a date.'),
             'yesno' => in_array($v, [true, false, 'yes', 'no', 1, 0, '1', '0'], true) ? in_array($v, [true, 'yes', 1, '1'], true) : $fail('Choose yes or no.'),
@@ -435,6 +461,8 @@ final class ContractInterview
         return match ($q['type']) {
             'money' => self::money((int) $v),
             'days' => $v.' days',
+            'percent' => rtrim(rtrim(number_format((float) $v, 3), '0'), '.').'%',
+            'years' => $v.' years',
             'date' => CarbonImmutable::parse((string) $v)->format('D, M j, Y'),
             'yesno' => $v ? 'Yes' : 'No',
             'choice' => (string) ($q['options'][$v] ?? $v),
@@ -447,6 +475,7 @@ final class ContractInterview
     {
         return match ($q['type']) {
             'money' => number_format((int) $v / 100, 2),
+            'percent' => rtrim(rtrim(number_format((float) $v, 3), '0'), '.'),
             'date' => CarbonImmutable::parse((string) $v)->format('m/d/Y'),
             'yesno' => $v ? 'Yes' : 'No',
             'choice' => (string) ($q['options'][$v] ?? $v),

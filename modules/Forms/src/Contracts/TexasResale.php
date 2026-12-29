@@ -45,6 +45,10 @@ final class TexasResale
             ['key' => 'seller_contribution', 'group' => 'money', 'ask' => 'Is the seller paying toward the buyer\'s costs?', 'help' => 'The amount the buyer asked for. 0 if none.', 'type' => 'money'],
             ['key' => 'closing_date', 'group' => 'dates', 'ask' => 'Closing date', 'help' => 'The day the sale closes.', 'type' => 'date'],
             ['key' => 'loan_days', 'group' => 'dates', 'ask' => 'Days for the buyer to get loan approval', 'help' => 'From the date the contract is signed.', 'type' => 'days', 'when' => $loan],
+            // QA 28 Dec (#15): the loan limits the Third Party Financing Addendum asks for.
+            ['key' => 'loan_years', 'group' => 'money', 'ask' => 'How many years is the loan for?', 'help' => 'The loan term the buyer is applying for, for example 30.', 'type' => 'years', 'when' => $loan],
+            ['key' => 'max_rate', 'group' => 'money', 'ask' => 'Highest interest rate the buyer will accept (%)', 'help' => 'From the buyer and their lender, for example 7.25.', 'type' => 'percent', 'when' => $loan],
+            ['key' => 'max_origination', 'group' => 'money', 'ask' => 'Highest origination charges the buyer will accept (% of the loan)', 'help' => 'From the buyer\'s Loan Estimate, for example 1.', 'type' => 'percent', 'when' => $loan],
             ['key' => 'possession', 'group' => 'dates', 'ask' => 'When does the buyer move in?', 'help' => 'At closing, or with a short lease before or after.', 'type' => 'choice',
                 'options' => ['closing' => 'At closing and funding', 'buyer_lease' => 'Buyer moves in before closing (a lease)', 'seller_lease' => 'Seller stays after closing (a lease)']],
             ['key' => 'offer_expires', 'group' => 'dates', 'ask' => 'When does the offer expire?', 'help' => 'The seller must answer by this day.', 'type' => 'date', 'optional' => true],
@@ -54,10 +58,30 @@ final class TexasResale
             ['key' => 'other_sale', 'group' => 'home', 'ask' => 'Does the buyer need to sell another home first?', 'help' => 'If yes, the addendum for the sale of other property is added.', 'type' => 'yesno'],
             ['key' => 'survey', 'group' => 'home', 'ask' => 'Survey', 'help' => 'Use the seller\'s existing survey, or a new one.', 'type' => 'choice',
                 'options' => ['existing' => 'Seller\'s existing survey (with the T-47 affidavit)', 'new_buyer' => 'New survey, buyer pays', 'new_seller' => 'New survey, seller pays']],
+            // QA 28 Dec (#14, #32): paragraph 6C's days, and who pays if the existing survey is not accepted.
+            ['key' => 'survey_days', 'group' => 'home', 'ask' => 'How many days for the survey?', 'help' => 'Days after the contract is signed to deliver the existing survey and affidavit, or to get the new survey.',
+                'type' => 'days', 'when' => ['survey', '!=', '']],
+            ['key' => 'survey_fallback', 'group' => 'home', 'ask' => 'If the existing survey is not accepted, who pays for a new one?', 'help' => 'As agreed.', 'type' => 'choice',
+                'options' => ['seller' => 'Seller', 'buyer' => 'Buyer'], 'when' => ['survey', '=', 'existing']],
             ['key' => 'title_policy', 'group' => 'home', 'ask' => 'Who pays for the owner\'s title policy?', 'help' => 'As agreed.', 'type' => 'choice', 'options' => ['seller' => 'Seller', 'buyer' => 'Buyer']],
             ['key' => 'disclosure', 'group' => 'home', 'ask' => 'Seller\'s disclosure notice', 'help' => 'Has the buyer received it?', 'type' => 'choice',
                 'options' => ['received' => 'Received', 'not_received' => 'Not received yet', 'not_required' => 'Seller is exempt']],
-            ['key' => 'stays', 'group' => 'home', 'ask' => 'Anything that stays or goes beyond what the contract lists?', 'help' => 'For example the fridge, washer and dryer. Leave empty if nothing.', 'type' => 'text', 'optional' => true],
+            // QA 28 Dec (#31): paragraph 7B's days when the notice has not been received.
+            ['key' => 'disclosure_days', 'group' => 'home', 'ask' => 'Days for the seller to deliver the disclosure notice', 'help' => 'After the contract is signed.', 'type' => 'days',
+                'when' => ['disclosure', '=', 'not_received']],
+            // QA 28 Dec (#14, #33): paragraph 7D.
+            ['key' => 'condition', 'group' => 'home', 'ask' => 'Does the buyer accept the home as it is?', 'help' => 'Or as it is with specific repairs by the seller.', 'type' => 'choice',
+                'options' => ['as_is' => 'As it is', 'as_is_repairs' => 'As it is, with specific repairs by the seller']],
+            ['key' => 'repairs', 'group' => 'home', 'ask' => 'Which repairs will the seller make?', 'help' => 'List each repair (for example: replace the water heater). Business details only.', 'type' => 'longtext',
+                'when' => ['condition', '=', 'as_is_repairs']],
+            // QA 28 Dec (#14): paragraph 7I, the seller's water disclosure.
+            ['key' => 'water', 'group' => 'home', 'ask' => 'Seller\'s water disclosure', 'help' => 'Has the buyer received it?', 'type' => 'choice',
+                'options' => ['received' => 'Received', 'not_received' => 'Not received yet', 'not_required' => 'Seller does not have to give it']],
+            ['key' => 'water_days', 'group' => 'home', 'ask' => 'Days for the seller to deliver the water disclosure', 'help' => 'After the contract is signed.', 'type' => 'days',
+                'when' => ['water', '=', 'not_received']],
+            // QA 28 Dec (#13): what stays goes on the Non-Realty Items Addendum; what the seller takes goes in paragraph 2D.
+            ['key' => 'stays', 'group' => 'home', 'ask' => 'Anything extra that stays with the home?', 'help' => 'For example the fridge, washer and dryer. They go on the Non-Realty Items Addendum. Leave empty if nothing.', 'type' => 'text', 'optional' => true],
+            ['key' => 'excluded', 'group' => 'home', 'ask' => 'Anything the seller takes that would normally stay?', 'help' => 'For example a chandelier or a mounted TV. It goes in paragraph 2D (exclusions). Leave empty if nothing.', 'type' => 'text', 'optional' => true],
             ['key' => 'warranty', 'group' => 'home', 'ask' => 'Home warranty the seller pays for', 'help' => 'The amount. 0 if none.', 'type' => 'money'],
             ['key' => 'special', 'group' => 'terms', 'ask' => 'Special terms', 'help' => 'Business details only (dates, amounts, who does what). No legal wording: your broker checks this, and ask a lawyer for anything else.', 'type' => 'longtext', 'optional' => true],
         ];
@@ -84,6 +108,9 @@ final class TexasResale
         if (is_int($a['year_built'] ?? null) && $a['year_built'] < 1978) {
             $forms[] = ['name' => 'Addendum for Seller\'s Disclosure of Information on Lead-Based Paint', 'why' => 'Built before 1978 (required by federal law).',
                 'match' => ['lead-based paint', 'lead based paint']];
+        }
+        if (trim((string) ($a['stays'] ?? '')) !== '') {
+            $forms[] = ['name' => 'Non-Realty Items Addendum', 'why' => 'Items that stay with the home (for example the fridge).', 'match' => ['non-realty items', 'non realty items']];
         }
         if (($a['other_sale'] ?? null) === true) {
             $forms[] = ['name' => 'Addendum for Sale of Other Property by Buyer', 'why' => 'The buyer needs to sell another home first.', 'match' => ['sale of other property']];

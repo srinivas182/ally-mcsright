@@ -224,3 +224,20 @@ it('sends the signing and verification pages the data they need', function (): v
     assertPageContract($this->get('/verify-document'), 'public/verify-document');
     assertPageContract($this->actingAs($this->agent)->get("/forms/packets/{$this->packet}"), 'forms/packet');
 });
+
+it('opens the emailed "Review and sign" link in full, on the address it was sent from (QA 28 Dec #36)', function (): void {
+    DB::table('form_packet_forms')->update(['values' => json_encode(['address' => '12 Oak St, Austin, TX'])]);
+    $this->actingAs($this->agent)->post("/forms/packets/{$this->packet}/send", ['verify' => 'email'])->assertSessionHasNoErrors();
+    $url = null;
+    Notification::assertSentOnDemand(SignatureRequested::class, function (SignatureRequested $n) use (&$url): bool {
+        $url = $n->url;
+
+        return true;
+    });
+    auth()->logout();
+    $this->get((string) $url)->assertOk();
+});
+
+it('says a signing link was replaced, not "page not found" (QA 28 Dec #36)', function (): void {
+    $this->get('/sign/'.str_repeat('a', 48))->assertNotFound()->assertSee('This signing link has changed');
+});

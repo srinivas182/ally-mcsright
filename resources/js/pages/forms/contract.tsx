@@ -124,6 +124,12 @@ export default function Contract({
                             }
                         }}
                         onSkipAhead={() => setCurrent(null)}
+                        onSaved={(fresh, next) => {
+                            const at = fresh.findIndex((x) => x.key === q.key);
+                            const after = at >= 0 ? fresh[at + 1] : undefined;
+                            // The question after this one; at the end, the first one still open (or the summary).
+                            setCurrent(after ? after.key : next);
+                        }}
                     />
                 ) : (
                     <Summary
@@ -153,6 +159,7 @@ function QuestionCard({
     url,
     onBack,
     onSkipAhead,
+    onSaved,
 }: {
     q: Question;
     position: number;
@@ -161,6 +168,8 @@ function QuestionCard({
     url: string;
     onBack: () => void;
     onSkipAhead: () => void;
+    /** QA 28 Dec (#28, #29): after an answer, the next question in order (also after Back). */
+    onSaved: (questions: Question[], next: string | null) => void;
 }) {
     const [value, setValue] = useState<string>(
         q.answered ? asText(q, q.answer) : asText(q, q.suggestion),
@@ -173,7 +182,18 @@ function QuestionCard({
             {
                 ...opts,
                 onError: (e) => setError(Object.values(e)[0] ?? 'Try again.'),
-                onSuccess: () => setError(null),
+                onSuccess: (page) => {
+                    setError(null);
+                    const fresh = (
+                        page.props as {
+                            interview?: {
+                                questions: Question[];
+                                next: string | null;
+                            } | null;
+                        }
+                    ).interview;
+                    onSaved(fresh?.questions ?? [], fresh?.next ?? null);
+                },
             },
         );
     const suggestion =
@@ -265,7 +285,13 @@ function QuestionCard({
                                 className="h-12 text-lg"
                                 type={q.type === 'date' ? 'date' : 'text'}
                                 inputMode={
-                                    ['money', 'days', 'year'].includes(q.type)
+                                    [
+                                        'money',
+                                        'days',
+                                        'year',
+                                        'years',
+                                        'percent',
+                                    ].includes(q.type)
                                         ? 'decimal'
                                         : undefined
                                 }
@@ -274,6 +300,12 @@ function QuestionCard({
                             />
                             {q.type === 'days' && (
                                 <span className="text-lg">days</span>
+                            )}
+                            {q.type === 'years' && (
+                                <span className="text-lg">years</span>
+                            )}
+                            {q.type === 'percent' && (
+                                <span className="text-lg">%</span>
                             )}
                         </div>
                     )}
