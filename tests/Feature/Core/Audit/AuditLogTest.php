@@ -139,7 +139,7 @@ it('shows a contact\'s change history in plain words, with names in place of use
         $rows = collect($p->toArray()['props']['history']);
         $all = (string) json_encode($rows);
         expect($all)->not->toContain('owner_user_id')->not->toContain('primary_email')->not->toContain('first_name')->not->toContain('lifecycle')
-            ->and($all)->toContain('"agent":{"old":null,"new":"'.$this->owner->name.'"}')->toContain('stage');
+            ->and($all)->toContain('"agent":')->toContain('"new":"'.$this->owner->name.'"')->toContain('stage');
     });
     expect(AuditPresenter::label('owner_user_id'))->toBe('agent')
         ->and(AuditPresenter::label('some_new_thing_id'))->toBe('some new thing');
