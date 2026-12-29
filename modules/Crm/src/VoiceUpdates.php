@@ -91,7 +91,7 @@ final class VoiceUpdates
     {
         $p = self::clean($proposal);
 
-        DB::transaction(function () use ($contact, $p, $user): void {
+        DB::transaction(function () use ($contact, $p, $user, $proposal): void {
             if ($p['call_outcome'] !== null) {
                 $this->timeline->log($contact, ['type' => 'call', 'outcome' => $p['call_outcome'], 'body' => $p['note']], $user);
             } elseif ($p['note'] !== '') {
@@ -109,7 +109,7 @@ final class VoiceUpdates
             // BUG-078: the suggested pipeline stage, only if it is still one of this person's pipeline stages.
             $stageId = is_array($proposal['pipeline_stage'] ?? null) ? (int) ($proposal['pipeline_stage']['id'] ?? 0) : 0;
             if ($stageId > 0 && $this->visibility->canManage($user, $contact)
-                && ($stage = Stage::query()->find($stageId)) !== null
+                && ($stage = Stage::query()->whereKey($stageId)->first()) !== null
                 && Opportunity::query()->where('contact_id', $contact->id)->where('pipeline_id', $stage->pipeline_id)->where('status', 'open')->exists()) {
                 app(Opportunities::class)->moveContact($contact, $stage, $user);
             }

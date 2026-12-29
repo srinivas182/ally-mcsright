@@ -110,7 +110,8 @@ function QuickAdd({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <div className="flex items-center justify-between gap-2">
+                    {/* QA 28 Dec (Story 8 #12): room for the close button. */}
+                    <div className="flex items-center justify-between gap-2 pr-8">
                         <DialogTitle>Add a contact</DialogTitle>
                         <VoiceButton
                             label="Say it"

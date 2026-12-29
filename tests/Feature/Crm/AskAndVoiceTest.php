@@ -19,10 +19,13 @@ use Modules\AI\Models\AiRequest;
 use Modules\AI\Providers\OpenAiCompatibleAdapter;
 use Modules\AI\Providers\ProviderRegistry;
 use Modules\Crm\Actions\ManageContacts;
+use Modules\Crm\Actions\Opportunities;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\AskDatabase;
 use Modules\Crm\Models\Activity;
+use Modules\Crm\Models\Pipeline;
 use Modules\Crm\Models\SmartList;
+use Modules\Crm\Models\Stage;
 use Modules\Crm\Models\Task;
 use Modules\Crm\VoiceUpdates;
 use Tests\Fixtures\FakeAiProvider;
@@ -131,4 +134,22 @@ it('sends audio to OpenAI-compatible transcription', function (): void {
 
     expect($response->text)->toBe('Hello there')->and($response->tokensIn)->toBe(40);
     Http::assertSent(fn (Request $r) => $r->isMultipart() && str_contains($r->url(), '/v1/audio/transcriptions'));
+});
+
+it('suggests the pipeline stage the update points to, and moves the card only when ticked (QA 28 Dec BUG-078)', function (): void {
+    $pipeline = Pipeline::query()->create(['name' => 'Buyers', 'kind' => 'buyer']);
+    $new = Stage::query()->create(['pipeline_id' => $pipeline->id, 'name' => 'New', 'sort' => 1, 'probability' => 10]);
+    $showing = Stage::query()->create(['pipeline_id' => $pipeline->id, 'name' => 'Showing', 'sort' => 2, 'probability' => 30]);
+    $opp = app(Opportunities::class)->open($this->pat, $pipeline, $this->agent, [], $new);
+
+    expect(VoiceUpdates::suggestStage($this->pat, 'Called Pat, wants to see homes Sunday 2pm'))->toBe(['id' => $showing->id, 'name' => 'Showing'])
+        ->and(VoiceUpdates::suggestStage($this->pat, 'Left a voicemail'))->toBeNull();
+
+    $this->ai->respond(json_encode(['note' => 'Wants to see homes Sunday.', 'call_outcome' => 'connected', 'lifecycle' => null, 'tags' => [], 'task_title' => '', 'task_due' => null]));
+    $proposal = $this->actingAs($this->agent)->postJson("/contacts/{$this->pat->ulid}/voice-log/parse", ['text' => 'Called Pat, wants to see homes Sunday 2pm'])->json('proposal');
+    expect($proposal['pipeline_stage'])->toBe(['id' => $showing->id, 'name' => 'Showing']);
+    $this->actingAs($this->agent)->post("/contacts/{$this->pat->ulid}/voice-log", ['pipeline_stage' => null] + $proposal)->assertSessionHasNoErrors();
+    expect($opp->fresh()->stage_id)->toBe($new->id);
+    $this->actingAs($this->agent)->post("/contacts/{$this->pat->ulid}/voice-log", $proposal)->assertSessionHasNoErrors();
+    expect($opp->fresh()->stage_id)->toBe($showing->id);
 });

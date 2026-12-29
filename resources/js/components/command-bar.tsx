@@ -165,7 +165,7 @@ export function CommandBar() {
                         {w.searchHint}
                     </DialogDescription>
                     <Command shouldFilter={false}>
-                        <div className="flex items-center gap-1 border-b pr-2 [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:border-b-0">
+                        <div className="flex items-center gap-1 border-b pr-12 [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:border-b-0">
                             <CommandInput
                                 placeholder={w.searchPlaceholder}
                                 value={query}

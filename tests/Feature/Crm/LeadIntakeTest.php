@@ -451,3 +451,16 @@ it('keeps the response window the owner saves, and says it saved (QA 28 Dec N030
         ->assertSessionHasNoErrors()->assertRedirect();
     $this->actingAs($this->owner)->get('/leads/settings')->assertInertia(fn (Assert $p) => $p->where('settings.respond_minutes', 12)->where('settings.max_passes', 3));
 });
+
+it('tells a visitor when their email or phone is wrong, keeps nothing, and shows a branded thank-you (QA 28 Dec N014, N015, N027, N028)', function (): void {
+    $source = $this->sources->create(['name' => 'Website', 'kind' => 'form', 'source' => 'website', 'heading' => 'Contact us'], $this->owner)['source'];
+    $url = '/l/'.$source->token;
+    $this->post($url, ['first_name' => 'Medge', 'email' => 'dyruv@', 'phone' => '1222222222222222222222'])->assertStatus(422)
+        ->assertSee('Check the email address')->assertSee('Type a 10-digit US phone number');
+    $this->post($url, ['first_name' => 'Eda', 'last_name' => 'Josh', 'email' => 'eda@example.com', 'phone' => '12345'])->assertStatus(422)->assertSee('Type a 10-digit US phone number');
+    expect(Lead::query()->count())->toBe(0);
+    // Leads from other channels keep what is usable: a bad phone never loses a Zapier lead with a good email.
+    $api = $this->sources->create(['name' => 'Zapier', 'kind' => 'api', 'source' => 'facebook'], $this->owner)['source'];
+    app(LeadIntake::class)->receive($api, ['first_name' => 'Zed', 'email' => 'zed@example.com', 'phone' => '12345']);
+    expect(Lead::query()->count())->toBe(1);
+});

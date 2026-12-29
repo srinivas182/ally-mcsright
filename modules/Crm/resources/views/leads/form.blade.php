@@ -49,7 +49,8 @@
             <input id="email" type="email" name="email" autocomplete="email" value="{{ $old['email'] ?? '' }}" @if(isset($errors['email'])) aria-invalid="true" aria-describedby="email_err" @endif>
             @isset($errors['email'])<p class="err" id="email_err">{{ $errors['email'][0] }}</p>@endisset
             <label for="phone">Mobile phone</label>
-            <input id="phone" type="tel" name="phone" autocomplete="tel" value="{{ $old['phone'] ?? '' }}">
+            <input id="phone" type="tel" name="phone" autocomplete="tel" value="{{ $old['phone'] ?? '' }}" @if(isset($errors['phone'])) aria-invalid="true" aria-describedby="phone_err" @endif>
+            @isset($errors['phone'])<p class="err" id="phone_err">{{ $errors['phone'][0] }}</p>@endisset
             <label for="intent">I'm looking to</label>
             <select id="intent" name="intent">
                 <option value="">Choose…</option>

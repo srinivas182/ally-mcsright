@@ -714,6 +714,16 @@ export default function Credits(props: Props) {
                     </div>
                     <div className="rounded-lg border p-4 text-sm md:col-span-2">
                         <h2 className="mb-2 font-semibold">By feature</h2>
+                        {/* QA 28 Dec (FB-31): what runs on its own, said plainly. */}
+                        <p className="mb-2 text-muted-foreground">
+                            Some work runs on its own and uses the
+                            brokerage&rsquo;s credits as it happens, marked
+                            Automatic below: for example the short summary of
+                            what a new website lead looked at before they wrote
+                            to you (a few credits per lead), the AI first reply
+                            and follow-up. You can switch each one off in its
+                            own settings.
+                        </p>
                         {usage.features.length === 0 && (
                             <p className="text-muted-foreground">
                                 No AI use yet this month.

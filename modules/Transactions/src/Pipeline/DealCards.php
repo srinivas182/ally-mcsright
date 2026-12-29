@@ -60,7 +60,7 @@ final class DealCards
         // price and home, so the card and the forecast show $1,850,000, not $0.
         $fill = array_filter(['deal_id' => $opp->deal_id === null ? $deal->id : null,
             'value_cents' => $opp->value_cents === null && $deal->price_cents > 0 ? $deal->price_cents : null,
-            'property' => ($opp->property ?? '') === '' && $deal->street !== null ? $deal->street : null], fn ($v): bool => $v !== null);
+            'property' => ($opp->property ?? '') === '' && $deal->street !== '' ? $deal->street : null], fn ($v): bool => $v !== null);
         if ($fill !== []) {
             $opp->update($fill);
         }

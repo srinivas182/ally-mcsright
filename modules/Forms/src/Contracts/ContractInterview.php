@@ -337,7 +337,7 @@ final class ContractInterview
             $out['contract.max_rate.'.$kind] = $pct('max_rate');
             $out['contract.max_origination.'.$kind] = $pct('max_origination');
         }
-        $two = fn (string $text): array => ($l = explode("\n", wordwrap((string) preg_replace('/\s+/', ' ', trim($text)), 70, "\n", true))) !== [''] ? [$l[0] ?? '', implode(' ', array_slice($l, 1))] : ['', ''];
+        $two = fn (string $text): array => ($l = explode("\n", wordwrap((string) preg_replace('/\s+/', ' ', trim($text)), 70, "\n", true))) !== [''] ? [$l[0], implode(' ', array_slice($l, 1))] : ['', ''];
         [$out['contract.excluded_1'], $out['contract.excluded_2']] = $two((string) ($a['excluded'] ?? ''));
         [$out['contract.repairs_1'], $out['contract.repairs_2']] = ($a['condition'] ?? null) === 'as_is_repairs' ? $two((string) ($a['repairs'] ?? '')) : ['', ''];
         $closing = isset($a['closing_date']) ? CarbonImmutable::parse((string) $a['closing_date']) : null;

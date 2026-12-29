@@ -17,6 +17,8 @@ type Question = {
         | 'longtext'
         | 'money'
         | 'days'
+        | 'years'
+        | 'percent'
         | 'year'
         | 'date'
         | 'yesno'

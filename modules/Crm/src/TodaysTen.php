@@ -64,7 +64,7 @@ final class TodaysTen
         // QA 28 Dec (BUG-076): every new lead not contacted yet in the last 30 days, not only the last 2; the longer one
         // waits, the higher it comes, matching the dashboard's "Waiting 3 days".
         foreach ($base()->where('lifecycle', Lifecycle::Lead)->whereNull('last_activity_at')->where('created_at', '>=', $now->subDays(30))->orderBy('created_at')->limit(20)->get() as $c) {
-            $days = (int) $c->created_at->diffInDays($now);
+            $days = $c->created_at !== null ? (int) $c->created_at->diffInDays($now) : 0;
             $add($c, 45 + min(15, $days * 3), $days >= 1 ? 'New lead, waiting '.$days.' '.($days === 1 ? 'day' : 'days') : 'New lead, not contacted yet');
         }
 

@@ -49,20 +49,19 @@ final class BrokerageLicences
 
     public function __construct(private readonly TenantContext $tenants) {}
 
+    /** The made-up license numbers in the story guides (broker, company, agents). Accepted only while payments are in test mode. */
+    public const DEMO_NUMBERS = ['0590123', '9004567', '0712345', '0734567', '214578'];
+
     /**
      * What the state's records say about a licence (no saving).
      *
      * @return array{status: string, expires_on: string|null, message: string|null, blocking: bool}
      */
-    /** The made-up license numbers in the story guides (broker, company, agents). Accepted only while payments are in test mode. */
-    public const DEMO_NUMBERS = ['0590123', '9004567', '0712345', '0734567', '214578'];
-
     public static function assess(string $state, string $stateName, string $number, string $holder, bool $isNew = false, bool $testMode = false): array
     {
         $state = strtoupper($state);
         $number = mb_substr(trim($number), 0, 40);
-        // QA 28 Dec (N002): the story guides' made-up numbers pass on the test site too, like "test".
-        if ($testMode && (mb_strtolower($number) === 'test' || in_array($number, self::DEMO_NUMBERS, true))) {
+        if ($testMode && mb_strtolower($number) === 'test') {
             return ['status' => 'test', 'expires_on' => null, 'message' => null, 'blocking' => false];
         }
         if (preg_match('/^[A-Za-z0-9 .\-]{3,40}$/', $number) !== 1) {
@@ -77,6 +76,10 @@ final class BrokerageLicences
             return ['status' => 'unchecked', 'expires_on' => null, 'message' => null, 'blocking' => false];
         }
         $expires = $found['expires_on'];
+        // QA 28 Dec (N002): the story guides' made-up numbers pass on the test site when the state has no such license.
+        if ($testMode && $found['status'] === 'not_found' && in_array($number, self::DEMO_NUMBERS, true)) {
+            return ['status' => 'test', 'expires_on' => null, 'message' => null, 'blocking' => false];
+        }
 
         return match ($found['status']) {
             'active' => ['status' => 'active', 'expires_on' => $expires, 'message' => null, 'blocking' => false],

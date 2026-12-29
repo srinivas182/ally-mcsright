@@ -319,7 +319,7 @@ final class Consultations implements BuyerAgreementGuard
         $value = $a['comp_value'] ?? null;
         $kind = $a['comp_kind'] ?? null;
         // QA 28 Dec (BUG-084): each mistake gets its own plain message.
-        if (! in_array($kind, ['percent', 'flat'], true) || ! is_numeric($value) || $value === '') {
+        if (! in_array($kind, ['percent', 'flat'], true) || ! is_numeric($value)) {
             throw ValidationException::withMessages(['comp_value' => 'Write the compensation as a specific percent of the price or a dollar amount. It can\'t be open-ended ("whatever the seller offers").']);
         }
         if ((float) $value <= 0) {
