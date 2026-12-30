@@ -186,6 +186,11 @@ days, and logs `df -h /` before and after. Automatic deploys download the images
 collects on the server. It never touches other apps' images, any running container, volumes or backups. The live
 release is written to `/opt/rightally/.live-release`. Check: `docker image ls rightally-app` shows two tags.
 
+**Every day as well**, even with no deploy, GitHub's _Server disk clean-up_ job (03:17 India time) asks the server to
+run `scripts/ops/cleanup.sh` with the same restricted key: the same clean-up, after any running deploy, without
+restarting anything (it runs even while automatic deploys are paused). Run it by hand any time:
+`cd /opt/rightally && bash scripts/ops/cleanup.sh`. Its output goes to `/var/log/rightally-deploy.log`.
+
 ## 7 · How much of the server it uses
 
 Set in `.env`; the defaults leave room for other sites on an 8 GB / 4-core VPS:

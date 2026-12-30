@@ -16,6 +16,18 @@ cd "$(dirname "$0")/../.."
 LOG=/var/log/rightally-deploy.log
 env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d '"' || true; }
 
+# 30 Dec 2026: the daily GitHub job asks for "cleanup" instead of "deploy": it only clears old RightAlly images and
+# build cache (scripts/ops/cleanup.sh), also while deploys are paused, waits for any running deploy first, and never restarts anything.
+if [ "${SSH_ORIGINAL_COMMAND:-deploy}" = "cleanup" ]; then
+    exec 9>/var/lock/rightally-deploy.lock
+    flock -w 1800 9 || { echo "A deploy is still running after 30 minutes; the clean-up runs tomorrow." >&2; exit 1; }
+    echo "Free space before: $(df -h / | awk 'NR==2 {print $4" free of "$2" ("$5" used)"}')"
+    bash scripts/ops/cleanup.sh >>"$LOG" 2>&1 || { echo "The clean-up did not finish; details are on the server in ${LOG}." >&2; exit 1; }
+    echo "Free space after: $(df -h / | awk 'NR==2 {print $4" free of "$2" ("$5" used)"}')"
+    echo "This app's images kept: $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^rightally-(app|web):' | tr '\n' ' ')"
+    exit 0
+fi
+
 if [ "$(env_value AUTO_DEPLOY)" = "off" ]; then
     echo "Automatic deploys are paused on the server (AUTO_DEPLOY=off in .env). Nothing changed."
     exit 0

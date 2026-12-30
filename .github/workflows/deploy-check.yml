@@ -15,6 +15,7 @@ on:
       - '.dockerignore'
       - '.env.production.example'
       - 'scripts/ops/**'
+      - '.github/workflows/server-cleanup.yml'
       - 'composer.lock'
       - 'package-lock.json'
       - 'modules/*/database/migrations/**'
@@ -116,6 +117,15 @@ jobs:
           docker image inspect "rightally-app:$live" "rightally-web:$live" >/dev/null   # the live one
           docker image inspect otherapp:keep "$foreign" >/dev/null                      # another app's, untouched
           docker container inspect otherapp-stopped >/dev/null
+          curl -fsS -o /dev/null -H "Host: app.rightally.app" http://127.0.0.1:8100/up
+
+      - name: The daily clean-up keeps the live release and changes nothing that runs
+        run: |
+          set -e
+          scripts/ops/cleanup.sh | tee /tmp/cleanup.log
+          grep -q 'Free space on / before' /tmp/cleanup.log && grep -q 'Free space on / after' /tmp/cleanup.log
+          for repo in rightally-app rightally-web; do [ "$(docker image ls "$repo" --format '{{.Tag}}' | grep -vxc '<none>')" = 2 ]; done
+          docker image inspect otherapp:keep >/dev/null
           curl -fsS -o /dev/null -H "Host: app.rightally.app" http://127.0.0.1:8100/up
 
       - name: Logs if anything failed

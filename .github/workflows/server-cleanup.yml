@@ -1,0 +1,44 @@
+# Daily disk clean-up on the production server (30 Dec 2026, owner's request after the shared server's disk filled up).
+#
+# Every day, even with no deploy, the server clears old RightAlly images (keeping the live release and the one before
+# it), RightAlly's unnamed leftovers and build cache older than 3 days, and logs the free space. It uses the same
+# restricted deploy key: the server's scripts/ops/deploy-from-github.sh sees "cleanup" and runs only
+# scripts/ops/cleanup.sh, after any running deploy. Nothing running is restarted; other apps are never touched.
+name: Server disk clean-up
+
+on:
+  schedule:
+    - cron: '47 21 * * *' # 03:17 in India, a quiet hour for US brokerages too
+  workflow_dispatch:
+
+# Its own group, so it can never cancel a waiting deploy; on the server it waits for any running deploy (same lock).
+concurrency:
+  group: server-cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Clean up old images on the server
+    if: vars.AUTO_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - name: Clean up on the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$USER_NAME@$HOST" cleanup </dev/null
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
