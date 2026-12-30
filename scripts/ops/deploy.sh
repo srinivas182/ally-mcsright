@@ -42,7 +42,7 @@ PREVIOUS="$(live_release)"
 
 say "0. Making room first (keeps ${PREVIOUS:-the live release} and the one before it)"
 space "before"
-prune_releases "${PREVIOUS}" 1
+keep_two "${PREVIOUS}"
 prune_leftovers
 space "after clearing old images"
 
@@ -129,13 +129,13 @@ for _ in $(seq 1 20); do
 done
 
 if [ "${ok}" = 1 ]; then
-    printf '%s\n' "${APP_RELEASE}" > .live-release
-    say "8. Clearing old images (keeps ${APP_RELEASE} and ${PREVIOUS:-the one before it})"
-    if [ -n "${PREVIOUS}" ] && [ "${PREVIOUS}" != "${APP_RELEASE}" ]; then
-        prune_releases "${APP_RELEASE} ${PREVIOUS}" 0
-    else
-        prune_releases "${APP_RELEASE}" 1
-    fi
+    # Line 1: the live release; line 2: the one before it, kept for going back (a redeploy of the same release keeps
+    # the one before that).
+    BEFORE="${PREVIOUS}"
+    [ "${PREVIOUS}" = "${APP_RELEASE}" ] && BEFORE="$(previous_release "${APP_RELEASE}")"
+    printf '%s\n' "${APP_RELEASE}" ${BEFORE:+"${BEFORE}"} > .live-release
+    say "8. Clearing old images (keeps ${APP_RELEASE}${BEFORE:+ and ${BEFORE}})"
+    keep_two "${APP_RELEASE}"
     prune_leftovers
     space "after the deploy"
     say "Done: ${APP_RELEASE} is live."
@@ -157,7 +157,7 @@ else
         if [ "${FAILED}" != "${PREVIOUS}" ]; then
             docker image rm "rightally-app:${FAILED}" "rightally-web:${FAILED}" >/dev/null 2>&1 || true
         fi
-        prune_releases "${PREVIOUS}" 1
+        keep_two "${PREVIOUS}"
         prune_leftovers
     fi
     space "after the rollback"

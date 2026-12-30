@@ -22,6 +22,20 @@ live_release() {
     docker image inspect rightally-app:current --format '{{ index .Config.Labels "rightally.release" }}' 2>/dev/null || true
 }
 
+# The release before the live one, as the last good deploy wrote it down (line 2 of .live-release), when line 1 is the
+# live release. Empty when unknown (then prune_releases falls back to image dates).
+previous_release() {
+    local live="$1"
+    [ -s .live-release ] && [ "$(head -n 1 .live-release)" = "${live}" ] && sed -n 2p .live-release || true
+}
+
+# keep_two <live release>: the live release and the one before it stay; every other release of this app goes.
+keep_two() {
+    local live="$1" prev
+    prev="$(previous_release "${live}")"
+    if [ -n "${prev}" ]; then prune_releases "${live} ${prev}" 0; else prune_releases "${live}" 1; fi
+}
+
 # prune_releases "<releases to keep>" <how many other releases to keep as well>
 # The others kept are the newest ones OLDER than the first release named (the ones you can go back to; a newer one is
 # a release that failed). Removes every other tag of rightally-app and rightally-web (and the old "current" alias). An image a running

@@ -17,7 +17,7 @@ source scripts/ops/images.sh # the RightAlly folder (cd above)
 echo "==== $(date -u '+%Y-%m-%d %H:%M:%S UTC') daily clean-up ===="
 LIVE="$(live_release)"
 space "before"
-prune_releases "${LIVE}" 1
+keep_two "${LIVE}"
 prune_leftovers
 space "after"
 echo "This app's images kept: $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^rightally-(app|web):' | tr '\n' ' ')"
