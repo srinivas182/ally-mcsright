@@ -113,6 +113,8 @@ final class ValuationController
                 'intent' => 'sell', 'property' => $address.' '.$zip, 'zip' => $zip, 'price' => $estimate['mid'] ?? null, 'message' => $message,
                 'sms_consent' => $request->boolean('sms_consent'), 'referrer' => mb_substr((string) $request->input('first_referrer', ''), 0, 500),
                 'landing_url' => mb_substr((string) $request->input('landing_url', ''), 0, 500),
+                // QA 28 Dec (BUG-090): the timeline names the page the form was sent from, not the first page they landed on.
+                'form_page' => (string) (parse_url((string) $request->headers->get('referer', ''), PHP_URL_PATH) ?: '/home-value'),
             ], $request, 'valuation', null, ['address' => $address.' '.$zip, 'mid' => $estimate['mid'] ?? null]);
         } catch (ValidationException $e) {
             return FormNotice::back($back, (string) (collect($e->errors())->flatten()->first() ?? 'Please check the form.'), 'value', $request->all());

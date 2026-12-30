@@ -7,6 +7,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Audit\AuditEvent;
+use Modules\Core\Audit\AuditPresenter;
+use Modules\Core\Audit\FlushAuditOutbox;
 use Modules\Core\Tenancy\Models\Tenant;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\ManageContacts;
@@ -125,4 +127,20 @@ it('keeps each brokerage\'s log and chain separate, and shows it to owners only'
     app(Timeline::class)->log($sam, ['type' => 'note', 'body' => 'x'], $this->owner);
     $this->actingAs($this->owner)->get("/contacts/{$sam->ulid}")->assertInertia(fn (Assert $page) => $page
         ->where('history.0.what', 'viewed contact')->where('history.0.who', $this->owner->name));
+});
+
+it('shows a contact\'s change history in plain words, with names in place of user ids (QA 24 Dec BUG-075)', function (): void {
+    $this->actingAs($this->owner);
+    $sam = app(ManageContacts::class)->create(['first_name' => 'Sam', 'email' => 's@x.test'], $this->owner);
+    app(ManageContacts::class)->update($sam, ['lifecycle' => 'active', 'owner_user_id' => $this->agent->id], $this->owner);
+    (new FlushAuditOutbox)->handle();
+
+    $this->get("/contacts/{$sam->ulid}")->assertOk()->assertInertia(function (Assert $p): void {
+        $rows = collect($p->toArray()['props']['history']);
+        $all = (string) json_encode($rows);
+        expect($all)->not->toContain('owner_user_id')->not->toContain('primary_email')->not->toContain('first_name')->not->toContain('lifecycle')
+            ->and($all)->toContain('"agent":')->toContain('"new":"'.$this->owner->name.'"')->toContain('stage');
+    });
+    expect(AuditPresenter::label('owner_user_id'))->toBe('agent')
+        ->and(AuditPresenter::label('some_new_thing_id'))->toBe('some new thing');
 });

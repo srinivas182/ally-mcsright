@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { BackOfficeLook, type Look } from '@/components/brand/back-office-look';
@@ -34,10 +34,17 @@ type Brokerage = {
 
 const select = 'h-12 rounded-md border bg-background px-3';
 const colorNames: Record<keyof Colors, string> = {
-    primary: 'Main color',
+    primary: 'Design main color',
     accent: 'Accent',
     ink: 'Text',
     paper: 'Background',
+};
+/** QA 28 Dec (N008): where each brand-kit color is used. The back office and website color is set at the top. */
+const colorHelp: Record<keyof Colors, string> = {
+    primary: 'Headings and buttons in designs, flyers and videos',
+    accent: 'Second color for highlights in designs',
+    ink: 'Words in designs and emails',
+    paper: 'Behind the words in designs',
 };
 
 /** Ally Studio brand kit (specs/grow/13): yours, and the brokerage's for owners. */
@@ -62,6 +69,8 @@ export default function StudioBrand({
     signature: string;
     look?: Look | null;
 }) {
+    const tenantName = usePage<{ tenant?: { name?: string } | null }>().props
+        .tenant?.name;
     const mine = useForm({
         for: 'me',
         headshot: null as File | null,
@@ -155,8 +164,11 @@ export default function StudioBrand({
             ))}
             <div className="flex flex-wrap gap-3 sm:col-span-2">
                 {(Object.keys(colorNames) as (keyof Colors)[]).map((c) => (
-                    <label key={c} className="grid gap-1 text-sm">
-                        {colorNames[c]}
+                    <label key={c} className="grid max-w-[11rem] gap-1 text-sm">
+                        <span className="font-medium">{colorNames[c]}</span>
+                        <span className="text-xs text-muted-foreground">
+                            {colorHelp[c]}
+                        </span>
                         <input
                             type="color"
                             className="h-12 w-20 rounded border"
@@ -187,6 +199,7 @@ export default function StudioBrand({
                 {is_owner && officeLook && (
                     <BackOfficeLook
                         look={officeLook}
+                        name={tenantName}
                         kitColour={
                             brokerage?.colors.primary ?? kit.colors.primary
                         }

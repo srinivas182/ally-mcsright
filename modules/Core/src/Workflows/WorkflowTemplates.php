@@ -44,7 +44,7 @@ final class WorkflowTemplates
                     ['type' => 'wait', 'params' => ['days' => 3, 'hours' => 0]],
                     ['type' => 'notify', 'params' => ['to' => 'owner', 'message' => 'Finish your onboarding steps in RightAlly']],
                 ]],
-            'new_lead_plan' => ['name' => 'New website lead: follow-up and a call task', 'description' => 'New contacts from the website get a call task today.',
+            'new_lead_plan' => ['name' => 'New website lead: a call task today', 'description' => 'New contacts from the website get a call task for today. To also send messages, add a follow-up plan to it.' /* QA 28 Dec (FB-34): says what it does */,
                 'trigger' => 'contact.created', 'conditions' => [['fact' => 'source', 'op' => 'is', 'value' => 'website']], 'steps' => [
                     ['type' => 'create_task', 'params' => ['title' => 'Call the new website lead', 'due_days' => 0, 'assign' => 'owner']],
                 ]],

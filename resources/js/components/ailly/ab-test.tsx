@@ -53,7 +53,9 @@ export function AbTest({
                 <section className="grid gap-3 rounded-lg border p-4">
                     <h2 className="flex items-center gap-2 font-medium">
                         Results since{' '}
-                        {new Date(test.started_at ?? '').toLocaleDateString()}
+                        {new Date(test.started_at ?? '').toLocaleDateString(
+                            'en-US',
+                        )}
                         {test.on ? (
                             <Badge>Running</Badge>
                         ) : (

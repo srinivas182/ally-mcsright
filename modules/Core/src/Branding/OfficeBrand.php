@@ -21,5 +21,7 @@ final readonly class OfficeBrand
         public string $menu = 'dark',
         public string $letters = 'modern',
         public string $text = 'normal',
+        // QA 28 Dec (N015): the office phone, for pages outside the website (the hosted form's thank-you page).
+        public ?string $phone = null,
     ) {}
 }

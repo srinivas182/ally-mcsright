@@ -245,7 +245,7 @@ it('serves a fast, server-rendered hosted form and takes leads from it and from 
 
     // Bots: honeypot and too-fast submissions look successful but create nothing.
     $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 'website' => 'spam'])->assertRedirect($url.'/thanks');
-    $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 't' => Crypt::encryptString((string) time())])->assertRedirect($url.'/thanks');
+    $this->post($url, ['first_name' => 'Bot', 'email' => 'bot@x.test', 't' => Crypt::encryptString((string) time())])->assertStatus(422)->assertSee('press Send again'); // QA 28 Dec N014
     expect(Lead::query()->count())->toBe(0);
 
     $this->post($url, ['first_name' => 'Jane'])->assertStatus(422)->assertSee('Enter an email address or a US phone number.');
@@ -443,4 +443,24 @@ it('lists a person who asked twice once on Today, not once per lead (Story 14)',
     expect($second->contact_id)->toBe($first->contact_id)->and($second->id)->not->toBe($first->id);
     $titles = array_column(CrmBriefItems::items($this->ann), 'title');
     expect(collect($titles)->filter(fn (string $t): bool => str_contains($t, 'Maria Lopez'))->count())->toBe(1);
+});
+
+it('keeps the response window the owner saves, and says it saved (QA 28 Dec N030)', function (): void {
+    $this->actingAs($this->owner)->get('/leads/settings')->assertOk();
+    $this->actingAs($this->owner)->post('/leads/settings', ['respond_minutes' => 12, 'max_passes' => 3, 'fallback' => 'broker', 'fallback_user_id' => ''])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    $this->actingAs($this->owner)->get('/leads/settings')->assertInertia(fn (Assert $p) => $p->where('settings.respond_minutes', 12)->where('settings.max_passes', 3));
+});
+
+it('tells a visitor when their email or phone is wrong, keeps nothing, and shows a branded thank-you (QA 28 Dec N014, N015, N027, N028)', function (): void {
+    $source = $this->sources->create(['name' => 'Website', 'kind' => 'form', 'source' => 'website', 'heading' => 'Contact us'], $this->owner)['source'];
+    $url = '/l/'.$source->token;
+    $this->post($url, ['first_name' => 'Medge', 'email' => 'dyruv@', 'phone' => '1222222222222222222222'])->assertStatus(422)
+        ->assertSee('Check the email address')->assertSee('Type a 10-digit US phone number');
+    $this->post($url, ['first_name' => 'Eda', 'last_name' => 'Josh', 'email' => 'eda@example.com', 'phone' => '12345'])->assertStatus(422)->assertSee('Type a 10-digit US phone number');
+    expect(Lead::query()->count())->toBe(0);
+    // Leads from other channels keep what is usable: a bad phone never loses a Zapier lead with a good email.
+    $api = $this->sources->create(['name' => 'Zapier', 'kind' => 'api', 'source' => 'facebook'], $this->owner)['source'];
+    app(LeadIntake::class)->receive($api, ['first_name' => 'Zed', 'email' => 'zed@example.com', 'phone' => '12345']);
+    expect(Lead::query()->count())->toBe(1);
 });

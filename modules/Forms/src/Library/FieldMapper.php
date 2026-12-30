@@ -88,9 +88,12 @@ final class FieldMapper
                 $field = $known !== null
                     ? ['type' => $known['type'], 'bind' => $known['bind'], 'role' => $known['role'], 'label' => $known['label'],
                         'optional' => $known['role'] !== null && str_ends_with($known['role'], '2')] + $field
-                    // Not listed: left empty for the agent, never guessed from its name.
+                    // Not listed: left empty for the agent, never guessed from its name. QA 28 Dec (#30): named for where it
+                    // is on the page, not "Undefined 2" or "Text 22".
                     : ['type' => $f['type'] === 'checkbox' ? 'checkbox' : ($type === 'signature' ? 'signature' : 'text'), 'bind' => null,
-                        'role' => $type === 'signature' ? self::UNASSIGNED : null] + $field;
+                        'role' => $type === 'signature' ? self::UNASSIGNED : null, 'label' => self::placeLabel($f['type'] === 'checkbox', (int) $f['page'], $y, (float) $size[1])] + $field;
+            } elseif (preg_match('/^(undefined|text|check ?box|dollar amt|button|field|untitled)[\s\d_\-]*$/i', trim($words)) === 1) {
+                $field['label'] = self::placeLabel($type === 'checkbox', (int) $f['page'], $y, (float) $size[1]);
             }
             $fields[] = $field;
         }
@@ -99,6 +102,14 @@ final class FieldMapper
         }
 
         return $buyerLeft ? self::sidesByColumn($fields, $sizes) : $fields;
+    }
+
+    /** "Page 4, tick box near the top", for a box whose own name says nothing. */
+    private static function placeLabel(bool $checkbox, int $page, float $y, float $height): string
+    {
+        $where = $y < $height / 3 ? 'near the top' : ($y < 2 * $height / 3 ? 'in the middle' : 'near the bottom');
+
+        return 'Page '.$page.', '.($checkbox ? 'tick box' : 'box').' '.$where.' (not filled by the assistant)';
     }
 
     /**

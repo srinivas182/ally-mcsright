@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -174,8 +175,8 @@ export default function Money({ pending, weekly, royalties, month }: Props) {
                     </div>
                     <p className="text-muted-foreground">
                         Fees your commission plans say are payable to the
-                        franchisor, on deals closed {royalties.from} to{' '}
-                        {royalties.to}.
+                        franchisor, on deals closed {formatDay(royalties.from)}{' '}
+                        to {formatDay(royalties.to)}.
                     </p>
                     <p className="text-lg">
                         <strong>{usd(royalties.total_cents)}</strong> owed on{' '}

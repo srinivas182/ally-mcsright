@@ -11,7 +11,7 @@
 <body>
 @php($m = fn (int $c): string => ($c < 0 ? '(' : '').'$'.number_format(abs($c) / 100, 2).($c < 0 ? ')' : ''))
 <h1>{{ $brokerage }}</h1>
-<p class="muted">Profit and loss, {{ $pnl['from'] }} to {{ $pnl['to'] }}, with the same period last year</p>
+<p class="muted">Profit and loss, {{ \Carbon\CarbonImmutable::parse($pnl['from'])->format('m/d/Y') }} to {{ \Carbon\CarbonImmutable::parse($pnl['to'])->format('m/d/Y') }}, with the same period last year</p>
 <table>
     <tr><th>Income</th><th class="n">This period</th><th class="n">Last year</th></tr>
     @foreach ($pnl['revenue'] as $r)<tr><td>{{ $r['code'] }} {{ $r['name'] }}</td><td class="n">{{ $m($r['cents']) }}</td><td class="n">{{ $m($r['prior_cents']) }}</td></tr>@endforeach
@@ -21,7 +21,7 @@
     <tr class="t"><td>Total expenses</td><td class="n">{{ $m($pnl['expense_cents']) }}</td><td class="n">{{ $m($pnl['prior_expense_cents']) }}</td></tr>
     <tr class="t"><td>Net profit</td><td class="n">{{ $m($pnl['net_cents']) }}</td><td class="n">{{ $m($pnl['prior_net_cents']) }}</td></tr>
 </table>
-<h2>Balance sheet as of {{ $balance['as_of'] }}</h2>
+<h2>Balance sheet as of {{ \Carbon\CarbonImmutable::parse($balance['as_of'])->format('m/d/Y') }}</h2>
 <table>
     @foreach (['assets' => 'Assets', 'liabilities' => 'Liabilities', 'equity' => 'Equity'] as $k => $label)
         <tr><th>{{ $label }}</th><th></th></tr>
@@ -30,7 +30,7 @@
     @endforeach
 </table>
 @isset($closed)
-<h2>Trial balance as of {{ $balance['as_of'] }}</h2>
+<h2>Trial balance as of {{ \Carbon\CarbonImmutable::parse($balance['as_of'])->format('m/d/Y') }}</h2>
 <table>
     <tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr>
     @foreach ($closed['trial_balance'] as $r)<tr><td>{{ $r['code'] }} {{ $r['name'] }}</td><td class="n">{{ $r['debit_cents'] ? $m($r['debit_cents']) : '' }}</td><td class="n">{{ $r['credit_cents'] ? $m($r['credit_cents']) : '' }}</td></tr>@endforeach

@@ -28,7 +28,7 @@ export function StatusBadge({ status }: { status: TenantStatus }) {
 
 export function formatDate(value: string | null): string {
     return value
-        ? new Date(value).toLocaleDateString(undefined, {
+        ? new Date(value).toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'short',
               day: 'numeric',

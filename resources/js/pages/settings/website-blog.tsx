@@ -104,7 +104,7 @@ export default function WebsiteBlog({
                                     {p.published_at
                                         ? new Date(
                                               p.published_at,
-                                          ).toLocaleDateString()
+                                          ).toLocaleDateString('en-US')
                                         : ''}{' '}
                                     {p.author ? `· ${p.author}` : ''}
                                 </span>

@@ -186,6 +186,7 @@ final class DealController
             'winCard' => $deal->status === 'closed' && ($user->id === $deal->agent_user_id || self::reviewer($user)) ? app(WinCards::class)->forDeal($deal) : null, // RF1
             'cdas' => self::reviewer($user) ? app(Cdas::class)->forDeal($deal) : [],
             'titles' => self::reviewer($user) ? DB::connection(Connections::cell())->table('tx_title_companies')->whereNotNull('verified_at')->orderBy('name')->get(['ulid', 'name']) : [],
+            'dealTitle' => self::reviewer($user) ? Cdas::dealTitle($deal) : null,
             'can' => ['trust' => $user->isKind(UserKind::Owner) || $user->can('transactions.trust.manage'), 'approveCda' => $user->isKind(UserKind::Owner) || $user->can('transactions.cda.approve'),
                 'export' => $user->isKind(UserKind::Owner) || $user->can('transactions.export'), 'owner' => $user->isKind(UserKind::Owner),
                 'managePay' => $user->isKind(UserKind::Owner) || $user->can('compensation.calculations.manage')],

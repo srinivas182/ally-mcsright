@@ -124,6 +124,8 @@ export default function CmaPage({
         concessions: cma.net.concessions_cents / 100,
     });
     const [copied, setCopied] = useState(false);
+    // QA 28 Dec (BUG-091): no comparable homes means no price yet; nothing to share or print.
+    const noPrice = r.comps.length === 0 || r.likely_cents <= 0;
 
     return (
         <>
@@ -141,12 +143,15 @@ export default function CmaPage({
                             <Button variant="outline" asChild>
                                 <Link href="/pricing">All CMAs</Link>
                             </Button>
-                            <Button variant="outline" asChild>
-                                <a href={`/pricing/cma/${cma.ulid}/pdf`}>
-                                    Download PDF
-                                </a>
-                            </Button>
+                            {!noPrice && (
+                                <Button variant="outline" asChild>
+                                    <a href={`/pricing/cma/${cma.ulid}/pdf`}>
+                                        Download PDF
+                                    </a>
+                                </Button>
+                            )}
                             <Button
+                                disabled={noPrice}
                                 onClick={() =>
                                     router.post(
                                         `/pricing/cma/${cma.ulid}/share`,
@@ -200,10 +205,20 @@ export default function CmaPage({
                     <h2 id="price" className="text-sm text-muted-foreground">
                         Suggested price
                     </h2>
-                    <p className="text-3xl font-semibold">
-                        {usd(r.low_cents)} – {usd(r.high_cents)}
-                    </p>
-                    <p>
+                    {noPrice ? (
+                        <p role="alert" className="font-medium">
+                            No comparable homes were found near this address, so
+                            there is no price yet. Widen the search (a bigger
+                            area or more months), or add comparable homes by
+                            hand. Sharing and the PDF open once there is a
+                            price.
+                        </p>
+                    ) : (
+                        <p className="text-3xl font-semibold">
+                            {usd(r.low_cents)} – {usd(r.high_cents)}
+                        </p>
+                    )}
+                    <p hidden={noPrice}>
                         Most likely <strong>{usd(r.likely_cents)}</strong>{' '}
                         <Badge variant="outline">
                             {conf[r.confidence] ?? r.confidence}

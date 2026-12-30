@@ -96,7 +96,15 @@ function isLight(hex: string): boolean {
 }
 
 /** A small picture of the back office with the choices made so far. */
-function Preview({ look, lastGood }: { look: Look; lastGood: string }) {
+function Preview({
+    look,
+    lastGood,
+    name,
+}: {
+    look: Look;
+    lastGood: string;
+    name?: string;
+}) {
     // QA 19 and 21 Dec (Dinakar BUG-042): only a real colour code changes the preview ("blue" keeps the last good one).
     const valid = /^#[0-9a-fA-F]{6}$/.test(look.primary);
     const colour =
@@ -149,7 +157,7 @@ function Preview({ look, lastGood }: { look: Look; lastGood: string }) {
                             color: look.menu === 'dark' ? '#fff' : '#12151a',
                         }}
                     >
-                        Your brokerage
+                        {name || 'Your brokerage'}
                     </span>
                     {['Dashboard', 'CRM', 'Transactions', 'Marketing'].map(
                         (m, i) => (
@@ -203,9 +211,11 @@ function Preview({ look, lastGood }: { look: Look; lastGood: string }) {
 export function BackOfficeLook({
     look: start,
     kitColour,
+    name,
 }: {
     look: Look;
     kitColour?: string;
+    name?: string;
 }) {
     const [look, setLook] = useState<Look>(start);
     const [saving, setSaving] = useState(false);
@@ -268,7 +278,9 @@ export function BackOfficeLook({
                 <div className="grid gap-4">
                     <div className="grid gap-2 sm:grid-cols-[170px_1fr] sm:gap-5">
                         <div>
-                            <p className="font-semibold">Main color</p>
+                            <p className="font-semibold">
+                                Back office and website color
+                            </p>
                             <p className="text-sm text-muted-foreground">
                                 Buttons, links and highlights. Also your
                                 website's main color.
@@ -446,7 +458,7 @@ export function BackOfficeLook({
                     <p className="text-sm font-semibold text-muted-foreground">
                         Live preview
                     </p>
-                    <Preview look={look} lastGood={lastGood} />
+                    <Preview look={look} lastGood={lastGood} name={name} />
                     {typeof document !== 'undefined' &&
                         document.documentElement.classList.contains('dark') &&
                         look.menu !== 'dark' && (

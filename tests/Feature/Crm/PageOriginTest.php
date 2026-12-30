@@ -18,3 +18,8 @@ it('names the page a lead came from', function (): void {
         ->and(PageOrigin::label(null))->toBeNull()
         ->and(PageOrigin::label(''))->toBeNull();
 });
+
+it('names the hosted enquiry form, never its private link code (QA 28 Dec)', function (): void {
+    expect(PageOrigin::label('https://lonestar.rightally.app/l/Lhhme8dsZiSWi7rX5hp8zHNnRA8c3ODCx6F1qixI'))->toBe('the online enquiry form')
+        ->and(PageOrigin::label('/p/01MAMEMVB387KVFKVDDBQKC6J7'))->toBe('a page on the website');
+});

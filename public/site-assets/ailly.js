@@ -237,6 +237,7 @@
                 JSON.stringify({
                     id: state.id,
                     items: state.items.slice(-30),
+                    visitor: state.visitor || null,
                     last: state.last || 0,
                     answers: state.answers || 0,
                     search: state.search || null,
@@ -620,7 +621,6 @@
                 r.type = 'radio';
                 r.name = 'slot';
                 r.value = s.start;
-                r.required = true;
                 r.setAttribute('data-agent', s.agent);
                 lab.appendChild(r);
                 lab.appendChild(
@@ -632,6 +632,25 @@
                 );
                 list.appendChild(lab);
             });
+            // QA 24 Dec (Dinakar BUG-022): a day that is not listed (a Saturday) can still be asked for.
+            var more = el('label', 'ailly-other');
+            var mt = el('input');
+            mt.type = 'text';
+            mt.name = 'when_other';
+            mt.autocomplete = 'off';
+            mt.maxLength = 120;
+            mt.placeholder = t('other') + ': ' + t('otherPh');
+            mt.setAttribute('aria-label', t('other'));
+            mt.addEventListener('input', function () {
+                if (mt.value)
+                    list.querySelectorAll('input[name="slot"]').forEach(
+                        function (x) {
+                            x.checked = false;
+                        },
+                    );
+            });
+            more.appendChild(mt);
+            list.appendChild(more);
         }
         chosen.refill = fill;
         post('/_ailly/slots', { kind: want }).then(function (d) {
@@ -695,6 +714,11 @@
         field(t('name'), 'text', 'name', 'name', true, t('namePh'));
         field(t('phone'), 'tel', 'phone', 'tel', false, t('phonePh'));
         field(t('email'), 'email', 'email', 'email', false, t('emailPh'));
+        // QA 24 Dec (FB-25): never ask again for a name, phone or email already given in this chat.
+        var known = state.visitor || {};
+        if (known.name) f.name.value = known.name;
+        if (known.phone) f.phone.value = known.phone;
+        if (known.email) f.email.value = known.email;
         var c = el('label', 'consent');
         var box = el('input');
         box.type = 'checkbox';
@@ -776,6 +800,12 @@
                 state.items = state.items.filter(function (i) {
                     return i.role !== 'contact';
                 });
+                state.visitor = {
+                    name: f.name.value,
+                    phone: f.phone.value,
+                    email: f.email.value,
+                };
+                save();
                 f.remove();
                 var text = d.booked
                     ? t(
@@ -1001,6 +1031,8 @@
             }
             state.answers = (state.answers || 0) + 1;
             if (d.search_url) state.search = d.search_url;
+            // QA 24 Dec (FB-25): what they typed in the chat fills in the booking form later.
+            if (d.visitor) state.visitor = d.visitor;
             add(
                 {
                     role: 'ailly',

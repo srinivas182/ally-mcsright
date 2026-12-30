@@ -44,6 +44,13 @@ final class Engagement
         foreach ($agents as $a) {
             [$risk, $reasons] = $this->retention->score($a, $today, $facts[$a->id]);
             $active = $a->last_active_at ?? $a->last_login_at;
+            // QA 28 Dec (BUG-098): two weeks or more without using RightAlly, and nothing done this week, is worth a word.
+            $quietDays = $active !== null ? (int) CarbonImmutable::parse((string) $active)->diffInDays($today) : null;
+            $nothing = (int) ($outreach[$a->id] ?? 0) + (int) ($tasks[$a->id] ?? 0) + (int) ($deals[$a->id] ?? 0) === 0;
+            if ($nothing && ($quietDays === null || $quietDays >= 14) && $risk < 30) {
+                $risk = 30;
+                $reasons[] = $quietDays === null ? 'Has not used RightAlly yet' : 'Quiet for '.intdiv($quietDays, 7).' weeks';
+            }
             $out[] = ['id' => $a->id, 'name' => (string) $a->name, 'last_active' => $active !== null ? CarbonImmutable::parse((string) $active)->toDateString() : null,
                 'outreach_7d' => (int) ($outreach[$a->id] ?? 0), 'tasks_7d' => (int) ($tasks[$a->id] ?? 0), 'deals_30d' => (int) ($deals[$a->id] ?? 0),
                 'courses_90d' => (int) ($courses[$a->id] ?? 0), 'practice_30d' => (int) ($practice[$a->id] ?? 0),

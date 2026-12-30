@@ -26,7 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { PhoneInput } from '@/components/ui/number-inputs';
+import { PhoneInput, formatUsPhone } from '@/components/ui/number-inputs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -110,7 +110,8 @@ function QuickAdd({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <div className="flex items-center justify-between gap-2">
+                    {/* QA 28 Dec (Story 8 #12): room for the close button. */}
+                    <div className="flex items-center justify-between gap-2 pr-8">
                         <DialogTitle>Add a contact</DialogTitle>
                         <VoiceButton
                             label="Say it"
@@ -133,7 +134,9 @@ function QuickAdd({
                                         phone: contact.phone,
                                         source: contact.source,
                                     });
-                                    setPhoneDisplay(contact.phone);
+                                    setPhoneDisplay(
+                                        formatUsPhone(contact.phone),
+                                    );
                                 } catch {
                                     // keep the form as typed
                                 }
@@ -475,6 +478,12 @@ export default function ContactsIndex({
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
+                            {/* QA 28 Dec (N010): add many at once from a spreadsheet. */}
+                            <Button variant="outline" asChild>
+                                <Link href="/apps/csv_import">
+                                    Import contacts
+                                </Link>
+                            </Button>
                             <Button onClick={() => setAdding(true)}>
                                 <PlusIcon aria-hidden="true" /> Add contact
                             </Button>
@@ -516,7 +525,7 @@ export default function ContactsIndex({
                     >
                         <SelectTrigger
                             aria-label="Filter by origin"
-                            className="w-40"
+                            className="w-auto min-w-40"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -588,12 +597,14 @@ export default function ContactsIndex({
                         description={
                             active
                                 ? 'Try another search.'
-                                : 'Add your first contact, or import a list later.'
+                                : 'Use Add contact at the top for one person, or bring a list from a spreadsheet.'
                         }
                         action={
                             !active && (
-                                <Button onClick={() => setAdding(true)}>
-                                    Add contact
+                                <Button variant="outline" asChild>
+                                    <Link href="/apps/csv_import">
+                                        Import a spreadsheet (CSV)
+                                    </Link>
                                 </Button>
                             )
                         }
@@ -615,7 +626,12 @@ export default function ContactsIndex({
                                             {c.name}
                                         </span>
                                         <span className="text-sm text-muted-foreground">
-                                            {[c.email, c.phone]
+                                            {[
+                                                c.email,
+                                                c.phone
+                                                    ? formatUsPhone(c.phone)
+                                                    : null,
+                                            ]
                                                 .filter(Boolean)
                                                 .join(' · ') ||
                                                 'No contact details'}

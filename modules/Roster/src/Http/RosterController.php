@@ -84,6 +84,8 @@ final class RosterController
             'toSign' => $target->id === $user->id ? array_values(array_filter([$agreements->latest('agreement'), $agreements->latest('policy')],
                 fn ($a) => $a !== null && ! $agreements->signed($target, $a['kind']))) : [],
             'requests' => app(UpdateRequests::class)->pending($target->id),
+            // QA 28 Dec (N024): every update sent, with what happened to it, for the agent and the broker alike.
+            'updates' => app(UpdateRequests::class)->recent($target->id),
             'ce' => app(ContinuingEducation::class)->progress($target),
             'canVerify' => Roster::manages($user) && app(Verification::class)->available()]);
     }
@@ -251,6 +253,16 @@ final class RosterController
         return back();
     }
 
+    public function cancelFlow(Request $request, string $agent, string $kind, Flows $flows): RedirectResponse
+    {
+        abort_unless(in_array($kind, ['onboarding', 'offboarding'], true), 404);
+        $data = $request->validate(['why' => ['required', 'string', 'max:200']], ['why.required' => 'Say why it is cancelled.']);
+        $flows->cancel(User::query()->where('ulid', $agent)->firstOrFail(), $kind, self::user($request), $data['why']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => ucfirst($kind).' cancelled.']);
+
+        return back();
+    }
+
     public function markTask(Request $request, int $task, Flows $flows): RedirectResponse
     {
         $data = $request->validate(['done' => ['required', 'boolean']]);
@@ -275,10 +287,16 @@ final class RosterController
 
     public function submitRequest(Request $request, UpdateRequests $requests): RedirectResponse
     {
-        $data = $request->validate(['kind' => ['required', 'in:licence,eo,association,mls'], 'state_code' => ['nullable', 'string', 'size:2'], 'number' => ['nullable', 'string', 'max:40'],
-            'issuer' => ['nullable', 'string', 'max:120'], 'expires_on' => ['nullable', 'date', 'after:today'], 'file' => ['required', 'file', 'max:15360']],
+        // QA 28 Dec (N026, N028): what the broker's approval needs is asked for here. A license sent without its state,
+        // number or expiry used to wait forever: Approve could not file it and said nothing.
+        $data = $request->validate(['kind' => ['required', 'in:licence,eo,association,mls'], 'state_code' => ['nullable', 'required_if:kind,licence', 'string', 'size:2'],
+            'number' => ['nullable', 'required_if:kind,licence', 'string', 'max:40'], 'issuer' => ['nullable', 'required_if:kind,eo,association,mls', 'string', 'max:120'],
+            'expires_on' => ['nullable', 'required_if:kind,licence,eo', 'date', 'after:today'], 'file' => ['required', 'file', 'max:15360']],
             // Story 1: an expired licence sent by mistake is caught here, not left for the broker to spot.
-            ['expires_on.after' => 'That date has already passed. Send your renewed document with its new expiry date.']);
+            ['expires_on.after' => 'That date has already passed. Send your renewed document with its new expiry date.',
+                'state_code.required_if' => 'Choose the state on your license.', 'number.required_if' => 'Type your license number.',
+                'issuer.required_if' => 'Type the insurer, association or MLS name.', 'expires_on.required_if' => 'Type the expiry date on the document.',
+                'file.required' => 'Attach the document (a PDF or photo).']);
         $requests->submit(self::user($request), $data['kind'], ['state_code' => $data['state_code'] ?? null, 'number' => $data['number'] ?? null,
             'issuer' => $data['issuer'] ?? null, 'expires_on' => $data['expires_on'] ?? null], $request->file('file'));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Sent to your brokerage for approval.']);

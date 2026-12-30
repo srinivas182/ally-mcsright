@@ -26,7 +26,7 @@ export type TaskRow = {
 };
 
 const dueLabel = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
@@ -117,7 +117,12 @@ export function TaskList({
                                         router.post(
                                             `/tasks/${t.ulid}/reschedule`,
                                             { due },
-                                            { preserveScroll: true },
+                                            {
+                                                preserveScroll: true,
+                                                // BUG-081: the list moves it at once, wherever it is shown.
+                                                onSuccess: () =>
+                                                    router.reload(),
+                                            },
                                         )
                                     }
                                 >

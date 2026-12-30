@@ -24,8 +24,15 @@ use Modules\Forms\Templates;
 /** The signer's side (no sign-in; secret link) and public document verification. */
 final class SigningController
 {
-    public function show(Request $request, string $token, Signing $signing): Response
+    public function show(Request $request, string $token, Signing $signing): Response|\Illuminate\Http\Response
     {
+        // QA 28 Dec (#36): an older link (a reminder or a "sign in person" sends a new one) says so, instead of a bare
+        // "page not found".
+        if (! $signing->knows($token)) {
+            $brand = MailBrand::current();
+
+            return response()->view('forms::link-replaced', ['brokerage' => app(TenantContext::class)->current()->name, 'logo' => $brand['logo'], 'color' => $brand['color']], 404);
+        }
         ['signer' => $s, 'packet' => $p] = $signing->byToken($token, true);
         if ($p->status === 'sent') {
             $signing->viewed($token, $request->ip());

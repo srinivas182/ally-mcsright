@@ -77,7 +77,19 @@ final class LeadIntake
         if ($first === '' && $last === '') {
             $errors['first_name'] = 'Enter a name.';
         }
-        if ($email === null && $phone === null) {
+        // QA 28 Dec (N014, N027, N028): what the visitor typed must be right, or they are told and can fix it. A wrong
+        // phone was dropped quietly before, so the agent got a lead with no phone and the visitor never knew.
+        // Only forms a person fills in (check_typed); leads from Zapier, Facebook or email keep what is usable.
+        $strict = (bool) ($in['check_typed'] ?? false);
+        $typedEmail = $strict ? trim((string) ($in['email'] ?? '')) : '';
+        $typedPhone = $strict ? trim((string) ($in['phone'] ?? '')) : '';
+        if ($typedEmail !== '' && $email === null) {
+            $errors['email'] = 'Check the email address, for example name@example.com.';
+        }
+        if ($typedPhone !== '' && $phone === null) {
+            $errors['phone'] = 'Type a 10-digit US phone number, for example (713) 555-0142.';
+        }
+        if ($email === null && $phone === null && ! isset($errors['email']) && ! isset($errors['phone'])) {
             $errors['email'] = 'Enter an email address or a US phone number.';
         }
         if ($errors !== []) {
@@ -142,7 +154,7 @@ final class LeadIntake
             }
 
             $what = ucfirst(str_replace('_', ' ', $sourceValue)).' lead'.($intent !== null ? " ({$intent})" : '').($property !== '' ? ": {$property}" : '')
-                .(($from = PageOrigin::label($landing)) !== null ? ", from {$from}" : ''); // Dec 2026: which page they came from
+                .(($from = PageOrigin::label(isset($in['form_page']) ? (string) $in['form_page'] : $landing)) !== null ? ", from {$from}" : ''); // Dec 2026: which page they came from
             $this->timeline->system($contact, $isNew ? "New {$what}".($message !== '' ? " — \"{$message}\"" : '') : "New inquiry from this contact. {$what}".($message !== '' ? " — \"{$message}\"" : ''));
             if ($sharesPhoneWith !== null && $isNew) {
                 $this->timeline->system($contact, 'Gave the same phone number as '.trim((string) $sharesPhoneWith->name).'. Saved as a separate person so neither name nor email is lost; merge them if they are the same person.');

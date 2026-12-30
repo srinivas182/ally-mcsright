@@ -81,7 +81,7 @@ export default function Fees({ fees, canManage }: Props) {
                                     v{v.version} from{' '}
                                     {new Date(
                                         v.effective_from,
-                                    ).toLocaleDateString()}
+                                    ).toLocaleDateString('en-US')}
                                     : {describe(v)}
                                 </span>
                             ))}

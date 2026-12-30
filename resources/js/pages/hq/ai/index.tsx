@@ -1407,7 +1407,7 @@ export default function AiConsole({
                                         <span>
                                             {new Date(
                                                 run.started_at,
-                                            ).toLocaleDateString()}
+                                            ).toLocaleDateString('en-US')}
                                         </span>
                                         <span className="capitalize">
                                             {run.status.replace('_', ' ')} ·{' '}

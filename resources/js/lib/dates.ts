@@ -14,7 +14,7 @@ export function formatDay(
     value: string,
     options?: Intl.DateTimeFormatOptions,
 ): string {
-    return asDay(value).toLocaleDateString(undefined, options);
+    return asDay(value).toLocaleDateString('en-US', options); // QA 28 Dec: US dates (12/28/2026) for every viewer
 }
 
 /**
@@ -25,7 +25,7 @@ export function formatMoment(value: string): string {
         ? `${value.replace(' ', 'T')}Z`
         : value;
 
-    return new Date(utc).toLocaleString(undefined, {
+    return new Date(utc).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',

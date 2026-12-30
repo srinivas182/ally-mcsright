@@ -61,8 +61,11 @@ final class LeadScoring
         if ($contact !== null) {
             // QA 16 Dec (Lakshmi B036): "Replied" means they answered something we sent, not the form they filled in.
             $firstOut = Message::query()->where('contact_id', $contact->id)->where('direction', 'out')->where('created_at', '>=', $lead->created_at)->orderBy('id')->value('created_at');
-            $inbound = Message::query()->where('contact_id', $contact->id)->where('direction', 'in')->where('created_at', '>=', $lead->created_at)->orderBy('id')->get(['created_at', 'body']);
-            $replies = $firstOut === null ? collect() : $inbound->filter(fn ($m): bool => $m->created_at->gte(CarbonImmutable::parse((string) $firstOut)))->values();
+            $inbound = Message::query()->where('contact_id', $contact->id)->where('direction', 'in')->where('created_at', '>=', $lead->created_at)->orderBy('id')->get(['id', 'created_at', 'body', 'channel']);
+            // QA 28 Dec (BUG-080): the website form itself (channel "web") is never a reply, even when it is saved in the
+            // same second as the automatic email; a reply comes after our first message.
+            $firstOutId = Message::query()->where('contact_id', $contact->id)->where('direction', 'out')->where('created_at', '>=', $lead->created_at)->orderBy('id')->value('id');
+            $replies = $firstOut === null ? collect() : $inbound->filter(fn ($m): bool => $m->channel !== 'web' && (int) $m->id > (int) $firstOutId)->values();
             if ($replies->isNotEmpty()) {
                 $add(20, 'Replied');
                 if (CarbonImmutable::parse((string) $firstOut)->diffInMinutes($replies->first()->created_at) <= 10) {

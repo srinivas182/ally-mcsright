@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -55,7 +56,8 @@ export function AppSidebar() {
                                             <img
                                                 src={tenant.logo}
                                                 alt=""
-                                                className="size-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
+                                                // QA 28 Dec (N011): a wide logo keeps its shape.
+                                                className="h-8 w-auto max-w-24 min-w-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
                                             />
                                         ) : (
                                             <span
@@ -81,11 +83,11 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
+            <MenuWithHint>
                 {/* UX2: on a phone the menu opens with search (type or speak) at the top. */}
                 <PhoneSearch />
                 <NavMain />
-            </SidebarContent>
+            </MenuWithHint>
 
             <SidebarFooter>
                 <NavSettings />
@@ -93,5 +95,50 @@ export function AppSidebar() {
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
+    );
+}
+
+/**
+ * QA 28 Dec (FB-36): with Large text the menu can be taller than the screen; a "More below" line shows while there is
+ * more to scroll to, so Transactions, Marketing and Team never look missing.
+ */
+function MenuWithHint({ children }: { children: React.ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const [more, setMore] = useState(false);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) {
+            return;
+        }
+        const check = () =>
+            setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+        check();
+        el.addEventListener('scroll', check, { passive: true });
+        window.addEventListener('resize', check);
+        const watch = new ResizeObserver(check);
+        watch.observe(el);
+
+        return () => {
+            el.removeEventListener('scroll', check);
+            window.removeEventListener('resize', check);
+            watch.disconnect();
+        };
+    }, []);
+
+    return (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+            <SidebarContent ref={ref}>{children}</SidebarContent>
+            {more && (
+                <button
+                    type="button"
+                    className="pointer-events-auto absolute inset-x-0 bottom-0 bg-gradient-to-t from-sidebar via-sidebar/95 to-transparent pt-6 pb-1 text-center text-xs font-medium text-sidebar-foreground/80 group-data-[collapsible=icon]:hidden"
+                    onClick={() =>
+                        ref.current?.scrollBy({ top: 240, behavior: 'smooth' })
+                    }
+                >
+                    More below ↓
+                </button>
+            )}
+        </div>
     );
 }

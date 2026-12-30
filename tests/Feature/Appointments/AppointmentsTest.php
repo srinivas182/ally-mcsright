@@ -86,3 +86,14 @@ it('records a specific buyer agreement and stops showings until it is signed', f
     $this->actingAs($this->agent)->post("/appointments/{$ulid}/finish", ['send_guide' => true]);
     Mail::assertSent(GuideMail::class, fn (GuideMail $m): bool => $m->hasTo('bea@x.test') && $m->agreementSigned === true);
 });
+
+it('tells the agent when the listing commission is 0 or too high, each in plain words (QA 28 Dec)', function (): void {
+    $this->actingAs($this->agent)->post('/appointments', ['kind' => 'listing', 'contact' => $this->seller->ulid])->assertRedirect();
+    $ulid = (string) DB::table('appt_consultations')->value('ulid');
+
+    $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 0]])
+        ->assertSessionHasErrors(['listing_pct' => 'The listing commission must be more than 0.']);
+    $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 101]])
+        ->assertSessionHasErrors(['listing_pct' => "The listing commission can't be more than 20%. Check the number (for example 3)."]);
+    $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 3]])->assertSessionHasNoErrors();
+});

@@ -73,7 +73,7 @@ export default function Plans({
                         {subscription.grace_until
                             ? new Date(
                                   subscription.grace_until,
-                              ).toLocaleDateString()
+                              ).toLocaleDateString('en-US')
                             : 'next week'}
                         . Update your card to keep it that way.
                     </p>

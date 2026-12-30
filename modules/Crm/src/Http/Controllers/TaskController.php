@@ -91,6 +91,10 @@ final class TaskController
         abort_unless($this->tasks->canSee($user, $task), 404);
         $data = $request->validate(['due' => ['required', Rule::in(['today', 'tomorrow', 'next_week'])]]);
         $this->tasks->reschedule($task, $data['due'], $user);
+        // QA 28 Dec (BUG-081): say what happened.
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Moved to '.match ($data['due']) {
+            'today' => 'today', 'tomorrow' => 'tomorrow', default => 'next week'
+        }.': '.$task->title]);
 
         return back();
     }

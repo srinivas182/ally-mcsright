@@ -58,7 +58,8 @@ type DryRun = {
     steps: string[];
 };
 
-const select = 'rounded border bg-background px-2 py-1';
+// QA 28 Dec (BUG-097): boxes shrink to the page at Large text instead of running off the edge.
+const select = 'max-w-full min-w-0 rounded border bg-background px-2 py-1';
 
 function StepEditor({
     step,
@@ -220,7 +221,7 @@ export default function EditAutomation({ automation, catalogue }: Props) {
     return (
         <>
             <Head title={automation ? automation.name : 'New automation'} />
-            <div className="flex max-w-3xl flex-col gap-4 p-4 text-sm md:p-6">
+            <div className="flex max-w-3xl min-w-0 flex-col gap-4 p-4 text-sm md:p-6 [&_input]:max-w-full [&_section]:min-w-0">
                 <PageHeader
                     title={automation ? automation.name : 'New automation'}
                     description={
@@ -230,7 +231,7 @@ export default function EditAutomation({ automation, catalogue }: Props) {
                     }
                     actions={
                         automation && (
-                            <span className="flex items-center gap-2">
+                            <span className="flex flex-wrap items-center gap-2">
                                 <Badge
                                     variant={
                                         automation.on ? 'default' : 'secondary'

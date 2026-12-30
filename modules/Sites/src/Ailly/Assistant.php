@@ -76,6 +76,9 @@ final class Assistant
     /** QA 17 Dec (B046): said before the answer when the visitor's own message gave their details. */
     private ?string $notice = null;
 
+    /** @var array{name: string, email: string, phone: string}|null details the visitor typed in this message, for the booking form (QA 24 Dec FB-25) */
+    private ?array $visitor = null;
+
     /**
      * The name, email and US phone a visitor typed in a chat message ("I'm Ana Ruiz, 713-555-0199, ana@x.com"), or null
      * when it has neither an email nor a phone.
@@ -205,6 +208,7 @@ final class Assistant
                 $hasContact = true;
                 $ask = false;
                 $this->notice = 'Thanks'.($details['name'] !== '' ? ', '.strtok($details['name'], ' ') : '').'! I\'ve passed your details to an agent.';
+                $this->visitor = $details;
                 $c = $this->conversation($conversation);
             } catch (Throwable $e) {
                 report($e);
@@ -236,7 +240,7 @@ final class Assistant
             $result = $this->gateway->run(new AiTask(self::FEATURE, 'sites.ailly', 'ailly:'.$conversation.':'.((int) $c->visitor_messages + 1),
                 inputs: ['name' => AillySettings::persona($site, self::brokerageSite())['name'], 'brokerage' => $site->displayName(), 'area' => (string) ($site->info['area'] ?? $site->info['areas'] ?? 'the area'),
                     'today' => CarbonImmutable::now()->toFormattedDateString(), 'page' => (string) ($c->page ?: 'the home page'),
-                    'contact' => $hasContact ? 'the visitor already shared them; do not ask again.'
+                    'contact' => $hasContact ? 'the visitor already shared them and has been thanked; do not ask again or thank them again.'
                         // QA 17 Dec (Dinakar BUG-022): after a booking the assistant never says it can't book.
                         .(in_array($c->outcome ?? null, ['call', 'showing', 'listing'], true) ? ' Their '.$c->outcome.' is already booked or requested in this chat and the agent confirms it; never say you cannot book.' : '')
                         : ($settings['gate'] === 'booking' ? 'only ask when they want to book a call or a showing.' : 'do not ask in your reply; the website asks at the right moment.')],
@@ -737,7 +741,11 @@ final class Assistant
     {
         $i = $site->info;
 
+        // QA 24 Dec (Dinakar BUG-022): say which days can be booked online, so a Saturday request is not left hanging.
+        $days = app(Availability::class)->bookingDays($this->bookingAgents($site));
+
         return array_values(array_filter([
+            $days !== '' ? 'Online booking (calls and showings): '.$days.', not on public holidays. For any other day or time the visitor writes it under "Another time" in the booking form and an agent confirms; office hours are not the same as booking times.' : null,
             'Brokerage: '.$site->displayName(),
             isset($i['area']) || isset($i['areas']) ? 'Serves: '.(string) ($i['area'] ?? $i['areas']) : null,
             isset($i['phone']) ? 'Phone: '.(string) $i['phone'] : null,
@@ -808,11 +816,23 @@ final class Assistant
     private function out(string $reply, string $next, array $homes, bool $needsContact, bool $ended = false, ?array $value = null, bool $agent = false, ?string $searchUrl = null): array
     {
         if ($this->notice !== null && $reply !== '') {
-            $reply = $this->notice.' '.$reply;
+            // QA 24 Dec (Dinakar BUG-022): the visitor is thanked once ("Thanks, Alex! … Thanks, Alex." read twice).
+            $reply = $this->notice.' '.(self::withoutThanks($reply) ?: $reply);
             $this->notice = null;
         }
 
-        return ['reply' => $reply, 'next_step' => $next, 'homes' => $homes, 'needs_contact' => $needsContact, 'ended' => $ended, 'value' => $value, 'agent' => $agent, 'search_url' => $searchUrl];
+        // QA 24 Dec (Dinakar FB-25): the name and number typed in the chat fill in the booking form, so it never asks again.
+        // Only to this visitor's own browser, and only what they typed in this message.
+        $visitor = $this->visitor;
+        $this->visitor = null;
+
+        return ['reply' => $reply, 'next_step' => $next, 'homes' => $homes, 'needs_contact' => $needsContact, 'ended' => $ended, 'value' => $value, 'agent' => $agent, 'search_url' => $searchUrl, 'visitor' => $visitor];
+    }
+
+    /** A reply's opening "Thanks, Alex." or "Thank you!" taken off, when the visitor has just been thanked. */
+    public static function withoutThanks(string $reply): string
+    {
+        return ltrim((string) preg_replace('/^\s*(thanks|thank you)(\s+(so much|again))?(,\s*[\p{L}\'\-]+)?\s*[.!]+\s*/iu', '', $reply));
     }
 
     /**

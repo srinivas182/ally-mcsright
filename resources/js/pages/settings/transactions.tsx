@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatUsPhone } from '@/components/ui/number-inputs';
 import { PageHeader } from '@/components/ui/page-header';
 import { usd } from '@/lib/cents';
 
@@ -48,7 +49,7 @@ function Title({ t }: { t: Props['titles'][number] }) {
                 )}
             </span>
             <span className="text-muted-foreground">
-                {t.email} · {t.phone}
+                {t.email} · {formatUsPhone(t.phone)}
                 {t.note ? ` · ${t.note}` : ''}
             </span>
             {!t.verified_at && (
@@ -145,9 +146,14 @@ export default function TransactionsSettings({
                             aria-label="Title company phone"
                             placeholder="Phone"
                             className="w-40"
+                            type="tel"
                             value={title.data.phone}
                             onChange={(e) =>
-                                title.setData('phone', e.target.value)
+                                // QA 28 Dec (Story 8 #25): one US style as it is typed.
+                                title.setData(
+                                    'phone',
+                                    formatUsPhone(e.target.value),
+                                )
                             }
                         />
                         <Button type="submit" variant="outline">
@@ -181,7 +187,7 @@ export default function TransactionsSettings({
                     </h2>
                     <p>
                         {wire.last4
-                            ? `${wire.bank} account ending ${wire.last4}, verified ${wire.verified_at ? new Date(wire.verified_at).toLocaleDateString() : ''}`
+                            ? `${wire.bank} account ending ${wire.last4}, verified ${wire.verified_at ? new Date(wire.verified_at).toLocaleDateString('en-US') : ''}`
                             : 'Not set.'}{' '}
                         Only the last four digits are kept.
                     </p>

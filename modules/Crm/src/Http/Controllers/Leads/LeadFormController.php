@@ -9,6 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Branding\OfficeBrandSource;
+use Modules\Core\Branding\WebsiteAddress;
+use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Leads\LeadIntake;
 use Modules\Crm\Models\LeadSource;
@@ -44,7 +47,9 @@ final class LeadFormController
                 $shown = 0;
             }
             if (time() - $shown < 3) {
-                return $thanks; // filled faster than a person can
+                // QA 28 Dec (N014): autofill can be this quick: asked to send again, details kept, never a false "thank you".
+                return $this->page($source, $tenants, $request->only(['first_name', 'last_name', 'email', 'phone', 'message', 'intent', 'zip']),
+                    ['form' => ['Please check your details and press Send again.']], 422);
             }
         }
         $referer = (string) $request->headers->get('referer', '');
@@ -56,6 +61,7 @@ final class LeadFormController
             'referrer' => mb_substr((string) $request->input('first_referrer', ''), 0, 500),
             'landing_url' => mb_substr((string) ($request->input('landing_url') ?: $referer), 0, 500),
             'sms_consent' => $request->boolean('sms_consent'), 'consent_text' => (string) $source->consent_wording,
+            'check_typed' => true,
         ];
         foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid'] as $k) {
             if (is_string($request->input($k))) {
@@ -75,7 +81,13 @@ final class LeadFormController
     {
         $source = self::source($token);
 
-        return response()->view('crm::leads.thanks', ['brokerage' => $tenants->current()->name, 'source' => $source])->header('X-Robots-Tag', 'noindex');
+        // QA 28 Dec (N015): the brokerage's logo, color and phone, and a way back to its website.
+        $brand = app(OfficeBrandSource::class)->forCurrentTenant();
+        $site = WebsiteAddress::current();
+
+        return response()->view('crm::leads.thanks', ['brokerage' => $tenants->current()->name, 'source' => $source,
+            'logo' => $brand?->logo, 'colour' => $brand?->primary, 'phone' => $brand?->phone !== null ? Phone::format($brand->phone) : null,
+            'website' => $site !== null && $site['live'] ? 'https://'.$site['host'] : null])->header('X-Robots-Tag', 'noindex');
     }
 
     /**

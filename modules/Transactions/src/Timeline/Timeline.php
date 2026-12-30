@@ -56,7 +56,9 @@ final class Timeline
             $date = $f !== null ? DocIq::dateOf((string) $f['value']) : null;
             if ($date !== null) {
                 $raw = CarbonImmutable::parse($date);
-                $rolled = StatePacks::roll($raw, $state);
+                // QA 28 Dec (Story 7 #9): the option period is not moved off a weekend (TREC forms extend only the
+                // delivery of the earnest money and option fee; notice to terminate is due by 5 p.m. on the date set).
+                $rolled = $fact === 'option_period_end' ? $raw : StatePacks::roll($raw, $state);
                 $out[] = ['label' => $label, 'due_on' => $rolled->toDateString(),
                     'why' => 'From the contract (page '.$f['page'].')'.($rolled->notEqualTo($raw) ? ', moved from '.$raw->toFormattedDateString().' because it falls on a weekend or holiday' : '')];
             }
@@ -67,7 +69,8 @@ final class Timeline
                 if (in_array($label, array_column($out, 'label'), true)) {
                     continue;
                 }
-                $due = $business ? StatePacks::addBusinessDays($contract, $days, $state) : StatePacks::roll($contract->addDays($days), $state);
+                $due = $business ? StatePacks::addBusinessDays($contract, $days, $state)
+                    : ($label === 'Option period ends' ? $contract->addDays($days) : StatePacks::roll($contract->addDays($days), $state));
                 $out[] = ['label' => $label, 'due_on' => $due->toDateString(), 'why' => "{$days} ".($business ? 'business ' : '')."days after the contract date, the {$pack['name']} standard form's default. Check the contract ({$pack['source']})"];
             }
         }
@@ -75,7 +78,7 @@ final class Timeline
         $terms = (array) json_decode((string) ($deal->getAttribute('terms') ?? ''), true);
         if ($contract !== null && (int) ($terms['option_days'] ?? 0) > 0 && ! in_array('Option period ends', array_column($out, 'label'), true)) {
             $raw = $contract->addDays((int) $terms['option_days']);
-            $out[] = ['label' => 'Option period ends', 'due_on' => StatePacks::roll($raw, $state)->toDateString(), 'why' => (int) $terms['option_days'].' days after the contract date (the accepted offer)'];
+            $out[] = ['label' => 'Option period ends', 'due_on' => $raw->toDateString(), 'why' => (int) $terms['option_days'].' days after the contract date (the accepted offer); not moved for a weekend or holiday, so notice is due by 5 p.m. that day'];
         }
         // The deal's playbook (specs/ai/02, §19), and a linked 1031 sale's deadlines on the replacement purchase.
         $playbooks = app(Playbooks::class);

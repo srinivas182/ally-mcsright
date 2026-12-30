@@ -689,7 +689,7 @@ export default function AillySettings({
                                     <Textarea
                                         rows={2}
                                         maxLength={240}
-                                        placeholder={`Hi, I'm ${form.data.name}. I can help you find homes, answer questions about buying or selling, or connect you with an agent.`}
+                                        placeholder={`Hi! I'm ${/^Ask\s+/i.test(form.data.name) ? `the ${form.data.name.replace(/^Ask\s+/i, '')} assistant` : form.data.name}. I can help you find homes, answer questions about buying or selling, or connect you with an agent.`}
                                         value={form.data.greeting}
                                         onChange={(e) =>
                                             form.setData(

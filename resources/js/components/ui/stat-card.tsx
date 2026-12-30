@@ -58,7 +58,7 @@ function StatCard({
                     <span>
                         {change === 0
                             ? 'No change'
-                            : `${up ? 'Up' : 'Down'} ${Math.abs(change).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`}{' '}
+                            : `${up ? 'Up' : 'Down'} ${Math.abs(change).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`}{' '}
                         <span className="text-muted-foreground">
                             {comparison}
                         </span>

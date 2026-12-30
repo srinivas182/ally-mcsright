@@ -1,4 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -115,7 +116,8 @@ export default function MarketReports({
                                         {r.stopped > 0 &&
                                             `, ${r.stopped} stopped`}{' '}
                                         · {r.sent} sent
-                                        {r.next_on && ` · next ${r.next_on}`}
+                                        {r.next_on &&
+                                            ` · next ${formatDay(r.next_on)}`}
                                     </span>
                                 </li>
                             ))}

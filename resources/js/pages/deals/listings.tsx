@@ -125,12 +125,12 @@ export default function ListingsBoard({
                         to the seller about extending.
                     </p>
                 )}
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))]">
                     {Object.entries(columns).map(([key, label]) => (
                         <section
                             key={key}
                             aria-labelledby={`col-${key}`}
-                            className="grid content-start gap-3 rounded-xl border bg-muted/40 p-3"
+                            className="grid min-w-0 content-start gap-3 rounded-xl border bg-muted/40 p-3"
                         >
                             <h2
                                 id={`col-${key}`}
@@ -195,7 +195,8 @@ function ListingCard({ card, column }: { card: Card; column: string }) {
     return (
         <article
             className={cn(
-                'grid gap-1.5 rounded-lg border border-l-4 bg-background p-3 text-sm shadow-xs',
+                // QA 28 Dec (BUG-093): the card stays inside its column; long lines wrap.
+                'grid min-w-0 gap-1.5 rounded-lg border border-l-4 bg-background p-3 text-sm break-words shadow-xs',
                 BORDER[column],
             )}
         >
@@ -231,7 +232,7 @@ function ListingCard({ card, column }: { card: Card; column: string }) {
             </p>
             {card.closing_date && column === 'under_contract' && (
                 <p className="text-muted-foreground">
-                    Closing {card.closing_date}
+                    Closing {longDate(card.closing_date)}
                 </p>
             )}
             {card.warning && (
@@ -296,7 +297,7 @@ function ListingCard({ card, column }: { card: Card; column: string }) {
                     <Button
                         size="sm"
                         variant="ghost"
-                        className="w-fit"
+                        className="h-auto w-fit max-w-full py-1 text-left whitespace-normal"
                         onClick={() => setEditing(true)}
                     >
                         {card.expires_on

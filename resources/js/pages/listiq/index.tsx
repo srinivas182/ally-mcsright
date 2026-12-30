@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -160,7 +161,7 @@ export default function ListIqIndex({
                                         {l.status === 'ready'
                                             ? 'Ready to go live'
                                             : `${l.done} of ${l.total} done`}{' '}
-                                        · {l.updated}
+                                        · {formatDay(l.updated)}
                                     </span>
                                     <span className="h-2 overflow-hidden rounded-full bg-muted">
                                         <span

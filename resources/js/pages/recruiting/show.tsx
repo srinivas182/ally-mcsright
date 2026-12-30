@@ -754,7 +754,7 @@ export default function RecruitPage({
                                 <span className="text-muted-foreground">
                                     {kindLabel[n.kind] ?? n.kind} ·{' '}
                                     {/* Story 12: a readable local time, not a raw database timestamp. */}
-                                    {new Date(n.at).toLocaleString(undefined, {
+                                    {new Date(n.at).toLocaleString('en-US', {
                                         dateStyle: 'medium',
                                         timeStyle: 'short',
                                     })}{' '}

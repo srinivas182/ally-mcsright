@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\Summaries;
+use Modules\Transactions\Deadlines\MissedWording;
 use Modules\Transactions\Events\PayoutHoldCleared;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
@@ -420,7 +421,7 @@ final class ComplianceScan
             $days = (int) $today->diffInDays($due, false);
             $label = mb_strtolower((string) $d->label);
             if ($days < 0) {
-                $this->add('risk.missed', null, "missed:{$d->id}", "Missed: {$d->label} was due ".$due->format('m/d/Y').'. Tick it off if it is done, or agree an extension.', null,
+                $this->add('risk.missed', null, "missed:{$d->id}", 'Missed: '.MissedWording::phrase((string) $d->label, $due->format('m/d/Y')).'. Tick it off if it is done, or agree an extension.', null,
                     ['action' => 'dates', 'label' => 'Key dates']);
 
                 continue;

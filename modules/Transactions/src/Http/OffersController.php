@@ -34,6 +34,8 @@ final class OffersController
         $all = Offers::all($deal);
 
         return Inertia::render('deals/offers', [
+            // QA 28 Dec (Story 7 #7): times are shown in the brokerage's time (Central in Texas), whoever is looking.
+            'timeZone' => self::timezone(),
             'deal' => ['ulid' => $deal->ulid, 'street' => $deal->street, 'list_price_cents' => $deal->price_cents, 'locked' => $deal->locked_at !== null, 'status' => $deal->status],
             'offers' => Compare::table($deal, $all),
             'sheet' => Compare::sheet($deal),
@@ -133,7 +135,11 @@ final class OffersController
         $user = self::authorise($request, $deal);
         abort_unless(Fields::visible($user, 'commission', $deal->agent_user_id), 403);
         $d = $request->validate(['listing_percent' => ['required', 'numeric', 'between:0,10'], 'title_percent' => ['required', 'numeric', 'between:0,5'],
-            'payoff' => ['nullable', 'numeric', 'min:0'], 'other' => ['nullable', 'numeric', 'min:0']]);
+            'payoff' => ['nullable', 'numeric', 'min:0'], 'other' => ['nullable', 'numeric', 'min:0']],
+            // QA 28 Dec (Story 8 #22): a plain message under each box.
+            ['listing_percent.between' => 'Listing side: 0 to 10 percent.', 'title_percent.between' => 'Title and closing: 0 to 5 percent.',
+                'payoff.min' => 'Mortgage payoff cannot be below $0.', 'other.min' => 'Other costs cannot be below $0.',
+                'listing_percent.required' => 'Type the listing side percent (0 if none).', 'title_percent.required' => 'Type the title and closing percent (0 if none).']);
         $offers->saveSheet($deal, ['listing_percent' => (float) $d['listing_percent'], 'title_percent' => (float) $d['title_percent'],
             'payoff_cents' => (int) round((float) ($d['payoff'] ?? 0) * 100), 'other_cents' => (int) round((float) ($d['other'] ?? 0) * 100)], $user);
 

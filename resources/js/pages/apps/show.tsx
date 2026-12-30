@@ -267,6 +267,19 @@ export default function AppScreen({
                             contacts are never texted automatically unless their
                             consent is on record.
                         </p>
+                        {/* QA 28 Dec (N010): the columns, and a sample file to start from. */}
+                        <p className="text-muted-foreground">
+                            Columns we read: first name, last name, email,
+                            phone, stage, tags and notes (any order; you match
+                            them next).{' '}
+                            <a
+                                href="/samples/contacts-sample.csv"
+                                download
+                                className="font-medium text-primary-ink underline"
+                            >
+                                Download a sample file
+                            </a>
+                        </p>
                         <input
                             type="file"
                             accept=".csv,text/csv"

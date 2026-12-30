@@ -46,7 +46,8 @@ export function NewDealForm({
 
     return (
         <form
-            className="grid gap-3 rounded-lg border bg-card p-4 text-sm md:grid-cols-4"
+            // QA 28 Dec (BUG-086): boxes keep to their own column at laptop width.
+            className="grid gap-3 rounded-lg border bg-card p-4 text-sm md:grid-cols-2 xl:grid-cols-4 [&>label]:min-w-0"
             onSubmit={(e) => {
                 e.preventDefault();
                 form.post('/deals');
@@ -55,7 +56,7 @@ export function NewDealForm({
             <label className="grid gap-1">
                 Kind of deal
                 <select
-                    className="h-10 rounded-md border bg-background px-2"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-2"
                     value={form.data.type}
                     onChange={(e) => form.setData('type', e.target.value)}
                 >
@@ -165,13 +166,16 @@ export function NewDealForm({
                 </span>
             )}
             {Object.values(form.errors).length > 0 && (
-                <p role="alert" className="text-destructive md:col-span-4">
+                <p
+                    role="alert"
+                    className="text-destructive md:col-span-2 xl:col-span-4"
+                >
                     {Object.values(form.errors)[0]}
                 </p>
             )}
-            <div className="md:col-span-4">
+            <div className="md:col-span-2 xl:col-span-4">
                 <Button type="submit" disabled={form.processing}>
-                    Add the deal
+                    {form.processing ? 'Adding the deal…' : 'Add the deal'}
                 </Button>
             </div>
         </form>

@@ -15,7 +15,7 @@ export type KeyDate = {
 };
 
 const nice = (d: string) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
+    new Date(`${d}T12:00:00`).toLocaleDateString('en-US', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',

@@ -95,7 +95,7 @@ final class AskController
         $data = $request->validate([
             'note' => ['nullable', 'string', 'max:5000'], 'call_outcome' => ['nullable', 'string'], 'lifecycle' => ['nullable', 'string'],
             'tags' => ['nullable', 'array', 'max:5'], 'tags.*' => ['string', 'max:40'], 'task_title' => ['nullable', 'string', 'max:200'],
-            'task_due' => ['nullable', 'string'],
+            'task_due' => ['nullable', 'string'], 'pipeline_stage' => ['nullable', 'array'], 'pipeline_stage.id' => ['nullable', 'integer'],
         ]);
 
         $voice->apply($contact, $data, $user);

@@ -61,7 +61,7 @@ final class SiteLeads
         if ($agent !== null && $source->name === 'Website') {
             $source = self::source('Agent website', 'Contact the agent');
         }
-        $lead = $this->intake->receive($source, $in + ['consent_text' => (string) $source->consent_wording], $request, $agent);
+        $lead = $this->intake->receive($source, $in + ['consent_text' => (string) $source->consent_wording, 'check_typed' => true], $request, $agent);
         if ($visitor !== null) {
             $this->visitors->linkLead($visitor, $lead, $type, $listingUlid, $data);
         }

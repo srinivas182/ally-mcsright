@@ -210,9 +210,9 @@ export default function IdeasPage({
                                 )}
                                 <span className="text-sm text-muted-foreground">
                                     Sent{' '}
-                                    {new Date(
-                                        i.created_at,
-                                    ).toLocaleDateString()}
+                                    {new Date(i.created_at).toLocaleDateString(
+                                        'en-US',
+                                    )}
                                 </span>
                             </li>
                         ))}

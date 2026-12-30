@@ -343,6 +343,7 @@ export default function ShowDeal({
     winCard,
     cdas,
     titles,
+    dealTitle = null,
     can,
 }: Props & {
     deposits: Deposit[];
@@ -350,6 +351,7 @@ export default function ShowDeal({
     winCard: WinCard | null;
     cdas: Cda[];
     titles: { ulid: string; name: string }[];
+    dealTitle?: { name: string; ulid: string | null; verified: boolean } | null;
     can: {
         trust: boolean;
         approveCda: boolean;
@@ -461,7 +463,7 @@ export default function ShowDeal({
                             (deal.closed_on ?? deal.closing_date)
                                 ? new Date(
                                       `${deal.closed_on ?? deal.closing_date}T00:00:00`,
-                                  ).toLocaleDateString()
+                                  ).toLocaleDateString('en-US')
                                 : '—'
                         }
                     />
@@ -622,7 +624,7 @@ export default function ShowDeal({
                                 Record the title company&apos;s payment
                             </Link>{' '}
                             <span className="text-muted-foreground">
-                                (Finance › Money received)
+                                (Money › More › Money received)
                             </span>
                         </p>
                     )}
@@ -798,7 +800,7 @@ export default function ShowDeal({
                 <div
                     role="tablist"
                     aria-label="Parts of this deal"
-                    className="sticky top-16 z-10 -mx-1 flex gap-1 overflow-x-auto border-b bg-background px-1"
+                    className="sticky top-16 z-10 -mx-1 flex [scrollbar-width:thin] gap-1 overflow-x-auto overflow-y-hidden border-b bg-background px-1"
                 >
                     {tabs.map(([key, label]) => (
                         <button
@@ -952,7 +954,14 @@ export default function ShowDeal({
                                 deposits={deposits}
                                 referrals={referrals}
                                 cdas={cdas}
-                                titles={titles}
+                                titles={
+                                    dealTitle
+                                        ? titles.filter(
+                                              (t) => t.ulid === dealTitle.ulid,
+                                          )
+                                        : titles
+                                }
+                                dealTitle={dealTitle}
                                 reviewer={reviewer}
                                 can={can}
                             />

@@ -227,7 +227,9 @@ function FollowUpPanel({
                         {e.next_due_at && (
                             <span className="block text-xs text-muted-foreground">
                                 Next step{' '}
-                                {new Date(e.next_due_at).toLocaleDateString()}
+                                {new Date(e.next_due_at).toLocaleDateString(
+                                    'en-US',
+                                )}
                             </span>
                         )}
                     </span>
@@ -1320,6 +1322,7 @@ export default function ContactShow({
                                                 <AuditEventRow
                                                     key={e.ulid}
                                                     e={e}
+                                                    plain
                                                 />
                                             ))}
                                         </ul>

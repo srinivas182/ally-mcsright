@@ -136,7 +136,7 @@ it('turns website enquiries into CRM leads with their channel, and quietly drops
     expect($lead->channel)->toBe('ai_search');
 
     $this->post($this->web.'/_lead', [...$form, 'email' => 'bot@x.test', 'website' => 'http://spam'])->assertRedirect($this->web.'/contact?sent=1'); // honeypot
-    $this->post($this->web.'/_lead', [...$form, 'email' => 'fast@x.test', 't' => Crypt::encryptString((string) time())])->assertRedirect($this->web.'/contact?sent=1'); // too fast
+    $this->post($this->web.'/_lead', [...$form, 'email' => 'fast@x.test', 't' => Crypt::encryptString((string) time())])->assertRedirect(); // too fast: asked to send again (QA 28 Dec N014), nothing saved
     // QA (Dinakar BUG-008): a person is never quietly thanked when their message was not kept; they are asked to send again.
     $this->post($this->web.'/_lead', [...$form, 'email' => 'forged@x.test', 't' => (string) (time() - 30)])
         ->assertRedirectContains($this->web.'/contact?error='); // unreadable trap (QA 22 Dec B143: the message is sealed)

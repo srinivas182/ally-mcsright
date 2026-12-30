@@ -9,6 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Identity\Enums\UserKind;
@@ -40,7 +41,10 @@ final class PricingController
             'sold' => $comps->sources(app(TenantContext::class)->id())['sold'],
             'prefill' => $contact !== null ? ['contact' => $contact->ulid, 'name' => $contact->name, 'street' => self::given($request, 'street', (string) $contact->address_line1),
                 'city' => self::given($request, 'city', (string) $contact->city), 'state' => self::given($request, 'state', (string) $contact->state),
-                'zip' => self::given($request, 'zip', (string) $contact->zip), 'beds' => self::given($request, 'beds', ''), 'sqft' => self::given($request, 'sqft', '')]
+                'zip' => self::given($request, 'zip', (string) $contact->zip), 'beds' => self::given($request, 'beds', ''), 'sqft' => self::given($request, 'sqft', ''),
+                // QA 28 Dec (FB-37): baths from the listing appointment too ("2.5" = 2 full, 1 half).
+                'baths_full' => is_numeric($request->query('baths')) ? (string) (int) floor((float) $request->query('baths')) : '',
+                'baths_half' => is_numeric($request->query('baths')) && fmod((float) $request->query('baths'), 1.0) >= 0.5 ? '1' : '']
                 : ($request->filled('listing') ? ['listing' => (string) $request->query('listing')] : null),
             'defaults' => $defaults->values(), 'broker' => $user->isKind(UserKind::Owner),
         ]);
@@ -101,10 +105,19 @@ final class PricingController
         return back();
     }
 
+    /** QA 28 Dec (BUG-091): a CMA with no comparable homes has no price, so it is not shared or printed. */
+    private static function noPrice(Cma $cma): bool
+    {
+        return (int) ($cma->result['likely_cents'] ?? 0) <= 0 || ((array) ($cma->result['comps'] ?? [])) === [];
+    }
+
     public function share(Request $request, Cma $cma, Cmas $cmas): RedirectResponse
     {
         $user = self::user($request);
         abort_unless(Cmas::canSee($user, $cma), 403);
+        if (self::noPrice($cma)) {
+            throw ValidationException::withMessages(['share' => 'This CMA has no price yet (no comparable homes found), so it cannot be shared.']);
+        }
 
         return back()->with('share_url', $cmas->share($cma, $user));
     }
@@ -112,6 +125,7 @@ final class PricingController
     public function pdf(Request $request, Cma $cma): HttpResponse
     {
         abort_unless(Cmas::canSee(self::user($request), $cma), 403);
+        abort_if(self::noPrice($cma), 422, 'This CMA has no price yet.');
 
         return Pdf::loadView('pricing::cma', ShareController::cmaView($cma, true))->download('cma-'.str($cma->title)->slug().'.pdf');
     }

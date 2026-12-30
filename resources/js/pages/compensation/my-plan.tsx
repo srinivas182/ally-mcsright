@@ -105,11 +105,11 @@ export default function MyPlan({ me }: { me: Me }) {
                                         Cap year{' '}
                                         {new Date(
                                             me.period.starts_on,
-                                        ).toLocaleDateString()}{' '}
+                                        ).toLocaleDateString('en-US')}{' '}
                                         –{' '}
                                         {new Date(
                                             me.period.ends_on,
-                                        ).toLocaleDateString()}
+                                        ).toLocaleDateString('en-US')}
                                         . It resets after that.
                                     </p>
                                 )}

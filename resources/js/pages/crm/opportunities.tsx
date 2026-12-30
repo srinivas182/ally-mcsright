@@ -113,6 +113,25 @@ const defaults: Filters = {
  * OP2: CRM › Opportunities. Every buyer and seller you are working with, as a board (one pipeline, stage by stage) or a
  * list (all pipelines), with filters, saved views and changes to many cards at once.
  */
+/** QA 28 Dec (BUG-083): where a card came from, in plain words. */
+const OPPORTUNITY_SOURCES: Record<string, string> = {
+    website: 'Website',
+    moved: 'Moved on the board',
+    zillow: 'Zillow',
+    realtor_com: 'Realtor.com',
+    homes_com: 'Homes.com',
+    facebook: 'Facebook',
+    google: 'Google',
+    referral: 'Referral',
+    open_house: 'Open house',
+    sign: 'Yard sign',
+    sphere: 'Sphere',
+    import: 'Imported',
+    manual: 'Added by hand',
+    lead: 'New lead',
+    other: 'Other',
+};
+
 export default function Opportunities(props: Props) {
     const { view, filters, pipelines, pipeline, totals, views } = props;
     const [q, setQ] = useState(filters.q);
@@ -265,7 +284,9 @@ export default function Opportunities(props: Props) {
                             <option value="">Every source</option>
                             {props.sources.map((s) => (
                                 <option key={s} value={s}>
-                                    {s}
+                                    {OPPORTUNITY_SOURCES[s] ??
+                                        s.charAt(0).toUpperCase() +
+                                            s.slice(1).replaceAll('_', ' ')}
                                 </option>
                             ))}
                         </select>

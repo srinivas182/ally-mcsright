@@ -244,7 +244,7 @@ export default function MovewiseIntroduction(props: Props) {
                                 They paused contact until{' '}
                                 {new Date(
                                     props.paused_until,
-                                ).toLocaleDateString()}
+                                ).toLocaleDateString('en-US')}
                                 . Messages are held until then.
                             </p>
                         )}
@@ -388,7 +388,8 @@ export default function MovewiseIntroduction(props: Props) {
                     <ol className="grid gap-1 text-sm text-muted-foreground">
                         {props.history.map((h, i) => (
                             <li key={i}>
-                                {new Date(h.at).toLocaleDateString()}: {h.stage}
+                                {new Date(h.at).toLocaleDateString('en-US')}:{' '}
+                                {h.stage}
                                 {h.note ? ` (${h.note})` : ''}
                             </li>
                         ))}

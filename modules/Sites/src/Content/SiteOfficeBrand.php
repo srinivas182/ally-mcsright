@@ -42,10 +42,10 @@ final class SiteOfficeBrand implements OfficeBrandSource
             $pick = fn (string $key): string => in_array($brand[$key] ?? null, SiteSetup::LOOK[$key], true) ? $brand[$key] : SiteSetup::LOOK[$key][0];
 
             return ['primary' => $primary, 'logo' => is_string($brand['logo_url'] ?? null) ? $brand['logo_url'] : null, 'photo' => $photo, 'mode' => $mode,
-                'menu' => $pick('menu'), 'letters' => $pick('letters'), 'text' => $pick('text')];
+                'menu' => $pick('menu'), 'letters' => $pick('letters'), 'text' => $pick('text'), 'phone' => trim((string) ($site->info['phone'] ?? '')) ?: null];
         });
 
-        return $data === [] ? null : new OfficeBrand($data['primary'], $data['logo'], $data['photo'], $data['mode'], $data['menu'], $data['letters'], $data['text']);
+        return $data === [] ? null : new OfficeBrand($data['primary'], $data['logo'], $data['photo'], $data['mode'], $data['menu'], $data['letters'], $data['text'], $data['phone'] ?? null);
     }
 
     public static function forget(int $tenantId): void
@@ -55,6 +55,6 @@ final class SiteOfficeBrand implements OfficeBrandSource
 
     private static function key(int $tenantId): string
     {
-        return "office-brand:v2:{$tenantId}"; // UX2: v2 holds the back office look too
+        return "office-brand:v3:{$tenantId}"; // UX2: v2 holds the back office look too; v3 the office phone
     }
 }

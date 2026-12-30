@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { confirmCredits } from '@/components/credit-consent';
 import { postJson } from '@/lib/http';
 
 type Conversation = {
@@ -105,7 +106,7 @@ const filters = [
 ] as const;
 
 const time = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
         hour: 'numeric',
@@ -166,11 +167,11 @@ const shortTime = (iso: string) => {
     const today = new Date();
 
     return d.toDateString() === today.toDateString()
-        ? d.toLocaleTimeString(undefined, {
+        ? d.toLocaleTimeString('en-US', {
               hour: 'numeric',
               minute: '2-digit',
           })
-        : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
 /**
@@ -213,10 +214,11 @@ export default function Inbox({
                     title="Messages"
                     description="Texts and emails with your contacts, both ways. Replies stop follow-up plans and show here at once."
                 />
-                <div className="grid overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100vh-15rem)] md:min-h-[32rem] md:grid-cols-[22rem_1fr]">
+                <div className="grid overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100vh-15rem)] md:min-h-[32rem] md:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
                     <aside
                         aria-label="Conversations"
-                        className={`grid min-h-0 grid-rows-[auto_auto_1fr] border-b md:border-r md:border-b-0 ${current ? 'hidden md:grid' : ''}`}
+                        // QA 28 Dec (BUG-077): the list keeps to its own column and never runs under the conversation.
+                        className={`grid min-h-0 min-w-0 grid-rows-[auto_auto_1fr] overflow-hidden border-b md:border-r md:border-b-0 ${current ? 'hidden md:grid' : ''}`}
                     >
                         <div className="border-b p-3">
                             <label className="relative block">
@@ -236,7 +238,7 @@ export default function Inbox({
                             </label>
                         </div>
                         <div
-                            className="flex gap-1 border-b px-3 py-2"
+                            className="flex flex-wrap gap-1 border-b px-3 py-2"
                             role="tablist"
                             aria-label="Show"
                         >
@@ -266,7 +268,7 @@ export default function Inbox({
                                       : 'No conversations here yet. Open a contact and choose Message to start one.'}
                             </p>
                         ) : (
-                            <ul className="min-h-0 divide-y overflow-y-auto">
+                            <ul className="min-h-0 min-w-0 divide-y overflow-x-hidden overflow-y-auto">
                                 {shown.map((c) => {
                                     const on = current?.ulid === c.ulid;
 
@@ -420,6 +422,8 @@ function Thread({
             ? current.contact.phone && phone(current.contact.phone)
             : current.contact.email;
     const draft = async () => {
+        // QA 28 Dec (BUG-079): ask before the credit is used, like Quick update.
+        if (!(await confirmCredits('ai.crm_reply_draft'))) return;
         setDrafting(true);
         setNote(null);
         try {
@@ -427,7 +431,24 @@ function Thread({
                 `/inbox/${current.ulid}/draft`,
                 { channel: form.data.channel },
             );
-            form.setData({ ...form.data, body: r.draft, ai_drafted: true });
+            // QA 28 Dec (FB-35): an email reply gets a subject too ("Re:" their last subject, or a plain one).
+            const lastSubject = [...current.messages]
+                .reverse()
+                .find((m) => m.subject)?.subject;
+            const subject =
+                form.data.channel === 'email' && !form.data.subject
+                    ? lastSubject
+                        ? lastSubject.startsWith('Re:')
+                            ? lastSubject
+                            : `Re: ${lastSubject}`
+                        : `Following up, ${current.contact.name.split(' ')[0]}`
+                    : form.data.subject;
+            form.setData({
+                ...form.data,
+                subject,
+                body: r.draft,
+                ai_drafted: true,
+            });
             if (r.warnings.length) {
                 setNote(`Check the wording: ${r.warnings.join(', ')}`);
             }
@@ -463,7 +484,7 @@ function Thread({
                             {current.contact.name}
                         </Link>
                         <Badge variant="secondary">
-                            {current.contact.lifecycle}
+                            {current.contact.lifecycle.replace(/_/g, ' ')}
                         </Badge>
                     </p>
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
@@ -479,7 +500,12 @@ function Thread({
                         {current.contact.email && (
                             <span className="inline-flex items-center gap-1">
                                 <Mail className="size-3.5" aria-hidden="true" />
-                                {current.contact.email}
+                                <span
+                                    className="max-w-[14rem] truncate xl:max-w-none"
+                                    title={current.contact.email}
+                                >
+                                    {current.contact.email}
+                                </span>
                             </span>
                         )}
                         {current.agent && <span>Agent: {current.agent}</span>}
@@ -490,7 +516,7 @@ function Thread({
                         )}
                     </p>
                 </div>
-                <span className="flex gap-2">
+                <span className="flex flex-wrap gap-2">
                     {current.contact.phone && (
                         <Button asChild size="sm" variant="outline">
                             <a href={`tel:${current.contact.phone}`}>
@@ -578,7 +604,7 @@ function Thread({
                     </li>
                 )}
                 {current.messages.map((m) => {
-                    const day = new Date(m.at).toLocaleDateString(undefined, {
+                    const day = new Date(m.at).toLocaleDateString('en-US', {
                         weekday: 'long',
                         month: 'short',
                         day: 'numeric',

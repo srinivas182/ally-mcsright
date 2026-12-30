@@ -283,7 +283,7 @@ export function VisitorJourney({
                                     className="text-muted-foreground"
                                     dateTime={e.at}
                                 >
-                                    {new Date(e.at).toLocaleString(undefined, {
+                                    {new Date(e.at).toLocaleString('en-US', {
                                         month: 'short',
                                         day: 'numeric',
                                         hour: 'numeric',

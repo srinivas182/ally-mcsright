@@ -64,3 +64,18 @@ it('cleans the hours it is given and checks the slot length and notice', functio
         ->assertSessionHasErrors('slot_minutes');
     $this->actingAs(User::factory()->hqStaff()->create())->get('/settings/availability')->assertForbidden();
 });
+
+it('offers no times on Christmas Day or the other main US holidays, and says which days can be booked (QA 24 Dec BUG-022)', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-24 15:00', 'UTC')); // Thursday 9:00 in Chicago
+    $this->actingAs($this->jane)->post('/settings/availability', ['enabled' => true, 'slot_minutes' => 60, 'notice_hours' => 2,
+        'hours' => ['mon' => [['09:00', '17:00']], 'tue' => [['09:00', '17:00']], 'wed' => [['09:00', '17:00']], 'thu' => [['09:00', '17:00']],
+            'fri' => [['09:00', '17:00']], 'sat' => [], 'sun' => []]])->assertSessionHasNoErrors();
+    $booking = app(Availability::class);
+
+    $days = array_unique(array_map(fn (CarbonImmutable $t): string => $t->format('D M j'), $booking->slots($this->jane, 'call', 7, 60)));
+    expect($days)->not->toContain('Fri Dec 25')->toContain('Thu Dec 24')->toContain('Mon Dec 28')
+        ->and(Availability::holiday(CarbonImmutable::parse('2026-11-26')))->toBe('Thanksgiving')
+        ->and(Availability::holiday(CarbonImmutable::parse('2027-01-01')))->toBe("New Year's Day")
+        ->and(Availability::holiday(CarbonImmutable::parse('2026-12-24')))->toBeNull()
+        ->and($booking->bookingDays([$this->jane]))->toBe('Monday to Friday');
+});

@@ -7,6 +7,7 @@ namespace Modules\Transactions\Models;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Support\Connections;
@@ -66,6 +67,28 @@ final class Deal extends Model
     /**
      * @return array<string, string>
      */
+    /**
+     * QA 28 Dec (Story 7 #5, #6, #12): "4512 Evergreen Street," is saved and shown as "4512 Evergreen Street", so the
+     * offer page, emails and statements never read "Street,, Bellaire" or "Street,.".
+     *
+     * @return Attribute<string, string>
+     */
+    protected function street(): Attribute
+    {
+        return Attribute::make(get: fn (?string $v): string => self::tidy((string) $v), set: fn (?string $v): string => self::tidy((string) $v));
+    }
+
+    /** @return Attribute<string|null, string|null> */
+    protected function city(): Attribute
+    {
+        return Attribute::make(get: fn (?string $v): ?string => $v === null ? null : self::tidy($v), set: fn (?string $v): ?string => $v === null ? null : self::tidy($v));
+    }
+
+    public static function tidy(string $text): string
+    {
+        return trim((string) preg_replace(['/\s+/', '/\s*,\s*,+/', '/[\s,.;]+$/'], [' ', ',', ''], trim($text)));
+    }
+
     protected function casts(): array
     {
         return ['pay_overrides' => 'array', 'contract_answers' => 'array', 'agent_paid_outside' => 'boolean', 'contract_date' => 'immutable_date', 'closing_date' => 'immutable_date', 'closed_on' => 'immutable_date', 'locked_at' => 'immutable_datetime'];

@@ -33,6 +33,7 @@ final class FormsServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'forms');
         // QA 16 Dec (Lakshmi B043): shown in the bell, and can be turned off like other notices.
         $this->app->make(NoticeTypes::class)->register(Contracts\FormsMissingMail::class, 'Forms an agent needs that the brokerage has not added', 'Deals');
         if ($this->app->runningInConsole()) {

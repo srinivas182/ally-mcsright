@@ -15,9 +15,11 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Models\Contact;
 use Modules\Forms\Contracts\BrokerReview;
 use Modules\Forms\Contracts\ContractInterview;
 use Modules\Forms\Library\FieldMapper;
+use Modules\Sites\Models\Site;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -255,14 +257,45 @@ final class Packets
                 $data[$field] = $data[$answer];
             }
         }
+        // QA 28 Dec (#34, #35): the agent's phone (their own, else the office's) and license, the firm's address and
+        // license, and paragraph 21's notices from the people on the deal.
+        $office = Site::query()->where('kind', 'brokerage')->first();
+        $info = (array) ($office->info ?? []);
+        if ($data['agent.phone'] === '') {
+            $data['agent.phone'] = Phone::format((string) ($info['phone'] ?? ''));
+        }
+        $db = DB::connection(Connections::cell());
+        $data['agent.licence'] = $agent !== null ? (string) ($db->table('roster_credentials')->where('user_id', $agent->id)->where('kind', 'licence')->where('status', 'current')
+            ->orderByRaw('case when state_code = ? then 0 else 1 end', [strtoupper((string) $deal->state_code)])->value('number') ?? '') : '';
+        $data['brokerage.licence'] = (string) ($info['licence'] ?? '') ?: (string) ($db->table('brokerage_licences')->where('state', strtoupper((string) $deal->state_code))->orderBy('id')->value('number') ?? '');
+        // QA 28 Dec: no street means no address to give ("Address: TX" helps nobody); the box stays for the agent.
+        $data['brokerage.address'] = trim((string) ($info['street'] ?? '')) === '' ? '' : trim(implode(', ', array_filter([(string) ($info['street'] ?? ''), (string) ($info['city'] ?? ''),
+            trim(((string) ($info['state'] ?? '')).' '.((string) ($info['zip'] ?? '')))])));
+        $contact = $deal->contact_id !== null ? Contact::query()->find($deal->contact_id) : null;
+        foreach (['buyer' => $deal->type !== 'listing', 'seller' => $deal->type === 'listing'] as $role => $client) {
+            $first = $parties->where('role', $role)->first();
+            $email = (string) ($first->email ?? '') ?: ($client && $contact !== null ? (string) ($contact->primary_email ?? '') : '');
+            $phone = (string) ($first->phone ?? '') ?: ($client && $contact !== null ? (string) ($contact->primary_phone ?? '') : '');
+            $address = $client && $contact !== null ? trim(implode(', ', array_filter([(string) ($contact->address_line1 ?? ''), (string) ($contact->city ?? ''),
+                trim(((string) ($contact->state ?? '')).' '.((string) ($contact->zip ?? '')))]))) : '';
+            $data["notice.{$role}.email"] = $email;
+            $data["notice.{$role}.phone"] = Phone::format($phone);
+            $data["notice.{$role}.address"] = $address;
+            $ours = $client;
+            $data["notice.{$role}_agent.email"] = $ours ? $data['agent.email'] : '';
+            $data["notice.{$role}_agent.phone"] = $ours ? $data['agent.phone'] : '';
+            $data["notice.{$role}_agent.address"] = $ours ? $data['brokerage.address'] : '';
+        }
         // Each side's firm only for the side we act for ("Other broker firm" on a buyer deal; never both).
         $data['brokerage.listing_firm'] = $deal->type === 'listing' ? $data['brokerage.name'] : '';
         $data['brokerage.buyer_firm'] = $deal->type === 'listing' ? '' : $data['brokerage.name'];
         // QA 18 Dec (BUG-030): the agent's name, email and phone on their own side of TREC's broker information only.
         foreach (['seller' => $deal->type === 'listing', 'buyer' => $deal->type !== 'listing'] as $side => $ours) {
-            foreach (['name', 'email', 'phone'] as $k) {
+            foreach (['name', 'email', 'phone', 'licence'] as $k) {
                 $data["side.{$side}.agent_{$k}"] = $ours ? $data['agent.'.$k] : '';
             }
+            $data["side.{$side}.firm_address"] = $ours ? $data['brokerage.address'] : '';
+            $data["side.{$side}.firm_licence"] = $ours ? $data['brokerage.licence'] : '';
         }
         foreach (['buyer', 'seller'] as $role) {
             $people = $parties->where('role', $role)->values();
@@ -374,7 +407,26 @@ final class Packets
             'agent.name', 'agent.email', 'agent.phone', 'brokerage.name', 'today', 'buyer.names', 'buyer.1.name', 'buyer.1.email', 'buyer.2.name',
             'seller.names', 'seller.1.name', 'seller.1.email', 'seller.2.name', 'brokerage.listing_firm', 'brokerage.buyer_firm',
             'side.buyer.agent_name', 'side.buyer.agent_email', 'side.buyer.agent_phone', 'side.seller.agent_name', 'side.seller.agent_email', 'side.seller.agent_phone',
+            ...self::MORE_BINDINGS, ...array_keys(self::NOTICE_LABELS),
             ...ContractInterview::bindings()];
+    }
+
+    /** QA 28 Dec (#34, #35): license numbers and firm details on each side, and paragraph 21's notices. */
+    private const MORE_BINDINGS = ['side.buyer.agent_licence', 'side.seller.agent_licence', 'side.buyer.firm_address', 'side.seller.firm_address',
+        'side.buyer.firm_licence', 'side.seller.firm_licence', 'agent.licence', 'brokerage.licence', 'brokerage.address'];
+
+    private const NOTICE_LABELS = ['notice.buyer.address' => 'Notices: buyer address', 'notice.buyer.phone' => 'Notices: buyer phone', 'notice.buyer.email' => 'Notices: buyer email',
+        'notice.seller.address' => 'Notices: seller address', 'notice.seller.phone' => 'Notices: seller phone', 'notice.seller.email' => 'Notices: seller email',
+        'notice.buyer_agent.address' => 'Notices: buyer\'s agent address', 'notice.buyer_agent.phone' => 'Notices: buyer\'s agent phone', 'notice.buyer_agent.email' => 'Notices: buyer\'s agent email',
+        'notice.seller_agent.address' => 'Notices: seller\'s agent address', 'notice.seller_agent.phone' => 'Notices: seller\'s agent phone', 'notice.seller_agent.email' => 'Notices: seller\'s agent email'];
+
+    /** @return array<string, string> */
+    private static function moreLabels(): array
+    {
+        return self::NOTICE_LABELS + ['side.buyer.agent_licence' => 'Buyer\'s agent license number', 'side.seller.agent_licence' => 'Listing agent license number',
+            'side.buyer.firm_address' => 'Buyer\'s broker firm address', 'side.seller.firm_address' => 'Listing broker firm address',
+            'side.buyer.firm_licence' => 'Buyer\'s broker firm license number', 'side.seller.firm_licence' => 'Listing broker firm license number',
+            'agent.licence' => 'Agent\'s license number', 'brokerage.licence' => 'Brokerage license number', 'brokerage.address' => 'Brokerage office address'];
     }
 
     /**
@@ -392,7 +444,7 @@ final class Packets
             'brokerage.listing_firm' => 'Listing firm (when you list)', 'brokerage.buyer_firm' => 'Buyer\'s firm (when you represent the buyer)',
             'side.buyer.agent_name' => 'Buyer\'s agent name', 'side.buyer.agent_email' => 'Buyer\'s agent email', 'side.buyer.agent_phone' => 'Buyer\'s agent phone',
             'side.seller.agent_name' => 'Listing agent name', 'side.seller.agent_email' => 'Listing agent email', 'side.seller.agent_phone' => 'Listing agent phone',
-            'contract.loan_amount' => 'Contract: loan amount', 'contract.cash_portion' => 'Contract: cash part of the price', 'contract.sales_price' => 'Contract: sales price'];
+            'contract.loan_amount' => 'Contract: loan amount', 'contract.cash_portion' => 'Contract: cash part of the price', 'contract.sales_price' => 'Contract: sales price'] + self::moreLabels();
         $asks = [];
         foreach (ContractInterview::allQuestions() as $q) {
             $asks['contract.'.$q['key']] = 'Contract: '.rtrim((string) $q['ask'], '?');

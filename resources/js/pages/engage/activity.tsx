@@ -63,7 +63,11 @@ function Send({ m, voice }: { m: Milestone; voice: boolean }) {
             <p className="flex flex-wrap items-center gap-2">
                 <strong>{m.name}</strong>{' '}
                 <Badge variant="secondary">{m.label}</Badge>
-                <span className="text-sm text-muted-foreground">{m.when}</span>
+                <span className="text-sm text-muted-foreground">
+                    {/^\d{4}-\d{2}-\d{2}/.test(m.when)
+                        ? formatDay(m.when.slice(0, 10))
+                        : m.when}
+                </span>
             </p>
             <textarea
                 aria-label={`Message to ${m.name}`}

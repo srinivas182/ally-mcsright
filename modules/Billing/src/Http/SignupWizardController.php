@@ -109,9 +109,17 @@ final class SignupWizardController
         // FX10: the shared fields (phone, address, state, boards) apply to both forms: the brackets matter, as "+" binds
         // tighter than "?:" and agents' sign-up lost them (HTTP 500 on "Continue").
         $data = $request->validate(($solo ? [
-            'name' => ['required', 'string', 'max:120'], 'business' => ['nullable', 'string', 'max:150'], 'email' => ['required', 'email:rfc', 'max:190'],
+            'name' => ['required', 'string', 'max:120', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (count(preg_split('/\s+/', trim((string) $value)) ?: []) < 2) {
+                    $fail('Type a first and last name, as on the license.'); // QA 28 Dec (N004)
+                }
+            }], 'business' => ['nullable', 'string', 'max:150'], 'email' => ['required', 'email:rfc', 'max:190'],
         ] : [
-            'brokerage' => ['required', 'string', 'max:150'], 'owner_name' => ['required', 'string', 'max:120'], 'owner_email' => ['required', 'email:rfc', 'max:190'],
+            'brokerage' => ['required', 'string', 'max:150'], 'owner_name' => ['required', 'string', 'max:120', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (count(preg_split('/\s+/', trim((string) $value)) ?: []) < 2) {
+                    $fail('Type a first and last name, as on the license.'); // QA 28 Dec (N004)
+                }
+            }], 'owner_email' => ['required', 'email:rfc', 'max:190'],
             'agents' => ['nullable', 'integer', 'min:1', 'max:20000'], 'check' => ['nullable', 'string', 'size:40'],
         ]) + [
             // QA 15 Dec (Deeksha B010): a real 10-digit US number, as it is shown on the website.

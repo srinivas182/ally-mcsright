@@ -27,7 +27,11 @@ final class FairHousing
         'perfect for young', 'great for kids', 'church', 'mosque', 'synagogue', 'integrated', 'exclusive neighborhood', 'no children',
         'adults only', 'walking distance to temple', 'traditional neighborhood', 'ethnic', 'bachelor pad', 'handicap',
         // Familial status, as people actually write it ("Perfect for a young family", "a growing family").
-        'young family', 'young families', 'young couple', 'growing family', 'growing families', 'great for families', 'kid-friendly', 'kid friendly'];
+        'young family', 'young families', 'young couple', 'growing family', 'growing families', 'great for families', 'kid-friendly', 'kid friendly',
+        // QA 28 Dec (BUG-094): age and family wording that names who should live there.
+        'retiree', 'seniors', 'senior citizen', 'elderly', 'mature adults', 'perfect for a couple', 'ideal for a couple', 'great for a couple', 'perfect for couples',
+        'ideal for couples', 'perfect for singles', 'ideal for singles', 'single person', 'newlyweds', 'exclusive community', 'exclusive enclave', 'exclusive area',
+        'christian', 'jewish', 'muslim', 'hispanic neighborhood', 'able-bodied', 'no wheelchairs'];
 
     /**
      * @return list<string> the risky phrases found
@@ -36,8 +40,27 @@ final class FairHousing
     {
         $lower = mb_strtolower($text);
 
-        return array_values(array_filter(self::FLAGS, fn (string $flag): bool => str_contains($lower, $flag)));
+        // A phrase counts where a word starts ("seniors", "churches"), so "seniority" style words inside others still
+        // match only when they begin a word.
+        $found = array_values(array_filter(self::FLAGS, fn (string $flag): bool => preg_match('/(?<![\p{L}])'.preg_quote($flag, '/').'/u', $lower) === 1));
+        // QA 28 Dec (BUG-094): "perfect for retirees and a couple", "ideal for newlyweds or singles": who it is "for",
+        // a few words apart. "Single-story" and "single-family" are about the home, not the buyer.
+        foreach (self::FOR_WHOM as $label => $who) {
+            if (! in_array($label, $found, true)
+                && preg_match('/\b(perfect|ideal|great|suited|made|best|meant)\s+for\b[^.!?\n]{0,50}?\b'.$who.'/u', $lower) === 1) {
+                $found[] = $label;
+            }
+        }
+
+        return $found;
     }
+
+    /** Who a home is said to be "for", matched a few words after "perfect for" (label => pattern). */
+    private const FOR_WHOM = [
+        'for a couple' => 'couples?\b',
+        'for singles' => 'singles?\b(?![\s-]*(story|stories|level|family|car|garage))',
+        'for retirees' => '(retired|retirement)\b',
+    ];
 
     /**
      * The check, recorded: what it found, counted for the channel, and logged when it acted.

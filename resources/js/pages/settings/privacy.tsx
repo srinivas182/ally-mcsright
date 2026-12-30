@@ -158,7 +158,7 @@ export default function Privacy({
                                         Last run{' '}
                                         {new Date(
                                             rule.last_run_at,
-                                        ).toLocaleDateString()}
+                                        ).toLocaleDateString('en-US')}
                                         : {rule.last_removed} removed.
                                     </p>
                                 )}
@@ -212,7 +212,7 @@ function OpenRequest({ request: r }: { request: PrivacyRequest }) {
                 {r.email}
                 {r.phone ? ` · ${r.phone}` : ''} · confirmed{' '}
                 {r.confirmed_at
-                    ? new Date(r.confirmed_at).toLocaleDateString()
+                    ? new Date(r.confirmed_at).toLocaleDateString('en-US')
                     : ''}
             </p>
             {r.details && (

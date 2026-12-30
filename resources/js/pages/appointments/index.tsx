@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatUsPhone } from '@/components/ui/number-inputs';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -479,7 +480,7 @@ function Row({ a, showAgent }: { a: Appointment; showAgent: boolean }) {
                         href={`tel:${a.phone}`}
                         className="text-muted-foreground underline"
                     >
-                        {a.phone}
+                        {formatUsPhone(a.phone)}
                     </a>
                 )}
                 {showAgent && a.agent && (

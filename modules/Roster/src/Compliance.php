@@ -59,7 +59,7 @@ final class Compliance
             }
             $missing = [];
             if (! $creds->contains('kind', 'licence')) {
-                $missing[] = 'licence';
+                $missing[] = 'license'; // QA 28 Dec (N029): US spelling in what people read
             }
             if ($eoRequired && ! $creds->contains('kind', 'eo')) {
                 $missing[] = 'E&O';

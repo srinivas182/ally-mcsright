@@ -162,7 +162,8 @@ final class AillyController
 
         return Inertia::render('settings/ailly', [
             'site' => $site !== null ? ['live' => $site->status === 'live', 'name' => $site->displayName()] : null,
-            'settings' => AillySettings::for($site),
+            // QA 28 Dec (N016): show the name visitors see ("Ask Dana Realty"), not the platform default.
+            'settings' => ['name' => $site !== null ? AillySettings::persona($site, $site)['name'] : AillySettings::for($site)['name']] + AillySettings::for($site),
             'photo_url' => $site !== null ? AillySettings::persona($site, $site)['photo'] : null,
             'site_ulid' => $site?->ulid,
             'media' => $site !== null ? PageEditorController::mediaList($site, $media) : [],

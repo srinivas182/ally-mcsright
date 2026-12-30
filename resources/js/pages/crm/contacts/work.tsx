@@ -104,7 +104,7 @@ export default function WorkList({
                                 {contact.last_activity_at
                                     ? new Date(
                                           contact.last_activity_at,
-                                      ).toLocaleDateString()
+                                      ).toLocaleDateString('en-US')
                                     : 'never'}
                             </p>
                         </div>

@@ -122,7 +122,7 @@ export default function Pond({
                                         {l.source}
                                         {l.city ? ` · ${l.city}` : ''}
                                         {l.in_pond_since
-                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleDateString()}`
+                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleDateString('en-US')}`
                                             : ''}
                                     </span>
                                 </span>
@@ -145,8 +145,10 @@ export default function Pond({
 }
 
 Pond.layout = {
+    // QA 28 Dec (S6-8 #2): the same path as the menu above the page (CRM › Leads › Lead pond).
     breadcrumbs: [
-        { title: 'Contacts', href: '/contacts' },
+        { title: 'CRM', href: '/contacts' },
+        { title: 'Leads', href: '/leads' },
         { title: 'Lead pond', href: '/contacts/pond' },
     ],
 };

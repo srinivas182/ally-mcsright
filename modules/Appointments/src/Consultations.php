@@ -109,6 +109,7 @@ final class Consultations implements BuyerAgreementGuard
         if ($row->kind === 'buyer' && $step === 'agreement') {
             self::checkAgreement($clean);
         }
+        $clean = self::checkStep($step, $clean);
         $answers[$step] = $clean + (array) ($answers[$step] ?? []);
         DB::connection(Connections::cell())->table('appt_consultations')->where('id', $row->id)->update(['answers' => (string) json_encode($answers), 'updated_at' => now()]);
     }
@@ -124,6 +125,11 @@ final class Consultations implements BuyerAgreementGuard
         self::checkAgreement((array) ($answers['agreement'] ?? []));
         $on = CarbonImmutable::parse($signedOn);
         $path = null;
+        // QA 28 Dec (BUG-085): showings open only with the signed copy on file (the settlement requires a written,
+        // signed agreement before touring; the brokerage must be able to show it).
+        if ($file === null && $row->agreement_file === null) {
+            throw ValidationException::withMessages(['file' => 'Attach the signed agreement (PDF) first. Showings for this buyer open once the signed copy is on file.']);
+        }
         if ($file !== null) {
             if ($file->getMimeType() !== 'application/pdf') {
                 throw ValidationException::withMessages(['file' => 'Attach the signed agreement as a PDF.']);
@@ -222,6 +228,92 @@ final class Consultations implements BuyerAgreementGuard
     }
 
     /**
+     * QA 28 Dec (#19, #27, Story 7 #5/#6): numbers that make sense, a real ZIP code, and an address without a stray
+     * comma at the end. Each problem is shown under its own box.
+     *
+     * @param  array<string, mixed>  $v
+     * @return array<string, mixed>
+     */
+    private static function checkStep(string $step, array $v): array
+    {
+        $errors = [];
+        $whole = function (string $k, string $what, int $max) use (&$v, &$errors): void {
+            if (! array_key_exists($k, $v) || $v[$k] === '' || $v[$k] === null) {
+                return;
+            }
+            if (! is_numeric($v[$k]) || (float) $v[$k] < 0 || (float) $v[$k] > $max || floor((float) $v[$k]) != (float) $v[$k]) {
+                $errors[$k] = "{$what}: a whole number from 0 to ".number_format($max).'.';
+            }
+        };
+        $positive = function (string $k, string $what, float $max) use (&$v, &$errors): void {
+            if (! array_key_exists($k, $v) || $v[$k] === '' || $v[$k] === null) {
+                return;
+            }
+            if (! is_numeric($v[$k]) || (float) $v[$k] <= 0) {
+                $errors[$k] = "{$what} must be more than 0.";
+            } elseif ((float) $v[$k] > $max) {
+                // QA 28 Dec: a number that is too big is told so, not "must be more than 0".
+                $errors[$k] = $max <= 100 ? "{$what} can't be more than ".rtrim(rtrim(number_format($max, 2), '0'), '.').'%. Check the number (for example 3).'
+                    : "{$what} looks too high. Check the number.";
+            }
+        };
+        if (in_array($step, ['home', 'needs'], true)) {
+            $whole('beds', 'Bedrooms', 50);
+            $whole('sqft', 'Square feet', 100000);
+            if (array_key_exists('baths', $v) && $v['baths'] !== '' && $v['baths'] !== null
+                && (! is_numeric($v['baths']) || (float) $v['baths'] < 0 || (float) $v['baths'] > 50 || fmod((float) $v['baths'] * 2, 1.0) != 0.0)) {
+                $errors['baths'] = 'Bathrooms: 0 or more, in halves (2 or 2.5).';
+            }
+        }
+        if ($step === 'home') {
+            if (isset($v['street']) && is_string($v['street'])) {
+                $v['street'] = self::tidyAddress($v['street']);
+            }
+            if (isset($v['city']) && is_string($v['city'])) {
+                $v['city'] = self::tidyAddress($v['city']);
+            }
+            if (isset($v['state']) && is_string($v['state']) && $v['state'] !== '') {
+                $v['state'] = strtoupper(trim($v['state']));
+                if (preg_match('/^[A-Z]{2}$/', $v['state']) !== 1) {
+                    $errors['state'] = 'State: the two letters, for example TX.';
+                }
+            }
+            if (isset($v['zip']) && is_string($v['zip']) && trim($v['zip']) !== '' && preg_match('/^\d{5}(-\d{4})?$/', trim($v['zip'])) !== 1) {
+                $errors['zip'] = 'ZIP: 5 digits, or ZIP+4 (12345-6789).';
+            }
+        }
+        if ($step === 'price') {
+            $positive('list_price', 'The list price', 100_000_000);
+        }
+        if ($step === 'money') {
+            $whole('budget', 'Top budget', 100_000_000);
+        }
+        if ($step === 'net') {
+            $whole('payoff', 'Mortgage payoff', 100_000_000);
+        }
+        if ($step === 'terms') {
+            $positive('listing_pct', 'The listing commission', 20);
+            if (array_key_exists('buyer_pct', $v) && $v['buyer_pct'] !== '' && (! is_numeric($v['buyer_pct']) || (float) $v['buyer_pct'] < 0 || (float) $v['buyer_pct'] > 20)) {
+                $errors['buyer_pct'] = "The offer to the buyer's agent: 0 to 20 percent, or leave it empty.";
+            }
+            if (array_key_exists('months', $v) && $v['months'] !== '' && (! is_numeric($v['months']) || (int) $v['months'] < 1 || (int) $v['months'] > 24)) {
+                $errors['months'] = 'How long the agreement lasts: 1 to 24 months.';
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $v;
+    }
+
+    /** "4512 Evergreen Street, " → "4512 Evergreen Street": no doubled spaces, no comma or period left at the end. */
+    public static function tidyAddress(string $text): string
+    {
+        return trim((string) preg_replace(['/\s+/', '/\s*,\s*,+/', '/[\s,.;]+$/'], [' ', ',', ''], trim($text)));
+    }
+
+    /**
      * The settlement's rules for the agreement: a specific, objectively ascertainable amount or rate, never open-ended.
      *
      * @param  array<string, mixed>  $a
@@ -230,8 +322,15 @@ final class Consultations implements BuyerAgreementGuard
     {
         $value = $a['comp_value'] ?? null;
         $kind = $a['comp_kind'] ?? null;
-        if (! in_array($kind, ['percent', 'flat'], true) || ! is_numeric($value) || (float) $value <= 0 || ($kind === 'percent' && (float) $value > 10)) {
+        // QA 28 Dec (BUG-084): each mistake gets its own plain message.
+        if (! in_array($kind, ['percent', 'flat'], true) || ! is_numeric($value)) {
             throw ValidationException::withMessages(['comp_value' => 'Write the compensation as a specific percent of the price or a dollar amount. It can\'t be open-ended ("whatever the seller offers").']);
+        }
+        if ((float) $value <= 0) {
+            throw ValidationException::withMessages(['comp_value' => $kind === 'percent' ? 'Enter a percent above 0, for example 2.5.' : 'Enter a dollar amount above $0.']);
+        }
+        if ($kind === 'percent' && (float) $value > 10) {
+            throw ValidationException::withMessages(['comp_value' => 'That is more than 10% of the price. Check the number (for example 2.5).']);
         }
         if (! is_numeric($a['months'] ?? null) || (int) $a['months'] < 1 || (int) $a['months'] > 24) {
             throw ValidationException::withMessages(['months' => 'How long the agreement lasts: 1 to 24 months.']);

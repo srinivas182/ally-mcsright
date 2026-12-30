@@ -760,7 +760,7 @@ export default function MovewiseProgram(props: Props) {
                                         Accept by{' '}
                                         {new Date(
                                             i.accept_by,
-                                        ).toLocaleTimeString()}
+                                        ).toLocaleTimeString('en-US')}
                                     </strong>
                                 )}
                                 {i.credits > 0 && (

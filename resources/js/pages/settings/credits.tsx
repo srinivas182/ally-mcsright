@@ -337,10 +337,10 @@ function Purchases({
                                     · {p.for}
                                     {manager && ` · ${p.buyer}`}
                                     {p.paid_at &&
-                                        ` · ${new Date(p.paid_at).toLocaleDateString()}`}
+                                        ` · ${new Date(p.paid_at).toLocaleDateString('en-US')}`}
                                     {p.status === 'paid' &&
                                         p.expires_at &&
-                                        ` · ${n(p.remaining)} left until ${new Date(p.expires_at).toLocaleDateString()}`}
+                                        ` · ${n(p.remaining)} left until ${new Date(p.expires_at).toLocaleDateString('en-US')}`}
                                 </span>
                                 {p.status === 'refunded' && (
                                     <Badge variant="outline" className="ml-2">
@@ -442,7 +442,7 @@ function History({ entries }: { entries: Entry[] }) {
                             {e.amount > 0 ? '+' : ''}
                             {n(e.amount)}
                         </span>{' '}
-                        · {new Date(e.at).toLocaleDateString()}
+                        · {new Date(e.at).toLocaleDateString('en-US')}
                     </span>
                 </li>
             ))}
@@ -714,6 +714,16 @@ export default function Credits(props: Props) {
                     </div>
                     <div className="rounded-lg border p-4 text-sm md:col-span-2">
                         <h2 className="mb-2 font-semibold">By feature</h2>
+                        {/* QA 28 Dec (FB-31): what runs on its own, said plainly. */}
+                        <p className="mb-2 text-muted-foreground">
+                            Some work runs on its own and uses the
+                            brokerage&rsquo;s credits as it happens, marked
+                            Automatic below: for example the short summary of
+                            what a new website lead looked at before they wrote
+                            to you (a few credits per lead), the AI first reply
+                            and follow-up. You can switch each one off in its
+                            own settings.
+                        </p>
                         {usage.features.length === 0 && (
                             <p className="text-muted-foreground">
                                 No AI use yet this month.

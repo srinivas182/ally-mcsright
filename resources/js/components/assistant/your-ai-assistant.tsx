@@ -65,35 +65,45 @@ function usePageHint(): { hint: string | null; closeHint: () => void } {
               null);
     const key = `ally-hint:${href ?? ''}`;
     const [closed, setClosed] = useState<string[]>([]);
-    // Read once per page, so the tip stays while the page is open.
+    // QA 28 Dec (FB-30): one tip a day at most (not one per page), gone by itself after a few seconds, and never
+    // again once someone says so. Read once per page, so a tip that shows stays put while the page is open.
+    const today = new Date().toISOString().slice(0, 10);
     const seen = useMemo(() => {
         if (typeof window === 'undefined') {
             return true;
         }
         try {
-            return window.sessionStorage.getItem(key) === '1';
+            return (
+                window.localStorage.getItem('ally-hint:off') === '1' ||
+                window.localStorage.getItem('ally-hint:day') === today ||
+                window.sessionStorage.getItem(key) === '1'
+            );
         } catch {
             return false;
         }
-    }, [key]);
+    }, [key, today]);
+    const [expired, setExpired] = useState(false);
     useEffect(() => {
         if (text === null || seen) {
             return;
         }
-        // Counted as seen once shown, so it shows once per page in a visit.
-        const t = window.setTimeout(() => {
-            try {
-                window.sessionStorage.setItem(key, '1');
-            } catch {
-                // Private windows can refuse storage; the hint then shows on each visit.
-            }
-        }, 1500);
+        // Counted as shown the moment it appears, so leaving the page at once doesn't bring it back on the next.
+        try {
+            window.sessionStorage.setItem(key, '1');
+            window.localStorage.setItem('ally-hint:day', today);
+        } catch {
+            // Private windows can refuse storage; the hint then shows on each visit.
+        }
+        const hide = window.setTimeout(() => setExpired(true), 12000);
 
-        return () => window.clearTimeout(t);
-    }, [key, seen, text]);
+        return () => window.clearTimeout(hide);
+    }, [key, seen, text, today]);
 
     return {
-        hint: text !== null && !seen && !closed.includes(key) ? text : null,
+        hint:
+            text !== null && !seen && !expired && !closed.includes(key)
+                ? text
+                : null,
         closeHint: () => {
             setClosed((c) => [...c, key]);
             try {
@@ -122,14 +132,30 @@ function AllyHint({
                     Try: "{text}"
                 </span>
             </button>
-            <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close this tip"
-                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-                <XIcon className="size-4" aria-hidden="true" />
-            </button>
+            <span className="grid justify-items-end gap-1">
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close this tip"
+                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                    <XIcon className="size-4" aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    className="text-xs whitespace-nowrap text-muted-foreground underline"
+                    onClick={() => {
+                        try {
+                            window.localStorage.setItem('ally-hint:off', '1');
+                        } catch {
+                            // Storage refused: closed for this page only.
+                        }
+                        onClose();
+                    }}
+                >
+                    No more tips
+                </button>
+            </span>
         </div>
     );
 }

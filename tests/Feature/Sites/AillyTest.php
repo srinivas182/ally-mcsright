@@ -358,3 +358,19 @@ it('does not offer "keep chatting" on the contact card when the assistant is swi
     expect(strpos($js, 'form.hidden = true;'))->toBeLessThan(strpos($js, "add({ role: 'ailly', text: t('off') });"))
         ->and($js)->toContain('if (!form.hidden) f.appendChild(later);');
 });
+
+it('thanks the visitor once, and hands their details to the booking form so it does not ask again (QA 24 Dec BUG-022, FB-25)', function (): void {
+    expect(Assistant::withoutThanks('Thanks, Alex! Here are some times.'))->toBe('Here are some times.')
+        ->and(Assistant::withoutThanks('Thank you so much. Bellaire is lovely.'))->toBe('Bellaire is lovely.')
+        ->and(Assistant::withoutThanks('Bellaire is lovely.'))->toBe('Bellaire is lovely.');
+
+    $c = aillyChat();
+    aillyReplies(['reply' => 'Thanks, Alex! Bellaire has lovely 3 bedroom homes.']);
+    $r = aillySay($c, 'I want a showing in Bellaire. I\'m Alex Rivera, 713-555-0123, alex@example.com')->assertOk();
+    expect($r->json('reply'))->toBe('Thanks, Alex! I\'ve passed your details to an agent. Bellaire has lovely 3 bedroom homes.')
+        ->and(substr_count((string) $r->json('reply'), 'Thanks'))->toBe(1)
+        ->and($r->json('visitor'))->toBe(['name' => 'Alex Rivera', 'email' => 'alex@example.com', 'phone' => '7135550123']);
+
+    aillyReplies(['reply' => 'Sure.']);
+    expect(aillySay($c, 'What schools are near?')->json('visitor'))->toBeNull();
+});

@@ -141,7 +141,7 @@
     @else
         <details id="contact" @if ($formError) open @endif>
             <summary>Leave your details for {{ $p['first_name'] }}</summary>
-            <form method="post" action="/_lead" data-lead>
+            <form method="post" action="/_lead" data-lead novalidate>
                 @if ($formError)<p class="err" role="alert">{{ $formError }}</p>@endif
                 <label>Name <input name="name" required autocomplete="name"></label>
                 <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>

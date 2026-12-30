@@ -52,6 +52,8 @@ type Props = {
     referrals: Referral[];
     cdas: Cda[];
     titles: { ulid: string; name: string }[];
+    /** QA 28 Dec (Story 8 #24): the title company on this deal; the CDA goes only to them. */
+    dealTitle?: { name: string; ulid: string | null; verified: boolean } | null;
     reviewer: boolean;
     can: {
         trust: boolean;
@@ -74,6 +76,7 @@ export function MoneyDesk({
     referrals,
     cdas,
     titles,
+    dealTitle = null,
     reviewer,
     can,
 }: Props) {
@@ -416,8 +419,9 @@ export function MoneyDesk({
                                 {c.status === 'approved' &&
                                     (titles.length === 0 ? (
                                         <span className="text-muted-foreground">
-                                            Add and verify a title company in
-                                            Settings › Transactions first.
+                                            {dealTitle
+                                                ? `This deal closes with ${dealTitle.name}. ${dealTitle.ulid ? 'Verify them by call-back' : 'Add them and verify them by call-back'} in Settings › Transactions, then send the CDA.`
+                                                : 'Add and verify a title company in Settings › Transactions first.'}
                                         </span>
                                     ) : (
                                         <span className="flex flex-wrap gap-2">

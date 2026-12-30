@@ -141,7 +141,7 @@ final class Deadlines
                 }
             }
             if ($days < 0 && $settings['broker_on_missed'] && $this->once((int) $d->id, 'missed', 'email')) {
-                $counts['broker'] += $this->toBroker((string) $d->street, $agent, "{$d->label} was due ".CarbonImmutable::parse((string) $d->due_on)->format('m/d/Y').' and is not ticked off.', (string) $d->ulid);
+                $counts['broker'] += $this->toBroker((string) $d->street, $agent, MissedWording::phrase((string) $d->label, CarbonImmutable::parse((string) $d->due_on)->format('m/d/Y')).' and is not ticked off.', (string) $d->ulid);
             }
         }
 

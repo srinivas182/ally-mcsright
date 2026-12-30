@@ -85,6 +85,52 @@ final class Availability
     }
 
     /**
+     * The main US holidays most brokerages close for (federal list trimmed to the six offices keep): no website
+     * bookings on these days. Returns the holiday's name, or null.
+     */
+    public static function holiday(CarbonImmutable $day): ?string
+    {
+        $y = $day->year;
+        $first = fn (int $month): CarbonImmutable => $day->setDate($y, $month, 1)->startOfDay();
+        $days = [sprintf('%d-01-01', $y) => 'New Year\'s Day',
+            $first(5)->lastOfMonth(CarbonImmutable::MONDAY)->toDateString() => 'Memorial Day',
+            sprintf('%d-07-04', $y) => 'Independence Day',
+            $first(9)->nthOfMonth(1, CarbonImmutable::MONDAY)->toDateString() => 'Labor Day',
+            $first(11)->nthOfMonth(4, CarbonImmutable::THURSDAY)->toDateString() => 'Thanksgiving',
+            sprintf('%d-12-25', $y) => 'Christmas Day'];
+
+        return $days[$day->toDateString()] ?? null;
+    }
+
+    /**
+     * Which days of the week the given agents take website bookings, in plain words ("Monday to Friday"), for the
+     * assistant to say instead of promising a day nobody is booked (QA 24 Dec BUG-022).
+     *
+     * @param  list<User>  $agents
+     */
+    public function bookingDays(array $agents): string
+    {
+        $open = [];
+        foreach ($agents as $agent) {
+            $a = $this->for($agent->id);
+            foreach ($a['enabled'] ? $a['hours'] : [] as $day => $ranges) {
+                if ($ranges !== []) {
+                    $open[$day] = true;
+                }
+            }
+        }
+        $names = ['mon' => 'Monday', 'tue' => 'Tuesday', 'wed' => 'Wednesday', 'thu' => 'Thursday', 'fri' => 'Friday', 'sat' => 'Saturday', 'sun' => 'Sunday'];
+        $list = array_values(array_filter(self::DAYS, fn (string $d): bool => isset($open[$d])));
+        if ($list === []) {
+            return '';
+        }
+        $idx = array_map(fn (string $d): int => (int) array_search($d, self::DAYS, true), $list);
+        $run = $idx === range($idx[0], $idx[0] + count($idx) - 1) && count($idx) > 2;
+
+        return $run ? $names[$list[0]].' to '.$names[end($list)] : implode(', ', array_map(fn (string $d): string => $names[$d], $list));
+    }
+
+    /**
      * Open start times for an agent over the next days, soonest first.
      *
      * @return list<CarbonImmutable>
@@ -109,6 +155,10 @@ final class Availability
         $out = [];
         for ($d = 0; $d <= $days && count($out) < $max; $d++) {
             $day = CarbonImmutable::now($tz)->startOfDay()->addDays($d);
+            // QA 24 Dec (Dinakar BUG-022): nobody is booked on Christmas Day or the other main US holidays.
+            if (self::holiday($day) !== null) {
+                continue;
+            }
             foreach ($a['hours'][self::DAYS[$day->dayOfWeekIso - 1]] ?? [] as [$open, $close]) {
                 $t = $day->setTimeFromTimeString($open);
                 $end = $day->setTimeFromTimeString($close);

@@ -169,7 +169,7 @@ export default function LicenceData({
                                         {s.loaded_at
                                             ? new Date(
                                                   s.loaded_at,
-                                              ).toLocaleDateString()
+                                              ).toLocaleDateString('en-US')
                                             : '—'}
                                     </td>
                                     <td className="p-2">

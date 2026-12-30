@@ -75,7 +75,7 @@ const statusLabels: Record<string, string> = {
 };
 
 const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+    new Date(iso).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
         hour: 'numeric',
@@ -123,7 +123,7 @@ export default function Leads({
             <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Leads"
-                    description="Every new lead, who has it and how fast they were contacted. Unanswered leads move to the next agent."
+                    description="Every new lead, who has it and how fast they were contacted. Unanswered leads move to the next agent. People you add yourself are in Contacts, under the Lead stage."
                     actions={
                         canManage ? (
                             <span className="flex flex-wrap gap-2">
@@ -196,9 +196,10 @@ export default function Leads({
                         <EmptyState
                             title="No leads yet"
                             description={
+                                // QA 28 Dec (S6-8 #3): people added by hand are contacts, so they are not listed here.
                                 canManage
-                                    ? 'Leads from your website form and chat arrive here. Add other sources (Zillow, Facebook and more) under Lead sources and routing.'
-                                    : 'New leads assigned to you appear here.'
+                                    ? 'Enquiries from your website, chat and lead sources (Zillow, Facebook and more) arrive here. People you add yourself are in Contacts, under the Lead stage.'
+                                    : 'New enquiries given to you appear here. People you add yourself are in Contacts, under the Lead stage.'
                             }
                         />
                     ) : (

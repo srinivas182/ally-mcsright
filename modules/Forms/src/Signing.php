@@ -134,6 +134,12 @@ final class Signing
         return null;
     }
 
+    /** Whether this signing link is the current one for a signer. */
+    public function knows(string $token): bool
+    {
+        return DB::connection(Connections::cell())->table('form_signers')->where('token_hash', hash('sha256', $token))->exists();
+    }
+
     /**
      * @return array{signer: \stdClass, packet: \stdClass}
      */

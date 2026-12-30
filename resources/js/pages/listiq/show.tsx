@@ -495,6 +495,25 @@ export default function ListIqShow({
                             }
                         />
                     </label>
+                    {/* QA 28 Dec (BUG-095): a Save button like the other boxes, and a note once it is saved. */}
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={access === (sh.access ?? '')}
+                            onClick={() => patch({ access })}
+                        >
+                            Save access instructions
+                        </Button>
+                        {access !== '' && access === (sh.access ?? '') && (
+                            <span
+                                role="status"
+                                className="text-muted-foreground"
+                            >
+                                Saved (kept encrypted)
+                            </span>
+                        )}
+                    </div>
                     <p className="text-sm">
                         {sh.summary.shown} shown · {sh.summary.answered} with
                         feedback
@@ -597,6 +616,20 @@ export default function ListIqShow({
                             </span>
                         </span>
                     </label>
+                    {/* QA 28 Dec (FB-33): a warning before it goes public unfinished (it can still be ticked). */}
+                    {!m.in_mls &&
+                        (photos.length === 0 || done < checklist.length) && (
+                            <p
+                                role="note"
+                                className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200"
+                            >
+                                Not ready yet:{' '}
+                                {photos.length === 0 ? 'no photos, and ' : ''}
+                                {done} of {checklist.length} checklist items
+                                done. The public page will show what is there
+                                now.
+                            </p>
+                        )}
                     {m.in_mls && m.page_url && (
                         <p className="text-sm">
                             Listing page:{' '}

@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { formatDay } from '@/lib/dates';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -77,7 +78,7 @@ export default function Homeowners({
                                     <Badge variant="outline">Stopped</Badge>
                                 ) : (
                                     <Badge variant="secondary">
-                                        Next {r.next_on}
+                                        Next {formatDay(r.next_on)}
                                     </Badge>
                                 )}
                                 {r.opened && (

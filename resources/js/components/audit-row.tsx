@@ -32,8 +32,17 @@ const show = (v: unknown): string => {
     return JSON.stringify(v);
 };
 
-/** One audit event: a readable line, details on tap. */
-export function AuditEventRow({ e }: { e: AuditRow }) {
+/**
+ * One audit event: a readable line, details on tap. `plain` (a contact's history) leaves out the technical line
+ * (event code, sequence number, IP address) that only the audit log needs (QA 24 Dec BUG-075).
+ */
+export function AuditEventRow({
+    e,
+    plain = false,
+}: {
+    e: AuditRow;
+    plain?: boolean;
+}) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -77,17 +86,20 @@ export function AuditEventRow({ e }: { e: AuditRow }) {
                                 {show(c.old)} → {show(c.new)}
                             </p>
                         ))}
-                    {e.metadata &&
+                    {!plain &&
+                        e.metadata &&
                         Object.entries(e.metadata).map(([k, v]) => (
                             <p key={k}>
                                 <span className="font-medium">{k}</span>:{' '}
                                 {show(v)}
                             </p>
                         ))}
-                    <p className="text-muted-foreground">
-                        {e.action} · #{e.seq}
-                        {e.ip ? ` · ${e.ip}` : ''}
-                    </p>
+                    {!plain && (
+                        <p className="text-muted-foreground">
+                            {e.action} · #{e.seq}
+                            {e.ip ? ` · ${e.ip}` : ''}
+                        </p>
+                    )}
                 </div>
             )}
         </li>

@@ -68,6 +68,10 @@ final class UserController
                 'kind_label' => $i->kind->label(),
                 'expires_at' => $i->expires_at->toIso8601String(),
                 'expired' => $i->expires_at->isPast(),
+                // QA 28 Dec (N020): the commission plan and the seat they were invited on.
+                'comp_plan' => is_string($i->extras['comp_plan'] ?? null) ? $i->extras['comp_plan'] : null,
+                'seat' => is_string($i->extras['seat'] ?? null) ? $i->extras['seat'] : null,
+                'is_agent' => $i->kind === UserKind::Agent,
             ]);
 
         $isHq = $tenants->current()->isHq();

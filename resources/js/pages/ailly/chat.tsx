@@ -103,7 +103,7 @@ export default function AillyChat({ chat }: { chat: Chat }) {
                             >
                                 <span className="block text-xs text-muted-foreground">
                                     {who(m)} ·{' '}
-                                    {new Date(m.at).toLocaleTimeString()}
+                                    {new Date(m.at).toLocaleTimeString('en-US')}
                                 </span>
                                 {m.body}
                             </div>

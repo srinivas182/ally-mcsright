@@ -14,8 +14,10 @@ use Illuminate\Validation\ValidationException;
 use Modules\Ads\Studio\BrandKits;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Enums\Source;
+use Modules\Listings\Idx\FooterDisclosures;
 use Modules\ListIq\ListingVideo;
 use Modules\ListIq\Marketing;
+use Modules\ListIq\Models\OpenHouse;
 use Modules\ListIq\Models\Photo;
 use Modules\ListIq\Models\Prep;
 use Modules\ListIq\Photos;
@@ -27,6 +29,7 @@ use Modules\Sites\Rendering\Chrome;
 use Modules\Sites\Rendering\Seo;
 use Modules\Sites\Support\FormNotice;
 use Modules\Sites\Visitors\SiteLeads;
+use Modules\Transactions\Models\Deal;
 
 /** The listing's own page on the brokerage website and its QR codes (LI2, specs/listings/03). */
 final class PublicController
@@ -62,7 +65,15 @@ final class PublicController
             'about' => array_filter(['@type' => 'SingleFamilyResidence', 'numberOfRooms' => $f['beds'] ?? null, 'floorSize' => isset($f['sqft']) ? ['@type' => 'QuantitativeValue', 'value' => (int) $f['sqft'], 'unitCode' => 'FTK'] : null,
                 'address' => array_filter(['@type' => 'PostalAddress', 'streetAddress' => $prep->street, 'addressLocality' => $prep->city, 'addressRegion' => $prep->state, 'postalCode' => $prep->zip, 'addressCountry' => 'US'])])]);
 
+        // QA 28 Dec (BUG-096): the open houses coming up, and the MLS notice with the listing's MLS number.
+        $tz = (string) (app(TenantContext::class)->current()->getAttribute('timezone') ?: 'America/Chicago');
+        $openHouses = OpenHouse::query()->where('listing_id', $prep->id)->whereNull('ended_at')->where('ends_at', '>', now())->orderBy('starts_at')->limit(4)->get()
+            ->map(fn (OpenHouse $o): string => $o->starts_at->setTimezone($tz)->format('D M j, g:i A').' to '.$o->ends_at->setTimezone($tz)->format('g:i A T'))->all();
+        $mlsNumber = $prep->deal_id !== null ? Deal::query()->whereKey($prep->deal_id)->value('mls_number') : null;
+        $boards = array_column(FooterDisclosures::for(app(TenantContext::class)->id())['boards'], 'name');
+
         return response()->view('listiq::page', [
+            'openHouses' => $openHouses, 'mlsNumber' => $mlsNumber !== null ? (string) $mlsNumber : null, 'boards' => $boards,
             'site' => $site, 'current' => '/listing/'.$prep->ulid, 'prep' => $prep, 'photos' => $photos, 'facts' => $f, 'agent' => $owner !== null ? app(BrandKits::class)->forUser($owner) : null,
             'floorPlan' => Photos::url($prep->floor_plan_path),
             // MD1: the 3D or 360-degree tour, and the listing video.

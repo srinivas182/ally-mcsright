@@ -100,7 +100,7 @@ it('asks one plain question at a time, suggests only what RightAlly knows, and s
 it('reads the offer back, flags what looks wrong, picks the TREC addenda and fills the contract without sending it', function (): void {
     $answers = ['property_kind' => 'house', 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'conventional', 'down_payment' => '94,000', 'earnest_money' => '5000', 'option_fee' => '0',
         'option_days' => '7', 'title_company' => 'Frisco Title', 'seller_contribution' => '5000', 'closing_date' => '2027-01-30', 'loan_days' => '21', 'possession' => 'closing',
-        'year_built' => '1972', 'hoa' => 'yes', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'];
+        'year_built' => '1972', 'hoa' => 'yes', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'loan_years' => '30', 'max_rate' => '7.5', 'max_origination' => '1', 'warranty' => '0'];
     foreach ($answers as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
@@ -164,7 +164,7 @@ it('works by chat or voice in the assistant: reads back what it understood, save
 it('sends a contract to the broker before the client, and checks the deal before writing (CA3)', function (): void {
     foreach (['property_kind' => 'house', 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
         'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
-        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'warranty' => '0'] as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
     expect(app(ContractInterview::class)->summary($this->deal->fresh())['warnings'])->toContain('No signed buyer representation agreement is on this deal. Texas law requires a written agreement before you work with a buyer.');
@@ -211,7 +211,7 @@ it('sends a contract to the broker before the client, and checks the deal before
 it('makes a counter-offer from the agent\'s words, and answers a "contract" text only with a sign-in link (CA4)', function (): void {
     foreach (['property_kind' => 'house', 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
         'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
-        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'warranty' => '0'] as $k => $v) {
         caAnswer($this, $k, $v);
     }
     caTemplate($this, 'TREC 20-18 One to Four Family Residential Contract (Resale)', ['contract.cash_portion', 'contract.closing_date', 'contract.earnest_money']);
@@ -407,7 +407,7 @@ it('writes Florida, Illinois and Mississippi buyer offers on the brokerage\'s up
 it('prepares with a closing date left as "I don\'t know yet", and the broker sees contracts to approve but can\'t approve one with an empty required box (QA 18 Dec BUG-028, FB-27)', function (): void {
     foreach (['property_kind' => 'house', 'buyers' => 'John Smith', 'price' => '470000', 'financing' => 'cash', 'earnest_money' => '5000', 'option_fee' => '300', 'option_days' => '7',
         'title_company' => 'Frisco Title', 'seller_contribution' => '0', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'no',
-        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'warranty' => '0'] as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
     caAnswer($this, 'closing_date', null, true)->assertSessionHasNoErrors();
@@ -441,7 +441,7 @@ it('puts every answer in the right box of TREC\'s own forms, and asks once for t
     foreach (['property_kind' => 'house', 'buyers' => 'Test Buyer Reed', 'sellers' => 'Sam Seller', 'price' => '438000', 'financing' => 'conventional',
         'down_payment' => '38000', 'earnest_money' => '4000', 'option_fee' => '200', 'option_days' => '7', 'title_company' => 'Test Title Co',
         'seller_contribution' => '0', 'closing_date' => '2027-01-29', 'loan_days' => '21', 'possession' => 'closing', 'year_built' => '2004', 'hoa' => 'yes',
-        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0'] as $k => $v) {
+        'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'loan_years' => '30', 'max_rate' => '7.5', 'max_origination' => '1', 'warranty' => '0'] as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
     caTrec($this, 'trec-20-19.pdf', 'TREC 20-19 One to Four Family Residential Contract (Resale)');
@@ -477,10 +477,14 @@ it('puts every answer in the right box of TREC\'s own forms, and asks once for t
 
         return collect($fields)->filter(fn ($f) => $f['type'] === 'checkbox' && ($values[$f['key']] ?? '') === '1')->pluck('bind')->unique()->sort()->values()->all();
     };
-    expect($ticked($forms[0]))->toBe(['contract.check.disclosure_received', 'contract.check.hoa_yes', 'contract.check.loan', 'contract.check.possession_closing',
-        'contract.check.survey_existing', 'contract.check.title_seller'])
+    expect($ticked($forms[0]))->toBe(['contract.check.as_is', 'contract.check.disclosure_received', 'contract.check.hoa_yes', 'contract.check.loan', 'contract.check.possession_closing',
+        'contract.check.survey_existing', 'contract.check.survey_fallback_buyer', 'contract.check.title_seller', 'contract.check.water_received'])
         ->and($ticked($forms[1]))->toBe(['contract.check.buyer_approval', 'contract.check.conventional']);
-    expect($text((int) $forms[1]->id, 1))->toMatch('/principal amount of \$ 400,000\.00/');
+    expect($text((int) $forms[1]->id, 1))->toMatch('/principal amount of \$ 400,000\.00/')
+        // QA 28 Dec (#15): the loan term and rate limits are filled too.
+        ->and($text((int) $forms[1]->id, 1))->toMatch('/due in full in\s*30\s*year/')->toMatch('/not to exceed\s*7\.5\s*%/');
+    // QA 28 Dec (#32, #33): the survey days and As Is are on the contract.
+    expect($text((int) $forms[0]->id, 3))->toMatch('/Within\s*5\b/');
 
     // Who signs: one line for the missing seller, never 18 "unassigned" ones.
     $problems = app(Packets::class)->check($packet->ulid, $this->agent);
@@ -493,7 +497,7 @@ it('keeps every word of long special terms, refuses approval with no closing dat
         .'Closing at the Test Title Co Frisco office. Keys handed over at funding. END-OF-TERMS';
     foreach (['property_kind' => 'house', 'buyers' => 'Test Buyer Reed', 'sellers' => 'Sam Seller', 'price' => '438000', 'financing' => 'cash', 'earnest_money' => '4000',
         'option_fee' => '200', 'option_days' => '7', 'title_company' => 'Test Title Co', 'seller_contribution' => '0', 'possession' => 'closing', 'year_built' => '2004',
-        'hoa' => 'no', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'warranty' => '0', 'special' => $special] as $k => $v) {
+        'hoa' => 'no', 'other_sale' => 'no', 'survey' => 'existing', 'title_policy' => 'seller', 'disclosure' => 'received', 'survey_days' => '5', 'survey_fallback' => 'buyer', 'condition' => 'as_is', 'water' => 'received', 'warranty' => '0', 'special' => $special] as $k => $v) {
         caAnswer($this, $k, $v)->assertSessionHasNoErrors();
     }
     caAnswer($this, 'closing_date', null, true)->assertSessionHasNoErrors();

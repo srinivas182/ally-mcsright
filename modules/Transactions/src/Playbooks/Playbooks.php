@@ -325,8 +325,12 @@ final class Playbooks
      */
     private function recipients(Deal $deal, array $roles): array
     {
-        return array_values(array_unique(DB::connection(Connections::cell())->table('tx_parties')->where('deal_id', $deal->id)->whereIn('role', $roles)->whereNotNull('email')
-            ->pluck('email')->map(fn ($e): string => mb_strtolower((string) $e))->filter(fn (string $e): bool => filter_var($e, FILTER_VALIDATE_EMAIL) !== false)->all()));
+        $db = DB::connection(Connections::cell());
+        // QA 28 Dec (Story 7 #10): people invited to the deal's portal in that role count too (Rosa, the title company).
+        $emails = $db->table('tx_parties')->where('deal_id', $deal->id)->whereIn('role', $roles)->whereNotNull('email')->pluck('email')
+            ->merge($db->table('tx_portal_access')->where('deal_id', $deal->id)->whereIn('role', $roles)->whereNull('revoked_at')->pluck('email'));
+
+        return array_values(array_unique($emails->map(fn ($e): string => mb_strtolower((string) $e))->filter(fn (string $e): bool => filter_var($e, FILTER_VALIDATE_EMAIL) !== false)->all()));
     }
 
     private function anchor(Deal $deal, string $anchor): ?CarbonImmutable

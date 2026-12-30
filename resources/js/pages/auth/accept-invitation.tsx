@@ -58,6 +58,7 @@ export default function AcceptInvitation(props: Props) {
             )}
             <form
                 className="flex flex-col gap-6"
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post(`/invitations/${props.token}`);

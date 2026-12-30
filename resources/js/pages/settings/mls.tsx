@@ -459,6 +459,7 @@ function BoardCard({
         managing_broker_email: b.managing_broker_email ?? '',
         own_key: '',
     });
+    const [showKey, setShowKey] = useState(false);
     const at = STEPS.findIndex((s) => s.key === b.status);
     const canEdit = [
         'demo',
@@ -679,15 +680,41 @@ function BoardCard({
                         className="sm:col-span-2"
                     >
                         {(control) => (
-                            <Input
-                                {...control}
-                                type="password"
-                                autoComplete="off"
-                                value={form.data.own_key}
-                                onChange={(e) =>
-                                    form.setData('own_key', e.target.value)
-                                }
-                            />
+                            // QA 28 Dec (N012, N013): not a password box, so the browser never fills in a saved sign-in
+                            // password; hidden while typing, with Show to check what was pasted.
+                            <span className="flex gap-2">
+                                <Input
+                                    {...control}
+                                    type="text"
+                                    name="idx_feed_key"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    autoCapitalize="off"
+                                    spellCheck={false}
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-form-type="other"
+                                    style={
+                                        showKey
+                                            ? undefined
+                                            : ({
+                                                  WebkitTextSecurity: 'disc',
+                                              } as React.CSSProperties)
+                                    }
+                                    value={form.data.own_key}
+                                    onChange={(e) =>
+                                        form.setData('own_key', e.target.value)
+                                    }
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-pressed={showKey}
+                                    onClick={() => setShowKey(!showKey)}
+                                >
+                                    {showKey ? 'Hide' : 'Show'}
+                                </Button>
+                            </span>
                         )}
                     </FormField>
                     <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -986,7 +1013,7 @@ function Signing({ board: b }: { board: Board }) {
         );
     }
     const when = b.signing.sent_at
-        ? new Date(b.signing.sent_at).toLocaleDateString(undefined, {
+        ? new Date(b.signing.sent_at).toLocaleDateString('en-US', {
               day: 'numeric',
               month: 'short',
           })

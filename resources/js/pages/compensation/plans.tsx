@@ -205,7 +205,7 @@ function PlanCard({
                     <li key={v.ulid}>
                         Version {v.version} · {v.status}
                         {v.effective_from
-                            ? ` from ${new Date(`${v.effective_from}T00:00:00`).toLocaleDateString()}`
+                            ? ` from ${new Date(`${v.effective_from}T00:00:00`).toLocaleDateString('en-US')}`
                             : ''}
                         {v.note ? ` · ${v.note}` : ''}
                     </li>

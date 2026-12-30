@@ -146,6 +146,10 @@ final class AppointmentsController
     {
         $data = $request->validate(['step' => ['required', 'string', 'max:20'], 'values' => ['required', 'array']]);
         $consultations->save($consultation, $data['step'], (array) $data['values'], self::user($request));
+        // QA 28 Dec (FB-32): say it saved when Save is pressed (not on every box left).
+        if (! $request->boolean('quiet')) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved.']);
+        }
 
         return back();
     }

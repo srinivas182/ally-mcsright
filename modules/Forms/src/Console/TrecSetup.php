@@ -36,7 +36,7 @@ final class TrecSetup extends Command
     /** The forms the contract assistant uses, by words in their names. */
     public const NEEDED = [['four family residential contract', 'trec 20-'], ['condominium contract', 'trec 30-'], ['third party financing', 'trec 40-'],
         ['trec 36-', 'addendum for property subject to mandatory membership'], ['lead-based paint', 'lead based paint', 'trec 56-', 'trec op-l'],
-        ['sale of other property', 'trec 10-'], ['buyer\'s temporary', 'buyers temporary', 'trec 16-'], ['seller\'s temporary', 'sellers temporary', 'trec 15-']];
+        ['sale of other property', 'trec 10-'], ['non-realty items', 'trec op-m'], ['buyer\'s temporary', 'buyers temporary', 'trec 16-'], ['seller\'s temporary', 'sellers temporary', 'trec 15-']];
 
     public function handle(TenantContext $tenants): int
     {

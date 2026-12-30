@@ -49,7 +49,7 @@ export default function HqApps({ apps }: { apps: Row[] }) {
                                     {a.last_at
                                         ? new Date(
                                               a.last_at,
-                                          ).toLocaleDateString()
+                                          ).toLocaleDateString('en-US')
                                         : '—'}
                                 </td>
                             </tr>

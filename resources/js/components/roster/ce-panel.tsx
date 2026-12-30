@@ -69,7 +69,7 @@ export function CePanel({
                         </span>
                         <span className="text-muted-foreground">
                             for the renewal on{' '}
-                            {new Date(p.renewal).toLocaleDateString()}
+                            {new Date(p.renewal).toLocaleDateString('en-US')}
                         </span>
                         <Badge variant={p.complete ? 'secondary' : 'outline'}>
                             {p.complete ? 'Complete' : 'In progress'}

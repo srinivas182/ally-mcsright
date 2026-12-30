@@ -176,7 +176,7 @@ export default function LeadSettings({
                                     )}
                                     <span className="ml-auto text-xs text-muted-foreground">
                                         {src.last_lead_at
-                                            ? `Last lead ${new Date(src.last_lead_at).toLocaleDateString()}`
+                                            ? `Last lead ${new Date(src.last_lead_at).toLocaleDateString('en-US')}`
                                             : 'No leads yet'}
                                     </span>
                                 </div>
@@ -921,7 +921,9 @@ export default function LeadSettings({
 
                 <section className="grid gap-3 text-sm">
                     <h2 className="font-semibold">Response window</h2>
+                    {/* QA 28 Dec (N030): the browser's own range check stopped Save without a word; the server's plain message shows instead, and "Saved" after. */}
                     <form
+                        noValidate
                         className="flex flex-wrap items-end gap-3 rounded-lg border p-3"
                         onSubmit={(e) => {
                             e.preventDefault();
@@ -1000,11 +1002,20 @@ export default function LeadSettings({
                                 </select>
                             </label>
                         )}
-                        <Button disabled={s.processing}>Save</Button>
+                        <Button disabled={s.processing}>
+                            {s.processing ? 'Saving…' : 'Save'}
+                        </Button>
+                        {s.recentlySuccessful && (
+                            <span role="status" className="text-sm font-medium">
+                                Saved: {s.data.respond_minutes} minutes, passed
+                                on up to {s.data.max_passes} times
+                            </span>
+                        )}
                         <p className="w-full text-xs text-muted-foreground">
-                            The clock only runs between 8am and 9pm, so a lead
-                            that arrives overnight waits for the morning instead
-                            of bouncing between sleeping agents.
+                            Agents get 1 to 240 minutes; a lead is passed on 0
+                            to 10 times. The clock only runs between 8am and
+                            9pm, so a lead that arrives overnight waits for the
+                            morning instead of bouncing between sleeping agents.
                         </p>
                         {error(s.errors)}
                     </form>
