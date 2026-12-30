@@ -167,6 +167,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('settin
     Route::get('/', [MoneyDeskController::class, 'settings']);
     Route::post('titles', [MoneyDeskController::class, 'addTitle'])->name('.titles');
     Route::post('titles/{title}/verify', [MoneyDeskController::class, 'verifyTitle'])->name('.titles.verify');
+    Route::delete('titles/{title}', [MoneyDeskController::class, 'removeTitle'])->name('.titles.remove'); // B231
     Route::middleware('password.confirm')->group(function (): void {
         Route::post('wire/propose', [MoneyDeskController::class, 'proposeWire'])->name('.wire.propose');
         Route::post('wire/confirm', [MoneyDeskController::class, 'confirmWire'])->name('.wire.confirm');

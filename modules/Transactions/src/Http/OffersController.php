@@ -104,7 +104,7 @@ final class OffersController
         $data = $request->validate(['kind' => ['required', 'in:multiple,highest_best'], 'message' => ['required', 'string', 'max:3000'], 'deadline' => ['nullable', 'date']]);
         // The agent types the deadline in the brokerage's own time (5:00 PM in Texas is 5:00 PM Central, not UTC).
         $n = $offers->notify($deal, $data['kind'], $data['message'], isset($data['deadline']) ? CarbonImmutable::parse($data['deadline'], self::timezone()) : null, $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Sent to {$n} buyer's agent(s) at the same moment."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Sent to {$n} buyer's ".($n === 1 ? 'agent' : 'agents').' at the same moment.']);
 
         return back();
     }

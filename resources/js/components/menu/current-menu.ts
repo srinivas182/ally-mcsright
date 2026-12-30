@@ -71,6 +71,8 @@ export function useCurrentMenu(): {
                 best = { group, item, inside: null, length: p.length };
             }
             for (const page of item.inside ?? []) {
+                // QA 30 Dec (B223): a link to a section of another page (My website#business-card) is not that page.
+                if (page.href.includes('#')) continue;
                 const q = path(page.href);
                 if (matches(q) && (best === null || q.length > best.length)) {
                     best = { group, item, inside: page, length: q.length };

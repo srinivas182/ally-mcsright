@@ -16,6 +16,7 @@ type Props = {
         brokerage: string;
     } | null;
     deadline: string | null;
+    deadline_label?: string | null;
     offer: (OfferTerms & { label: string }) | null;
     options: OfferOptions;
 };
@@ -26,6 +27,7 @@ export default function PublicOffer({
     sent,
     listing,
     deadline,
+    deadline_label = null,
     offer,
     options,
 }: Props) {
@@ -60,7 +62,8 @@ export default function PublicOffer({
                             <p className="rounded-md border border-amber-500 p-3">
                                 Highest and best by{' '}
                                 <strong>
-                                    {new Date(deadline).toLocaleString()}
+                                    {deadline_label ??
+                                        new Date(deadline).toLocaleString()}
                                 </strong>
                                 . Every buyer&apos;s agent was told the same
                                 deadline at the same time.

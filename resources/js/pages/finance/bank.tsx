@@ -263,7 +263,18 @@ function BankLine({
     books: Line[];
     locked: boolean;
 }) {
-    const [code, setCode] = useState(accounts[0]?.code ?? '');
+    // QA 30 Dec (B213): start on the category the bank's words point to (a "SERVICE FEE" is a bank fee), else the first.
+    const guess = (() => {
+        const d = line.description.toLowerCase();
+        const want =
+            /fee|service charge|overdraft|wire charge|maintenance/.test(d)
+                ? '6700'
+                : null;
+        return want && accounts.some((a) => a.code === want)
+            ? want
+            : (accounts[0]?.code ?? '');
+    })();
+    const [code, setCode] = useState(guess);
     const same = books.filter((b) => b.amount_cents === line.amount_cents);
 
     return (

@@ -338,6 +338,9 @@ final class DealController
         abort_if($deal->status !== 'under_contract', 422, 'Only a deal under contract can be closed.');
         $data = $request->validate(['closed_on' => ['required', 'date', 'before_or_equal:today'], 'note' => ['nullable', 'string', 'max:300']]);
         $on = CarbonImmutable::parse((string) $data['closed_on'])->format('M j, Y');
+        // QA 30 Dec (B238): the agent is told what is still missing first; the broker cannot close a file without it.
+        // Uploaded and waiting for the broker's review counts as sent; only what nobody has uploaded holds it back.
+        $missing = array_values(array_filter(app(Deals::class)->missing($deal), fn (array $m): bool => ! in_array($m['status'], ['submitted', 'in_review'], true)));
         $sent = 0;
         foreach (User::query()->where('status', UserStatus::Active)->whereKeyNot($user->id)->limit(500)->get() as $u) {
             if (self::reviewer($u)) {
@@ -346,8 +349,9 @@ final class DealController
             }
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $sent > 0
-            ? 'Sent. Your broker checks the documents and closes the deal; you will see it here once it is closed.'
+        Inertia::flash('toast', ['type' => $missing !== [] && $sent > 0 ? 'warning' : 'success', 'message' => $sent > 0
+            ? ($missing !== [] ? 'Sent to your broker, but the deal cannot close until these are uploaded and approved: '.implode(', ', array_column($missing, 'label')).'.'
+                : 'Sent. Your broker checks the documents and closes the deal; you will see it here once it is closed.')
             : 'There is nobody at your brokerage who can close deals yet. Please tell your broker.']);
 
         return back();

@@ -12,6 +12,7 @@ type Lead = {
     city: string | null;
     added: string | null;
     in_pond_since: string | null;
+    wants?: string | null;
 };
 type Props = {
     leads: Lead[];
@@ -118,11 +119,16 @@ export default function Pond({
                                     <span className="font-medium">
                                         {l.name}
                                     </span>
+                                    {l.wants && (
+                                        <span className="text-sm">
+                                            {l.wants}
+                                        </span>
+                                    )}
                                     <span className="text-sm text-muted-foreground">
                                         {l.source}
                                         {l.city ? ` · ${l.city}` : ''}
                                         {l.in_pond_since
-                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleDateString('en-US')}`
+                                            ? ` · in pond since ${new Date(l.in_pond_since).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
                                             : ''}
                                     </span>
                                 </span>

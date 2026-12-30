@@ -42,7 +42,12 @@ type Props = {
     }[];
     requests: { ulid: string; what: string }[];
     documents: { ulid: string; name: string; shared: string }[];
-    agent: { name: string; email: string | null; phone: string | null };
+    agent: {
+        name: string;
+        email: string | null;
+        phone: string | null;
+        brokerage?: string;
+    };
     questions: Question[];
     checkin: boolean;
     listing: {
@@ -865,7 +870,10 @@ export default function MyDealShow(p: Props) {
                     <h2 id="agent" className="font-semibold">
                         {t.your_agent}
                     </h2>
-                    <p>{p.agent.name}</p>
+                    <p>
+                        {p.agent.name}
+                        {p.agent.brokerage ? `, ${p.agent.brokerage}` : ''}
+                    </p>
                     {p.agent.phone && (
                         <a className="underline" href={`tel:${p.agent.phone}`}>
                             {p.agent.phone}

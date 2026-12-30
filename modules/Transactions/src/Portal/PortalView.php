@@ -188,7 +188,9 @@ final class PortalView
             'dates' => self::dates($deal, $role, $locale),
             'requests' => self::requests($deal, $access),
             'documents' => self::documents($deal, $role),
-            'agent' => ['name' => $agent->name ?? '', 'email' => $agent?->email, 'phone' => $agent?->getAttribute('phone')],
+            // QA 30 Dec (B232): the brokerage's name, and a phone to call (the fraud warning says "call your agent").
+            'agent' => ['name' => $agent->name ?? '', 'email' => $agent?->email, 'phone' => $agent?->getAttribute('phone') ?: (app(TenantContext::class)->current()->getAttribute('phone') ?: null),
+                'brokerage' => (string) app(TenantContext::class)->current()->name],
             'questions' => $client ? array_values($db->table('tx_portal_questions')->where('access_id', $access->id)->orderByDesc('id')->limit(10)->get()
                 ->map(fn ($q): array => ['question' => (string) $q->question, 'answer' => $q->answer, 'status' => (string) $q->status, 'reply' => $q->agent_reply,
                     'sources' => array_values(array_map(fn ($s): string => Copy::t($locale, 'source.'.$s), (array) json_decode((string) ($q->sources ?? '[]'), true)))])->all()) : [],

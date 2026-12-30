@@ -735,7 +735,7 @@ export default function ContactShow({
                                 </Button>
                                 <Button variant="outline" size="sm" asChild>
                                     <Link
-                                        href={`/deals?contact=${contact.ulid}`}
+                                        href={`/deals?contact=${contact.ulid}${score && score.seller > score.buyer ? '&type=listing' : '&type=buyer'}`}
                                     >
                                         Start a deal
                                     </Link>

@@ -230,7 +230,7 @@ it('writes the seller summary only from the figures, and shows it to sellers wit
     $s = OfferSummary::latest($this->deal);
     expect($s['ai'])->toBeFalse()->and($s['en'])->toContain('nets the most')->and($s['en'])->not->toContain('999,999');
 
-    $this->ai->respond(json_encode(['en' => 'Offer B is higher, but Offer A is cash and nets $436,800.', 'es' => 'La Oferta A es de contado y le deja $436,800.']));
+    $this->ai->respond(json_encode(['en' => 'Offer B is higher, but Offer A is cash and nets $434,525.', 'es' => 'La Oferta A es de contado y le deja $434,525.']));
     $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/offers/summary");
     $s = OfferSummary::latest($this->deal);
     expect($s['ai'])->toBeTrue();
@@ -254,8 +254,8 @@ it('writes the seller summary only from the figures, and shows it to sellers wit
     });
     $ulid = (string) DB::table('tx_portal_access')->value('ulid');
     $this->post("/my-deal/in/{$token}/verify", ['code' => $code])->assertRedirect("/my-deal/{$ulid}");
-    $page = $this->get("/my-deal/{$ulid}")->assertInertia(fn (Assert $page) => $page->where('offers.text', 'La Oferta A es de contado y le deja $436,800.')
-        ->where('offers.offers.0.label', 'Oferta B')->where('offers.offers.1.label', 'Oferta A')->where('offers.offers.1.grade', 'Alta')->where('offers.offers.1.net_cents', 43_680_000));
+    $page = $this->get("/my-deal/{$ulid}")->assertInertia(fn (Assert $page) => $page->where('offers.text', 'La Oferta A es de contado y le deja $434,525.')
+        ->where('offers.offers.0.label', 'Oferta B')->where('offers.offers.1.label', 'Oferta A')->where('offers.offers.1.grade', 'Alta')->where('offers.offers.1.net_cents', 43_452_500));
     expect($page->getContent())->not->toContain('John Smith')->not->toContain('bob@buyers.test');
 });
 

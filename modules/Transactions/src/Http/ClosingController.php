@@ -48,6 +48,7 @@ final class ClosingController
         $d = $request->validate(['closing_time' => ['nullable', 'date_format:H:i'], 'closing_place' => ['nullable', 'string', 'max:300']]);
         $deal->forceFill(['closing_time' => $d['closing_time'] ?? null, 'closing_place' => ($d['closing_place'] ?? '') !== '' ? $d['closing_place'] : null])->save();
         app(AuditLogger::class)->record('transactions.closing.details', $deal, label: $deal->street);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Closing time and place saved.']); // QA 30 Dec (B235)
 
         return back();
     }

@@ -237,6 +237,11 @@ final class ContractInterview
         if ($summary['blanks'] !== []) {
             throw ValidationException::withMessages(['answers' => 'Answer these first, or choose "I don\'t know yet": '.implode('; ', $summary['blanks']).'.']);
         }
+        // QA 30 Dec (B237): an offer that would already have expired is not prepared.
+        $expired = array_values(array_filter($summary['warnings'], fn (string $w): bool => $w === 'The offer expiry date is in the past.'));
+        if ($expired !== []) {
+            throw ValidationException::withMessages(['answers' => 'The offer expiry date is in the past. Change "When does the offer expire?" to a later date first.']);
+        }
         $templates = [];
         $missing = [];
         foreach ($summary['forms'] as $f) {
@@ -424,7 +429,8 @@ final class ContractInterview
 
         return match ($q['type']) {
             'money' => ($cents = self::cents($s)) !== null ? $cents : $fail('Type an amount, like 5,000.'),
-            'days' => ctype_digit($s) && (int) $s <= 365 ? (int) $s : $fail('Type a number of days.'),
+            // QA 30 Dec (B236): a number that is too big says the most allowed.
+            'days' => ctype_digit($s) && (int) $s <= 365 ? (int) $s : $fail(ctype_digit($s) ? 'That is more than a year. Type up to 365 days.' : 'Type a number of days.'),
             'years' => ctype_digit($s) && (int) $s >= 1 && (int) $s <= 40 ? (int) $s : $fail('Type the number of years, like 30.'),
             'percent' => is_numeric(str_replace('%', '', $s)) && (float) str_replace('%', '', $s) > 0 && (float) str_replace('%', '', $s) <= 30
                 ? round((float) str_replace('%', '', $s), 3) : $fail('Type a percent, like 7.25.'),

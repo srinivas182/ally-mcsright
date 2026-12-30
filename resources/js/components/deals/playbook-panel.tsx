@@ -171,7 +171,11 @@ export function PlaybookPanel({
                                             r.replaceAll('_', ' '),
                                     )
                                     .join(', ')}{' '}
-                                ({s.recipients} with an email)
+                                (
+                                {s.recipients === 1
+                                    ? '1 person has an email'
+                                    : `${s.recipients} people have an email`}
+                                )
                                 {s.status === 'waiting' && (
                                     <span className="text-muted-foreground">
                                         , due{' '}
