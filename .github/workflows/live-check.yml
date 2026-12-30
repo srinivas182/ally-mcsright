@@ -1,0 +1,107 @@
+# Live checks on rightally.app (30 Dec 2026, owner's request): after every deploy, every day, and on demand, real
+# browser tests sign in to the test brokerage QA Realty on the real test site and go through every menu page and every
+# fixed QA item. What is in a retest or story PDF has passed here first.
+#
+# Sign-in without any stored password: this run makes a new random password and two-step key, masks them in the log,
+# sends them to the server on the locked-down deploy key's input ("qa-open"), and when the run ends asks the server to
+# lock QA Realty with a new random password nobody knows ("qa-lock"). No traces are kept (they would hold the password).
+# A failure opens (or adds to) an issue labelled live-check, with the screenshots in the run's artifact.
+name: Live checks on rightally.app
+
+on:
+  workflow_run:
+    workflows: ['Deploy to production']
+    types: [completed]
+  schedule:
+    - cron: '23 22 * * *' # 03:53 in India, after the daily clean-up
+  workflow_dispatch:
+
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live checks (QA Realty)
+    if: vars.AUTO_DEPLOY == 'on' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+
+      - name: Make this run's sign-in (masked)
+        run: |
+          pw="$(openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | head -c 40)"
+          key="$(python3 -c "import secrets; print(''.join(secrets.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567') for _ in range(32)))")"
+          echo "::add-mask::$pw"; echo "::add-mask::$key"
+          { echo "QA_PASSWORD=$pw"; echo "QA_TOTP_SECRET=$key"; } >> "$GITHUB_ENV"
+
+      - name: Open QA Realty for this run
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          out="$(printf 'password %s\ntotp %s\n' "$QA_PASSWORD" "$QA_TOTP_SECRET" \
+            | ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$USER_NAME@$HOST" qa-open)"
+          printf '%s\n' "$out"
+          app="$(printf '%s\n' "$out" | sed -n 's/^Back office: //p')"; site="$(printf '%s\n' "$out" | sed -n 's/^Website: //p')"
+          [ -n "$app" ] && echo "QA_APP_URL=$app" >> "$GITHUB_ENV"
+          [ -n "$site" ] && echo "QA_SITE_URL=$site" >> "$GITHUB_ENV"
+
+      - name: Browser checks on the live site
+        run: npx playwright test -c playwright.live.config.ts
+
+      - name: Lock QA Realty again
+        if: always()
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+        run: |
+          [ -f ~/.ssh/deploy_key ] || exit 0
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$USER_NAME@$HOST" qa-lock </dev/null
+          rm -f ~/.ssh/deploy_key
+
+      - name: Screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-check-${{ github.run_id }}
+          path: |
+            test-results/live-shots/
+            playwright-report-live/
+          retention-days: 14
+
+      - name: Report a failure as an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create live-check --color B60205 --description "A live check on rightally.app failed" 2>/dev/null || true
+          n="$(gh issue list --label live-check --state open --json number --jq '.[0].number' || true)"
+          if [ -n "$n" ]; then gh issue comment "$n" --body "Failed again: $RUN"; else
+            gh issue create --label live-check --title "Live check failed on rightally.app" \
+              --body "The browser checks on rightally.app failed after the latest deploy. Report and screenshots: $RUN"; fi

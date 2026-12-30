@@ -50,3 +50,4 @@ yarn-error.log
 
 # The release the last good deploy put live (scripts/ops/deploy.sh); server only.
 /.live-release
+/playwright-report-live
