@@ -9,7 +9,7 @@ test('leads page says where hand-added people are (QA #3)', async ({
     await signIn(page, 'owner');
     await page.goto(`${APP}/leads`);
     await expect(
-        page.getByText('People you add yourself are in Contacts'),
+        page.getByText('People you add yourself are in Contacts').first(),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/fix-3-leads-note.png` });
 });

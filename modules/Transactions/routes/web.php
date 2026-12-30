@@ -125,7 +125,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoff
     Route::get('{deal}/why', [DealController::class, 'why'])->name('why');
     Route::post('{deal}/fields', [DealController::class, 'saveFields'])->name('fields');
     Route::post('{deal}/status', [DealController::class, 'status'])->name('status');
-    Route::post('{deal}/money', [DealController::class, 'money'])->middleware('throttle:30,1')->name('money'); // QA 30 Dec (B161)
+    Route::post('{deal}/money', [DealController::class, 'money'])->middleware('throttle:30,1')->name('money.correct'); // QA 30 Dec (B161)
     Route::post('{deal}/ask-to-close', [DealController::class, 'askToClose'])->middleware('throttle:6,60')->name('ask-to-close'); // QA 16 Dec (B026)
     Route::post('{deal}/agents', [DealController::class, 'agents'])->middleware('throttle:30,1')->name('agents'); // CM5
     Route::post('{deal}/pay/override', [PayController::class, 'override'])->middleware('throttle:20,1')->name('pay.override');
