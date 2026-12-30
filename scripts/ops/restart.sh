@@ -13,8 +13,10 @@ PORT="$(grep -E '^RIGHTALLY_PORT=' .env | cut -d= -f2 || true)"; PORT="${PORT:-8
 HQ="$(grep -E '^CORE_HQ_HOST=' .env | cut -d= -f2 || true)"; HQ="${HQ:-app.rightally.app}"
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
-# The live release: the one the last good deploy marked as current, else the one the website container runs.
-RELEASE="$(docker image inspect rightally-app:current --format '{{ index .Config.Labels "rightally.release" }}' 2>/dev/null || true)"
+# The live release: the one the last good deploy wrote down, else the old "current" tag (before 30 Dec 2026), else the
+# one the website container runs.
+RELEASE="$(head -n 1 .live-release 2>/dev/null || true)"
+[ -n "${RELEASE}" ] || RELEASE="$(docker image inspect rightally-app:current --format '{{ index .Config.Labels "rightally.release" }}' 2>/dev/null || true)"
 if [ -z "${RELEASE}" ]; then
     RELEASE="$("${COMPOSE[@]}" ps --format '{{.Image}}' web 2>/dev/null | head -n1 | sed -n 's/^rightally-web://p')"
 fi

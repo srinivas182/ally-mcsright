@@ -7,6 +7,8 @@
 # --- PHP with every extension and tool RightAlly needs (same as CI and docker/php) ------------------------------
 # OPcache is part of PHP itself since 8.5, so it is not installed separately (docker/prod/php.ini switches it on).
 FROM php:8.5-fpm-bookworm AS base
+# Marks this app's images, so cleaning up unnamed leftovers never touches another app's (30 Dec 2026).
+LABEL rightally.app=rightally
 RUN apt-get update && apt-get install -y --no-install-recommends \
         qpdf poppler-utils tesseract-ocr tesseract-ocr-eng \
         git unzip libicu-dev libzip-dev libpng-dev libonig-dev libjpeg62-turbo-dev libwebp-dev \
@@ -66,5 +68,6 @@ CMD ["php-fpm"]
 
 # --- The web server: nginx with the public files, passing PHP to the app ----------------------------------------
 FROM nginx:1.27-alpine AS web
+LABEL rightally.app=rightally
 COPY docker/prod/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=app /var/www/html/public /var/www/html/public

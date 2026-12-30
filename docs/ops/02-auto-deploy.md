@@ -44,4 +44,8 @@ put in the server's `.env` as `CF_PURGE_TOKEN=…` and `CF_ZONE_ID=…`.
 - **Deploy again without a merge:** Actions › Deploy to production › _Run workflow_.
 - **Pause:** set the GitHub variable `AUTO_DEPLOY` to `off`, or put `AUTO_DEPLOY=off` in the server's `.env`.
 - **Manual deploys still work:** `cd /opt/rightally && bash scripts/ops/deploy.sh`.
+- **Images:** GitHub builds them (Actions › _Build the images_) and stores the last 10 in its registry, private to
+  the repository. The server pulls the one for the merged commit with a login that only lasts while the GitHub job
+  runs, then signs out. If the pull fails, the server builds the image itself, as before. The GitHub summary shows the
+  free disk space before and after, and the images kept (two releases).
 - **Turn it off for good:** remove the `command="…deploy-from-github.sh"` line from `/root/.ssh/authorized_keys`.

@@ -150,9 +150,11 @@ crontab -e
 15 3 * * * cd /opt/rightally && scripts/ops/backup.sh >> /var/log/rightally-backup.log 2>&1
 ```
 
-Backups go to `/var/backups/rightally` (14 days). **Copy them off the server:** install `rclone`, add a remote for
-Cloudflare R2 (or DigitalOcean Spaces), and set `BACKUP_REMOTE=r2:rightally-backups` in `.env`. The deploy script
-also takes a backup before every update.
+Backups go to `/var/backups/rightally`. Only the **newest 5** stay on the server (`BACKUP_KEEP=5` in `.env`);
+older ones are deleted by each backup, room is made before a new one is written, and nothing else on the server is
+touched. The deploy script also takes a backup before every update. **Long-term copies live off the server:** install
+`rclone`, add a remote for Cloudflare R2, Backblaze B2 or S3, and set `BACKUP_REMOTE=r2:rightally-backups` in `.env`;
+every backup is then copied there, and that bucket's own retention keeps the history.
 
 ## 5 · Watching it
 
@@ -178,6 +180,18 @@ the bad release changed the database, restore the backup the deploy took just be
 **Restarting without new code** (after changing `.env`, say): `scripts/ops/restart.sh`. It restarts the app, web,
 queue and scheduler on the release that is live now. Do not run `docker compose up` by hand without `APP_RELEASE`
 set: parts would start on an older build and the site shows a 502.
+
+**Disk space (30 Dec 2026).** Each deploy keeps only two releases of RightAlly's images: the live one and the one
+before it (for rolling back). It clears older ones **before** it downloads or builds, so a full disk cannot stop it,
+and again after a good deploy. It also removes RightAlly's unnamed image leftovers and build cache older than three
+days, and logs `df -h /` before and after. Automatic deploys download the images GitHub built, so no build cache
+collects on the server. It never touches other apps' images, any running container, volumes or backups. The live
+release is written to `/opt/rightally/.live-release`. Check: `docker image ls rightally-app` shows two tags.
+
+**Every day as well**, even with no deploy, GitHub's _Server disk clean-up_ job (03:17 India time) asks the server to
+run `scripts/ops/cleanup.sh` with the same restricted key: the same clean-up, after any running deploy, without
+restarting anything (it runs even while automatic deploys are paused). Run it by hand any time:
+`cd /opt/rightally && bash scripts/ops/cleanup.sh`. Its output goes to `/var/log/rightally-deploy.log`.
 
 ## 7 · How much of the server it uses
 
