@@ -200,7 +200,7 @@ final class NavigationRegistry
         '/roster' => 'Licenses and onboarding', '/roster/licenses' => 'License expiry dates', '/recruiting/retention' => 'Retention', '/learn' => 'Training', '/compensation/plans' => 'Commission plans', '/settings/ailly' => 'Website assistant',
         '/settings/mls' => 'MLS / IDX', '/settings/network' => 'Referral network settings', '/plans' => 'Plans and fees',
         // UX2: plain names for what a page does.
-        '/studio' => 'Designs', '/funnels' => 'Landing pages'];
+        '/studio' => 'Designs', '/funnels' => 'Funnels'];  // QA 30 Dec (B214): the same name as the page
 
     /**
      * HQ1: the HQ console's main menus, like a brokerage's: each opens a page whose tabs are its pages. Every HQ page is

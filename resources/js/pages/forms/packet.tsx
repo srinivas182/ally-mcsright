@@ -323,16 +323,46 @@ export default function Packet({
                                     })
                                 }
                             />
-                            <Input
+                            {/* QA 30 Dec (B258): a list of roles, not a code to type. */}
+                            <select
                                 aria-label="Role"
-                                placeholder="Role (buyer1)"
-                                className="w-32"
+                                className="w-40 rounded-md border bg-background p-2 text-sm"
                                 disabled={locked}
                                 value={s.role}
                                 onChange={(e) =>
                                     setSigner(i, { role: e.target.value })
                                 }
-                            />
+                            >
+                                <option value="">Choose who signs</option>
+                                {[
+                                    ['buyer1', 'Buyer 1'],
+                                    ['buyer2', 'Buyer 2'],
+                                    ['seller1', 'Seller 1'],
+                                    ['seller2', 'Seller 2'],
+                                    ['buyer_agent', "Buyer's agent"],
+                                    ['listing_agent', "Seller's agent"],
+                                    ...(s.role &&
+                                    ![
+                                        'buyer1',
+                                        'buyer2',
+                                        'seller1',
+                                        'seller2',
+                                        'buyer_agent',
+                                        'listing_agent',
+                                    ].includes(s.role)
+                                        ? [
+                                              [
+                                                  s.role,
+                                                  s.role.replaceAll('_', ' '),
+                                              ],
+                                          ]
+                                        : []),
+                                ].map(([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
                             <Input
                                 aria-label="Name"
                                 placeholder="Name"

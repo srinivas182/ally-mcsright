@@ -5,6 +5,8 @@
 export const ALLY_PAGE_HINTS: Record<string, string> = {
     '/dashboard': 'Which agents need help this week?',
     '/agent': 'What should I do first today?',
+    // QA 30 Dec (B241): an agent's own page gets an agent's question.
+    '/roster/me': 'What do I still need to send for my license and onboarding?',
     '/tasks': 'Which of my tasks are late?',
     '/insights': 'How did this month compare with last month?',
     '/contacts': 'Who have I not spoken to in 90 days?',

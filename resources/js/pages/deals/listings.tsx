@@ -220,7 +220,8 @@ function ListingCard({ card, column }: { card: Card; column: string }) {
                 <span className="text-base font-semibold tabular-nums">
                     {usd(card.price_cents)}
                 </span>
-                {card.days !== null && (
+                {/* QA 30 Dec (B229): a home being prepared is not listed yet. */}
+                {card.days !== null && column !== 'getting_ready' && (
                     <span className="text-muted-foreground">
                         {' '}
                         ·{' '}

@@ -13,6 +13,7 @@ use Modules\Crm\FairHousing;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Template;
+use Modules\Crm\Support\Greeting;
 
 /** Message templates with merge fields (specs/grow/05): shared by owners and staff, or personal to an agent. */
 final class Templates
@@ -79,7 +80,7 @@ final class Templates
     public function render(string $text, Contact $contact, User $agent): string
     {
         $lead = Lead::query()->where('contact_id', $contact->id)->whereNotNull('property')->latest('id')->first();
-        $values = ['first_name' => $contact->first_name, 'last_name' => $contact->last_name, 'agent_first_name' => $agent->first_name, 'agent_name' => $agent->name,
+        $values = ['first_name' => Greeting::name($contact->first_name), 'last_name' => $contact->last_name, 'agent_first_name' => $agent->first_name, 'agent_name' => $agent->name,
             'agent_phone' => (string) $agent->phone, 'brokerage' => $this->tenants->current()->name, 'property' => $lead !== null ? (string) $lead->property : 'the home'];
 
         return (string) preg_replace_callback('/\{(\w+)\}/', fn (array $m): string => $values[$m[1]] ?? $m[0], $text);

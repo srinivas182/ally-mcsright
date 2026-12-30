@@ -72,6 +72,8 @@ final class PublicOfferController
             'sent' => $sent,
             'listing' => $deal !== null ? ['street' => $deal->street, 'city' => $deal->city, 'state' => $deal->state_code, 'brokerage' => app(TenantContext::class)->current()->name] : null,
             'deadline' => $deal !== null ? app(Offers::class)->openDeadline($deal->id)?->toIso8601String() : null,
+            // QA 30 Dec (B220): in the brokerage's time zone with the zone named, as the email says.
+            'deadline_label' => $deal !== null ? app(Offers::class)->openDeadline($deal->id)?->setTimezone(Compare::timezone())->format('l, F j \\a\\t g:i A T') : null,
             // Contingencies first: "+" keeps the left value, and the stored column is JSON text, which the form would post back as text.
             'offer' => $offer !== null ? ['contingencies' => array_values(array_filter((array) json_decode((string) ($offer->contingencies ?? '[]'), true), 'is_string'))]
                 + ['expires_at' => $offer->expires_at !== null ? CarbonImmutable::parse((string) $offer->expires_at, 'UTC')->setTimezone(Compare::timezone())->format('Y-m-d\\TH:i') : null]

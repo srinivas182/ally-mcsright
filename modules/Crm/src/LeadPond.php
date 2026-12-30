@@ -101,7 +101,10 @@ final class LeadPond
         $updated = Contact::query()->whereKey($contact->id)->whereNotNull('in_pond_since')->whereNull('owner_user_id')
             ->update(['owner_user_id' => $agent->id, 'owner_assigned_at' => CarbonImmutable::now(), 'in_pond_since' => null]);
         if ($updated === 0) {
-            throw ValidationException::withMessages(['pond' => 'Someone claimed this lead first.']);
+            // QA 30 Dec (B246): say who got it, so the agent knows they did not.
+            $owner = Contact::query()->whereKey($contact->id)->value('owner_user_id');
+            $who = $owner !== null ? User::query()->whereKey((int) $owner)->value('first_name') : null;
+            throw ValidationException::withMessages(['pond' => ($who !== null ? $who.' claimed this lead first.' : 'Someone claimed this lead first.').' It is no longer in the pond.']);
         }
 
         $contact->refresh();

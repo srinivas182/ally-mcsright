@@ -78,6 +78,13 @@ function StartDeal({
     opportunity: string;
 }) {
     const contractFile = useRef<HTMLInputElement>(null);
+    // QA 30 Dec (B240): from a buyer's contact the kind starts on Buyer (from a seller's, on Listing).
+    const wanted =
+        typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('type')
+            : null;
+    const startType =
+        wanted === 'buyer' || wanted === 'listing' ? wanted : 'buyer';
     const intake = useForm<{ file: File | null; opportunity: string }>({
         file: null,
         opportunity,
@@ -204,6 +211,7 @@ function StartDeal({
                         </p>
                         <NewDealForm
                             canCreateFor={canCreateFor}
+                            type={startType}
                             contact={contact}
                             opportunity={opportunity}
                         />

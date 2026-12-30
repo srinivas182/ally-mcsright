@@ -20,6 +20,7 @@ use Modules\Crm\Models\FollowUpPlan;
 use Modules\Crm\Models\PlanEnrollment;
 use Modules\Crm\Models\PlanStep;
 use Modules\Crm\Models\Task;
+use Modules\Crm\Support\Greeting;
 
 /**
  * Follow-up plans: steps ("Day 0 · Call · Introduce yourself") that arrive as tasks on schedule,
@@ -368,7 +369,7 @@ final class FollowUpPlans
         }
 
         $message = $step->message !== null
-            ? strtr($step->message, ['{first_name}' => $contact->first_name !== '' ? $contact->first_name : 'there', '{agent_first_name}' => $owner instanceof User ? $owner->first_name : ''])
+            ? strtr($step->message, ['{first_name}' => Greeting::name($contact->first_name), '{agent_first_name}' => $owner instanceof User ? $owner->first_name : ''])
             : null;
 
         Task::query()->create([

@@ -52,7 +52,8 @@ final class SpeedToLead
         foreach ($agents as $agent) {
             $agent->notify(new LeadAlert(
                 $offered ? "Lead up for grabs: {$name}" : "New lead: {$name}",
-                $offered ? "{$what}. Offered to several agents: the first to claim it gets it." : "{$what}. Reach out within {$minutes} minutes or it moves to the next agent.",
+                // QA 30 Dec (B216): a whole sentence, starting with who it is ("Linda P. is selling their home at …").
+                $offered ? "{$name} is {$what}. Offered to several agents: the first to claim it gets it." : "{$name} is {$what}. Reach out within {$minutes} minutes or it moves to the next agent.",
                 $url, $offered ? 'Claim the lead' : 'Open the lead'));
 
             $p = $prefs[$agent->id] ?? null;

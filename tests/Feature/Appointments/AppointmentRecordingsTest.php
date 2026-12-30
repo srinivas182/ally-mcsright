@@ -59,7 +59,7 @@ function apPiece(int $n): UploadedFile
 }
 
 it('records only after everyone agrees, writes it down, makes notes and private coaching, and deletes the audio', function (): void {
-    $this->actingAs($this->agent)->get('/appointments/'.$this->appt)->assertInertia(fn (Assert $p) => $p->where('recording.blocker', fn ($b) => str_contains((string) $b, 'not switched on')));
+    $this->actingAs($this->agent)->get('/appointments/'.$this->appt)->assertInertia(fn (Assert $p) => $p->where('recording.blocker', fn ($b) => str_contains((string) $b, 'not available yet')));
     apTranscripts();
     $this->actingAs($this->agent)->postJson('/appointments/'.$this->appt.'/recording', ['names' => 'Pat Lee'])->assertJsonValidationErrors('agreed');
     $rec = (string) $this->actingAs($this->agent)->postJson('/appointments/'.$this->appt.'/recording', ['names' => 'Pat Lee', 'agreed' => true])->assertOk()->json('recording');

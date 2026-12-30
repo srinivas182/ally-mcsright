@@ -15,6 +15,7 @@ use Modules\Crm\ContactVisibility;
 use Modules\Crm\CrmAccess;
 use Modules\Crm\LeadPond;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Lead;
 use Modules\Crm\Models\Memory;
 use Modules\Crm\PersonalMemory;
 use Modules\Crm\Referrals;
@@ -64,10 +65,18 @@ final class RelationshipController
     {
         $user = self::user($request);
 
+        $list = $pond->pond()->orderBy('in_pond_since')->limit(100)->get();
+        // QA 30 Dec (B247): what each lead wants (buying or selling, and the ZIP), so an agent can decide; the street
+        // address shows only after claiming.
+        $wants = Lead::query()->whereIn('contact_id', $list->pluck('id')->all() ?: [0])->orderByDesc('id')->get(['contact_id', 'intent', 'zip'])
+            ->unique('contact_id')->mapWithKeys(fn ($l): array => [(int) $l->contact_id => trim(match ((string) $l->intent) {
+                'sell' => 'Selling', 'buy' => 'Buying', 'rent' => 'Renting', default => 'Asking a question'
+            }.($l->zip !== null && $l->zip !== '' ? ' around '.$l->zip : ''))]);
+
         return Inertia::render('crm/contacts/pond', [
-            'leads' => $pond->pond()->orderBy('in_pond_since')->limit(100)->get()->map(fn (Contact $c): array => [
+            'leads' => $list->map(fn (Contact $c): array => [
                 'ulid' => $c->ulid, 'name' => $c->name, 'source' => str_replace('_', ' ', $c->source->value), 'city' => $c->city,
-                'added' => $c->created_at?->toIso8601String(), 'in_pond_since' => $c->in_pond_since?->toIso8601String(),
+                'added' => $c->created_at?->toIso8601String(), 'in_pond_since' => $c->in_pond_since?->toIso8601String(), 'wants' => $wants[$c->id] ?? null,
             ]),
             'settings' => $pond->settings(),
             'claimsLeft' => max(0, $pond->settings()['daily_claims'] - $pond->claimsToday($user)),

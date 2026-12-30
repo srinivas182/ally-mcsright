@@ -77,6 +77,28 @@ function Title({ t }: { t: Props['titles'][number] }) {
                     </Button>
                 </span>
             )}
+            {/* QA 30 Dec (B231): remove a company added by mistake (to change its email or phone, remove it and add it again, then verify it). */}
+            <span>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                        if (
+                            window.confirm(
+                                `Remove ${t.name} from your title companies?`,
+                            )
+                        )
+                            router.delete(
+                                `/settings/transactions/titles/${t.ulid}`,
+                                {
+                                    preserveScroll: true,
+                                },
+                            );
+                    }}
+                >
+                    Remove
+                </Button>
+            </span>
         </li>
     );
 }

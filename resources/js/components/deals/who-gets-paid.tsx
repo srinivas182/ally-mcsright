@@ -159,7 +159,8 @@ export function WhoGetsPaid({ data }: { data: WhoGetsPaidData }) {
                                 {a.share_percent &&
                                     a.share_percent !== '100' && (
                                         <p className="text-muted-foreground">
-                                            {a.share_percent}% of this deal
+                                            {Number(a.share_percent)}% of this
+                                            deal
                                         </p>
                                     )}
                                 {a.hidden ? (
@@ -353,7 +354,7 @@ export function WhoGetsPaid({ data }: { data: WhoGetsPaidData }) {
                                                             )}
                                                         </td>
                                                         <td className="px-3 py-2">
-                                                            {l.percent}%
+                                                            {Number(l.percent)}%
                                                         </td>
                                                         <td className="px-3 py-2 text-right tabular-nums">
                                                             {usd(

@@ -132,8 +132,20 @@ final class MoneyDeskController
     public function addTitle(Request $request, TitleDesk $desk): RedirectResponse
     {
         $this->reviewer($request);
-        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'email' => ['required', 'email'], 'phone' => ['required', 'string', 'max:30']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'email' => ['required', 'email'], 'phone' => ['required', 'string', 'max:30']],
+            // QA 30 Dec (B231): said in plain words, and shown on the page.
+            ['name.required' => 'Type the title company\'s name.', 'email.required' => 'Type the title company\'s email.', 'email.email' => 'Check the email address, for example closings@titleco.com.',
+                'phone.required' => 'Type the title company\'s phone number.']);
         $desk->addCompany($data['name'], $data['email'], $data['phone']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['name'].' added. Call them on a number you trust and mark it verified before sending money instructions.']);
+
+        return back();
+    }
+
+    public function removeTitle(Request $request, string $title, TitleDesk $desk): RedirectResponse
+    {
+        $desk->removeCompany($title, $this->reviewer($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Title company removed.']);
 
         return back();
     }

@@ -121,6 +121,24 @@ function keyOf(options: Record<string, string>, label: string): string {
     return Object.entries(options).find(([, l]) => l === label)?.[0] ?? '';
 }
 
+function CopyLink({ text }: { text: string }) {
+    const [copied, setCopied] = useState(false);
+
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+                void navigator.clipboard
+                    ?.writeText(text)
+                    .then(() => setCopied(true))
+            }
+        >
+            {copied ? 'Copied' : 'Copy the link'}
+        </Button>
+    );
+}
+
 function Counter({ base, offer }: { base: string; offer: Offer }) {
     // QA 30 Dec (B192): the counter terms typed last time are kept and shown again.
     const kept = offer.counter_terms ?? null;
@@ -351,6 +369,8 @@ export default function Offers(p: Props) {
                                     className="max-w-xl"
                                     onFocus={(e) => e.currentTarget.select()}
                                 />
+                                {/* QA 30 Dec (B235): the link is shown once, so it can be copied with one press. */}
+                                <CopyLink text={p.link} />
                                 <span className="text-muted-foreground">
                                     Share it with buyers&apos; agents (for
                                     example in agent-only remarks). It is shown
@@ -788,8 +808,17 @@ export default function Offers(p: Props) {
                         {p.notices.map((n, i) => (
                             <details key={i}>
                                 <summary className="cursor-pointer">
-                                    {when(n.at)}: {n.kind.replace('_', ' ')} to{' '}
-                                    {n.to} agent(s)
+                                    {when(n.at)}:{' '}
+                                    {(
+                                        {
+                                            highest_best: 'Highest and best',
+                                            deadline: 'Deadline',
+                                            update: 'Update',
+                                            multiple: 'Multiple offers',
+                                        } as Record<string, string>
+                                    )[n.kind] ?? n.kind.replace(/_/g, ' ')}{' '}
+                                    sent to {n.to}{' '}
+                                    {n.to === 1 ? 'agent' : 'agents'}
                                     {n.deadline
                                         ? `, deadline ${when(n.deadline)}`
                                         : ''}

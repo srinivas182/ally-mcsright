@@ -55,7 +55,7 @@ final class Recordings
     public function blocker(): ?string
     {
         return app(OutsideServices::class)->active('transcripts', $this->tenants->id()) === null
-            ? 'Recording is not switched on yet (RightAlly HQ turns on call and appointment notes in Outside services).' : null;
+            ? 'Recording is not available yet for your brokerage. Ask your broker to request it from RightAlly under Help › Your requests.' : null;
     }
 
     /** Records everyone's consent and opens a recording. */

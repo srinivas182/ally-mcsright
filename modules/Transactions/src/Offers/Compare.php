@@ -6,6 +6,7 @@ namespace Modules\Transactions\Offers;
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Pricing\Defaults;
 use Modules\Transactions\Models\Deal;
 
 /**
@@ -31,7 +32,11 @@ final class Compare
     {
         $s = (array) json_decode((string) ($deal->getAttribute('net_sheet') ?? ''), true);
 
-        return ['listing_percent' => (float) ($s['listing_percent'] ?? self::DEFAULT_SHEET['listing_percent']), 'title_percent' => (float) ($s['title_percent'] ?? self::DEFAULT_SHEET['title_percent']),
+        // QA 30 Dec (B218): closing costs start at the same rate as the listing appointment and the CMA (by state).
+        $closing = (float) rescue(fn () => app(Defaults::class)->values($deal->state_code !== '' ? $deal->state_code : null)['seller_closing_pct'],
+            self::DEFAULT_SHEET['title_percent'], false);
+
+        return ['listing_percent' => (float) ($s['listing_percent'] ?? self::DEFAULT_SHEET['listing_percent']), 'title_percent' => (float) ($s['title_percent'] ?? $closing),
             'payoff_cents' => (int) ($s['payoff_cents'] ?? 0), 'other_cents' => (int) ($s['other_cents'] ?? 0)];
     }
 

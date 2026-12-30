@@ -197,8 +197,10 @@ export function CompliancePanel({
                         {later.length > 0 && ' (for this stage)'}
                     </h2>
                     <p className="text-muted-foreground">
-                        {blockers.length} blocker(s) · {warnings.length}{' '}
-                        warning(s) ·{' '}
+                        {blockers.length}{' '}
+                        {blockers.length === 1 ? 'blocker' : 'blockers'} ·{' '}
+                        {warnings.length}{' '}
+                        {warnings.length === 1 ? 'warning' : 'warnings'} ·{' '}
                         {compliance.open.length -
                             blockers.length -
                             warnings.length}{' '}

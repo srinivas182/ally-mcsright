@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -289,12 +290,15 @@ final class RosterController
     {
         // QA 28 Dec (N026, N028): what the broker's approval needs is asked for here. A license sent without its state,
         // number or expiry used to wait forever: Approve could not file it and said nothing.
-        $data = $request->validate(['kind' => ['required', 'in:licence,eo,association,mls'], 'state_code' => ['nullable', 'required_if:kind,licence', 'string', 'size:2'],
+        $data = $request->validate(['kind' => ['required', 'in:licence,eo,association,mls'], 'state_code' => ['nullable', 'required_if:kind,licence', 'string', 'size:2',
+            // QA 30 Dec (B215): a real US state (ZZ was sent to the broker).
+            Rule::in(['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS',
+                'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'PR', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'])],
             'number' => ['nullable', 'required_if:kind,licence', 'string', 'max:40'], 'issuer' => ['nullable', 'required_if:kind,eo,association,mls', 'string', 'max:120'],
             'expires_on' => ['nullable', 'required_if:kind,licence,eo', 'date', 'after:today'], 'file' => ['required', 'file', 'max:15360']],
             // Story 1: an expired licence sent by mistake is caught here, not left for the broker to spot.
             ['expires_on.after' => 'That date has already passed. Send your renewed document with its new expiry date.',
-                'state_code.required_if' => 'Choose the state on your license.', 'number.required_if' => 'Type your license number.',
+                'state_code.required_if' => 'Choose the state on your license.', 'state_code.in' => 'Choose the US state on your license, for example TX.', 'number.required_if' => 'Type your license number.',
                 'issuer.required_if' => 'Type the insurer, association or MLS name.', 'expires_on.required_if' => 'Type the expiry date on the document.',
                 'file.required' => 'Attach the document (a PDF or photo).']);
         $requests->submit(self::user($request), $data['kind'], ['state_code' => $data['state_code'] ?? null, 'number' => $data['number'] ?? null,

@@ -33,6 +33,18 @@ final class TitleDesk
         return $ulid;
     }
 
+    /** QA 30 Dec (B231): a company added by mistake can be removed, unless commission instructions went to it. */
+    public function removeCompany(string $ulid, User $by): void
+    {
+        $db = DB::connection(Connections::cell());
+        $t = $db->table('tx_title_companies')->where('ulid', $ulid)->first() ?? throw ValidationException::withMessages(['title' => 'That title company is not on your list.']);
+        if ($db->table('tx_cdas')->where('title_company_id', $t->id)->exists()) {
+            throw ValidationException::withMessages(['title' => 'Commission instructions were sent to '.$t->name.', so it stays on your list for your records.']);
+        }
+        $db->table('tx_title_companies')->where('id', $t->id)->delete();
+        app(AuditLogger::class)->record('transactions.title.removed', metadata: ['title' => $ulid, 'name' => $t->name, 'by' => $by->id], severity: 'warning');
+    }
+
     public function verifyCompany(string $ulid, string $note, User $by): void
     {
         if (mb_strlen(trim($note)) < 15) {

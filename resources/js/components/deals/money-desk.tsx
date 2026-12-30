@@ -281,7 +281,7 @@ export function MoneyDesk({
                             {r.direction === 'out'
                                 ? 'Paid to'
                                 : 'Received from'}{' '}
-                            {r.agent}, {r.brokerage} — {r.percent}%
+                            {r.agent}, {r.brokerage} — {Number(r.percent)}%
                             {r.direction === 'out'
                                 ? r.paid_by === 'brokerage'
                                     ? ' · we pay it'

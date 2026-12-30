@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Brief\DailyBriefs;
 use Modules\Core\Support\Connections;
+use Modules\Transactions\Deadlines\MissedWording;
 use Modules\Transactions\DealAccess;
 
 /**
@@ -40,7 +41,8 @@ final class DealBriefItems
             }
             $due = CarbonImmutable::parse(substr((string) $d->due_on, 0, 10));
             $when = $due->lt($today) ? 'was due '.$due->format('M j') : ($due->isSameDay($today) ? 'is due today' : 'is due '.$due->format('l, M j'));
-            $items[] = ['key' => 'date:'.$d->id, 'title' => $d->label.': '.trim($deal->street.', '.$deal->city, ', '), 'why' => 'The contract '.$when.'. A missed deadline can cost the deal.',
+            $items[] = ['key' => 'date:'.$d->id, 'title' => $d->label.': '.trim($deal->street.', '.$deal->city, ', '), // QA 30 Dec (B248): the date that was missed is named ("Order title was due Dec 23"), not "The contract".
+                'why' => ($due->lt($today) ? MissedWording::phrase((string) $d->label, $due->format('M j')) : (string) preg_replace('/\\s+due$/i', '', (string) $d->label).' '.$when).'. A missed deadline can cost the deal.',
                 'action' => 'Open the deal', 'url' => '/deals/'.$deal->ulid, 'urgency' => $due->lte($today->addDay()) ? 3 : 2, 'stakes_cents' => $deal->gci_cents];
         }
         $findings = $db->table('tx_findings')->whereIn('deal_id', $deals->keys()->all())->where('status', 'open')->whereIn('severity', ['blocker', 'warning'])
