@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Compensation\Models\Calculation;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Transactions\Models\Deal;
@@ -94,11 +95,20 @@ final class Cdas
         if (! ($by->isKind(UserKind::Owner) || $by->can('transactions.cda.approve'))) {
             throw ValidationException::withMessages(['cda' => 'Approving CDAs needs the "Approve CDAs" permission.']);
         }
+        $self = false;
         if ($deal->agent_user_id === $by->id) {
-            throw ValidationException::withMessages(['cda' => 'Someone other than the deal\'s agent must approve its CDA.']);
+            // QA 30 Dec (B163): a second person approves, when there is one. A broker who sells on their own with
+            // nobody else allowed to approve may approve their own CDA; it is marked as self-approved for the record.
+            $others = User::query()->where('status', UserStatus::Active)->whereKeyNot($by->id)->get()
+                ->filter(fn (User $u): bool => $u->isKind(UserKind::Owner) || $u->can('transactions.cda.approve'));
+            if ($others->isNotEmpty() || ! $by->isKind(UserKind::Owner)) {
+                throw ValidationException::withMessages(['cda' => 'You are this deal\'s agent, so someone else approves its CDA: '.($others->isNotEmpty()
+                    ? $others->take(3)->map(fn (User $u): string => $u->name)->implode(', ').' can.' : 'an owner or someone with the "Approve CDAs" permission.')]);
+            }
+            $self = true;
         }
         DB::connection(Connections::cell())->table('tx_cdas')->where('ulid', $ulid)->update(['status' => 'approved', 'approved_by' => $by->id, 'approved_at' => now(), 'updated_at' => now()]);
-        app(AuditLogger::class)->record('transactions.cda.approved', $deal, metadata: ['cda' => $ulid], severity: 'notice', label: $deal->street);
+        app(AuditLogger::class)->record('transactions.cda.approved', $deal, metadata: ['cda' => $ulid, 'self_approved' => $self], severity: 'notice', label: $deal->street);
     }
 
     /**

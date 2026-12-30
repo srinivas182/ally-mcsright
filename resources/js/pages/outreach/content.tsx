@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 
 type Pack = {
+    sample?: boolean;
     place: string;
     month: string;
     stats: Record<string, unknown>;
@@ -34,7 +35,11 @@ export default function Content({ places, place, pack }: Props) {
             <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Monthly content"
-                    description="This month's real numbers for your area, already written up. Copy a post to social media, or the newsletter into an email."
+                    description={
+                        pack?.sample
+                            ? 'Your MLS is not connected yet, so these figures come from sample homes. They are examples to show how the posts look: do not publish them.'
+                            : "This month's numbers for your area from your MLS, already written up. Copy a post to social media, or the newsletter into an email."
+                    }
                 />
                 <div className="flex flex-wrap items-end gap-3">
                     <label className="grid gap-1">

@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatMoment } from '@/lib/dates';
 
 type Props = {
     token: string;
@@ -83,7 +83,7 @@ export default function PublicCda({ token, cda }: Props) {
                     <p className="font-medium">
                         Receipt acknowledged{' '}
                         {cda.acknowledged_at
-                            ? new Date(cda.acknowledged_at).toLocaleString()
+                            ? formatMoment(cda.acknowledged_at)
                             : ''}
                         .
                     </p>

@@ -174,11 +174,11 @@ it('shows the other side only their dates and requests: no progress, documents o
         ->where('requests.0.what', 'Loan approval letter'));
     $this->get("/my-deal/{$ulid}/documents/{$doc->ulid}")->assertNotFound();
     $this->postJson("/my-deal/{$ulid}/ask", ['question' => 'When is closing?'])->assertUnprocessable();
-    $this->post("/my-deal/{$ulid}/upload", ['file' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertForbidden();
+    $this->post("/my-deal/{$ulid}/upload", ['file' => UploadedFile::fake()->createWithContent('x.pdf', "%PDF-1.4\n%%EOF")])->assertForbidden();
 
     // They answer the request from the portal.
     $request = (string) DB::table('tx_upload_requests')->value('ulid');
-    $this->post("/my-deal/{$ulid}/upload", ['request' => $request, 'file' => UploadedFile::fake()->create('approval.pdf', 10, 'application/pdf')])->assertRedirect("/my-deal/{$ulid}");
+    $this->post("/my-deal/{$ulid}/upload", ['request' => $request, 'file' => UploadedFile::fake()->createWithContent('approval.pdf', "%PDF-1.4\n%%EOF")])->assertRedirect("/my-deal/{$ulid}");
     expect(DB::table('tx_upload_requests')->value('used_at'))->not->toBeNull();
     Notification::assertSentTo($this->agent, UploadReceivedMail::class);
 });
@@ -198,7 +198,7 @@ it('lets clients open only the documents the agent shared, and send the agent a 
     $this->get("/my-deal/{$ulid}")->assertInertia(fn (Assert $page) => $page->where('documents.0.name', 'disclosure.pdf'));
     $this->get("/my-deal/{$ulid}/documents/{$doc->ulid}")->assertOk()->assertHeader('X-Robots-Tag', 'noindex');
 
-    $this->post("/my-deal/{$ulid}/upload", ['file' => UploadedFile::fake()->create('pre-approval.pdf', 10, 'application/pdf')])->assertRedirect("/my-deal/{$ulid}");
+    $this->post("/my-deal/{$ulid}/upload", ['file' => UploadedFile::fake()->createWithContent('pre-approval.pdf', "%PDF-1.4\n%%EOF")])->assertRedirect("/my-deal/{$ulid}");
     expect(Document::query()->where('deal_id', $this->deal->id)->where('via', 'portal')->count())->toBe(1);
     Notification::assertSentTo($this->agent, UploadReceivedMail::class);
 });

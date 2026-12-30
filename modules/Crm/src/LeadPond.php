@@ -17,6 +17,8 @@ use Modules\Crm\Enums\Lifecycle;
 use Modules\Crm\Enums\Origin;
 use Modules\Crm\Models\Activity;
 use Modules\Crm\Models\Contact;
+use Modules\Crm\Models\Conversation;
+use Modules\Crm\Models\Lead;
 
 /**
  * Lead ponds (differentiator 22): company leads not contacted within the broker's set number of
@@ -103,6 +105,11 @@ final class LeadPond
         }
 
         $contact->refresh();
+        // QA 30 Dec (B177): the lead itself goes with the claim, so CRM › Leads shows the agent, not "In the pond", and
+        // the person's conversations go to the agent's inbox.
+        Lead::query()->where('contact_id', $contact->id)->where('status', 'pond')
+            ->update(['status' => 'assigned', 'assigned_user_id' => $agent->id, 'assigned_at' => CarbonImmutable::now(), 'offered_to' => null]);
+        Conversation::query()->where('contact_id', $contact->id)->whereNull('assigned_user_id')->update(['assigned_user_id' => $agent->id]);
         $this->timeline->system($contact, "Claimed from the lead pond by {$agent->name}", $agent->id);
 
         return $contact;

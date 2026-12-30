@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\FairHousing;
 
 /**
  * The clause check (specs/forms/01, part 5b): special terms typed into a packet that are not from the brokerage's
@@ -36,7 +37,15 @@ final class ClauseCheck
             ->sortByDesc(fn (string $b): int => mb_strlen($b))->values()->all();
         $out = [];
         foreach (Summaries::terms($packetId) as $t) {
-            if ($t['type'] !== 'text' || mb_strlen($t['value']) < self::MIN_LENGTH) {
+            // QA 30 Dec (B203): long terms run on to the next line of the form ("line 2"), which is short on its own;
+            // a special-terms line is checked whatever its length, and any line with Fair Housing words is listed.
+            $special = preg_match('/special|provision|additional|addend|other terms|line \\d/i', (string) $t['label']) === 1;
+            if ($t['type'] === 'text' && trim((string) $t['value']) !== '' && FairHousing::flags((string) $t['value']) !== []) {
+                $out[] = ['form' => $t['form'], 'label' => $t['label'], 'text' => mb_strlen($t['value']) > 600 ? mb_substr($t['value'], 0, 597).'…' : $t['value']];
+
+                continue;
+            }
+            if ($t['type'] !== 'text' || mb_strlen($t['value']) < ($special ? 12 : self::MIN_LENGTH)) {
                 continue;
             }
             $rest = self::normalise($t['value']);
@@ -44,7 +53,7 @@ final class ClauseCheck
                 $rest = str_replace($clause, ' ', $rest);
             }
             $rest = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^\pL\pN$%\s]/u', ' ', $rest)));
-            if (mb_strlen($rest) >= self::MIN_LENGTH / 2) {
+            if (mb_strlen($rest) >= ($special ? 10 : self::MIN_LENGTH / 2)) {
                 $out[] = ['form' => $t['form'], 'label' => $t['label'], 'text' => mb_strlen($t['value']) > 600 ? mb_substr($t['value'], 0, 597).'…' : $t['value']];
             }
         }

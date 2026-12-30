@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Modules\Listings\Models\Listing;
+use Modules\Listings\Samples\SampleHomes;
 
 /**
  * Live market figures for a city or ZIP from the listings a brokerage is licensed to show (specs/websites/06):
@@ -142,6 +143,14 @@ final class MarketStats
     public static function citySlug(string $city, string $state): string
     {
         return Str::slug($city).'-'.strtolower($state);
+    }
+
+    /** QA 30 Dec (B168): whether every home this brokerage can show is a sample home (no MLS connected yet). */
+    public function onlySamples(int $tenantId): bool
+    {
+        $demo = SampleHomes::sourceIds();
+
+        return $demo !== [] && ! $this->base($tenantId)->whereNotIn('mls_source_id', $demo)->exists();
     }
 
     /**

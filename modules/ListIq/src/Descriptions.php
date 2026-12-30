@@ -57,10 +57,22 @@ final class Descriptions
         if ($prep->description === null) {
             throw ValidationException::withMessages(['description' => 'Choose the English description first.']);
         }
+        // QA 30 Dec (B180): an English description with Fair Housing words is not translated (the AI refused and its
+        // refusal was put in the Spanish box); the agent is told what to change.
+        $flags = self::check((string) $prep->description);
+        if ($flags !== []) {
+            throw ValidationException::withMessages(['description_es' => 'Fix the English description first: it has words that can break Fair Housing rules ("'
+                .implode('", "', array_column($flags, 'phrase')).'"). Then translate it.']);
+        }
         $result = $this->run(new AiTask(self::FEATURE, 'listiq.translate', 'listiq-es:'.$prep->ulid.':'.CarbonImmutable::now()->format('YmdHisv'),
             inputs: ['limit' => (string) $prep->remarks_limit], untrustedContent: [$prep->description],
             outputSchema: ['type' => 'object', 'required' => ['text'], 'properties' => ['text' => ['type' => 'string']]], userId: $by->id));
-        $prep->description_es = self::clean((string) ($result->json['text'] ?? ''), $prep->remarks_limit) ?: null;
+        $text = self::clean((string) ($result->json['text'] ?? ''), $prep->remarks_limit);
+        // B180: a refusal or an explanation is never saved as the description.
+        if ($text === '' || preg_match('/\\b(no (se )?puedo|no se puede|no es posible|lo siento|i can(not|\'t)|i am unable|i\'m unable|sorry)\\b|lenguaje discriminatorio|discriminat/iu', $text) === 1) {
+            throw ValidationException::withMessages(['description_es' => 'The Spanish description could not be written this time. Check the English description, then try again, or type the Spanish yourself.']);
+        }
+        $prep->description_es = $text;
         $prep->save();
     }
 

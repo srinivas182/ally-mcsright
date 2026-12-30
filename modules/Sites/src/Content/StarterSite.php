@@ -59,7 +59,7 @@ final class StarterSite
                         'image' => self::heroPhoto($template), 'search' => true]],
                     ['type' => 'listings', 'id' => 'featured', 'props' => ['title' => 'Featured homes', 'sort' => 'price_desc', 'limit' => 6]],
                     ['type' => 'split', 'id' => 'sell', 'props' => ['title' => 'Selling? Start with what your home is worth', 'side' => 'left',
-                        'body' => "Get a free price range from an agent who knows {$area}, based on what nearby homes have sold for. No pressure and no obligation.\n\nWhen you are ready, we price it right, present it beautifully and put it in front of serious buyers.",
+                        'body' => "Get a free price range from an agent who knows {$area}, based on the asking prices of homes for sale near you. No pressure and no obligation.\n\nWhen you are ready, we price it right, present it beautifully and put it in front of serious buyers.",
                         'button' => "What's my home worth?", 'link' => '/home-value', 'image' => $p('exterior_family', 3)]],
                     self::promise($name),
                     ['type' => 'neighbourhoods', 'id' => 'areas', 'props' => ['title' => "Explore {$area}", 'places' => $places]],
@@ -121,7 +121,7 @@ final class StarterSite
                 'sections' => Sections::clean([
                     ['type' => 'hero', 'id' => 'hero', 'props' => ['headline' => "About {$name}", 'subhead' => "Local agents helping people buy and sell homes in {$area}.", 'image' => $p('neighbourhood', 1), 'search' => false]],
                     ['type' => 'split', 'id' => 'story', 'props' => ['title' => 'Our story', 'side' => 'left',
-                        'body' => (string) ($info['about'] ?? '') ?: "{$name} helps people buy and sell homes across {$area}. We know the neighborhoods, we answer quickly, and we tell you the truth about the market, even when it is not what you hoped to hear.\n\nTell your story here: when you started, who you help and what makes your team different.",
+                        'body' => (string) ($info['about'] ?? '') ?: "{$name} helps people buy and sell homes across {$area}. We know the neighborhoods, we answer quickly, and we tell you the truth about the market, even when it is not what you hoped to hear.",
                         'button' => 'Meet our agents', 'link' => '/agents', 'image' => $p('living', 5)]],
                     ['type' => 'features', 'id' => 'values', 'props' => ['title' => 'What you can expect from us', 'items' => [
                         ['title' => 'Straight answers', 'body' => 'Honest advice on price, timing and condition, in plain words.'],
@@ -194,7 +194,7 @@ final class StarterSite
                 'sections' => Sections::clean([
                     ['type' => 'hero', 'id' => 'hero', 'props' => ['headline' => "About {$name}", 'subhead' => "Real estate professionals helping people buy and sell homes in {$area}.", 'image' => $p('neighbourhood', 1), 'search' => false]],
                     ['type' => 'split', 'id' => 'story', 'props' => ['title' => 'Our story', 'side' => 'left',
-                        'body' => (string) ($info['about'] ?? '') ?: "{$name} helps people buy and sell homes across {$area}. We know the neighborhoods, we answer quickly, and we tell you the truth about the market, even when it is not what you hoped to hear.\n\nTell your story here: when you started, who you help and what makes you different.",
+                        'body' => (string) ($info['about'] ?? '') ?: "{$name} helps people buy and sell homes across {$area}. We know the neighborhoods, we answer quickly, and we tell you the truth about the market, even when it is not what you hoped to hear.",
                         'button' => 'Get in touch', 'link' => '/contact', 'image' => $p('living', 1)]],
                     ['type' => 'features', 'id' => 'values', 'props' => ['title' => 'What you can expect from us', 'items' => [
                         ['title' => 'Straight answers', 'body' => 'Honest advice on price, timing and condition, in plain words.'],

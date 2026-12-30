@@ -20,6 +20,7 @@ use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\Timeline;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\CrmAccess;
+use Modules\Crm\Inbox\Inbox;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\Models\Lead;
 use Modules\Pricing\Calculators;
@@ -40,6 +41,9 @@ final class Consultations implements BuyerAgreementGuard
         'listing' => ['home' => 'The home', 'price' => 'The price', 'net' => 'What you walk away with', 'marketing' => 'How we\'ll market it', 'terms' => 'The listing agreement', 'finish' => 'Next steps'],
         'buyer' => ['needs' => 'What you\'re looking for', 'money' => 'Budget and financing', 'agreement' => 'How I\'m paid (buyer agreement)', 'sign' => 'Signing', 'finish' => 'Next steps'],
     ];
+
+    public const US_STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN',
+        'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'PR', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'];
 
     public const MARKETING = ['photos' => 'Professional photos and floor plan', 'staging' => 'Staging advice (virtual staging where it helps)', 'mls' => 'On the MLS and every major portal',
         'website' => 'Its own page on our website with a QR code', 'open_house' => 'Open house with digital sign-in', 'social' => 'Social posts and ads', 'feedback' => 'Showing feedback sent to you after every visit'];
@@ -171,7 +175,8 @@ final class Consultations implements BuyerAgreementGuard
         }
         if ($sendGuide && $contact->primary_email !== null) {
             Mail::to((string) $contact->primary_email, $contact->name)->send(new GuideMail($row->kind, $contact->first_name, $answers, $user->name, (string) ($user->getAttribute('phone') ?? ''),
-                $this->tenants->current()->name, $row->kind === 'buyer' ? $row->agreement_status === 'signed' : null));
+                $this->tenants->current()->name, $row->kind === 'buyer' ? $row->agreement_status === 'signed' : null,
+                rescue(fn (): string => Inbox::replyAddress(app(Inbox::class)->conversationFor($contact)), null, true)));
             DB::connection(Connections::cell())->table('appt_consultations')->where('id', $row->id)->update(['guide_sent_at' => now()]);
             app(Timeline::class)->system($contact, 'Sent the '.($row->kind === 'listing' ? 'seller' : 'buyer').' guide by email.', $user->id);
         }
@@ -274,7 +279,8 @@ final class Consultations implements BuyerAgreementGuard
             }
             if (isset($v['state']) && is_string($v['state']) && $v['state'] !== '') {
                 $v['state'] = strtoupper(trim($v['state']));
-                if (preg_match('/^[A-Z]{2}$/', $v['state']) !== 1) {
+                // QA 30 Dec (B183): a real US state (ZZ was saved).
+                if (! in_array($v['state'], self::US_STATES, true)) {
                     $errors['state'] = 'State: the two letters, for example TX.';
                 }
             }
@@ -292,9 +298,10 @@ final class Consultations implements BuyerAgreementGuard
             $whole('payoff', 'Mortgage payoff', 100_000_000);
         }
         if ($step === 'terms') {
-            $positive('listing_pct', 'The listing commission', 20);
-            if (array_key_exists('buyer_pct', $v) && $v['buyer_pct'] !== '' && (! is_numeric($v['buyer_pct']) || (float) $v['buyer_pct'] < 0 || (float) $v['buyer_pct'] > 20)) {
-                $errors['buyer_pct'] = "The offer to the buyer's agent: 0 to 20 percent, or leave it empty.";
+            // QA 30 Dec (B181): the same 10% limit the seller's sum uses, so the sum always shows what was typed.
+            $positive('listing_pct', 'The listing commission', 10);
+            if (array_key_exists('buyer_pct', $v) && $v['buyer_pct'] !== '' && (! is_numeric($v['buyer_pct']) || (float) $v['buyer_pct'] < 0 || (float) $v['buyer_pct'] > 10)) {
+                $errors['buyer_pct'] = "The offer to the buyer's agent: 0 to 10 percent, or leave it empty.";
             }
             if (array_key_exists('months', $v) && $v['months'] !== '' && (! is_numeric($v['months']) || (int) $v['months'] < 1 || (int) $v['months'] > 24)) {
                 $errors['months'] = 'How long the agreement lasts: 1 to 24 months.';

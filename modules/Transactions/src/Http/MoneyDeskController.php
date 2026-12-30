@@ -38,6 +38,15 @@ final class MoneyDeskController
         return back();
     }
 
+    /** QA 30 Dec (B195). */
+    public function removeDeposit(Request $request, string $deposit, EarnestMoney $money): RedirectResponse
+    {
+        $money->remove($deposit, $this->trust($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Deposit removed.']);
+
+        return back();
+    }
+
     public function receiveDeposit(Request $request, string $deposit, EarnestMoney $money): RedirectResponse
     {
         $data = $request->validate(['received_on' => ['required', 'date', 'before_or_equal:today'], 'method' => ['required', 'string', 'max:20'], 'reference' => ['nullable', 'string', 'max:60']]);

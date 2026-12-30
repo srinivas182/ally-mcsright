@@ -122,10 +122,14 @@ final class Compare
         if ($o->closing_date !== null && CarbonImmutable::parse((string) $o->closing_date)->gt(CarbonImmutable::today()->addDays(60))) {
             $minus(5, 'Closes more than 60 days out');
         }
-        if ($o->expires_at !== null && CarbonImmutable::parse((string) $o->expires_at)->isPast()) {
-            $reasons[] = 'The offer has expired';
+        if ($o->closing_date !== null && CarbonImmutable::parse((string) $o->closing_date)->lt(CarbonImmutable::today())) {
+            $minus(40, 'The closing date has passed');
         }
         $score = max(0, $score);
+        // QA 30 Dec (B190): an expired offer is not rated as strong or fair; it cannot be accepted.
+        if ($o->expires_at !== null && CarbonImmutable::parse((string) $o->expires_at)->isPast()) {
+            return ['score' => 0, 'grade' => 'Expired', 'reasons' => [...$reasons, 'The offer has expired: ask the buyer\'s agent for a new one']];
+        }
 
         return ['score' => $score, 'grade' => $score >= 80 ? 'Strong' : ($score >= 60 ? 'Fair' : 'Weaker'), 'reasons' => $reasons];
     }
@@ -160,7 +164,8 @@ final class Compare
             if ($forAgent) {
                 $row += ['agent_name' => $o->agent_name, 'agent_email' => $o->agent_email, 'agent_phone' => $o->agent_phone, 'brokerage' => $o->brokerage,
                     'buyer_names' => $o->buyer_names, 'notes' => $o->notes, 'source' => (string) $o->source, 'has_file' => $o->file_path !== null, 'packet' => $o->packet,
-                    'read' => (array) json_decode((string) ($o->read ?? '[]'), true)];
+                    'read' => (array) json_decode((string) ($o->read ?? '[]'), true),
+                    'counter_terms' => isset($o->counter_terms) ? (array) json_decode((string) $o->counter_terms, true) : null];
             }
             $rows[] = $row;
         }

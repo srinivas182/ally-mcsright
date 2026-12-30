@@ -36,6 +36,12 @@ type Offer = OfferTerms & {
     certainty: { score: number; grade: string; reasons: string[] };
     source: string;
     has_file: boolean;
+    counter_terms?: {
+        price_cents?: number;
+        closing_date?: string;
+        concessions_cents?: number;
+        note?: string;
+    } | null;
     packet: string | null;
     read: Record<string, { value: string; page: number; quote: string }>;
 };
@@ -116,11 +122,16 @@ function keyOf(options: Record<string, string>, label: string): string {
 }
 
 function Counter({ base, offer }: { base: string; offer: Offer }) {
+    // QA 30 Dec (B192): the counter terms typed last time are kept and shown again.
+    const kept = offer.counter_terms ?? null;
     const form = useForm({
-        price: '',
-        closing_date: '',
-        concessions: '',
-        note: '',
+        price: kept?.price_cents != null ? String(kept.price_cents / 100) : '',
+        closing_date: kept?.closing_date ?? '',
+        concessions:
+            kept?.concessions_cents != null
+                ? String(kept.concessions_cents / 100)
+                : '',
+        note: kept?.note ?? '',
     });
 
     return (
@@ -582,11 +593,35 @@ export default function Offers(p: Props) {
                                                         </Button>
                                                         <Button
                                                             size="sm"
-                                                            onClick={() =>
-                                                                router.post(
-                                                                    `${base}/${o.ulid}/accept`,
+                                                            onClick={() => {
+                                                                // QA 30 Dec (B197): accepting changes the deal and tells every other agent, so ask first.
+                                                                const others =
+                                                                    p.offers.filter(
+                                                                        (x) =>
+                                                                            x.ulid !==
+                                                                                o.ulid &&
+                                                                            open(
+                                                                                x.status,
+                                                                            ),
+                                                                    ).length;
+                                                                if (
+                                                                    window.confirm(
+                                                                        `Accept ${o.label} at ${usd(o.price_cents)}? The deal takes its price, closing date and people` +
+                                                                            (others >
+                                                                            0
+                                                                                ? `, and the ${others} other buyer's agent${others === 1 ? ' is' : 's are'} told at once.`
+                                                                                : '.') +
+                                                                            ' This cannot be undone here.',
+                                                                    )
                                                                 )
-                                                            }
+                                                                    router.post(
+                                                                        `${base}/${o.ulid}/accept`,
+                                                                        {},
+                                                                        {
+                                                                            preserveScroll: true,
+                                                                        },
+                                                                    );
+                                                            }}
                                                         >
                                                             Accept
                                                         </Button>

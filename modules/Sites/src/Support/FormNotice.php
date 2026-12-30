@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\Crypt;
  */
 final class FormNotice
 {
-    private const KEEP = ['name', 'email', 'phone', 'message', 'address', 'zip', 'friend_name', 'friend_email', 'friend_phone'];
+    private const KEEP = ['name', 'email', 'phone', 'message', 'address', 'zip', 'friend_name', 'friend_email', 'friend_phone', 'brokerage', 'date', 'time',
+        // QA 30 Dec (B255): the choices too ("I'm looking to", and a funnel's beds, size, budget and timing).
+        'intent', 'beds', 'sqft', 'budget', 'timeline', 'preapproved', 'move_date', 'financing', 'sms_consent'];
 
     private const MINUTES = 15;
 

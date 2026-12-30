@@ -17,7 +17,11 @@
     <section class="hero dir-hero" aria-labelledby="dir-title" @if ($banner) style="--hero: url('{{ $banner }}'); --hero-sm: url('{{ $banner }}')" @endif>
         <div class="wrap hero-inner">
             <h1 id="dir-title">Our agents</h1>
+            @if ($samples_only ?? false)
+            <p class="lead">Our agents' pages are coming soon. Until then, the example profiles below show how they will look, and messages go to the office.</p>
+            @else
             <p class="lead">{{ $total }} {{ $total === 1 ? 'agent' : 'agents' }} at {{ $site->displayName() }}{{ $area0 !== '' ? ' in '.$area0 : '' }}. Find the one who knows your neighborhood.</p>
+            @endif
             <form class="hero-search" action="/agents" method="get" role="search">
                 <label class="sr-only" for="a-q">Search agents by name, area or language</label>
                 <input id="a-q" name="q" value="{{ $q }}" placeholder="Agent name, area or language" autocomplete="off" enterkeyhint="search">
@@ -65,7 +69,7 @@
                 </select>
             </label>
             <button class="btn dir-apply" type="submit">Apply</button>
-            <p class="dir-count" role="status"><span><strong>{{ count($agents) }}</strong> {{ count($agents) === 1 ? 'agent' : 'agents' }}@if ($q !== '') for &ldquo;{{ $q }}&rdquo;@endif</span>
+            <p class="dir-count" role="status"><span><strong>{{ count($agents) }}</strong> {{ ($samples_only ?? false) ? (count($agents) === 1 ? 'example profile' : 'example profiles') : (count($agents) === 1 ? 'agent' : 'agents') }}@if ($q !== '') for &ldquo;{{ $q }}&rdquo;@endif</span>
                 @if ($filtered)<a href="/agents">Clear filters</a>@endif</p>
         </form>
     </div>

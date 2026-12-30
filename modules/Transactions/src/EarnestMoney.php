@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Ledger\ChartOfAccounts;
 use Modules\Ledger\JournalDraft;
 use Modules\Ledger\LedgerService;
@@ -31,6 +32,14 @@ final class EarnestMoney
         if ($amountCents <= 0 || ! in_array($heldBy, self::HELD_BY, true)) {
             throw ValidationException::withMessages(['deposit' => 'Give the amount and who holds it (the brokerage trust account, title, or other).']);
         }
+        // QA 30 Dec (B195): an amount above the price, or a due date long past, is a typing mistake.
+        $price = (int) ($deal->price_cents ?? 0);
+        if ($price > 0 && $amountCents > $price) {
+            throw ValidationException::withMessages(['amount' => 'The deposit ($'.number_format($amountCents / 100, 2).') is more than the price ($'.number_format($price / 100).'). Check the amount.']);
+        }
+        if ($dueOn !== null && $dueOn->lt(CarbonImmutable::today()->subDays(30))) {
+            throw ValidationException::withMessages(['due_on' => 'That due date is more than a month ago. Check the date (the day the deposit is due).']);
+        }
         $ulid = (string) Str::ulid();
         DB::connection(Connections::cell())->table('tx_deposits')->insert([
             'ulid' => $ulid, 'tenant_id' => $deal->tenant_id, 'deal_id' => $deal->id, 'amount_cents' => $amountCents, 'held_by' => $heldBy,
@@ -39,6 +48,14 @@ final class EarnestMoney
         app(AuditLogger::class)->record('transactions.deposit.expected', $deal, metadata: ['amount_cents' => $amountCents, 'held_by' => $heldBy], label: $deal->street);
 
         return $ulid;
+    }
+
+    /** B195: a deposit typed by mistake is removed while it is still only expected (no money has moved). */
+    public function remove(string $ulid, User $by): void
+    {
+        $d = $this->find($ulid, 'expected');
+        DB::connection(Connections::cell())->table('tx_deposits')->where('tenant_id', app(TenantContext::class)->id())->where('ulid', $ulid)->where('status', 'expected')->delete();
+        app(AuditLogger::class)->record('transactions.deposit.removed', metadata: ['deposit' => $ulid, 'amount_cents' => $d['amount_cents'], 'deal' => $d['deal_id'], 'by' => $by->id], severity: 'notice');
     }
 
     public function receive(string $ulid, CarbonImmutable $on, string $method, ?string $reference, User $by): void
@@ -99,7 +116,8 @@ final class EarnestMoney
      */
     private function find(string $ulid, string $status): array
     {
-        $d = DB::connection(Connections::cell())->table('tx_deposits')->where('ulid', $ulid)->first();
+        // Only this brokerage's deposits (the cell database holds several brokerages).
+        $d = DB::connection(Connections::cell())->table('tx_deposits')->where('tenant_id', app(TenantContext::class)->id())->where('ulid', $ulid)->first();
         if ($d === null || $d->status !== $status) {
             throw ValidationException::withMessages(['deposit' => 'This deposit is not '.$status.'.']);
         }

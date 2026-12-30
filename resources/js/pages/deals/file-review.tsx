@@ -12,6 +12,7 @@ type Finding = {
     severity: string;
     message: string;
     dismiss_reason: string | null;
+    dismissed_by?: string | null;
     check: string;
     accuracy: number | null;
     evidence: { document: string; page: number; quote: string } | null;
@@ -52,7 +53,8 @@ function Row({ f }: { f: Finding }) {
                 {/^[a-z_]+(\.[a-z_]+)+$/.test(f.check) ? '' : f.check}
                 {f.accuracy !== null &&
                     `${/^[a-z_]+(\.[a-z_]+)+$/.test(f.check) ? 'This' : ' · this'} check has been right ${f.accuracy}% of the time`}
-                {f.dismiss_reason && ` · dismissed: “${f.dismiss_reason}”`}
+                {f.dismiss_reason &&
+                    ` · dismissed${f.dismissed_by ? ` by ${f.dismissed_by}` : ''}: “${f.dismiss_reason}”`}
                 {f.evidence && (
                     <>
                         {' · '}
@@ -152,7 +154,7 @@ export default function FileReview({
                 <section className="grid gap-2">
                     <p className="font-medium">
                         Findings ({open.length} open, {dismissed.length}{' '}
-                        dismissed by the agent)
+                        dismissed)
                     </p>
                     {open.length + dismissed.length === 0 ? (
                         <p className="text-muted-foreground">Nothing found.</p>

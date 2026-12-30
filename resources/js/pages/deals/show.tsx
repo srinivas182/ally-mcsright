@@ -368,6 +368,10 @@ export default function ShowDeal({
         contract_date: deal.contract_date?.slice(0, 10) ?? '',
         closing_date: deal.closing_date?.slice(0, 10) ?? '',
     });
+    const money = useForm({
+        price: deal.price_cents ? String(deal.price_cents / 100) : '',
+        gci: deal.gci_cents ? String(deal.gci_cents / 100) : '',
+    });
     const [reason, setReason] = useState('');
     // QA2: closing asks first, with the day it closed (the expected closing date, or today; never later than today).
     const today = new Date().toISOString().slice(0, 10);
@@ -473,15 +477,22 @@ export default function ShowDeal({
                         </p>
                     )}
                 </section>
-                {risk.level !== 'low' && (
-                    <p
-                        role="status"
-                        className={`rounded-lg border p-3 ${risk.level === 'high' ? 'border-destructive text-destructive' : ''}`}
-                    >
-                        <strong>Risk {risk.score} of 100</strong> ({risk.level}
-                        ): {risk.reasons.join(', ')}. Fix these and it drops.
-                    </p>
-                )}
+                {/* QA 30 Dec (B199): no risk warning on a closed, cancelled or locked deal. */}
+                {risk.level !== 'low' &&
+                    !deal.locked &&
+                    !['closed', 'cancelled', 'withdrawn', 'expired'].includes(
+                        deal.status,
+                    ) && (
+                        <p
+                            role="status"
+                            className={`rounded-lg border p-3 ${risk.level === 'high' ? 'border-destructive text-destructive' : ''}`}
+                        >
+                            <strong>Risk {risk.score} of 100</strong> (
+                            {risk.level}
+                            ): {risk.reasons.join(', ')}. Fix these and it
+                            drops.
+                        </p>
+                    )}
                 {dual && (
                     <section
                         aria-label="Dual deal"
@@ -540,30 +551,38 @@ export default function ShowDeal({
                         <span className="w-full font-medium">
                             Under contract
                         </span>
-                        <Input
-                            aria-label="Contract price ($)"
-                            placeholder="Price $"
-                            type="number"
-                            className="w-36"
-                            value={contract.data.price}
-                            onChange={(e) =>
-                                contract.setData('price', e.target.value)
-                            }
-                        />
-                        <Input
-                            aria-label={
-                                dual
-                                    ? 'Seller side commission ($)'
-                                    : 'Commission (GCI $)'
-                            }
-                            placeholder={dual ? 'Seller side $' : 'GCI $'}
-                            type="number"
-                            className="w-32"
-                            value={contract.data.gci}
-                            onChange={(e) =>
-                                contract.setData('gci', e.target.value)
-                            }
-                        />
+                        <label className="grid gap-1">
+                            Price ($)
+                            <Input
+                                aria-label="Contract price ($)"
+                                placeholder="Price $"
+                                type="number"
+                                className="w-36"
+                                value={contract.data.price}
+                                onChange={(e) =>
+                                    contract.setData('price', e.target.value)
+                                }
+                            />
+                        </label>
+                        <label className="grid gap-1">
+                            {dual
+                                ? 'Seller side commission ($)'
+                                : 'Commission (GCI $)'}
+                            <Input
+                                aria-label={
+                                    dual
+                                        ? 'Seller side commission ($)'
+                                        : 'Commission (GCI $)'
+                                }
+                                placeholder={dual ? 'Seller side $' : 'GCI $'}
+                                type="number"
+                                className="w-32"
+                                value={contract.data.gci}
+                                onChange={(e) =>
+                                    contract.setData('gci', e.target.value)
+                                }
+                            />
+                        </label>
                         {dual && (
                             <Input
                                 aria-label="Buyer side commission ($)"
@@ -613,6 +632,66 @@ export default function ShowDeal({
                         )}
                     </form>
                 )}
+                {/* QA 30 Dec (B161): a wrong price or commission can be corrected while the deal is open. */}
+                {deal.status === 'under_contract' &&
+                    !deal.commission_hidden && (
+                        <details className="rounded-lg border p-4 text-sm">
+                            <summary className="cursor-pointer font-medium">
+                                Correct the price or commission
+                            </summary>
+                            <form
+                                className="mt-3 flex flex-wrap items-end gap-2"
+                                noValidate
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    money.post(`/deals/${deal.ulid}/money`, {
+                                        preserveScroll: true,
+                                    });
+                                }}
+                            >
+                                <label className="grid gap-1">
+                                    Price ($)
+                                    <Input
+                                        type="number"
+                                        className="w-36"
+                                        value={money.data.price}
+                                        onChange={(e) =>
+                                            money.setData(
+                                                'price',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                                <label className="grid gap-1">
+                                    Commission (GCI $)
+                                    <Input
+                                        type="number"
+                                        className="w-32"
+                                        value={money.data.gci}
+                                        onChange={(e) =>
+                                            money.setData('gci', e.target.value)
+                                        }
+                                    />
+                                </label>
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    disabled={money.processing}
+                                >
+                                    Save the amounts
+                                </Button>
+                                {Object.values(money.errors).length > 0 && (
+                                    <p
+                                        role="alert"
+                                        className="w-full text-destructive"
+                                    >
+                                        {Object.values(money.errors)[0]}
+                                    </p>
+                                )}
+                            </form>
+                        </details>
+                    )}
                 {/* QA 16 Dec (Lakshmi F12): where to record the title company's payment, from the deal itself. */}
                 {['under_contract', 'closed'].includes(deal.status) &&
                     reviewer && (

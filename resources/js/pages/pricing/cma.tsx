@@ -464,7 +464,12 @@ export default function CmaPage({
                         The market in {r.market.zip}
                     </h2>
                     <ul className="grid gap-1 text-sm sm:grid-cols-2">
-                        <li>{r.market.sold_90} sold in the last 90 days</li>
+                        {/* QA 30 Dec (B188): without sold data, "0 sold" would read as nothing selling. */}
+                        <li>
+                            {r.sold
+                                ? `${r.market.sold_90} sold in the last 90 days`
+                                : 'Sold homes: not in your MLS data'}
+                        </li>
                         <li>{r.market.active} for sale now</li>
                         {r.market.median_dom !== null && (
                             <li>{r.market.median_dom} median days on market</li>

@@ -30,7 +30,7 @@
                     <div class="form-row">
                         <label>ZIP code <input name="zip" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code"></label>
                         <label>Beds <input name="beds" type="number" min="0" max="20" inputmode="numeric"></label>
-                        <label>Baths <input name="baths" type="number" min="0" max="20" inputmode="numeric"></label>
+                        <label>Baths <input name="baths" type="number" min="0" max="20" step="0.5" inputmode="decimal"></label>{{-- QA 30 Dec (B172): half baths --}}
                     </div>
                     <label>Square feet <input name="sqft" type="number" min="300" max="50000" inputmode="numeric"></label>
                     <label>Name <input name="name" required autocomplete="name"></label>

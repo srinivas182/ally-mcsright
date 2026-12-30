@@ -47,7 +47,7 @@ final class FileReview
             'checklist' => ['approved' => $items->where('status', 'approved')->count(), 'waived' => $items->where('status', 'waived')->map(fn (Item $i): string => $i->label)->values()->all(),
                 'still_needed' => $items->where('required', true)->whereIn('status', ['missing', 'submitted', 'needs_fix'])->map(fn (Item $i): string => $i->label.' ('.$i->status.')')->values()->all()],
             'open_findings' => array_map(fn (array $f): string => $f['severity'].': '.$f['message'], $findings['open']),
-            'dismissed_findings' => array_map(fn (array $f): string => $f['message'].' (reason: '.($f['dismiss_reason'] ?? '').')', $findings['dismissed'])];
+            'dismissed_findings' => array_map(fn (array $f): string => $f['message'].' (dismissed by '.($f['dismissed_by'] ?? 'someone').', reason: '.($f['dismiss_reason'] ?? '').')', $findings['dismissed'])];
     }
 
     /**
@@ -131,7 +131,7 @@ final class FileReview
         $needed = (array) $f['checklist']['still_needed'];
         $summary = ucfirst((string) $f['type']).' deal at '.$f['address'].' ('.str_replace('_', ' ', (string) $f['status']).'), '.$f['price'].', agent '.$f['agent'].'. '
             .$f['documents'].' document(s); '.$f['checklist']['approved'].' checklist item(s) approved'.($waived !== [] ? ', waived: '.implode(', ', $waived) : '').'. '
-            .(count((array) $f['dismissed_findings']) > 0 ? count((array) $f['dismissed_findings']).' finding(s) dismissed by the agent with reasons; check them. ' : '')
+            .(count((array) $f['dismissed_findings']) > 0 ? count((array) $f['dismissed_findings']).' finding(s) dismissed with reasons; check them. ' : '')
             .($needed !== [] ? 'Still needed: '.implode(', ', $needed).'.' : 'Nothing required is outstanding.');
         $note = $needed !== [] ? 'Please complete: '.implode(', ', $needed).'.' : 'The file looks complete.';
 

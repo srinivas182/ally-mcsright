@@ -27,6 +27,7 @@ use Modules\Transactions\Mls\MlsGuard;
 use Modules\Transactions\Models\Deal;
 use Modules\Transactions\Models\Document;
 use Modules\Transactions\Models\Item;
+use Modules\Transactions\Reading\DocIq;
 
 /** Deal-IQ compliance scan: findings on a deal, the broker's checks and rules (specs/ai/02, Sprint 15B). */
 final class ComplianceController
@@ -34,8 +35,10 @@ final class ComplianceController
     public function scan(Request $request, Deal $deal, ComplianceScan $scan): RedirectResponse
     {
         $this->work($request, $deal);
+        $removed = rescue(fn (): int => app(DocIq::class)->refreshRequirements($deal), 0, true); // QA 30 Dec (B166)
         $r = $scan->run($deal);
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Checked: {$r['score']}% broker-ready."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Checked: {$r['score']}% broker-ready.".($removed > 0
+            ? ' '.($removed === 1 ? '1 document is' : "{$removed} documents are").' no longer asked for (they do not apply to this home and loan).' : '')]);
 
         return back();
     }

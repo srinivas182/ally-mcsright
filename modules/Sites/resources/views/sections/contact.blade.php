@@ -10,7 +10,8 @@
     $town = trim(implode(', ', array_filter([(string) ($site->info['city'] ?? ''), trim(($site->info['state'] ?? '').' '.($site->info['zip'] ?? ''))])));
     // QA 16 Dec (Lakshmi B040): a state on its own is no address to visit.
     $address = $street === '' && trim((string) ($site->info['city'] ?? '')) === '' ? '' : trim($street.($street !== '' && $town !== '' ? ', ' : '').$town);
-    $hours = trim((string) ($site->info['hours'] ?? '')) ?: "Monday to Friday, 9am to 6pm\nSaturday, 10am to 4pm";
+    // QA 30 Dec (B254): only opening hours the owner entered are shown (made-up hours were published).
+    $hours = trim((string) ($site->info['hours'] ?? ''));
     $photo = \Modules\Sites\Content\DemoPhotos::url(\Modules\Sites\Content\StarterSite::cityPhoto((array) $site->info), 'card');
     $area = trim((string) ($site->info['area'] ?? ''));
     // AG7: on an agent's page the form is theirs, and the brokerage's opening hours and office photo are left out.
@@ -41,7 +42,7 @@
                             <a class="contact-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($site->displayName().' '.$address) }}" target="_blank" rel="noopener">Get directions</a></span>
                     </li>
                 @endif
-                @if ($agentFirst === null)
+                @if ($agentFirst === null && $hours !== '')
                 <li class="contact-card">
                     <span class="contact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v4.6l3.2 1.9-.8 1.3L11 12.4V7h2z"/></svg></span>
                     <span><span class="contact-label">Office hours</span><span class="contact-value contact-hours">{!! nl2br(e($hours)) !!}</span></span>
@@ -51,7 +52,7 @@
             @if ($photo && $agentFirst === null)
                 <figure class="contact-photo">
                     <img src="{{ $photo }}" alt="{{ $area !== '' ? $area : 'Our area' }}" loading="lazy" width="800" height="500">
-                    <figcaption><strong>Most messages are answered within the hour.</strong>@if ($area !== '') <span>Local agents for {{ $area }}.</span>@endif</figcaption>
+                    <figcaption>@if ($area !== '')<strong>Local agents for {{ $area }}.</strong>@endif</figcaption>
                 </figure>
             @endif
         </div>

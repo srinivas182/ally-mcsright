@@ -61,6 +61,9 @@
         <h2>{{ $L['market'] }} ({{ $m['zip'] }})</h2>
         <div class="card">
             <ul>
+                {{-- QA 30 Dec (B182): the box always has the counts (it could be empty). --}}
+                @if (! empty($r['sold']))<li>{{ (int) ($m['sold_90'] ?? 0) }} {{ $es ? 'vendidas en los últimos 90 días' : 'sold in the last 90 days' }}</li>@endif
+                <li>{{ (int) ($m['active'] ?? 0) }} {{ $es ? 'en venta ahora' : 'for sale now' }}</li>
                 @if ($m['median_dom'] !== null)<li>{{ $m['median_dom'] }} {{ $L['dom'] }}</li>@endif
                 @if ($m['sale_to_list'] !== null)<li>{{ $m['sale_to_list'] }}% {{ $L['stl'] }}</li>@endif
                 @if ($m['months_of_inventory'] !== null)<li>{{ $m['months_of_inventory'] }} {{ $L['moi'] }}</li>@endif

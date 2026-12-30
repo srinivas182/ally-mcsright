@@ -39,6 +39,11 @@ final class Balances
         $receiving = DB::connection(Connections::cell())->table('pay_receipts')->pluck('deal_id')->map(fn ($v): int => (int) $v)->all(); // money already arriving
         foreach (Deal::query()->whereIn('status', ['under_contract', 'closed'])->whereNotIn('id', $settled)->whereNotNull('calculation_id')->where('agent_paid_outside', false)->get() as $deal) {
             $calc = Calculation::query()->find($deal->calculation_id);
+            // QA 30 Dec (B201): when the cap moved after another deal closed, the deal's figures were redone; use the
+            // redone ones (as "Deals on their way" and the deal page do), not the replaced calculation.
+            if ($calc !== null && $calc->status === 'superseded') {
+                $calc = Calculation::query()->where('deal_ref', $deal->ulid)->where('side', $calc->side)->whereIn('status', ['pending', 'final'])->orderByDesc('id')->first() ?? $calc;
+            }
             foreach ((array) ($calc?->result['agents'] ?? []) as $row) {
                 if ((int) $row['user_id'] === $user->id) {
                     if ($deal->status === 'closed' || in_array($deal->id, $receiving, true)) {

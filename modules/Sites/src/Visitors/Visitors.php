@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Crm\Actions\Timeline;
@@ -154,6 +155,18 @@ final class Visitors
     public function linkLead(SiteVisitor $visitor, Lead $lead, string $type, ?string $listingUlid = null, array $data = []): SiteVisitor
     {
         $visitor = $this->primary($visitor);
+        // QA 30 Dec (B243): a shared computer. This browser already belongs to someone else, so the new person starts
+        // with their own record; their brief never shows the other person's home or pages.
+        if ($visitor->contact_id !== null && $lead->contact_id !== null && (int) $visitor->contact_id !== (int) $lead->contact_id) {
+            $own = SiteVisitor::query()->where('contact_id', $lead->contact_id)->whereNull('merged_into')->orderBy('id')->first()
+                ?? SiteVisitor::query()->create(['site_id' => $visitor->site_id, 'vid' => (string) Str::ulid(), 'contact_id' => $lead->contact_id, 'lead_id' => $lead->id,
+                    'visits' => 1, 'first_seen_at' => CarbonImmutable::now(), 'last_seen_at' => CarbonImmutable::now()]);
+            $own->forceFill(['contact_id' => $lead->contact_id, 'lead_id' => $lead->id])->save();
+            $this->note($own, $type, $listingUlid, $data + ['lead' => $lead->ulid]);
+            SummariseJourney::dispatch($own->id);
+
+            return $own;
+        }
         $existing = SiteVisitor::query()->where('contact_id', $lead->contact_id)->whereNull('merged_into')->whereKeyNot($visitor->id)->orderBy('id')->first();
         if ($existing !== null) {
             $this->merge($visitor, $existing);

@@ -9,6 +9,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\AI\Assistant\AssistantFiles;
 use Modules\AI\Models\AiFeatureRoute;
@@ -199,6 +200,9 @@ it('drafts a counter-offer and accepting tells everyone else at once', function 
     sendOffer($this, $link, ['agent_name' => 'Bob', 'agent_email' => 'bob@buyers.test', 'price' => '460000', 'financing' => 'cash', 'proof' => 'proof_of_funds']);
     $a = DB::table('tx_offers')->where('label', 'A')->first();
 
+    // QA 30 Dec (B192): a counter is only drafted when the brokerage has a counter-offer form.
+    DB::table('form_templates')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->deal->tenant_id, 'name' => 'Counter Offer', 'path' => 'x.pdf', 'sha256' => str_repeat('c', 64),
+        'pages' => 1, 'page_sizes' => '[[612,792]]', 'fields' => '[]', 'active' => true, 'created_by' => $this->agent->id, 'created_at' => now(), 'updated_at' => now()]);
     $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/offers/{$a->ulid}/counter", ['closing_date' => '2026-07-17'])->assertSessionHas('packet');
     expect($this->drafts[0])->toContain('closing on 2026-07-17')->and(DB::table('tx_offers')->where('id', $a->id)->value('status'))->toBe('countered');
 

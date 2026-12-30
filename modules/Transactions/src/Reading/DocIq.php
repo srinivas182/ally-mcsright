@@ -157,6 +157,7 @@ final class DocIq
             if ($doc->item_id === null && ($item = DocTypes::matchItem($reading->doc_type, $items)) instanceof Item) {
                 $this->attach($doc, $item);
             }
+            $this->wrongKind($deal, $doc, $reading);
 
             return;
         }
@@ -188,6 +189,37 @@ final class DocIq
         app(AuditLogger::class)->record('transactions.document.split', $deal, metadata: ['filename' => $doc->filename, 'documents' => count($segments)], label: $deal->street);
     }
 
+    /**
+     * QA 30 Dec (B160): an earnest money receipt put on the purchase contract line does not count as the contract.
+     * When what was read is clearly another kind of document, the line goes back to "needs a fix" with the reason,
+     * so its blocker stays until the right document is there. Nothing is deleted; the file stays on the line.
+     */
+    private function wrongKind(Deal $deal, Document $doc, DocumentReading $reading): void
+    {
+        $type = $reading->doc_type;
+        if ($doc->item_id === null || $type === null || ! isset(DocTypes::TYPES[$type])) {
+            return;
+        }
+        $item = Item::query()->find($doc->item_id);
+        if ($item === null || DocTypes::matchItem($type, [$item]) !== null) {
+            return;
+        }
+        // Only when the line itself is a known kind of document (a free-text line such as "Other" takes anything).
+        $lineKind = null;
+        foreach (array_keys(DocTypes::TYPES) as $kind) {
+            if (DocTypes::matchItem($kind, [$item]) !== null) {
+                $lineKind = $kind;
+                break;
+            }
+        }
+        if ($lineKind === null) {
+            return;
+        }
+        $reason = 'This file looks like '.mb_strtolower(DocTypes::label($type)).', not '.mb_strtolower((string) $item->label).'. Upload the right document, or move this one to its own line.';
+        $item->update(['status' => 'needs_fix', 'fix_reason' => $reason]);
+        app(AuditLogger::class)->record('transactions.document.wrong_kind', $deal, metadata: ['item' => $item->label, 'read_as' => DocTypes::label($type), 'filename' => $doc->filename], label: $deal->street);
+    }
+
     private function attach(Document $doc, Item $item): void
     {
         $doc->forceFill(['item_id' => $item->id, 'version' => Document::query()->where('item_id', $item->id)->count() + 1])->save();
@@ -208,11 +240,46 @@ final class DocIq
             DocumentReading::query()->whereIn('document_id', Document::query()->where('deal_id', $deal->id)->select('id'))->pluck('doc_type')->filter()
                 ->map(fn ($t): string => DocTypes::label((string) $t))->all());
         $sort = (int) Item::query()->where('deal_id', $deal->id)->max('sort');
-        foreach (Requirements::find($pages, array_values(array_map('strval', $covered))) as $r) {
+        foreach (Requirements::find($pages, array_values(array_map('strval', $covered)), $deal->property_type, $deal->financing) as $r) {
             $item = Item::query()->create(['deal_id' => $deal->id, 'label' => $r['label'], 'required' => true, 'stage' => 'contract', 'sort' => ++$sort, 'status' => 'missing']);
             $item->forceFill(['added_reason' => mb_substr("Added because page {$r['page']} of {$doc->filename} {$r['because']}.", 0, 300)])->save();
             app(AuditLogger::class)->record('transactions.item.required', $deal, metadata: ['item' => $r['label'], 'because' => $r['because'], 'document' => $doc->filename], label: $deal->street);
         }
+    }
+
+    /**
+     * QA 30 Dec (B166): "Check again" takes back documents this file was asked for only because of printed form
+     * wording, or that the home and the loan now rule out. Only lines the rules added themselves, still empty
+     * (nothing uploaded, nothing dismissed), are removed; anything a person added or touched stays.
+     */
+    public function refreshRequirements(Deal $deal): int
+    {
+        $auto = Item::query()->where('deal_id', $deal->id)->whereIn('label', Requirements::labels())->where('status', 'missing')
+            ->where('added_reason', 'like', 'Added because page %')->get()
+            ->filter(fn (Item $i): bool => ! Document::query()->where('item_id', $i->id)->exists());
+        if ($auto->isEmpty()) {
+            return 0;
+        }
+        $still = [];
+        foreach (Document::query()->where('deal_id', $deal->id)->get() as $doc) {
+            $reading = DocumentReading::query()->where('document_id', $doc->id)->where('status', 'read')->first();
+            if ($reading === null) {
+                continue;
+            }
+            foreach (Requirements::find((array) $reading->page_text, [], $deal->property_type, $deal->financing) as $r) {
+                $still[$r['label']] = true;
+            }
+        }
+        $removed = 0;
+        foreach ($auto as $item) {
+            if (! isset($still[$item->label])) {
+                app(AuditLogger::class)->record('transactions.item.not_needed', $deal, metadata: ['item' => $item->label, 'because' => 'printed form wording, or ruled out by the home and the loan'], label: $deal->street);
+                $item->delete();
+                $removed++;
+            }
+        }
+
+        return $removed;
     }
 
     /**

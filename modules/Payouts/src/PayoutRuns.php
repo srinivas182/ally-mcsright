@@ -230,6 +230,12 @@ final class PayoutRuns
         if ($rail === 'bank_file' && $ach->isNotEmpty() && ($settings['company_id'] === null || $settings['odfi_routing'] === null)) {
             throw ValidationException::withMessages(['run' => 'Add the brokerage\'s ACH company ID and bank routing number in Finance › Payout settings first.']);
         }
+        // QA 30 Dec (B260): checks need the brokerage's account number on the bank's positive pay file, or the bank
+        // cannot match them. Sending stops until How we pay has the account.
+        $hasChecks = $lines->where('method', 'check')->filter(fn ($l): bool => self::net($l) > 0)->isNotEmpty();
+        if ($hasChecks && ($settings['operating_account'] ?? null) === null) {
+            throw ValidationException::withMessages(['run' => 'Add the brokerage\'s bank details under Finance › Payout settings › How we pay before sending checks. The bank needs the account number to match each check.']);
+        }
 
         $result = $db->transaction(function () use ($db, $run, $ulid, $lines, $ach, $settings, $rail): array {
             $payOn = CarbonImmutable::parse($run['pay_on']);

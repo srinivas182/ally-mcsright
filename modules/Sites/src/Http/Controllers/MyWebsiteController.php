@@ -192,8 +192,11 @@ final class MyWebsiteController
     {
         $user = self::user($request);
         $live = (bool) $request->validate(['live' => ['required', 'boolean']])['live'];
-        $this->agents->publish(self::mine($this->agents, $user), $live, $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $live ? 'Your website is live.' : 'Your website is offline.']);
+        $site = self::mine($this->agents, $user);
+        $this->agents->publish($site, $live, $user);
+        $warning = $live ? AgentSites::licenceWarning($site) : null; // QA 30 Dec (B191)
+        Inertia::flash('toast', $warning !== null ? ['type' => 'warning', 'message' => 'Your website is live. '.$warning]
+            : ['type' => 'success', 'message' => $live ? 'Your website is live.' : 'Your website is offline.']);
 
         return back();
     }

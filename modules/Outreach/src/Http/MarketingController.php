@@ -118,6 +118,18 @@ final class MarketingController
         return back();
     }
 
+    /** QA 30 Dec (B174): pause, restart or stop an area's monthly report. */
+    public function changeMarketReports(Request $request, MarketReports $reports): RedirectResponse
+    {
+        $data = $request->validate(['place' => ['required', 'string', 'max:80'], 'action' => ['required', 'in:pause,resume,stop']]);
+        $user = self::user($request);
+        $n = $reports->change(self::manager($user) ? null : $user->id, (string) $data['place'], (string) $data['action'], $user);
+        $done = ['pause' => 'Paused', 'resume' => 'Started again', 'stop' => 'Stopped'][$data['action']];
+        Inertia::flash('toast', ['type' => $n > 0 ? 'success' : 'info', 'message' => $n > 0 ? "{$done} for {$n} ".($n === 1 ? 'person' : 'people').'.' : 'Nothing to change.']);
+
+        return back();
+    }
+
     /** The one-click stop from the email (GET shows a button; POST is what mail apps send for one-click). */
     public function stopMarketReport(Request $request, MarketReports $reports, string $report): HttpResponse
     {

@@ -99,6 +99,22 @@ final class Cmas
         $cma->picks = $picks;
         if (isset($in['net']) && is_array($in['net'])) {
             $n = $in['net'];
+            // QA 30 Dec (B181): a percent the sum cannot use, or a negative amount, is refused with a reason (it was
+            // quietly changed to 10%, or 0).
+            $bad = [];
+            foreach (['listing_pct' => 'Listing commission', 'buyer_pct' => "Buyer's agent", 'closing_pct' => 'Closing costs'] as $k => $label) {
+                if (($n[$k] ?? '') !== '' && ($n[$k] ?? null) !== null && (! is_numeric($n[$k]) || (float) $n[$k] < 0 || (float) $n[$k] > 10)) {
+                    $bad['net.'.$k] = "{$label}: 0 to 10 percent.";
+                }
+            }
+            foreach (['payoff' => 'Mortgage payoff', 'repairs' => 'Repairs', 'concessions' => "Help with the buyer's costs"] as $k => $label) {
+                if (($n[$k] ?? '') !== '' && ($n[$k] ?? null) !== null && (! is_numeric($n[$k]) || (float) $n[$k] < 0)) {
+                    $bad['net.'.$k] = "{$label}: a dollar amount, 0 or more.";
+                }
+            }
+            if ($bad !== []) {
+                throw ValidationException::withMessages($bad);
+            }
             $cma->net = ['payoff_cents' => self::cents($n['payoff'] ?? null), 'listing_pct' => self::pct($n['listing_pct'] ?? 0), 'buyer_pct' => self::pct($n['buyer_pct'] ?? 0),
                 'closing_pct' => self::pct($n['closing_pct'] ?? 0), 'repairs_cents' => self::cents($n['repairs'] ?? null), 'concessions_cents' => self::cents($n['concessions'] ?? null)];
         }
@@ -233,9 +249,9 @@ final class Cmas
         $es = $cma->lang === 'es';
 
         return $es
-            ? 'Según '.$n.' viviendas comparables '.($r['sold'] ? 'vendidas' : 'en venta').' cerca, el precio sugerido está entre '.self::usd((int) $r['low_cents']).' y '.self::usd((int) $r['high_cents'])
+            ? 'Según '.$n.($n === 1 ? ' vivienda comparable '.($r['sold'] ? 'vendida' : 'en venta') : ' viviendas comparables '.($r['sold'] ? 'vendidas' : 'en venta')).' cerca, el precio sugerido está entre '.self::usd((int) $r['low_cents']).' y '.self::usd((int) $r['high_cents'])
                 .', con '.self::usd((int) $r['likely_cents']).' como el más probable. Ajustamos cada vivienda por tamaño, recámaras, baños y antigüedad para compararla con la suya. Revisaremos juntos estos números y el plan para vender.'
-            : 'Based on '.$n.' comparable homes '.($r['sold'] ? 'sold' : 'for sale').' nearby, the suggested price is '.self::usd((int) $r['low_cents']).' to '.self::usd((int) $r['high_cents'])
+            : 'Based on '.$n.($n === 1 ? ' comparable home ' : ' comparable homes ').($r['sold'] ? 'sold' : 'for sale').' nearby, the suggested price is '.self::usd((int) $r['low_cents']).' to '.self::usd((int) $r['high_cents'])
                 .', with '.self::usd((int) $r['likely_cents']).' the most likely. Each home was adjusted for size, bedrooms, bathrooms and age to compare it with yours. We will go through these numbers and the plan to sell together.';
     }
 

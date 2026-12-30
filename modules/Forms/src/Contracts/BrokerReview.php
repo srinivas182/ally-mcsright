@@ -13,6 +13,7 @@ use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Notices\Notices;
 use Modules\Core\Support\Connections;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Tenancy\TenantContext;
 use Modules\Forms\Packets;
 use Modules\Forms\Templates;
@@ -80,7 +81,8 @@ final class BrokerReview
             }
             // QA 21 Dec (Lakshmi B117): which contract, so two of the same deal can be told apart.
             $out[] = ['packet' => (string) $p->ulid, 'deal' => (string) $deal->ulid, 'street' => (string) $deal->street, 'title' => (string) $p->title,
-                'made' => $p->created_at !== null ? CarbonImmutable::parse((string) $p->created_at)->format('M j, g:i A') : null,
+                // QA 30 Dec (B198): in the broker's own time zone (it showed UTC).
+                'made' => $p->created_at !== null ? CarbonImmutable::parse((string) $p->created_at, 'UTC')->setTimezone(LocalZone::of(auth()->user() instanceof User ? auth()->user() : null))->format('M j, g:i A') : null,
                 'agent' => User::query()->whereKey($deal->agent_user_id)->value('first_name'), 'sent_at' => $p->updated_at !== null ? (string) $p->updated_at : null];
         }
 

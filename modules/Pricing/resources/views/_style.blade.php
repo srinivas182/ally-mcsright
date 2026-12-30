@@ -8,7 +8,7 @@
 <style>
     :root { --primary: {{ $primary }}; --accent: {{ $accent }}; --bg: #f7f6f2; --card: #ffffff; --ink: #1f2328; --muted: #5b616b; --line: #e3e1db; }
     @if (! $pdf)
-    @media (prefers-color-scheme: dark) { :root { --bg: #121417; --card: #1b1e23; --ink: #ecedef; --muted: #a7adb6; --line: #2c3037; } }
+    @media (prefers-color-scheme: dark) { :root { --bg: #121417; --card: #1b1e23; --ink: #ecedef; --muted: #a7adb6; --line: #2c3037; } .range { color: var(--ink) !important; } } {{-- QA 30 Dec (B182): a dark brand colour on a dark card could not be read --}}
     @endif
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink); font-family: {!! $body !!}; font-size: {{ $pdf ? '11pt' : '17px' }}; line-height: 1.55; }

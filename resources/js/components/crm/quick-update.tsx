@@ -16,6 +16,7 @@ type Proposal = {
     tags: string[];
     task_title: string;
     task_due: string | null;
+    task_due_at?: string | null;
     pipeline_stage?: { id: number; name: string } | null;
 };
 
@@ -157,6 +158,32 @@ export function QuickUpdate({
                             }
                         />
                     </label>
+                    {/* QA 30 Dec (B171): the preview shows when the task is due, and it can be changed. */}
+                    {proposal.task_title.trim() !== '' && (
+                        <label className="grid gap-1 text-sm">
+                            Task due
+                            <Input
+                                type="datetime-local"
+                                value={proposal.task_due_at ?? ''}
+                                onChange={(e) =>
+                                    setProposal({
+                                        ...proposal,
+                                        task_due_at: e.target.value || null,
+                                    })
+                                }
+                            />
+                            {!proposal.task_due_at && (
+                                <span className="text-muted-foreground">
+                                    {proposal.task_due === 'today'
+                                        ? 'Today, 5pm'
+                                        : proposal.task_due === 'next_week'
+                                          ? 'Next Monday, 9am'
+                                          : 'Tomorrow, 9am'}
+                                    , unless you pick a date and time.
+                                </span>
+                            )}
+                        </label>
+                    )}
                     <div className="flex justify-end gap-2">
                         <Button
                             size="sm"

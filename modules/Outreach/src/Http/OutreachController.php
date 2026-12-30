@@ -7,9 +7,11 @@ namespace Modules\Outreach\Http;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
 use Modules\Crm\SmartLists;
@@ -113,6 +115,26 @@ final class OutreachController
             'sample_2' => ['nullable', 'string', 'max:320'], 'opt_in' => ['nullable', 'string', 'max:1000'], 'volume' => ['nullable', 'string', 'max:20'], 'submit' => ['required', 'boolean']]);
         if (str_starts_with((string) ($in['ein'] ?? ''), '•')) {
             $in['ein'] = '';
+        }
+        // QA 30 Dec (B251): carriers reject a registration with wrong details, so a wrong state, ZIP or phone is marked,
+        // also on a draft.
+        $bad = [];
+        $states = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO',
+            'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'PR', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'];
+        if (trim((string) ($in['state'] ?? '')) !== '' && ! in_array(strtoupper(trim((string) $in['state'])), $states, true)) {
+            $bad['state'] = 'State: the two letters of a US state, for example TX.';
+        }
+        if (trim((string) ($in['zip'] ?? '')) !== '' && preg_match('/^\\d{5}(-\\d{4})?$/', trim((string) $in['zip'])) !== 1) {
+            $bad['zip'] = 'ZIP: 5 digits, for example 77084.';
+        }
+        if (trim((string) ($in['contact_phone'] ?? '')) !== '' && ManageContacts::e164((string) $in['contact_phone']) === null) {
+            $bad['contact_phone'] = 'Contact phone: a 10-digit US number, for example (713) 555-0142.';
+        }
+        if ($bad !== []) {
+            throw ValidationException::withMessages($bad);
+        }
+        if (isset($in['state'])) {
+            $in['state'] = strtoupper(trim((string) $in['state']));
         }
         $texting->save($in, (bool) $in['submit'], $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => $in['submit'] ? 'Sent. We will submit it to the carriers and tell you when it is approved.' : 'Saved.']);

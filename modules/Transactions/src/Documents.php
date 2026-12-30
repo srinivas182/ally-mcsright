@@ -24,6 +24,24 @@ final class Documents
 
     public const MAX_BYTES = 25 * 1024 * 1024;
 
+    public static function checkReadable(UploadedFile $file, string $mime): void
+    {
+        if ((int) $file->getSize() < 8) {
+            throw ValidationException::withMessages(['file' => 'This file is empty. Upload the signed document again.']);
+        }
+        // A PDF that does not start like one cannot be opened (a damaged download, or another file renamed).
+        if ($mime === 'application/pdf') {
+            $h = @fopen((string) $file->getRealPath(), 'rb');
+            $head = $h !== false ? (string) fread($h, 1024) : '';
+            if ($h !== false) {
+                fclose($h);
+            }
+            if (! str_contains($head, '%PDF-')) {
+                throw ValidationException::withMessages(['file' => 'This PDF is damaged, so it cannot be opened. Save it again from the signing app, then upload it.']);
+            }
+        }
+    }
+
     public function upload(Deal $deal, ?Item $item, UploadedFile $file, string $via, User $by): Document
     {
         if ($deal->locked_at !== null) {
@@ -33,6 +51,8 @@ final class Documents
         if (! in_array($mime, self::MIMES, true) || $file->getSize() > self::MAX_BYTES) {
             throw ValidationException::withMessages(['file' => 'Upload a PDF, photo or Word document up to 25 MB.']);
         }
+        // QA 30 Dec (B194): an empty or damaged PDF is refused with a reason (it was kept and the line said Needed).
+        self::checkReadable($file, $mime);
         if ($item !== null && $item->deal_id !== $deal->id) {
             throw ValidationException::withMessages(['item' => 'That checklist item belongs to another deal.']);
         }

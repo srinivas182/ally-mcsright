@@ -65,13 +65,14 @@ final class MarketReports
         $db = DB::connection(Connections::cell());
         $have = $db->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())->pluck('contact_id')->all();
         $started = 0;
+        $audienceName = collect($this->audiences($user))->firstWhere('key', $audience)['name'] ?? null;
         $next = CarbonImmutable::today()->addDay()->toDateString(); // the first one goes out tomorrow morning
         foreach ($this->lists->apply($this->visibility->query($user), $filters)->whereNotNull('primary_email')->whereNotIn('id', $have ?: [0])->limit(self::MAX_PER_START)->get() as $c) {
             if (self::optedOut($c)) {
                 continue;
             }
             $db->table('outreach_market_reports')->insert(['ulid' => (string) Str::ulid(), 'tenant_id' => $this->tenants->id(), 'contact_id' => $c->id, 'user_id' => $user->id,
-                'place' => mb_substr($place, 0, 80), 'next_on' => $next, 'created_at' => now(), 'updated_at' => now()]);
+                'place' => mb_substr($place, 0, 80), 'audience_name' => $audienceName !== null ? mb_substr((string) $audienceName, 0, 120) : null, 'next_on' => $next, 'created_at' => now(), 'updated_at' => now()]);
             app(Timeline::class)->system($c, 'Monthly market report started ('.$place.').', $user->id);
             $started++;
         }
@@ -83,16 +84,46 @@ final class MarketReports
     /**
      * The agent's reports by area (or everyone's, for managers).
      *
-     * @return list<array{place: string, name: string, people: int, stopped: int, sent: int, next_on: string|null}>
+     * QA 30 Dec (B174): with the lists it was started for, who gets it (first 25 names), and whether it is paused.
+     *
+     * @return list<array{place: string, name: string, people: int, stopped: int, sent: int, next_on: string|null, paused: bool, lists: list<string>, who: list<string>}>
      */
     public function summary(?int $userId): array
     {
-        $rows = DB::connection(Connections::cell())->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())
-            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))->selectRaw('place, count(*) as people, sum(case when unsubscribed_at is null then 0 else 1 end) as stopped, sum(sent_count) as sent, min(case when unsubscribed_at is null then next_on end) as next_on')
+        $db = DB::connection(Connections::cell());
+        $base = fn () => $db->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())->when($userId !== null, fn ($q) => $q->where('user_id', $userId));
+        $rows = $base()->selectRaw('place, count(*) as people, sum(case when unsubscribed_at is null then 0 else 1 end) as stopped, sum(sent_count) as sent, min(case when unsubscribed_at is null then next_on end) as next_on, sum(case when unsubscribed_at is null and paused_at is null then 1 else 0 end) as live')
             ->groupBy('place')->orderBy('place')->get();
 
-        return array_values($rows->map(fn ($r): array => ['place' => (string) $r->place, 'name' => (string) ($this->stats->forPlace($this->tenants->id(), (string) $r->place)['name'] ?? $r->place),
-            'people' => (int) $r->people, 'stopped' => (int) $r->stopped, 'sent' => (int) $r->sent, 'next_on' => $r->next_on !== null ? substr((string) $r->next_on, 0, 10) : null])->all());
+        return array_values($rows->map(function ($r) use ($base): array {
+            $place = (string) $r->place;
+            $lists = $base()->where('place', $place)->whereNotNull('audience_name')->distinct()->orderBy('audience_name')->pluck('audience_name')->map(fn ($n): string => (string) $n)->all();
+            $ids = $base()->where('place', $place)->whereNull('unsubscribed_at')->orderBy('id')->limit(25)->pluck('contact_id')->all();
+            $who = Contact::query()->whereIn('id', $ids ?: [0])->orderBy('first_name')->get()->map(fn (Contact $c): string => (string) $c->name)->all();
+
+            return ['place' => $place, 'name' => (string) ($this->stats->forPlace($this->tenants->id(), $place)['name'] ?? $place),
+                'people' => (int) $r->people, 'stopped' => (int) $r->stopped, 'sent' => (int) $r->sent, 'next_on' => $r->next_on !== null ? substr((string) $r->next_on, 0, 10) : null,
+                'paused' => (int) $r->live === 0 && (int) $r->people > (int) $r->stopped, 'lists' => array_values($lists), 'who' => array_values($who)];
+        })->all());
+    }
+
+    /**
+     * B174: pause, restart or stop an area's report for this agent's people (everyone's, for managers). A stop is the
+     * same as each person pressing stop in the email; it cannot be restarted from here.
+     */
+    public function change(?int $userId, string $place, string $action, User $by): int
+    {
+        $q = DB::connection(Connections::cell())->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))->where('place', $place)->whereNull('unsubscribed_at');
+        $n = match ($action) {
+            'pause' => (clone $q)->whereNull('paused_at')->update(['paused_at' => now(), 'updated_at' => now()]),
+            'resume' => (clone $q)->whereNotNull('paused_at')->update(['paused_at' => null, 'next_on' => CarbonImmutable::today()->addDay()->toDateString(), 'updated_at' => now()]),
+            'stop' => (clone $q)->update(['unsubscribed_at' => now(), 'updated_at' => now()]),
+            default => 0,
+        };
+        app(AuditLogger::class)->record('outreach.market_report.'.$action, metadata: ['place' => $place, 'people' => $n, 'by' => $by->id]);
+
+        return $n;
     }
 
     /** Sends every report that is due for this brokerage (run hourly; from 8am local). Returns the emails sent. */
@@ -106,7 +137,7 @@ final class MarketReports
         $db = DB::connection(Connections::cell());
         $sent = 0;
         $built = [];
-        foreach ($db->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())->whereNull('unsubscribed_at')->whereDate('next_on', '<=', $local->toDateString())
+        foreach ($db->table('outreach_market_reports')->where('tenant_id', $this->tenants->id())->whereNull('unsubscribed_at')->whereNull('paused_at')->whereDate('next_on', '<=', $local->toDateString())
             ->orderBy('id')->limit(1000)->get() as $row) {
             $db->table('outreach_market_reports')->where('id', $row->id)->update(['next_on' => $local->startOfDay()->addMonthNoOverflow()->toDateString(), 'updated_at' => now()]);
             $contact = Contact::query()->find((int) $row->contact_id);

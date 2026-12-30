@@ -134,8 +134,26 @@ final class Marketing
         if ($to->lte($from) || $from->diffInHours($to) > 12) {
             throw ValidationException::withMessages(['ends_at' => 'It should end after it starts, on the same day.']);
         }
+        // QA 30 Dec (B187): not in the past, and not twice at the same time.
+        if ($to->lessThanOrEqualTo(CarbonImmutable::now($this->tz()))) {
+            throw ValidationException::withMessages(['starts_at' => 'That time has passed. Choose today or a later date.']);
+        }
+        if (OpenHouse::query()->where('listing_id', $prep->id)->whereNull('ended_at')->where('starts_at', '<', $to->utc())->where('ends_at', '>', $from->utc())->exists()) {
+            throw ValidationException::withMessages(['starts_at' => 'There is already an open house at that time for this home.']);
+        }
 
         return OpenHouse::query()->create(['listing_id' => $prep->id, 'starts_at' => $from->utc(), 'ends_at' => $to->utc(), 'visitors' => []]);
+    }
+
+    /** B187: an open house that has not had visitors can be cancelled (removed); one with visitors is kept. */
+    public function cancelOpenHouse(Prep $prep, string $ulid): void
+    {
+        $oh = OpenHouse::query()->where('listing_id', $prep->id)->where('ulid', $ulid)->firstOrFail();
+        if (($oh->visitors ?? []) !== []) {
+            throw ValidationException::withMessages(['open_house' => 'People signed in at this open house, so it is kept. Press End instead.']);
+        }
+        app(AuditLogger::class)->record('listiq.open_house.cancelled', $prep, metadata: ['starts_at' => $oh->starts_at->toIso8601String()]);
+        $oh->delete();
     }
 
     /**

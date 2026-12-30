@@ -38,7 +38,10 @@ final class LeadController
         $user = self::user($request);
         $manager = CrmAccess::manager($user);
         $mine = static fn ($q) => $q->where('assigned_user_id', $user->id)->orWhere('responded_by', $user->id);
+        // QA 30 Dec (B176): "See its leads" from a funnel shows only that funnel's leads.
+        $only = is_string($request->query('source')) ? LeadSource::query()->where('ulid', $request->query('source'))->first() : null;
         $leads = Lead::query()->with('contact')->where('status', '!=', 'needs_review')
+            ->when($only !== null, fn ($q) => $q->where('source_id', $only?->id))
             ->when(! $manager, fn ($q) => $q->where(fn ($q) => $mine($q)->orWhere('status', 'offered')))
             ->latest('id')->limit(150)->get()
             ->filter(fn (Lead $l): bool => $manager || $l->status !== 'offered' || in_array($user->id, $l->offered_to ?? [], true))->take(100)->values();
@@ -51,6 +54,7 @@ final class LeadController
             ->when(! $manager, fn ($q) => $q->where(fn ($q) => $mine($q)))->get(['channel', 'response_seconds', 'responded_at']);
 
         return Inertia::render('crm/leads/index', [
+            'only' => $only !== null ? ['name' => $only->name] : null,
             'leads' => $leads->map(fn (Lead $l): array => [
                 'ulid' => $l->ulid, 'received' => $l->created_at->toIso8601String(), 'name' => $l->contact !== null ? $l->contact->name : 'Unknown',
                 'contact' => $l->contact !== null && $visibility->canSee($user, $l->contact) ? $l->contact->ulid : null,

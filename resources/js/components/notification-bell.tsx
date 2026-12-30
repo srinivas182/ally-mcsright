@@ -1,3 +1,4 @@
+import { formatMoment } from '@/lib/dates';
 import { Link, router, usePage } from '@inertiajs/react';
 import { BellIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -124,8 +125,7 @@ export function NotificationBell() {
                                         {n.title}
                                     </span>
                                     <span className="text-xs text-muted-foreground">
-                                        {n.label} ·{' '}
-                                        {new Date(n.at).toLocaleString()}
+                                        {n.label} · {formatMoment(n.at)}
                                     </span>
                                 </button>
                             </li>
