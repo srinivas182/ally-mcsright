@@ -28,6 +28,43 @@ if [ "${SSH_ORIGINAL_COMMAND:-deploy}" = "cleanup" ]; then
     exit 0
 fi
 
+# 30 Dec 2026, live checks: "qa-open" sets the test brokerage QA Realty's sign-ins to the password and two-step key the
+# GitHub test run just made (sent on this connection's input, never a command line), and "qa-lock" gives them a new
+# random password nobody knows when the run ends. Nothing else is touched (php artisan qa:live-brokerage).
+# QA_CHECKS=off in .env turns this off.
+case "${SSH_ORIGINAL_COMMAND:-deploy}" in
+    qa-open | qa-lock)
+        if [ "$(env_value QA_CHECKS)" = "off" ]; then echo "Live checks are off on the server (QA_CHECKS=off in .env)."; exit 1; fi
+        exec 9>/var/lock/rightally-deploy.lock
+        flock -w 1800 9 || { echo "A deploy is still running after 30 minutes." >&2; exit 1; }
+        QA=(docker compose -f compose.prod.yaml exec -T)
+        if [ "${SSH_ORIGINAL_COMMAND}" = "qa-lock" ]; then
+            "${QA[@]}" app php artisan qa:live-brokerage --lock >>"$LOG" 2>&1 && echo "QA Realty is locked." || { echo "Could not lock QA Realty; see ${LOG}." >&2; exit 1; }
+            exit 0
+        fi
+        QA_PASSWORD=""; QA_TOTP_SECRET=""
+        while IFS= read -r -t 10 line; do
+            case "${line}" in
+                password\ *) QA_PASSWORD="${line#password }" ;;
+                totp\ *) QA_TOTP_SECRET="${line#totp }" ;;
+            esac
+        done || true
+        [[ "${QA_PASSWORD}" =~ ^[A-Za-z0-9_-]{24,128}$ ]] || { echo "No usable test password was sent." >&2; exit 1; }
+        [[ "${QA_TOTP_SECRET}" =~ ^[A-Z2-7]{32}$ ]] || { echo "No usable two-step key was sent." >&2; exit 1; }
+        export QA_PASSWORD QA_TOTP_SECRET
+        if out="$("${QA[@]}" -e QA_PASSWORD -e QA_TOTP_SECRET app php artisan qa:live-brokerage 2>&1)"; then
+            printf '%s\n' "${out}" >>"$LOG"
+            echo "QA Realty is open for this run."
+            printf '%s\n' "${out}" | grep -E '^(Back office|Website): https://[a-z0-9.-]+$' || true
+        else
+            printf '%s\n' "${out}" >>"$LOG"
+            echo "Could not open QA Realty; see ${LOG}." >&2
+            exit 1
+        fi
+        exit 0
+        ;;
+esac
+
 if [ "$(env_value AUTO_DEPLOY)" = "off" ]; then
     echo "Automatic deploys are paused on the server (AUTO_DEPLOY=off in .env). Nothing changed."
     exit 0

@@ -48,4 +48,11 @@ put in the server's `.env` as `CF_PURGE_TOKEN=…` and `CF_ZONE_ID=…`.
   the repository. The server pulls the one for the merged commit with a login that only lasts while the GitHub job
   runs, then signs out. If the pull fails, the server builds the image itself, as before. The GitHub summary shows the
   free disk space before and after, and the images kept (two releases).
+- **Live checks (30 Dec 2026):** after every deploy, every day (03:53 India time) and on demand, GitHub's _Live
+  checks on rightally.app_ signs in to the test brokerage **QA Realty** (owner `qa-owner@example.test` with two-step
+  sign-in, agents `qa-agent@` and `qa-agent2@example.test`) and opens every menu page as the owner and as an agent,
+  plus each fixed QA item. There is no fixed password: each run makes a random password and two-step key, the deploy
+  key's `qa-open` sets them, and `qa-lock` replaces them with a random one nobody knows when the run ends. A failure
+  opens an issue labelled `live-check`; screenshots are in the run's artifact (14 days). `QA_CHECKS=off` in the
+  server's `.env` turns it off. QA Realty belongs to no one, pays for nothing, and its addresses cannot receive mail.
 - **Turn it off for good:** remove the `command="…deploy-from-github.sh"` line from `/root/.ssh/authorized_keys`.
