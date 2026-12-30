@@ -179,6 +179,13 @@ the bad release changed the database, restore the backup the deploy took just be
 queue and scheduler on the release that is live now. Do not run `docker compose up` by hand without `APP_RELEASE`
 set: parts would start on an older build and the site shows a 502.
 
+**Disk space (30 Dec 2026).** Each deploy keeps only two releases of RightAlly's images: the live one and the one
+before it (for rolling back). It clears older ones **before** it downloads or builds, so a full disk cannot stop it,
+and again after a good deploy. It also removes RightAlly's unnamed image leftovers and build cache older than three
+days, and logs `df -h /` before and after. Automatic deploys download the images GitHub built, so no build cache
+collects on the server. It never touches other apps' images, any running container, volumes or backups. The live
+release is written to `/opt/rightally/.live-release`. Check: `docker image ls rightally-app` shows two tags.
+
 ## 7 · How much of the server it uses
 
 Set in `.env`; the defaults leave room for other sites on an 8 GB / 4-core VPS:

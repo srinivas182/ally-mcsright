@@ -47,3 +47,6 @@ yarn-error.log
 # Playwright (E2E1)
 /test-results/
 /playwright-report/
+
+# The release the last good deploy put live (scripts/ops/deploy.sh); server only.
+/.live-release

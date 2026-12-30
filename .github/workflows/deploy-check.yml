@@ -93,6 +93,31 @@ jobs:
       - name: Second deploy over the running release
         run: DEPLOY_SKIP_FETCH=1 scripts/ops/deploy.sh "$(git rev-parse HEAD)"
 
+      - name: Three more releases in a row keep only two of this app's images, and nobody else's are touched
+        run: |
+          set -e
+          # Another app's image (named and unnamed) and a stopped container, which must all survive the clean-up.
+          docker tag redis:7-alpine otherapp:keep
+          foreign=$(printf 'FROM redis:7-alpine\nRUN echo other > /other\n' | docker build -q -)
+          docker create --name otherapp-stopped redis:7-alpine >/dev/null
+          for n in 1 2 3; do
+            git -c user.name=ci -c user.email=ci@example.com commit --quiet --allow-empty -m "deploy check release $n"
+            DEPLOY_SKIP_FETCH=1 scripts/ops/deploy.sh "$(git rev-parse HEAD)" | tee "/tmp/deploy-$n.log"
+            grep -q 'Free space on / before' "/tmp/deploy-$n.log"
+            grep -q 'Free space on / after the deploy' "/tmp/deploy-$n.log"
+          done
+          docker image ls rightally-app; docker image ls rightally-web
+          for repo in rightally-app rightally-web; do
+            tags=$(docker image ls "$repo" --format '{{.Tag}}' | grep -vx '<none>' | sort)
+            echo "$repo: $tags"
+            [ "$(printf '%s\n' "$tags" | grep -c .)" = 2 ]
+          done
+          live=$(cat .live-release); [ "$live" = "$(git describe --tags --always)" ]
+          docker image inspect "rightally-app:$live" "rightally-web:$live" >/dev/null   # the live one
+          docker image inspect otherapp:keep "$foreign" >/dev/null                      # another app's, untouched
+          docker container inspect otherapp-stopped >/dev/null
+          curl -fsS -o /dev/null -H "Host: app.rightally.app" http://127.0.0.1:8100/up
+
       - name: Logs if anything failed
         if: failure()
         run: docker compose -f compose.prod.yaml logs --tail=200

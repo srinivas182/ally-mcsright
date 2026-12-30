@@ -7,6 +7,9 @@
 #   repository's logs may be public.
 # - Purges Cloudflare's cache afterwards when CF_PURGE_TOKEN and CF_ZONE_ID are in .env (optional).
 # - AUTO_DEPLOY=off in .env pauses automatic deploys (manual deploys still work).
+# - 30 Dec 2026: GitHub builds the images and sends, on this connection's input (never on a command line), the commit
+#   to deploy and a GitHub login that only lasts while that GitHub job runs. The server pulls the finished images, so
+#   no build cache piles up here. The login is removed again when the deploy ends. Without them it builds as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -18,6 +21,21 @@ if [ "$(env_value AUTO_DEPLOY)" = "off" ]; then
     exit 0
 fi
 
+COMMIT=""; REG_USER=""; REG_TOKEN=""
+if [ ! -t 0 ]; then
+    while IFS= read -r -t 10 line; do
+        case "${line}" in
+            commit\ *) COMMIT="${line#commit }" ;;
+            user\ *) REG_USER="${line#user }" ;;
+            token\ *) REG_TOKEN="${line#token }" ;;
+        esac
+    done || true
+fi
+# Only well-formed values are used; anything else is ignored.
+[[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || COMMIT=""
+[[ "${REG_USER}" =~ ^[A-Za-z0-9._-]{1,64}(\[bot\])?$ ]] || REG_USER=""
+[[ "${REG_TOKEN}" =~ ^[A-Za-z0-9_.-]{20,400}$ ]] || REG_TOKEN=""
+
 exec 9>/var/lock/rightally-deploy.lock
 if ! flock -w 1800 9; then
     echo "Another deploy is still running after 30 minutes. Nothing changed." >&2
@@ -25,10 +43,26 @@ if ! flock -w 1800 9; then
 fi
 
 { echo; echo "==== $(date -u '+%Y-%m-%d %H:%M:%S UTC') automatic deploy from GitHub ===="; } >>"$LOG"
-if bash scripts/ops/deploy.sh main >>"$LOG" 2>&1; then
+REGISTRY_HOST=ghcr.io
+logged_in=0
+if [ -n "${COMMIT}" ] && [ -n "${REG_USER}" ] && [ -n "${REG_TOKEN}" ]; then
+    if printf '%s' "${REG_TOKEN}" | docker login "${REGISTRY_HOST}" -u "${REG_USER}" --password-stdin >/dev/null 2>&1; then
+        logged_in=1
+    else
+        echo "Could not sign in to GitHub's image registry; the server builds the image itself this time."
+    fi
+fi
+unset REG_TOKEN
+trap '[ "${logged_in}" = 1 ] && docker logout "${REGISTRY_HOST}" >/dev/null 2>&1 || true' EXIT
+
+echo "Free space before: $(df -h / | awk 'NR==2 {print $4" free of "$2" ("$5" used)"}')"
+if DEPLOY_COMMIT="$([ "${logged_in}" = 1 ] && echo "${COMMIT}" || true)" bash scripts/ops/deploy.sh main >>"$LOG" 2>&1; then
     echo "Deploy finished: $(git rev-parse --short=8 HEAD) is live."
+    echo "Free space after: $(df -h / | awk 'NR==2 {print $4" free of "$2" ("$5" used)"}')"
+    echo "This app's images kept: $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^rightally-(app|web):' | tr '\n' ' ')"
 else
     echo "The deploy did not finish; the previous release was put back if needed. Details are on the server in ${LOG}." >&2
+    echo "Free space now: $(df -h / | awk 'NR==2 {print $4" free of "$2" ("$5" used)"}')" >&2
     tail -n 5 "$LOG" | sed -E 's/(TOKEN|SECRET|KEY|PASSWORD)=[^ ]*/\1=…/g' >&2
     exit 1
 fi
