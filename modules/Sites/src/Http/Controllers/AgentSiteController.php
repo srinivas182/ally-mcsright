@@ -71,16 +71,19 @@ final class AgentSiteController
         // Agents with their own page and photo first, then by name.
         usort($agents, fn (array $x, array $y): int => ($y['joined'] <=> $x['joined']) ?: ($sort === 'za' ? strcmp($y['name'], $x['name']) : strcmp($x['name'], $y['name'])));
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
+        // QA 30 Dec (B253): example profiles are not counted as agents, and not listed for search engines.
+        $samplesOnly = $all !== [] && collect($all)->every(fn (array $a): bool => (bool) ($a['sample'] ?? false));
+        $real = collect($all)->reject(fn (array $a): bool => (bool) ($a['sample'] ?? false))->count();
         $list = ['@type' => 'ItemList', 'name' => 'Agents at '.$brokerage->displayName(), 'itemListElement' => array_map(fn (array $a, int $i): array => ['@type' => 'ListItem',
             'position' => $i + 1, 'item' => array_filter(['@type' => 'RealEstateAgent', 'name' => $a['name'], 'url' => $base.'/agents/'.$a['slug'], 'image' => $a['photo'],
                 'parentOrganization' => ['@id' => $base.'/#organization']])], $agents, array_keys($agents))];
 
         return response()->view('sites::agents.directory', [
             'site' => $brokerage, 'current' => '/agents', 'agents' => $agents, 'languages' => $languages, 'q' => $q, 'language' => $language,
-            'areas' => $areas, 'area' => $area, 'helps' => $helps, 'help' => $help, 'sort' => $sort, 'total' => count($all), 'banner' => $this->banner($brokerage),
+            'areas' => $areas, 'area' => $area, 'helps' => $helps, 'help' => $help, 'sort' => $sort, 'total' => $real, 'samples_only' => $samplesOnly, 'banner' => $this->banner($brokerage),
             'seo' => Seo::build($brokerage, $request->getSchemeAndHttpHost(), '/agents', 'Our agents | '.(string) ($brokerage->seo['title_suffix'] ?? $brokerage->displayName()),
                 'Meet the real estate agents of '.$brokerage->displayName().': local experts for buying and selling'.(($brokerage->info['area'] ?? '') !== '' ? ' in '.$brokerage->info['area'] : '').'.',
-                null, $q === '' && $language === '' && $help === '' && $agents !== [], [['Agents', '/agents']], [], [$list]),
+                null, $q === '' && $language === '' && $help === '' && $agents !== [] && ! $samplesOnly, [['Agents', '/agents']], [], $samplesOnly ? [] : [$list]),
             'chrome' => Chrome::for($brokerage, $this->tenants->id()),
         ])->header('Cache-Control', 'public, max-age=60, s-maxage=300');
     }

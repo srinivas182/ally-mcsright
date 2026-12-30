@@ -14,6 +14,7 @@ use Inertia\Response;
 use Modules\Ads\Studio\BrandKits;
 use Modules\Ads\Studio\StudioHeadshots;
 use Modules\Core\Support\Phone;
+use Modules\Crm\FairHousing;
 use Modules\Team\Profile\ProfileFinish;
 
 /** Broker feedback (Dec 2026): "Finish your profile" in under five minutes. */
@@ -53,6 +54,8 @@ final class ProfileFinishController
         if (isset($data['phone'])) {
             $data['phone'] = Phone::format((string) $data['phone']);
         }
+        // QA 30 Dec (B158): the bio, title and areas go on the public website, so they get the Fair Housing check.
+        FairHousing::refuse(array_intersect_key($data, array_flip(['bio', 'title', 'areas'])), ['bio' => 'Your bio', 'title' => 'Your title', 'areas' => 'The areas you serve']);
         $details = array_filter(array_intersect_key($data, array_flip(['title', 'phone', 'bio', 'areas', 'instagram', 'booking_url'])), fn ($v, string $k): bool => $request->exists($k), ARRAY_FILTER_USE_BOTH);
         $profile->save($user, array_map(fn ($v): string => (string) $v, $details), $request->file('photo'));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved.']);
@@ -77,7 +80,12 @@ final class ProfileFinishController
     {
         $user = self::person($request);
         $data = $request->validate(['years' => ['nullable', 'string', 'max:200'], 'areas' => ['nullable', 'string', 'max:300'], 'different' => ['nullable', 'string', 'max:800']]);
+        // QA 30 Dec (B158): the AI repeated "safe white Christian neighborhoods" from the answers; the answers are
+        // checked first, and so is what comes back.
+        FairHousing::refuse(['different' => $data['different'] ?? '', 'areas' => $data['areas'] ?? ''], ['different' => 'Your answer', 'areas' => 'The areas you serve']);
+        $bio = $profile->writeBio($user, array_map(fn ($v): string => (string) $v, $data));
+        FairHousing::refuse(['answers' => $bio], ['answers' => 'The bio the AI wrote']);
 
-        return response()->json(['bio' => $profile->writeBio($user, array_map(fn ($v): string => (string) $v, $data))]);
+        return response()->json(['bio' => $bio]);
     }
 }

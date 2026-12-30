@@ -105,7 +105,7 @@ it('generates a CDA that adds up, approved by someone other than the agent and s
     // Separation of duties: the deal's own agent can't approve its CDA, even with the permission.
     $roles = app(Roles::class);
     $roles->assign($this->agent, $roles->save(null, 'CDA approver', null, ['transactions.cda.approve' => null], $this->owner), $this->owner);
-    expect(fn () => app(Cdas::class)->approve($cda['ulid'], $this->agent->fresh()))->toThrow(ValidationException::class, 'other than the deal');
+    expect(fn () => app(Cdas::class)->approve($cda['ulid'], $this->agent->fresh()))->toThrow(ValidationException::class, 'someone else approves its CDA');
     $this->actingAs($this->owner)->post("/deals/cdas/{$cda['ulid']}/approve")->assertSessionHasNoErrors();
 
     $desk = app(TitleDesk::class);

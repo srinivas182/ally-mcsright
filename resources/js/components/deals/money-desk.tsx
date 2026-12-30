@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usd } from '@/lib/cents';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatMoment } from '@/lib/dates';
 
 export type Deposit = {
     ulid: string;
@@ -144,6 +144,26 @@ export function MoneyDesk({
                                     }
                                 >
                                     Mark received today
+                                </Button>
+                            )}
+                            {/* QA 30 Dec (B195): a deposit typed by mistake can be removed before any money moves. */}
+                            {can.trust && d.status === 'expected' && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                'Remove this expected deposit? No money has been recorded for it.',
+                                            )
+                                        )
+                                            router.delete(
+                                                `/deals/deposits/${d.ulid}`,
+                                                opts,
+                                            );
+                                    }}
+                                >
+                                    Remove
                                 </Button>
                             )}
                             {can.trust && d.status === 'received' && (
@@ -445,8 +465,7 @@ export function MoneyDesk({
                                     ))}
                                 {c.sent_at && (
                                     <span className="text-muted-foreground">
-                                        Sent{' '}
-                                        {new Date(c.sent_at).toLocaleString()} ·{' '}
+                                        Sent {formatMoment(c.sent_at)} ·{' '}
                                         {c.viewed_at
                                             ? 'opened'
                                             : 'not opened yet'}

@@ -32,7 +32,8 @@ final class MarketingCheckController
     {
         $user = self::user($request);
         $data = $request->validate(['body' => ['required', 'string', 'max:10000'], 'kind' => ['required', 'string'], 'mls_number' => ['nullable', 'string', 'max:30'],
-            'title' => ['nullable', 'string', 'max:120'], 'rewrite' => ['nullable', 'boolean']]);
+            'title' => ['nullable', 'string', 'max:120'], 'rewrite' => ['nullable', 'boolean']],
+            ['body.required' => 'Paste or type the words to check.', 'body.max' => 'That is too long to check at once. The most is 10,000 characters.']); // QA 30 Dec (B219)
         $kind = isset(AdCheck::KINDS[$data['kind']]) ? $data['kind'] : 'ad';
         $result = $check->run($data['body'], $kind, $data['mls_number'] ?? null);
         $body = $data['body'];

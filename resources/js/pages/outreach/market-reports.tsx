@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { formatDay } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,9 @@ type Row = {
     people: number;
     stopped: number;
     sent: number;
+    paused?: boolean;
+    lists?: string[];
+    who?: string[];
     next_on: string | null;
 };
 
@@ -104,21 +107,94 @@ export default function MarketReports({
                     ) : (
                         <ul className="divide-y rounded-lg border">
                             {reports.map((r) => (
-                                <li
-                                    key={r.place}
-                                    className="flex flex-wrap justify-between gap-2 p-3"
-                                >
-                                    <span className="font-medium">
-                                        {r.name}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        {r.people - r.stopped} getting it
-                                        {r.stopped > 0 &&
-                                            `, ${r.stopped} stopped`}{' '}
-                                        · {r.sent} sent
-                                        {r.next_on &&
-                                            ` · next ${formatDay(r.next_on)}`}
-                                    </span>
+                                <li key={r.place} className="grid gap-2 p-3">
+                                    <div className="flex flex-wrap justify-between gap-2">
+                                        <span className="font-medium">
+                                            {r.name}
+                                            {r.paused && ' (paused)'}
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {r.people - r.stopped} getting it
+                                            {r.stopped > 0 &&
+                                                `, ${r.stopped} stopped`}{' '}
+                                            · {r.sent} sent
+                                            {r.next_on &&
+                                                !r.paused &&
+                                                ` · next ${formatDay(r.next_on)}`}
+                                        </span>
+                                    </div>
+                                    {/* QA 30 Dec (B174): which list, who gets it, and pause or stop. */}
+                                    {(r.lists ?? []).length > 0 && (
+                                        <p className="text-sm">
+                                            Started for:{' '}
+                                            {(r.lists ?? []).join(', ')}
+                                        </p>
+                                    )}
+                                    {(r.who ?? []).length > 0 && (
+                                        <details className="text-sm">
+                                            <summary className="cursor-pointer">
+                                                Who gets it
+                                            </summary>
+                                            <p className="mt-1 text-muted-foreground">
+                                                {(r.who ?? []).join(', ')}
+                                                {r.people - r.stopped >
+                                                    (r.who ?? []).length &&
+                                                    ` and ${r.people - r.stopped - (r.who ?? []).length} more`}
+                                            </p>
+                                        </details>
+                                    )}
+                                    {r.people > r.stopped && (
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    router.post(
+                                                        '/outreach/market-reports/change',
+                                                        {
+                                                            place: r.place,
+                                                            action: r.paused
+                                                                ? 'resume'
+                                                                : 'pause',
+                                                        },
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    )
+                                                }
+                                            >
+                                                {r.paused
+                                                    ? 'Start again'
+                                                    : 'Pause'}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    if (
+                                                        window.confirm(
+                                                            `Stop the ${r.name} report for everyone getting it? It cannot be started again for them from here.`,
+                                                        )
+                                                    ) {
+                                                        router.post(
+                                                            '/outreach/market-reports/change',
+                                                            {
+                                                                place: r.place,
+                                                                action: 'stop',
+                                                            },
+                                                            {
+                                                                preserveScroll: true,
+                                                            },
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                Stop
+                                            </Button>
+                                        </div>
+                                    )}
                                 </li>
                             ))}
                         </ul>

@@ -13,6 +13,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('list-i
     Route::post('/', [ListIqController::class, 'store'])->name('store');
     Route::get('{prep}', [ListIqController::class, 'show'])->name('show');
     Route::patch('{prep}', [ListIqController::class, 'update'])->name('update');
+    Route::delete('{prep}', [ListIqController::class, 'destroy'])->name('destroy'); // B184
     Route::post('{prep}/photos', [ListIqController::class, 'upload'])->middleware('throttle:30,1')->name('photos.upload');
     Route::post('{prep}/photos/order', [ListIqController::class, 'reorder'])->name('photos.order');
     Route::patch('{prep}/photos/{photo}', [ListIqController::class, 'photo'])->name('photos.update');
@@ -32,6 +33,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('list-i
     Route::post('{prep}/open-houses', [ListIqController::class, 'openHouse'])->name('open-houses');
     Route::get('{prep}/open-houses/{openHouse}', [ListIqController::class, 'kiosk'])->name('kiosk');
     Route::post('{prep}/open-houses/{openHouse}/sign-in', [ListIqController::class, 'signIn'])->middleware('throttle:60,1')->name('kiosk.sign-in');
+    Route::delete('{prep}/open-houses/{openHouse}', [ListIqController::class, 'cancelOpenHouse'])->name('open-houses.cancel'); // B187
     Route::post('{prep}/open-houses/{openHouse}/end', [ListIqController::class, 'endOpenHouse'])->name('kiosk.end');
 });
 

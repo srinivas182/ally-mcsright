@@ -51,6 +51,9 @@ final class Receipts
                 'status' => $status, 'recorded_by' => $by->id, 'journal_id' => $journal, 'created_at' => now(), 'updated_at' => now(),
             ]);
             if ($status === 'matched') {
+                // QA 30 Dec (B164): the earlier part payments are settled too, so nothing still says "Short — held".
+                DB::connection(Connections::cell())->table('pay_receipts')->where('deal_id', $deal->id)->where('status', 'short')
+                    ->update(['status' => 'matched', 'updated_at' => now()]);
                 $this->recognise($deal, $calc, $expected, $on);
             }
             app(AuditLogger::class)->record('payouts.receipt.recorded', $deal, metadata: ['amount_cents' => $amountCents, 'expected_cents' => $expected, 'status' => $status],

@@ -16,6 +16,8 @@ type Listing = {
     ulid: string;
     street: string;
     city: string | null;
+    state?: string | null;
+    zip?: string | null;
     facts: Record<string, string | number | null> | null;
     notes: string | null;
     showing: string | null;
@@ -135,8 +137,10 @@ export default function ListIqShow({
     const opts = { preserveScroll: true };
     const errors = usePage().props.errors as Record<string, string>;
     const base = `/list-iq/${l.ulid}`;
+    // QA 30 Dec (B196): saves on leaving a box run side by side, so moving straight to the next box never cancels
+    // the save of the one before.
     const patch = (data: Record<string, FormDataConvertible>) =>
-        router.patch(base, data, opts);
+        router.patch(base, data, { ...opts, async: true });
     const [room, setRoom] = useState(
         rooms.find((r) => r.count < r.suggested)?.key ?? 'front',
     );
@@ -190,6 +194,89 @@ export default function ListIqShow({
                         </div>
                     }
                 />
+
+                {/* QA 30 Dec (B184): correct the address, or remove a listing started by mistake. */}
+                <details className="rounded-lg border p-4">
+                    <summary className="cursor-pointer font-semibold">
+                        Change the address or remove this listing
+                    </summary>
+                    <form
+                        className="mt-3 grid gap-2 sm:grid-cols-4"
+                        noValidate
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            const v = (k: string) => {
+                                const x = f.get(k);
+                                return typeof x === 'string' ? x : '';
+                            };
+                            router.patch(
+                                base,
+                                {
+                                    street: v('street'),
+                                    city: v('city'),
+                                    state: v('state'),
+                                    zip: v('zip'),
+                                },
+                                opts,
+                            );
+                        }}
+                    >
+                        <label className="grid gap-1 text-sm sm:col-span-2">
+                            Street address
+                            <Input name="street" defaultValue={l.street} />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                            City
+                            <Input name="city" defaultValue={l.city ?? ''} />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <label className="grid gap-1 text-sm">
+                                State
+                                <Input
+                                    name="state"
+                                    maxLength={2}
+                                    defaultValue={l.state ?? ''}
+                                />
+                            </label>
+                            <label className="grid gap-1 text-sm">
+                                ZIP
+                                <Input
+                                    name="zip"
+                                    inputMode="numeric"
+                                    defaultValue={l.zip ?? ''}
+                                />
+                            </label>
+                        </div>
+                        {(errors.street ?? errors.zip ?? errors.state) && (
+                            <p className="text-sm text-red-700 sm:col-span-4">
+                                {errors.street ?? errors.zip ?? errors.state}
+                            </p>
+                        )}
+                        <div className="flex flex-wrap gap-2 sm:col-span-4">
+                            <Button type="submit">Save the address</Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    if (
+                                        window.confirm(
+                                            `Remove ${l.street} from List-IQ? Its photos and notes go too.`,
+                                        )
+                                    )
+                                        router.delete(base);
+                                }}
+                            >
+                                Remove this listing
+                            </Button>
+                        </div>
+                        {errors.listing && (
+                            <p className="text-sm text-red-700 sm:col-span-4">
+                                {errors.listing}
+                            </p>
+                        )}
+                    </form>
+                </details>
 
                 <section
                     className="grid gap-2 rounded-lg border p-4"
@@ -491,7 +578,12 @@ export default function ListIqShow({
                             onChange={(e) => setAccess(e.target.value)}
                             onBlur={() =>
                                 access !== (sh.access ?? '') &&
-                                patch({ access })
+                                patch({
+                                    access,
+                                    ...(note !== (sh.seller_note ?? '')
+                                        ? { seller_note: note }
+                                        : {}),
+                                })
                             }
                         />
                     </label>
@@ -580,7 +672,12 @@ export default function ListIqShow({
                             onChange={(e) => setNote(e.target.value)}
                             onBlur={() =>
                                 note !== (sh.seller_note ?? '') &&
-                                patch({ seller_note: note })
+                                patch({
+                                    seller_note: note,
+                                    ...(access !== (sh.access ?? '')
+                                        ? { access }
+                                        : {}),
+                                })
                             }
                         />
                     </label>
@@ -773,6 +870,27 @@ export default function ListIqShow({
                                             >
                                                 Open the sign-in kiosk
                                             </Link>
+                                        </Button>
+                                    )}
+                                    {/* QA 30 Dec (B187): cancel one with no visitors. */}
+                                    {o.visitors === 0 && !o.ended && (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            type="button"
+                                            onClick={() => {
+                                                if (
+                                                    window.confirm(
+                                                        `Cancel the open house on ${o.starts}?`,
+                                                    )
+                                                )
+                                                    router.delete(
+                                                        `${base}/open-houses/${o.ulid}`,
+                                                        opts,
+                                                    );
+                                            }}
+                                        >
+                                            Cancel
                                         </Button>
                                     )}
                                 </li>

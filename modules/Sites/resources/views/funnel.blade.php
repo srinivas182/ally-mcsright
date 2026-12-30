@@ -53,35 +53,35 @@
                     @if ($formError)<p class="form-error" role="alert">{{ $formError }}</p>@endif
                     <form method="post" action="/_funnel/{{ $funnel->slug }}" data-lead>
                         @if ($value)
-                            <label>Street address <input name="address" required autocomplete="street-address"></label>
+                            <label>Street address <input name="address" required autocomplete="street-address" value="{{ $old['address'] ?? '' }}"></label>
                             <div class="form-row">
-                                <label>ZIP code <input name="zip" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code"></label>
-                                <label>Beds <input name="beds" type="number" min="0" max="20" inputmode="numeric"></label>
-                                <label>Square feet <input name="sqft" type="number" min="300" max="50000" inputmode="numeric"></label>
+                                <label>ZIP code <input name="zip" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" value="{{ $old['zip'] ?? '' }}"></label>
+                                <label>Beds <input name="beds" type="number" min="0" max="20" inputmode="numeric" value="{{ $old['beds'] ?? '' }}"></label>
+                                <label>Square feet <input name="sqft" type="number" min="300" max="50000" inputmode="numeric" value="{{ $old['sqft'] ?? '' }}"></label>
                             </div>
                             @if ($funnel->kind === 'downsizing')
-                                <label>When would you like to move? <select name="timeline"><option value="">Choose</option><option>Within 3 months</option><option>3 to 6 months</option><option>6 to 12 months</option><option>Just looking</option></select></label>
+                                <label>When would you like to move? <select name="timeline"><option value="">Choose</option><option @selected(($old['timeline'] ?? '') === 'Within 3 months')>Within 3 months</option><option @selected(($old['timeline'] ?? '') === '3 to 6 months')>3 to 6 months</option><option @selected(($old['timeline'] ?? '') === '6 to 12 months')>6 to 12 months</option><option @selected(($old['timeline'] ?? '') === 'Just looking')>Just looking</option></select></label>
                             @endif
                         @else
-                            <label>Budget (up to) <input name="budget" inputmode="numeric" placeholder="{{ $funnel->max_price ? '$'.number_format($funnel->max_price) : '$350,000' }}"></label>
+                            <label>Budget (up to) <input name="budget" inputmode="numeric" value="{{ $old['budget'] ?? '' }}" placeholder="{{ $funnel->max_price ? '$'.number_format($funnel->max_price) : '$350,000' }}"></label>
                             @if ($funnel->kind === 'first_home')
                                 <div class="form-row">
-                                    <label>When would you like to move? <select name="timeline"><option value="">Choose</option><option>Within 3 months</option><option>3 to 6 months</option><option>6 to 12 months</option><option>Just looking</option></select></label>
-                                    <label>Pre-approved? <select name="preapproved"><option value="">Choose</option><option>Yes</option><option>Not yet</option></select></label>
+                                    <label>When would you like to move? <select name="timeline"><option value="">Choose</option><option @selected(($old['timeline'] ?? '') === 'Within 3 months')>Within 3 months</option><option @selected(($old['timeline'] ?? '') === '3 to 6 months')>3 to 6 months</option><option @selected(($old['timeline'] ?? '') === '6 to 12 months')>6 to 12 months</option><option @selected(($old['timeline'] ?? '') === 'Just looking')>Just looking</option></select></label>
+                                    <label>Pre-approved? <select name="preapproved"><option value="">Choose</option><option @selected(($old['preapproved'] ?? '') === 'Yes')>Yes</option><option @selected(($old['preapproved'] ?? '') === 'Not yet')>Not yet</option></select></label>
                                 </div>
                             @elseif ($funnel->kind === 'moving')
-                                <label>When are you moving? <select name="move_date"><option value="">Choose</option><option>Within 3 months</option><option>3 to 6 months</option><option>6 to 12 months</option><option>Not sure yet</option></select></label>
+                                <label>When are you moving? <select name="move_date"><option value="">Choose</option><option @selected(($old['move_date'] ?? '') === 'Within 3 months')>Within 3 months</option><option @selected(($old['move_date'] ?? '') === '3 to 6 months')>3 to 6 months</option><option @selected(($old['move_date'] ?? '') === '6 to 12 months')>6 to 12 months</option><option @selected(($old['move_date'] ?? '') === 'Not sure yet')>Not sure yet</option></select></label>
                             @elseif ($funnel->kind === 'weekend_tours')
-                                <label>When would you like to tour? <select name="timeline"><option value="">Choose</option><option>This weekend</option><option>Next weekend</option><option>A weekday evening</option></select></label>
+                                <label>When would you like to tour? <select name="timeline"><option value="">Choose</option><option @selected(($old['timeline'] ?? '') === 'This weekend')>This weekend</option><option @selected(($old['timeline'] ?? '') === 'Next weekend')>Next weekend</option><option @selected(($old['timeline'] ?? '') === 'A weekday evening')>A weekday evening</option></select></label>
                             @elseif ($funnel->kind === 'investor')
-                                <label>Paying with <select name="financing"><option value="">Choose</option><option>Cash</option><option>A loan</option><option>Not sure yet</option></select></label>
+                                <label>Paying with <select name="financing"><option value="">Choose</option><option @selected(($old['financing'] ?? '') === 'Cash')>Cash</option><option @selected(($old['financing'] ?? '') === 'A loan')>A loan</option><option @selected(($old['financing'] ?? '') === 'Not sure yet')>Not sure yet</option></select></label>
                             @endif
                         @endif
-                        <label>Name <input name="name" required autocomplete="name"></label>
-                        <label>Email <input type="email" name="email" required autocomplete="email"></label>
-                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>
+                        <label>Name <input name="name" required autocomplete="name" value="{{ $old['name'] ?? '' }}"></label>
+                        <label>Email <input type="email" name="email" required autocomplete="email" value="{{ $old['email'] ?? '' }}"></label>
+                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel" value="{{ $old['phone'] ?? '' }}"></label>
                         @if ($value)<p class="lead-muted">We'll email you an updated range once a month. Stop any time with one click.</p>@endif
-                        <label class="consent"><input type="checkbox" name="sms_consent" value="1"> <span>{{ $consent }}</span></label>
+                        <label class="consent"><input type="checkbox" name="sms_consent" value="1" @checked(($old['sms_consent'] ?? '') === '1')> <span>{{ $consent }}</span></label>
                         <div class="hp" aria-hidden="true"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
                         <input type="hidden" name="first_referrer"><input type="hidden" name="landing_url"><input type="hidden" name="vid" data-vid>
                         @foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid'] as $k)

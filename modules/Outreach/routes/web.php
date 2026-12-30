@@ -27,6 +27,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth'])->prefix('outrea
     Route::post('cards', [MarketingController::class, 'requestCard'])->middleware('throttle:30,1')->name('cards.request');
     Route::get('market-reports', [MarketingController::class, 'marketReports'])->name('market-reports'); // MK3 (D09)
     Route::post('market-reports', [MarketingController::class, 'startMarketReports'])->middleware('throttle:10,1')->name('market-reports.start');
+    Route::post('market-reports/change', [MarketingController::class, 'changeMarketReports'])->middleware('throttle:20,1')->name('market-reports.change'); // B174
     Route::post('calls/{contact}', [OutreachController::class, 'logCall'])->where('contact', '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}')->middleware('throttle:120,1')->name('calls.log');
 });
 

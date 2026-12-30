@@ -13,8 +13,10 @@ use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Support\Connections;
 use Modules\Crm\FairHousing;
+use Modules\ListIq\Models\OpenHouse;
 use Modules\ListIq\Models\Photo;
 use Modules\ListIq\Models\Prep;
+use Modules\ListIq\Models\Showing;
 use Modules\Transactions\Models\Deal;
 use ZipArchive;
 
@@ -44,6 +46,10 @@ final class Preps
         if ($street === '') {
             throw ValidationException::withMessages(['street' => 'Enter the street address, or start from a listing deal.']);
         }
+        if ($deal === null) {
+            self::checkAddress($in);
+        }
+        self::checkFacts($in);
         $prep = Prep::query()->create(['owner_user_id' => $by->id, 'deal_id' => $deal?->id, 'street' => mb_substr($street, 0, 150), 'city' => $deal->city ?? ($in['city'] ?? null),
             'state' => strtoupper((string) ($deal->state_code ?? $in['state'] ?? '')) ?: null, 'zip' => $deal->postal_code ?? ($in['zip'] ?? null),
             'facts' => self::facts(self::withDealFacts($in, $deal)), 'manual' => []]);
@@ -58,7 +64,17 @@ final class Preps
     public function update(Prep $prep, array $in): void
     {
         if (isset($in['facts']) && is_array($in['facts'])) {
+            self::checkFacts($in['facts']);
             $prep->facts = self::facts($in['facts']);
+        }
+        // QA 30 Dec (B184): the address can be corrected.
+        if (isset($in['street']) || isset($in['zip']) || isset($in['state']) || isset($in['city'])) {
+            $address = ['street' => $in['street'] ?? $prep->street, 'city' => $in['city'] ?? $prep->city, 'state' => $in['state'] ?? $prep->state, 'zip' => $in['zip'] ?? $prep->zip];
+            self::checkAddress($address);
+            $prep->street = mb_substr(trim((string) $address['street']), 0, 150);
+            $prep->city = trim((string) $address['city']) !== '' ? mb_substr(trim((string) $address['city']), 0, 80) : null;
+            $prep->state = trim((string) $address['state']) !== '' ? strtoupper(trim((string) $address['state'])) : null;
+            $prep->zip = trim((string) $address['zip']) !== '' ? trim((string) $address['zip']) : null;
         }
         foreach (['notes' => 3000, 'showing' => 1500] as $k => $max) {
             if (array_key_exists($k, $in)) {
@@ -183,6 +199,72 @@ final class Preps
         }
 
         return $in;
+    }
+
+    /**
+     * QA 30 Dec (B184): a listing is not started from nonsense ("1 QA", ZIP "abc").
+     *
+     * @param  array<string, mixed>  $in
+     */
+    private static function checkAddress(array $in): void
+    {
+        $errors = [];
+        $street = trim((string) ($in['street'] ?? ''));
+        if (preg_match('/^\\d+[A-Za-z]?\\s+\\S.{2,}/', $street) !== 1) {
+            $errors['street'] = 'Street address: the house number and street, for example 4512 Evergreen Street.';
+        }
+        $zip = trim((string) ($in['zip'] ?? ''));
+        if ($zip !== '' && preg_match('/^\\d{5}(-\\d{4})?$/', $zip) !== 1) {
+            $errors['zip'] = 'ZIP: 5 digits, for example 77084.';
+        }
+        $state = strtoupper(trim((string) ($in['state'] ?? '')));
+        if ($state !== '' && preg_match('/^[A-Z]{2}$/', $state) !== 1) {
+            $errors['state'] = 'State: the two letters, for example TX.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * B184: home facts out of range are refused with a reason (they were quietly dropped).
+     *
+     * @param  array<string, mixed>  $in
+     */
+    private static function checkFacts(array $in): void
+    {
+        $errors = [];
+        $rules = ['beds' => ['Bedrooms', 0, 20], 'sqft' => ['Square feet', 100, 50_000], 'year_built' => ['Year built', 1700, (int) date('Y') + 2], 'price' => ['Price', 1000, 100_000_000]];
+        foreach ($rules as $k => [$label, $min, $max]) {
+            $v = $in[$k] ?? null;
+            if ($v === null || $v === '') {
+                continue;
+            }
+            $n = is_string($v) ? str_replace([',', '$'], '', trim($v)) : $v;
+            if (! is_numeric($n) || (float) $n < $min || (float) $n > $max || floor((float) $n) != (float) $n) {
+                $errors[$k] = "{$label}: a whole number from ".number_format($min).' to '.number_format($max).'.';
+            }
+        }
+        $baths = $in['baths'] ?? null;
+        if ($baths !== null && $baths !== '' && (! is_numeric($baths) || (float) $baths < 0 || (float) $baths > 20 || fmod((float) $baths * 2, 1.0) != 0.0)) {
+            $errors['baths'] = 'Bathrooms: 0 to 20, in halves (2 or 2.5).';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /** B184: a listing made by mistake can be removed, while it is not on the MLS. */
+    public function remove(Prep $prep, User $by): void
+    {
+        if ($prep->in_mls) {
+            throw ValidationException::withMessages(['listing' => 'This listing is marked as on the MLS. Mark it as not on the MLS first, then remove it.']);
+        }
+        if (Showing::query()->where('listing_id', $prep->id)->exists() || OpenHouse::query()->where('listing_id', $prep->id)->whereNotNull('visitors')->where('visitors', '!=', '[]')->exists()) {
+            throw ValidationException::withMessages(['listing' => 'This listing has showings or open houses with visitors, so it is kept for your records.']);
+        }
+        app(AuditLogger::class)->record('listiq.listing.removed', $prep, metadata: ['street' => $prep->street, 'by' => $by->id]);
+        $prep->delete();
     }
 
     /**

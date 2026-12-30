@@ -10,7 +10,7 @@
             <label>Mobile phone <input type="tel" name="phone" autocomplete="tel" value="{{ ($old ?? [])['phone'] ?? '' }}"></label>
             @if (empty($listing))
                 <label>I'm looking to
-                    @php($chosen = $intent ?? '')
+                    @php($chosen = ($old['intent'] ?? '') !== '' ? $old['intent'] : ($intent ?? ''))
                     <select name="intent"><option value="">Choose…</option>@foreach (['buy' => 'Buy', 'sell' => 'Sell', 'rent' => 'Rent'] as $v => $label)<option value="{{ $v }}" @selected($chosen === $v)>{{ $label }}</option>@endforeach</select>
                 </label>
             @else

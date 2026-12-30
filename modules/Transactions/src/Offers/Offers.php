@@ -77,6 +77,7 @@ final class Offers
         if ($source === 'link' && ((int) ($terms['price_cents'] ?? 0) <= 0 || ($terms['agent_email'] ?? null) === null || ($terms['agent_name'] ?? null) === null)) {
             throw ValidationException::withMessages(['price' => 'Give the price and your name and email.']);
         }
+        self::checkTerms($terms, (int) ($deal->price_cents ?? 0));
         $db = DB::connection(Connections::cell());
         $count = $db->table('tx_offers')->where('deal_id', $deal->id)->count();
         $update = Str::random(48);
@@ -95,6 +96,29 @@ final class Offers
         }
 
         return ['offer' => $offer, 'update' => $update];
+    }
+
+    /**
+     * QA 30 Dec (B190): dates in the past and a price far below the list price are refused with a reason.
+     *
+     * @param  array<string, mixed>  $terms
+     */
+    private static function checkTerms(array $terms, int $listCents): void
+    {
+        $errors = [];
+        $price = (int) ($terms['price_cents'] ?? 0);
+        if ($price > 0 && ($price < 100_000 || ($listCents > 0 && $price < intdiv($listCents, 10)))) {
+            $errors['price'] = 'Check the offer price: it is far below the list price.';
+        }
+        if (($terms['closing_date'] ?? null) !== null && CarbonImmutable::parse((string) $terms['closing_date'])->lt(CarbonImmutable::today())) {
+            $errors['closing_date'] = 'The closing date has passed. Choose today or a later date.';
+        }
+        if (($terms['expires_at'] ?? null) !== null && CarbonImmutable::parse((string) $terms['expires_at'])->isPast()) {
+            $errors['expires'] = 'The offer would already have expired. Choose a later date and time.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /** The offer behind a buyer's agent's revise link, while it can still be changed. */
@@ -117,6 +141,7 @@ final class Offers
     public function revise(\stdClass $offer, array $terms, ?UploadedFile $file, ?User $by = null): void
     {
         $terms = self::clean($terms);
+        self::checkTerms($terms, (int) (Deal::query()->whereKey($offer->deal_id)->value('price_cents') ?? 0));
         unset($terms['agent_email']); // the address the link was sent to stays
         if ($by === null) { // the buyer's agent revising: who they are stays as sent
             foreach (['agent_name', 'agent_phone', 'brokerage', 'buyer_names'] as $k) {
@@ -202,9 +227,19 @@ final class Offers
         if ($parts === []) {
             throw ValidationException::withMessages(['counter' => 'Say what the seller is countering.']);
         }
-        $draft = app(FormDrafter::class)->draft($deal, 'Seller\'s counter-offer to the offer from '.($offer->agent_name ?? 'the buyer\'s agent').' ('.($offer->buyer_names ?? 'buyers').'): '.implode('; ', $parts).'. All other terms as offered.', $by);
-        DB::connection(Connections::cell())->table('tx_offers')->where('id', $offer->id)->update(['status' => 'countered', 'packet' => $draft['packet'] ?? null, 'updated_at' => now()]);
-        app(AuditLogger::class)->record('transactions.offers.countered', $deal, metadata: ['offer' => $offer->label, 'drafted' => $draft !== null], label: $deal->street);
+        $db = DB::connection(Connections::cell());
+        // QA 30 Dec (B192): the terms are kept whatever happens next, and the AI (a credit) is only asked when the
+        // brokerage has a counter-offer or amendment form. Without a counter on a form, the offer is not marked Countered.
+        $kept = array_filter(['price_cents' => $changes['price_cents'] ?? null, 'closing_date' => $changes['closing_date'] ?? null,
+            'concessions_cents' => $changes['concessions_cents'] ?? null, 'note' => ($changes['note'] ?? '') !== '' ? (string) $changes['note'] : null], fn ($v): bool => $v !== null);
+        $db->table('tx_offers')->where('id', $offer->id)->update(['counter_terms' => json_encode($kept + ['saved_at' => now()->toIso8601String(), 'by' => $by->id]), 'updated_at' => now()]);
+        $hasForm = $db->table('form_templates')->where('active', true)->whereNull('superseded_by')
+            ->where(fn ($q) => $q->where('name', 'like', '%counter%')->orWhere('name', 'like', '%amendment%')->orWhere('name', 'like', '%addendum%'))->exists();
+        $draft = $hasForm ? app(FormDrafter::class)->draft($deal, 'Seller\'s counter-offer to the offer from '.($offer->agent_name ?? 'the buyer\'s agent').' ('.($offer->buyer_names ?? 'buyers').'): '.implode('; ', $parts).'. All other terms as offered.', $by) : null;
+        if ($draft !== null) {
+            $db->table('tx_offers')->where('id', $offer->id)->update(['status' => 'countered', 'packet' => $draft['packet'], 'updated_at' => now()]);
+        }
+        app(AuditLogger::class)->record('transactions.offers.countered', $deal, metadata: ['offer' => $offer->label, 'drafted' => $draft !== null, 'terms' => $kept], label: $deal->street);
 
         return $draft['packet'] ?? null;
     }
@@ -218,6 +253,13 @@ final class Offers
         $offer = $this->find($deal, $offerUlid);
         if (! in_array($offer->status, ['received', 'shortlisted', 'countered'], true)) {
             throw ValidationException::withMessages(['offer' => 'This offer is no longer open.']);
+        }
+        // QA 30 Dec (B190): an expired offer, or one that closes on a day that has passed, is not accepted.
+        if ($offer->expires_at !== null && CarbonImmutable::parse((string) $offer->expires_at)->isPast()) {
+            throw ValidationException::withMessages(['offer' => 'This offer has expired. Ask the buyer\'s agent to send a new one, or send a counter.']);
+        }
+        if ($offer->closing_date !== null && CarbonImmutable::parse((string) $offer->closing_date)->lt(CarbonImmutable::today())) {
+            throw ValidationException::withMessages(['offer' => 'This offer closes on a day that has passed. Send a counter with a new closing date.']);
         }
         $db = DB::connection(Connections::cell());
         $price = Compare::prices(array_values($db->table('tx_offers')->where('deal_id', $deal->id)->whereIn('status', ['received', 'shortlisted', 'countered'])->get()->all()))[(int) $offer->id] ?? (int) $offer->price_cents;

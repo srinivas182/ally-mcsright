@@ -152,7 +152,8 @@ final class NavigationRegistry
      * @var array<string, list<array{0: string, 1: string, 2: string}>> page => [title, address, what it is for]
      */
     /** Story 14: pages inside another that only the brokerage's managers can open, so agents are not shown a dead end. */
-    private const INSIDE_MANAGERS_ONLY = ['/learn/manage'];
+    // QA 30 Dec (B204): Lead report, MLS check and Review before posting are for managers too.
+    private const INSIDE_MANAGERS_ONLY = ['/learn/manage', '/leads/report', '/deals/mls-check', '/studio/review'];
 
     private const INSIDE = [
         // QA 22 Dec (Lakshmi B145-B147, B154): every item opens the page it names.

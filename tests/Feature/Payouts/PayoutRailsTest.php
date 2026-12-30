@@ -67,6 +67,8 @@ function fakeDwolla(): FakeRail
 function sentRun(): string
 {
     $runs = app(PayoutRuns::class);
+    // QA 30 Dec (B260): checks are only sent once the brokerage's bank details are on file (test values).
+    $runs->saveSettings('ACME REALTY', '1123456789', '021000021', 'First National', '000123456789', null, test()->owner);
     $run = $runs->build(CarbonImmutable::today(), true, test()->owner);
     $runs->approve($run, test()->second);
     $runs->send($run, test()->owner);

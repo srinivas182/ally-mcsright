@@ -69,7 +69,9 @@ final class PayoutsController
     {
         $by = $this->finance($request);
         $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01'], 'received_on' => ['required', 'date', 'before_or_equal:today'],
-            'method' => ['required', 'in:wire,ach,check'], 'reference' => ['nullable', 'string', 'max:60']]);
+            'method' => ['required', 'in:wire,ach,check'], 'reference' => ['nullable', 'string', 'max:60']],
+            // QA 30 Dec (B200): said in plain words, and shown on the page.
+            ['received_on.before_or_equal' => 'The date the money arrived can\'t be in the future. Use today or an earlier day.', 'amount.min' => 'Type the amount received.']);
         $receipts->record($deal, (int) round((float) $data['amount'] * 100), CarbonImmutable::parse($data['received_on']), $data['method'], $data['reference'] ?? null, $by);
 
         // QA 16 Dec (Lakshmi F12): say it worked.

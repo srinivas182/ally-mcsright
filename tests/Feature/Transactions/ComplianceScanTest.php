@@ -97,7 +97,7 @@ it('checks the checklist for the deal stage and the agent\'s license and E&O, an
     // Fixed problems resolve themselves on the next scan.
     DB::table('roster_credentials')->where('kind', 'licence')->update(['expires_on' => '2027-03-31']);
     $item = Item::query()->where('deal_id', $this->deal->id)->where('label', 'Listing agreement')->sole();
-    $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/documents", ['item' => $item->ulid, 'file' => UploadedFile::fake()->createWithContent('la.docx', 'x', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]);
+    $this->actingAs($this->agent)->post("/deals/{$this->deal->ulid}/documents", ['item' => $item->ulid, 'file' => UploadedFile::fake()->createWithContent('la.docx', str_repeat('x', 40), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]);
     expect(open($this->deal))->toBe(['Missing: Seller property disclosure.' => 'blocker'])
         ->and(DB::table('tx_findings')->where('deal_id', $this->deal->id)->where('status', 'resolved')->count())->toBe(3);
 });

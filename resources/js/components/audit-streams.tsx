@@ -1,3 +1,4 @@
+import { formatMoment } from '@/lib/dates';
 import { router, useForm } from '@inertiajs/react';
 
 import { Badge } from '@/components/ui/badge';
@@ -88,7 +89,7 @@ export function AuditStreams({ streams }: { streams: Stream[] }) {
                             </span>
                             <span className="text-xs text-muted-foreground">
                                 {s.last_success_at
-                                    ? `Last delivered ${new Date(s.last_success_at).toLocaleString()}`
+                                    ? `Last delivered ${formatMoment(s.last_success_at)}`
                                     : 'Nothing delivered yet'}
                                 {` · ${s.behind} waiting`}
                                 {s.last_error ? ` · ${s.last_error}` : ''}

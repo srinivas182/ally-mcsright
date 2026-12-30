@@ -154,7 +154,8 @@ final class CommissionService
             $differences = $this->differences($pending->result, $fresh);
 
             if ($differences !== []) {
-                DB::transaction(fn () => $this->store($input, $pending->deal_ref, 'pending', $pending, null, $reason.': '.implode('; ', $differences)));
+                $current = DB::transaction(fn () => $this->store($input, $pending->deal_ref, 'pending', $pending, null, $reason.': '.implode('; ', $differences)));
+                Events\PendingRecalculated::dispatch((int) $pending->tenant_id, (int) $pending->id, (int) $current->id, (string) $pending->deal_ref);
                 $changed++;
             }
         }

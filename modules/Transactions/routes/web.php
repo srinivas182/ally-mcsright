@@ -125,6 +125,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoff
     Route::get('{deal}/why', [DealController::class, 'why'])->name('why');
     Route::post('{deal}/fields', [DealController::class, 'saveFields'])->name('fields');
     Route::post('{deal}/status', [DealController::class, 'status'])->name('status');
+    Route::post('{deal}/money', [DealController::class, 'money'])->middleware('throttle:30,1')->name('money'); // QA 30 Dec (B161)
     Route::post('{deal}/ask-to-close', [DealController::class, 'askToClose'])->middleware('throttle:6,60')->name('ask-to-close'); // QA 16 Dec (B026)
     Route::post('{deal}/agents', [DealController::class, 'agents'])->middleware('throttle:30,1')->name('agents'); // CM5
     Route::post('{deal}/pay/override', [PayController::class, 'override'])->middleware('throttle:20,1')->name('pay.override');
@@ -150,6 +151,7 @@ Route::middleware(['web', EnsureTenantWorkspace::class, 'auth', 'feature:backoff
     Route::post('items/{item}/review', [DealController::class, 'review'])->name('item.review');
     Route::post('review/bulk', [MoneyDeskController::class, 'bulkApprove'])->name('review.bulk');
     Route::post('{deal}/deposits', [MoneyDeskController::class, 'expectDeposit'])->name('deposits.expect');
+    Route::delete('deposits/{deposit}', [MoneyDeskController::class, 'removeDeposit'])->name('deposits.remove'); // B195
     Route::post('deposits/{deposit}/receive', [MoneyDeskController::class, 'receiveDeposit'])->name('deposits.receive');
     Route::post('deposits/{deposit}/release', [MoneyDeskController::class, 'releaseDeposit'])->name('deposits.release');
     Route::post('{deal}/referrals', [MoneyDeskController::class, 'referral'])->name('referrals.store');

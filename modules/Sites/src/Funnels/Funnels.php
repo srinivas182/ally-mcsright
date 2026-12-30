@@ -56,8 +56,9 @@ final class Funnels
         'price_drops' => ['photo' => 'kitchen', 'label' => 'Price drops in an area (buyers)', 'headline' => 'Price drops in :area',
             'intro' => 'Homes in :area whose price just came down, and an email the day another one drops. Free, and stop any time.', 'intent' => 'buy',
             'flow' => 'homes', 'button' => 'Send me price drops', 'sort' => 'reduced', 'points' => ['Every price drop, the day it happens', 'Room to negotiate on homes that sat', 'Free, and stop any time']],
-        'sold_nearby' => ['photo' => 'neighbourhood', 'label' => 'What homes sold for nearby (sellers)', 'headline' => 'What are homes in :area selling for?',
-            'intro' => 'See what a home like yours could sell for today, from homes for sale and recently sold near you. A local agent checks it for you.', 'intent' => 'sell',
+        'sold_nearby' => ['photo' => 'neighbourhood', 'label' => 'What homes near you are listed for (sellers)', 'headline' => 'What are homes in :area listed for?',
+            // QA 30 Dec (B244): the figures are asking prices of homes for sale; sold prices are not promised.
+            'intro' => 'See what a home like yours could list for today, from the asking prices of homes for sale near you. A local agent checks it for you.', 'intent' => 'sell',
             'flow' => 'value', 'button' => 'See what mine could sell for', 'points' => ['Built from homes near yours', 'Checked by a local agent', 'Yours to keep, no obligation']],
         'downsizing' => ['photo' => 'exterior_townhome', 'label' => 'Downsizing (sellers who will buy)', 'headline' => 'Ready for a smaller home in :area?',
             'intro' => 'Find out what your home could sell for and see smaller homes that fit, with one local agent handling both moves.', 'intent' => 'sell',
@@ -152,8 +153,10 @@ final class Funnels
             $beds = is_numeric($in['beds'] ?? null) ? max(0, min(20, (int) $in['beds'])) : null;
             $sqft = is_numeric($in['sqft'] ?? null) && (int) $in['sqft'] >= 300 ? min(50000, (int) $in['sqft']) : null;
             $estimate = $this->valuation->estimate($funnel->tenant_id, $zip, $beds, $sqft);
-            $notes[] = 'Home value request for '.$address.' '.$zip.'. '.($estimate !== null
-                ? 'Estimate: $'.number_format($estimate['low']).' to $'.number_format($estimate['high']).' from '.$estimate['comps'].' similar homes for sale.'
+            // QA 30 Dec (B179): the beds and size the owner typed are on the lead, as from the home value form.
+            $facts = implode(', ', array_filter([$beds !== null ? $beds.' bd' : null, $sqft !== null ? number_format($sqft).' sq ft' : null]));
+            $notes[] = 'Home value request for '.$address.' '.$zip.($facts !== '' ? ' ('.$facts.')' : '').'. '.($estimate !== null
+                ? 'Estimate: $'.number_format($estimate['low']).' to $'.number_format($estimate['high']).' from the asking prices of '.$estimate['comps'].' similar homes for sale.'
                 : 'Not enough similar homes for sale to estimate; please prepare a price range.');
             $data += ['address' => $address.' '.$zip, 'mid' => $estimate['mid'] ?? null];
             $home = ['address' => $address, 'zip' => $zip, 'beds' => $beds, 'sqft' => $sqft];

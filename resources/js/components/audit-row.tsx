@@ -1,3 +1,4 @@
+import { formatMoment } from '@/lib/dates';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -73,7 +74,7 @@ export function AuditEventRow({
                     )}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                    {new Date(e.at).toLocaleString()}
+                    {formatMoment(e.at)}
                     {e.fields.length > 0 && ` · ${e.fields.join(', ')}`}
                 </span>
             </button>

@@ -47,7 +47,9 @@ final class Wallet
                 if ((int) $row['user_id'] !== $agent->id) {
                     continue;
                 }
-                $deal = Deal::query()->where('calculation_id', $calc->id)->first();
+                // QA 30 Dec (B201): a calculation redone when the cap moved (another deal closed) belongs to its deal by
+                // the deal's reference, so the deal is named (it said "A deal").
+                $deal = Deal::query()->where('calculation_id', $calc->id)->first() ?? Deal::query()->where('ulid', (string) $calc->deal_ref)->first();
                 if ($deal !== null && (in_array($deal->id, $settled, true) || $deal->status === 'cancelled')) {
                     continue;
                 }

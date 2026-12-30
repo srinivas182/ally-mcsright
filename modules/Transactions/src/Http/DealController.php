@@ -18,10 +18,12 @@ use Inertia\Response;
 use Modules\Compensation\WhoGetsPaid;
 use Modules\Core\Access\Fields;
 use Modules\Core\Access\Permissions;
+use Modules\Core\Audit\AuditLogger;
 use Modules\Core\CustomFields\CustomFields;
 use Modules\Core\Identity\Enums\UserKind;
 use Modules\Core\Identity\Enums\UserStatus;
 use Modules\Core\Support\Connections;
+use Modules\Core\Tenancy\TenantContext;
 use Modules\Core\Undo\Undo;
 use Modules\Crm\ContactVisibility;
 use Modules\Crm\Models\Contact;
@@ -87,7 +89,8 @@ final class DealController
             'canBringOverFiles' => self::reviewer($user),
             // DQ4: forward a signed contract to start a deal.
             'dealIqEmail' => in_array($user->kind, [UserKind::Agent, UserKind::Owner], true) ? app(EmailIntake::class)->address($user) : null,
-            'atRisk' => self::atRisk(self::actingFor($user)),
+            // QA 30 Dec (B167): the office sees every agent's risky deals; an agent sees their own.
+            'atRisk' => self::atRisk(self::reviewer($user) ? null : self::actingFor($user)),
             'alerts' => app(Deadlines::class)->prefs($user),
             'canCreateFor' => self::reviewer($user) ? User::query()->where('kind', UserKind::Agent)->where('status', 'active')->orderBy('first_name')->get()
                 ->map(fn (User $u): array => ['ulid' => $u->ulid, 'name' => $u->name]) : [],
@@ -260,6 +263,10 @@ final class DealController
             'buyer_gci' => ['nullable', 'numeric', 'min:0'], // DA1: the buyer side's commission on a dual deal
         ]);
         abort_if($data['status'] === 'closed' && ! self::reviewer($user), 403, 'The brokerage closes deals after review.');
+        if ($data['status'] === 'under_contract') {
+            self::checkMoney($deal, isset($data['price']) ? (float) $data['price'] : null, isset($data['gci']) ? (float) $data['gci'] : null);
+            self::checkDates($data['contract_date'] ?? null, $data['closing_date'] ?? ($deal->closing_date !== null ? CarbonImmutable::parse((string) $deal->closing_date)->toDateString() : null));
+        }
         $deals->moveTo($deal, $data['status'], $user, [
             'price_cents' => isset($data['price']) ? (int) round((float) $data['price'] * 100) : null, 'gci_cents' => isset($data['gci']) ? (int) round((float) $data['gci'] * 100) : null,
             'contract_date' => $data['contract_date'] ?? null, 'closing_date' => $data['closing_date'] ?? null, 'reason' => $data['reason'] ?? null,
@@ -268,6 +275,60 @@ final class DealController
         ]);
 
         return back();
+    }
+
+    /**
+     * QA 30 Dec (B161): the price and commission can be corrected while the deal is open (by its agent or the
+     * office), until the commission instructions (CDA) are approved; then the CDA is made again first.
+     */
+    public function money(Request $request, Deal $deal): RedirectResponse
+    {
+        $user = $this->authorise($request, $deal);
+        abort_unless(in_array($deal->status, ['pre_contract', 'under_contract'], true) && $deal->locked_at === null, 422, 'Only an open deal can be changed.');
+        $data = $request->validate(['price' => ['required', 'numeric', 'min:1', 'max:100000000'], 'gci' => ['nullable', 'numeric', 'min:0', 'max:100000000']],
+            ['price.required' => 'Type the price.', 'price.min' => 'The price must be more than $0.', 'price.numeric' => 'The price: numbers only, for example 400000.',
+                'gci.numeric' => 'The commission: numbers only, for example 12000.', 'gci.min' => 'The commission cannot be below $0.']);
+        self::checkMoney($deal, (float) $data['price'], isset($data['gci']) ? (float) $data['gci'] : null);
+        if (DB::connection(Connections::cell())->table('tx_cdas')->where('deal_id', $deal->id)->whereIn('status', ['approved', 'sent', 'acknowledged'])->exists()) {
+            throw ValidationException::withMessages(['price' => 'The commission instructions (CDA) are already approved. Make a new CDA on the Money tab first, then change the amounts.']);
+        }
+        $before = ['price' => $deal->price_cents, 'gci' => $deal->gci_cents];
+        $deal->forceFill(['price_cents' => (int) round((float) $data['price'] * 100)] + (isset($data['gci']) ? ['gci_cents' => (int) round((float) $data['gci'] * 100)] : []))->save();
+        app(AuditLogger::class)->record('transactions.deal.money_corrected', $deal, metadata: ['before' => $before, 'after' => ['price' => $deal->price_cents, 'gci' => $deal->gci_cents]], severity: 'notice', label: $deal->street);
+        rescue(fn () => app(ComplianceScan::class)->run($deal), null, true);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Price and commission saved.']);
+
+        return back();
+    }
+
+    /** QA 30 Dec (B161): a commission larger than the price is a typing mistake, never a real deal. */
+    private static function checkMoney(Deal $deal, ?float $price, ?float $gci): void
+    {
+        if ($deal->type === 'lease') {
+            return; // a lease's price is the monthly rent; its commission can be a month or more
+        }
+        $price ??= $deal->price_cents / 100;
+        if ($gci !== null && $price > 0 && $gci > $price) {
+            throw ValidationException::withMessages(['gci' => 'The commission ($'.number_format($gci).') is more than the price ($'.number_format($price).'). Check both numbers.']);
+        }
+        if ($gci !== null && $price > 0 && $gci > $price * 0.2) {
+            throw ValidationException::withMessages(['gci' => 'The commission is more than 20% of the price. Check it: for a $'.number_format($price).' home, 3% is $'.number_format($price * 0.03).'.']);
+        }
+    }
+
+    /** QA 30 Dec (B162): a contract is signed on or before today, and before the home closes. */
+    private static function checkDates(?string $contract, ?string $closing): void
+    {
+        if ($contract === null) {
+            return;
+        }
+        $c = CarbonImmutable::parse($contract);
+        if ($c->isAfter(CarbonImmutable::today()->addDay())) {
+            throw ValidationException::withMessages(['contract_date' => 'The contract date is in the future. Use the day everyone signed (today or earlier).']);
+        }
+        if ($closing !== null && $c->isAfter(CarbonImmutable::parse($closing))) {
+            throw ValidationException::withMessages(['contract_date' => 'The contract date is after the closing date. Check both dates.']);
+        }
     }
 
     /** QA 16 Dec (Lakshmi B026): the agent can't close a deal (the brokerage checks it first), so they ask for it to be closed. */
@@ -398,11 +459,13 @@ final class DealController
      *
      * @return list<array{deal: string, street: string, what: string, when: ?string, level: string}>
      */
-    private static function atRisk(int $agentId): array
+    private static function atRisk(?int $agentId): array
     {
         $db = DB::connection(Connections::cell());
         $today = CarbonImmutable::today();
-        $deals = $db->table('tx_deals')->where('agent_user_id', $agentId)->whereIn('status', ['pre_contract', 'under_contract'])->get(['id', 'ulid', 'street'])->keyBy('id');
+        // Always this brokerage only (raw query: the tenant is named here, not left to a scope).
+        $deals = $db->table('tx_deals')->where('tenant_id', app(TenantContext::class)->id())->when($agentId !== null, fn ($q) => $q->where('agent_user_id', $agentId))->whereIn('status', ['pre_contract', 'under_contract'])
+            ->limit(500)->get(['id', 'ulid', 'street'])->keyBy('id');
         $out = [];
         foreach ($db->table('tx_dates')->whereIn('deal_id', $deals->keys())->whereNull('done_at')->where('due_on', '<=', $today->addDays(3)->toDateString())->orderBy('due_on')->get() as $d) {
             $days = (int) $today->diffInDays(CarbonImmutable::parse(substr((string) $d->due_on, 0, 10)), false);

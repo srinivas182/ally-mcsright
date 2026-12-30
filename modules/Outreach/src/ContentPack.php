@@ -43,8 +43,11 @@ final class ContentPack
         $money = fn (?int $v): string => $v === null ? '—' : '$'.number_format($v);
         $median = $money($s['median_price']);
         $dom = $s['median_dom'] !== null ? (int) $s['median_dom'] : null;
-        $source = 'Source: MLS listings for sale, '.$today->format('M j, Y').'.';
-        $fuente = 'Fuente: propiedades en venta del MLS, '.$today->format('j/n/Y').'.';
+        // QA 30 Dec (B168): before an MLS is connected the figures come from sample homes; they say so, and are not
+        // presented as MLS numbers.
+        $sample = $this->stats->onlySamples($this->tenants->id());
+        $source = $sample ? '(Example only: figures from sample homes, not real listings.)' : 'Source: MLS listings for sale, '.$today->format('M j, Y').'.';
+        $fuente = $sample ? '(Solo un ejemplo: cifras de casas de muestra, no anuncios reales.)' : 'Fuente: propiedades en venta del MLS, '.$today->format('j/n/Y').'.';
         $name = $agent->first_name;
 
         $posts = [
@@ -70,7 +73,7 @@ final class ContentPack
             .($dom !== null ? "- Días típicos en el mercado: {$dom}\n" : '')
             ."\nSi quiere saber qué significa para su casa o su próxima mudanza, responda a este correo. Con gusto le ayudo.\n\n{$name}\n\n{$fuente}";
 
-        return ['place' => $area, 'month' => $month, 'stats' => $s, 'posts' => ['en' => $posts, 'es' => $postsEs],
+        return ['sample' => $sample, 'place' => $area, 'month' => $month, 'stats' => $s, 'posts' => ['en' => $posts, 'es' => $postsEs],
             'newsletter' => ['en' => ['subject' => "{$area} market update: {$month}", 'body' => $body], 'es' => ['subject' => "Mercado en {$area}: {$mes}", 'body' => $cuerpo]]];
     }
 

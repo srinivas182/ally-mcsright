@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Modules\Ads\Studio\BrandKits;
 use Modules\Core\Support\Connections;
+use Modules\Sites\Models\Site;
 use Modules\Sites\SiteSetup;
 
 /*
@@ -60,9 +61,13 @@ it('turns away a logo that is too small to stay sharp', function (): void {
 });
 
 it('shows a full contact page: call, email, visit with directions, office hours and the form', function (): void {
+    // QA 30 Dec (B254): no made-up opening hours; they show once the owner enters them.
     $html = (string) $this->get('http://acme.rightally.site/contact')->assertOk()->getContent();
     expect($html)->toContain('Call or text')->toContain('href="tel:7135550100"')->toContain('Visit the office')->toContain('Get directions')
-        ->toContain('Office hours')->toContain('Send us a message');
+        ->not->toContain('Office hours')->not->toContain('Monday to Friday, 9am to 6pm')->toContain('Send us a message');
+    $site = Site::query()->where('kind', 'brokerage')->firstOrFail();
+    $site->update(['info' => ['hours' => 'Monday to Friday, 9am to 5pm'] + (array) $site->info]);
+    expect((string) $this->get('http://acme.rightally.site/contact')->getContent())->toContain('Office hours')->toContain('Monday to Friday, 9am to 5pm');
 });
 
 it('shows the areas served as photo tiles, adding the cities of every MLS board state', function (): void {

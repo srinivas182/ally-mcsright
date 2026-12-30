@@ -117,7 +117,7 @@ final class OffersController
         $packet = $offers->counter($deal, $offer, ['price_cents' => isset($data['price']) ? (int) round((float) $data['price'] * 100) : null, 'closing_date' => $data['closing_date'] ?? null,
             'concessions_cents' => isset($data['concessions']) ? (int) round((float) $data['concessions'] * 100) : null, 'note' => $data['note'] ?? null], $user);
         Inertia::flash('toast', ['type' => $packet !== null ? 'success' : 'info', 'message' => $packet !== null ? 'Counter-offer drafted on your form. Check it, then send it for signature.'
-            : 'Marked as countered. None of your forms fits a counter-offer; draft it under Forms.']);
+            : 'Your counter terms are saved on this offer. None of your forms is a counter-offer, so nothing was drafted and the offer is not marked Countered yet. Add your counter-offer form under Forms, or write the counter there.']);
 
         return back()->with('packet', $packet);
     }

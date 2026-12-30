@@ -29,10 +29,12 @@ final class Findings
     public static function forDeal(Deal $deal): array
     {
         $db = DB::connection(Connections::cell());
+        // QA 30 Dec (B259): the person who dismissed each finding is named (the file said "by the agent" for all).
         $rows = $db->table('tx_findings')->where('deal_id', $deal->id)->whereIn('status', ['open', 'dismissed'])->orderByRaw("CASE severity WHEN 'blocker' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END")
             ->orderBy('id')->get()->map(fn ($f): array => ['id' => (int) $f->id, 'code' => (string) $f->code, 'severity' => (string) $f->severity, 'message' => (string) $f->message,
                 'evidence' => json_decode((string) ($f->evidence ?? 'null'), true), 'fix' => json_decode((string) ($f->fix ?? 'null'), true), 'status' => (string) $f->status,
-                'dismiss_reason' => $f->dismiss_reason]);
+                'dismiss_reason' => $f->dismiss_reason,
+                'dismissed_by' => $f->dismissed_by !== null ? (string) (User::query()->whereKey((int) $f->dismissed_by)->value('first_name') ?? 'Someone') : null]);
         /** @var list<array<string, mixed>> $open */
         $open = $rows->where('status', 'open')->values()->all();
         /** @var list<array<string, mixed>> $dismissed */

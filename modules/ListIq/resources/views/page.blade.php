@@ -33,16 +33,16 @@
                 @if ($showingError)<p class="form-error" role="alert">{{ $showingError }}</p>@endif
                 <form method="post" action="/_showing/{{ $prep->ulid }}" class="form-card">
                     <div class="form-row">
-                        <label>Your name <input name="name" required autocomplete="name"></label>
-                        <label>Brokerage <input name="brokerage" autocomplete="organization"></label>
+                        <label>Your name <input name="name" required autocomplete="name" value="{{ $showingOld['name'] ?? '' }}"></label>
+                        <label>Brokerage <input name="brokerage" autocomplete="organization" value="{{ $showingOld['brokerage'] ?? '' }}"></label>
                     </div>
                     <div class="form-row">
-                        <label>Email <input type="email" name="email" required autocomplete="email"></label>
-                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>
+                        <label>Email <input type="email" name="email" required autocomplete="email" value="{{ $showingOld['email'] ?? '' }}"></label>
+                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel" value="{{ $showingOld['phone'] ?? '' }}"></label>
                     </div>
                     <div class="form-row">
-                        <label>Date <input type="date" name="date" required></label>
-                        <label>Time <input type="time" name="time" required step="900"></label>
+                        <label>Date <input type="date" name="date" required value="{{ $showingOld['date'] ?? '' }}"></label>
+                        <label>Time <input type="time" name="time" required step="900" value="{{ $showingOld['time'] ?? '' }}"></label>
                     </div>
                     <p class="lead-muted">Showings are 30 minutes, starting between 8am and 8pm. Access details come by email once confirmed.</p>
                     <div class="hp" aria-hidden="true"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -84,10 +84,10 @@
                     <h2 class="form-title">Ask about this home or book a showing</h2>
                     @if ($formError)<p class="form-error" role="alert">{{ $formError }}</p>@endif
                     <form method="post" action="/_listing/{{ $prep->ulid }}" novalidate>
-                        <label>Name <input name="name" required autocomplete="name"></label>
-                        <label>Email <input type="email" name="email" autocomplete="email"></label>
-                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel"></label>
-                        <label>Message <textarea name="message" rows="3">I'd like to know more about {{ $prep->street }}.</textarea></label>
+                        <label>Name <input name="name" required autocomplete="name" value="{{ $old['name'] ?? '' }}"></label>
+                        <label>Email <input type="email" name="email" autocomplete="email" value="{{ $old['email'] ?? '' }}"></label>
+                        <label>Mobile phone <input type="tel" name="phone" autocomplete="tel" value="{{ $old['phone'] ?? '' }}"></label>
+                        <label>Message <textarea name="message" rows="3">{{ $old['message'] ?? "I'd like to know more about ".$prep->street.'.' }}</textarea></label>
                         <label class="consent"><input type="checkbox" name="sms_consent" value="1"> <span>{{ $consent }}</span></label>
                         <div class="hp" aria-hidden="true"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
                         <input type="hidden" name="t" value="{{ $t }}"><input type="hidden" name="src" value="{{ $src }}">

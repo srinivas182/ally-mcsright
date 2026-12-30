@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Modules\AI\AiGateway;
 use Modules\AI\Data\AiTask;
+use Modules\Core\Support\LocalZone;
 use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Actions\Opportunities;
 use Modules\Crm\Actions\Tags;
@@ -41,7 +42,7 @@ final class VoiceUpdates
     ) {}
 
     /**
-     * @return array{note: string, call_outcome: string|null, lifecycle: string|null, tags: list<string>, task_title: string, task_due: string|null}
+     * @return array{note: string, call_outcome: string|null, lifecycle: string|null, tags: list<string>, task_title: string, task_due: string|null, task_due_at: string|null}
      */
     public function propose(Contact $contact, string $text, User $user): array
     {
@@ -49,7 +50,53 @@ final class VoiceUpdates
             inputs: ['contact_name' => $contact->name, 'text' => mb_substr(trim($text), 0, 4000)],
             outputSchema: ['type' => 'object', 'required' => ['note'], 'properties' => ['note' => ['type' => 'string']]], userId: $user->id));
 
-        return self::clean((array) $result->json) + ['pipeline_stage' => self::suggestStage($contact, $text)];
+        $p = self::clean((array) $result->json);
+        // QA 30 Dec (B171): "wants to see the house Sunday 2pm" → the follow-up is due before Sunday 2pm, and the
+        // preview shows that date (the AI's today/tomorrow/next week words could land after the showing).
+        $when = self::appointment($text, CarbonImmutable::now(LocalZone::of($user)));
+        if ($when !== null) {
+            $due = $when->subDay()->setTime(10, 0);
+            if ($due->lessThan(CarbonImmutable::now($when->getTimezone())->addHour())) {
+                $due = $when->subHours(2)->max(CarbonImmutable::now($when->getTimezone())->addMinutes(30));
+            }
+            $p['task_due_at'] = $due->format('Y-m-d\\TH:i');
+            if ($p['task_title'] === '') {
+                $p['task_title'] = 'Confirm '.$when->format('l g:ia').' with '.$contact->name;
+            }
+        }
+
+        return $p + ['pipeline_stage' => self::suggestStage($contact, $text)];
+    }
+
+    /**
+     * B171: a day and time in the update ("Sunday 2pm", "tomorrow at 10:30 am", "Fri 4 pm"), as the next such moment
+     * in the user's own time zone. Null when there is no clear day and time.
+     */
+    public static function appointment(string $text, CarbonImmutable $now): ?CarbonImmutable
+    {
+        $days = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues|tue|wed|thurs|thu|fri|sat|sun|today|tomorrow|tonight';
+        if (preg_match('/\\b('.$days.')\\b[^0-9.!?\\n]{0,12}?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)/i', $text, $m) !== 1) {
+            return null;
+        }
+        $hour = (int) $m[2] % 12 + (str_starts_with(strtolower($m[4]), 'p') ? 12 : 0);
+        $minute = $m[3] !== '' ? (int) $m[3] : 0;
+        if ((int) $m[2] < 1 || (int) $m[2] > 12 || $minute > 59) {
+            return null;
+        }
+        $day = strtolower($m[1]);
+        $date = match ($day) {
+            'today', 'tonight' => $now,
+            'tomorrow' => $now->addDay(),
+            default => null,
+        };
+        if ($date === null) {
+            $full = ['mon' => 'monday', 'tue' => 'tuesday', 'tues' => 'tuesday', 'wed' => 'wednesday', 'thu' => 'thursday', 'thurs' => 'thursday',
+                'fri' => 'friday', 'sat' => 'saturday', 'sun' => 'sunday'][$day] ?? $day;
+            $date = strtolower($now->format('l')) === $full && $now->setTime($hour, $minute)->greaterThan($now) ? $now : $now->next(ucfirst($full));
+        }
+        $at = $date->setTime($hour, $minute);
+
+        return $at->greaterThan($now) ? $at : null;
     }
 
     /**
@@ -104,7 +151,8 @@ final class VoiceUpdates
                 $this->tags->attach($contact, $tag);
             }
             if ($p['task_title'] !== '') {
-                $this->tasks->create($contact, ['title' => $p['task_title'], 'due' => $p['task_due'] ?? 'tomorrow'], $user);
+                $this->tasks->create($contact, $p['task_due_at'] !== null ? ['title' => $p['task_title'], 'due_at' => $p['task_due_at']]
+                    : ['title' => $p['task_title'], 'due' => $p['task_due'] ?? 'tomorrow'], $user);
             }
             // BUG-078: the suggested pipeline stage, only if it is still one of this person's pipeline stages.
             $stageId = is_array($proposal['pipeline_stage'] ?? null) ? (int) ($proposal['pipeline_stage']['id'] ?? 0) : 0;
@@ -138,7 +186,7 @@ final class VoiceUpdates
 
     /**
      * @param  array<string, mixed>  $p
-     * @return array{note: string, call_outcome: string|null, lifecycle: string|null, tags: list<string>, task_title: string, task_due: string|null}
+     * @return array{note: string, call_outcome: string|null, lifecycle: string|null, tags: list<string>, task_title: string, task_due: string|null, task_due_at: string|null}
      */
     private static function clean(array $p): array
     {
@@ -149,6 +197,8 @@ final class VoiceUpdates
             'tags' => array_values(array_filter(array_map(fn ($t) => mb_substr(trim((string) $t), 0, 40), array_slice((array) ($p['tags'] ?? []), 0, 5)))),
             'task_title' => mb_substr(trim((string) ($p['task_title'] ?? '')), 0, 200),
             'task_due' => in_array($p['task_due'] ?? null, ['today', 'tomorrow', 'next_week'], true) ? (string) $p['task_due'] : null,
+            // B171: an exact local date and time, as the preview shows it (and the agent may change it).
+            'task_due_at' => is_string($p['task_due_at'] ?? null) && preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/', $p['task_due_at']) === 1 ? $p['task_due_at'] : null,
         ];
     }
 }

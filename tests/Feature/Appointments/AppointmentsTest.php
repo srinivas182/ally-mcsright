@@ -94,6 +94,6 @@ it('tells the agent when the listing commission is 0 or too high, each in plain 
     $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 0]])
         ->assertSessionHasErrors(['listing_pct' => 'The listing commission must be more than 0.']);
     $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 101]])
-        ->assertSessionHasErrors(['listing_pct' => "The listing commission can't be more than 20%. Check the number (for example 3)."]);
+        ->assertSessionHasErrors(['listing_pct' => "The listing commission can't be more than 10%. Check the number (for example 3)."]);
     $this->actingAs($this->agent)->post("/appointments/{$ulid}/save", ['step' => 'terms', 'values' => ['listing_pct' => 3]])->assertSessionHasNoErrors();
 });

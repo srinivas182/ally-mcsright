@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Deals\ListingActivity;
 use Modules\Core\Tenancy\TenantContext;
+use Modules\Crm\Actions\ManageContacts;
 use Modules\Crm\Leads\SpeedToLead;
 use Modules\ListIq\Models\Prep;
 use Modules\ListIq\Models\Showing;
@@ -37,7 +38,16 @@ final class Showings implements ListingActivity
     public function request(Prep $prep, array $in): Showing
     {
         $d = validator($in, ['name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:190'], 'phone' => ['nullable', 'string', 'max:20'],
-            'brokerage' => ['nullable', 'string', 'max:120'], 'date' => ['required', 'date_format:Y-m-d'], 'time' => ['required', 'date_format:H:i']])->validate();
+            'brokerage' => ['nullable', 'string', 'max:120'], 'date' => ['required', 'date_format:Y-m-d'], 'time' => ['required', 'date_format:H:i']],
+            ['date.date_format' => 'Choose the date.', 'time.date_format' => 'Choose the time.', 'email.email' => 'Check the email address, for example name@example.com.'])->validate();
+        // QA 30 Dec (B189): a phone number is a real 10-digit US number (17 and 6 digits were accepted).
+        if (($d['phone'] ?? null) !== null && trim((string) $d['phone']) !== '') {
+            $e164 = ManageContacts::e164((string) $d['phone']);
+            if ($e164 === null) {
+                throw ValidationException::withMessages(['phone' => 'Type a 10-digit US phone number, for example (713) 555-0142.']);
+            }
+            $d['phone'] = $e164;
+        }
         $start = CarbonImmutable::parse($d['date'].' '.$d['time'], $this->tz());
         if ($start->lt(CarbonImmutable::now()->addMinutes(30)) || $start->gt(CarbonImmutable::now()->addDays(60))) {
             throw ValidationException::withMessages(['time' => 'Choose a time from half an hour from now, within the next 60 days.']);

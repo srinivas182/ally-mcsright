@@ -33,6 +33,7 @@ type Lead = {
     journey: JourneySummary | null;
 };
 type Props = {
+    only?: { name: string } | null;
     leads: Lead[];
     review: { ulid: string; received: string; source: string; raw: string }[];
     stats: {
@@ -84,6 +85,7 @@ const when = (iso: string) =>
 
 /** Incoming leads: who got each one, how fast they were contacted, and where they came from. */
 export default function Leads({
+    only = null,
     leads,
     review,
     stats,
@@ -141,6 +143,16 @@ export default function Leads({
                         ) : undefined
                     }
                 />
+
+                {/* QA 30 Dec (B176): leads from one funnel or source. */}
+                {only && (
+                    <p className="rounded-md border bg-muted/40 p-3 text-sm">
+                        Showing only leads from <strong>{only.name}</strong>.{' '}
+                        <Link href="/leads" className="underline">
+                            Show all leads
+                        </Link>
+                    </p>
+                )}
 
                 <div className="grid gap-3 sm:grid-cols-3">
                     <StatCard label="Leads, last 30 days" value={stats.total} />

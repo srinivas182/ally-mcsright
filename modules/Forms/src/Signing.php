@@ -429,9 +429,14 @@ final class Signing
         $items = $labels->map(fn ($l) => Item::query()->where('deal_id', $deal->id)->where('label', $l)->first())->filter()->values();
         // QA 21 Dec (Lakshmi B124): a contract from the contract assistant fills its own checklist line (the purchase
         // contract, listing agreement or lease), not "Not yet in the checklist".
-        if ($items->isEmpty() && (bool) ($p->contract ?? false)) {
+        // QA 30 Dec (B159): a contract signed here is filed even when it was not made with the contract assistant
+        // (a TREC resale contract, a purchase or sales contract picked from the library).
+        $names = DB::connection(Connections::cell())->table('form_packet_forms')->join('form_templates', 'form_templates.id', '=', 'form_packet_forms.template_id')
+            ->where('form_packet_forms.packet_id', $p->id)->pluck('form_templates.name')->implode(' ');
+        $isContract = (bool) ($p->contract ?? false) || preg_match('/\b(20-1\d|resale|purchase (contract|agreement)|sales? contract|residential contract|listing agreement|lease)\b/i', $p->title.' '.$names) === 1;
+        if ($items->isEmpty() && $isContract) {
             $label = match ($deal->type) {
-                'listing' => str_contains(mb_strtolower((string) $p->title), 'listing') ? 'Listing agreement' : 'Purchase contract',
+                'listing' => str_contains(mb_strtolower($p->title.' '.$names), 'listing') ? 'Listing agreement' : 'Purchase contract',
                 'lease' => 'Lease agreement',
                 default => 'Purchase contract',
             };

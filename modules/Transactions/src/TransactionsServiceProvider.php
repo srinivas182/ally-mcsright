@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Modules\AI\FeatureCatalog;
 use Modules\AI\Support\PromptRegistry;
+use Modules\Compensation\Events\PendingRecalculated;
 use Modules\Core\Access\Can;
 use Modules\Core\Access\PermissionRegistry;
 use Modules\Core\Brief\DailyBriefs;
@@ -71,6 +72,11 @@ final class TransactionsServiceProvider extends ServiceProvider
         $this->app->make(InboundMailboxes::class)->register(DealIq\EmailIntake::PREFIX, fn (string $token, array $email): string => app(DealIq\EmailIntake::class)->receive($token, $email));
         self::undos($this->app->make(Undo::class)); // SM1: actions that can be put back
         Event::listen(Events\DealStatusChanged::class, [Workflows\DealWorkflows::class, 'statusChanged']);
+        // QA 30 Dec (B201): a deal follows its redone commission figures (My money, the CDA and receipts all read them).
+        Event::listen(PendingRecalculated::class, function (PendingRecalculated $e): void {
+            DB::connection(Connections::cell())->table('tx_deals')->where('tenant_id', $e->tenantId)
+                ->where('calculation_id', $e->previousId)->where('ulid', $e->dealRef)->whereNull('locked_at')->update(['calculation_id' => $e->currentId, 'updated_at' => now()]);
+        });
         Event::listen(Events\DealStatusChanged::class, [Pipeline\DealCards::class, 'statusChanged']); // OP1: deals before contract are pipeline cards
         Event::listen(Events\DealStatusChanged::class, [Pipeline\UnderContract::class, 'dealStatus']); // OP3: the card follows its transaction
         Event::listen(PacketSealed::class, [Pipeline\UnderContract::class, 'sealed']); // OP3: a contract signed by everyone

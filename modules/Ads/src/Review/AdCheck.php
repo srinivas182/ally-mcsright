@@ -36,7 +36,9 @@ final class AdCheck
     private const CLAIMS = ['guaranteed sale', 'guarantee your home will sell', 'guaranteed to sell', 'we guarantee', 'best price guaranteed', 'sold in 24 hours', '#1 agent', 'number one agent',
         '#1 brokerage', 'number 1 agent', 'top agent in', 'best agent in', 'will sell in', 'highest price guaranteed', 'risk-free', 'no risk',
         // A promise tacked on at the end ("the same result, guaranteed") is still a promise.
-        'i guarantee', 'i can guarantee', 'result, guaranteed', 'results guaranteed', 'guaranteed results', 'same result guaranteed'];
+        'i guarantee', 'i can guarantee', 'result, guaranteed', 'results guaranteed', 'guaranteed results', 'same result guaranteed',
+        // QA 30 Dec (B170): "result guaranteed" without the comma, and the other common ways to write the promise.
+        'result guaranteed', 'guaranteed result', 'sale guaranteed', 'guaranteed offer', 'guaranteed buyer', 'satisfaction guaranteed', 'we promise to sell'];
 
     /** Reg Z (TILA) trigger terms: any of these in an ad means the full credit terms and APR must be shown. */
     private const TRIGGERS = ['/\b\d+(\.\d+)?\s*%\s*down\b/i', '/\b(only|just)\s*\$?\d[\d,]*\s*(a|per)\s*month\b/i', '/\$\d[\d,]*\s*(\/|a|per)\s*(mo|month)\b/i',

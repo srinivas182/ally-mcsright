@@ -6,13 +6,16 @@ namespace Modules\Sites;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Agents\AgentCredentials;
 use Modules\Core\Audit\AuditLogger;
 use Modules\Core\Identity\Enums\UserKind;
+use Modules\Core\Support\Connections;
 use Modules\Core\Support\Phone;
 use Modules\Core\Tenancy\Models\TenantDomain;
+use Modules\Crm\FairHousing;
 use Modules\Sites\Content\MediaLibrary;
 use Modules\Sites\Content\SocialLinks;
 use Modules\Sites\Events\AgentSiteCreated;
@@ -188,8 +191,30 @@ final class AgentSites
         if (preg_match('/^\s*(I can\W?t|I cannot|I\W?m unable|I am unable|Sorry\b)/i', (string) ($info['bio'] ?? '')) === 1) {
             $problems[] = 'Your story is a message from the AI, not a story. Write it or try the AI again.';
         }
+        // QA 30 Dec (B158): nothing that can break Fair Housing goes live.
+        foreach (['tagline' => 'Your tagline', 'bio' => 'Your story', 'areas' => 'Areas you serve'] as $k => $label) {
+            $found = FairHousing::flags((string) ($info[$k] ?? ''));
+            if ($found !== []) {
+                $problems[] = "{$label} has words that can break Fair Housing rules (\"".implode('", "', $found).'"). Change them first.';
+            }
+        }
 
         return $problems;
+    }
+
+    /**
+     * QA 30 Dec (B191): Texas (and most states) want the license number on an agent's advertising. The page still goes
+     * live (a license can be waiting for approval), but the agent is told, every time it is published.
+     */
+    public static function licenceWarning(Site $site): ?string
+    {
+        if (($userId = (int) $site->user_id) <= 0) {
+            return null;
+        }
+        $onFile = DB::connection(Connections::cell())->table('roster_credentials')->where('user_id', $userId)->where('kind', 'licence')->where('status', 'current')
+            ->where(fn ($q) => $q->whereNull('expires_on')->orWhere('expires_on', '>=', CarbonImmutable::today()->toDateString()))->exists();
+
+        return $onFile ? null : 'Your license is not on file yet, so its number does not show on your page. Texas asks for it on your advertising: add it in My licenses and onboarding.';
     }
 
     /** An agent's own domain (when the brand kit allows), serving their website once DNS is verified. */

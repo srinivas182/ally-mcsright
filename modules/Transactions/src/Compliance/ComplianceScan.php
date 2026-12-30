@@ -384,8 +384,10 @@ final class ComplianceScan
         }
 
         $receipt = $db->table('pay_receipts')->where('deal_id', $deal->id)->whereIn('status', ['short', 'over'])->orderByDesc('id')->first();
-        if ($receipt !== null) {
-            $received = (int) $db->table('pay_receipts')->where('deal_id', $deal->id)->sum('amount_cents');
+        // QA 30 Dec (B164): payments add up. $11,000 then $1,000 against a $12,000 CDA is settled, whatever the first
+        // payment's own status said when it arrived.
+        $received = $receipt !== null ? (int) $db->table('pay_receipts')->where('deal_id', $deal->id)->whereNotIn('status', ['reversed', 'void'])->sum('amount_cents') : 0;
+        if ($receipt !== null && $received !== (int) $receipt->expected_cents) {
             $this->add('money.receipt', null, 'receipt', 'Commission received from title is '.self::usd($received).'; '.self::usd((int) $receipt->expected_cents).' is due. Resolve or accept the difference.',
                 null, ['action' => 'receipts', 'label' => 'Open money received']);
         }

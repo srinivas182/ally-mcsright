@@ -177,6 +177,27 @@ final class ListIqController
         return back();
     }
 
+    /** QA 30 Dec (B187). */
+    public function cancelOpenHouse(Request $request, Prep $prep, string $openHouse, Marketing $marketing): RedirectResponse
+    {
+        abort_unless(Preps::canSee(self::user($request), $prep), 403);
+        $marketing->cancelOpenHouse($prep, $openHouse);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Open house cancelled.']);
+
+        return back();
+    }
+
+    /** QA 30 Dec (B184): remove a listing started by mistake. */
+    public function destroy(Request $request, Prep $prep, Preps $preps): RedirectResponse
+    {
+        $user = self::user($request);
+        abort_unless(Preps::canSee($user, $prep), 403);
+        $preps->remove($prep, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Listing removed.']);
+
+        return to_route('listiq.index');
+    }
+
     public function kiosk(Request $request, Prep $prep, string $openHouse): Response
     {
         abort_unless(Preps::canSee(self::user($request), $prep), 403);
@@ -207,7 +228,7 @@ final class ListIqController
     public function update(Request $request, Prep $prep, Preps $preps): RedirectResponse
     {
         abort_unless(Preps::canSee(self::user($request), $prep), 403);
-        $preps->update($prep, $request->only(['facts', 'notes', 'showing', 'manual', 'remarks_limit', 'description', 'description_es', 'showing_mode', 'access', 'seller_note']));
+        $preps->update($prep, $request->only(['street', 'city', 'state', 'zip', 'facts', 'notes', 'showing', 'manual', 'remarks_limit', 'description', 'description_es', 'showing_mode', 'access', 'seller_note']));
 
         return back();
     }

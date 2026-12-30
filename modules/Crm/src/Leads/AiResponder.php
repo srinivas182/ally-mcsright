@@ -118,7 +118,9 @@ final class AiResponder
     {
         $s = $this->settings();
         $contact = $lead->contact;
-        if (($handoff['skip'] ?? false) || (! $s['enabled'] && ! $s['voice_enabled']) || $contact === null || ! $lead->new_contact || $lead->status === 'pond' || $lead->source === 'sign') {
+        // QA 30 Dec (B173): pond leads are answered too (the setting says every new lead); the hand-off then goes to
+        // whoever claims them.
+        if (($handoff['skip'] ?? false) || (! $s['enabled'] && ! $s['voice_enabled']) || $contact === null || ! $lead->new_contact || $lead->source === 'sign') {
             return; // returning contacts have a relationship with their agent: a person answers
         }
         $source = $lead->source_id !== null ? LeadSource::query()->find($lead->source_id) : null;

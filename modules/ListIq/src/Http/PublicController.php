@@ -82,6 +82,7 @@ final class PublicController
                 'captions' => Photos::url(ListingVideo::captionsPath($prep->video_path))] : null,
             'booked' => (string) $request->query('booked', ''),
             'showingError' => FormNotice::read($request, 'showing_error')['message'], // B143: only the website's own sealed message
+            'showingOld' => FormNotice::read($request, 'showing_error')['old'], // QA 30 Dec (B189): what was typed stays
             'src' => preg_match('/^[a-z0-9]{7}$/', (string) $request->query('src')) === 1 ? (string) $request->query('src') : '',
             'seo' => Seo::build($site, $root, '/listing/'.$prep->ulid, $title.' | '.$site->displayName(), $description, $photos[0]['url'] ?? null, true, [[$prep->street, '/listing/'.$prep->ulid]],
                 [], [$listingLd], $prep->updated_at->toIso8601String()),

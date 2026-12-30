@@ -1,3 +1,4 @@
+import { formatMoment } from '@/lib/dates';
 import { router } from '@inertiajs/react';
 import { PhoneCallIcon } from 'lucide-react';
 
@@ -82,7 +83,7 @@ export function CallNotesPanel({
                                         : 'Recorded call'}
                                 </span>
                                 <span className="text-muted-foreground">
-                                    {new Date(c.when).toLocaleString()}
+                                    {formatMoment(c.when)}
                                     {c.seconds !== null &&
                                         ` · ${Math.max(1, Math.round(c.seconds / 60))} min`}
                                 </span>

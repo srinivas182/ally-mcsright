@@ -99,10 +99,11 @@ final class ValuationController
         }
         $int = static fn (string $k, int $min, int $max): ?int => is_numeric($request->input($k)) && (int) $request->input($k) >= $min ? min($max, (int) $request->input($k)) : null;
         $beds = $int('beds', 0, 20);
-        $baths = $int('baths', 0, 20);
+        // QA 30 Dec (B172): half baths (2.5) are kept.
+        $baths = is_numeric($request->input('baths')) && (float) $request->input('baths') >= 0 ? min(20.0, round((float) $request->input('baths') * 2) / 2) : null;
         $sqft = $int('sqft', 300, 50000);
         $estimate = $valuation->estimate($this->tenants->id(), $zip, $beds, $sqft);
-        $facts = trim(implode(', ', array_filter([$beds !== null ? $beds.' bd' : null, $baths !== null ? $baths.' ba' : null, $sqft !== null ? number_format($sqft).' sq ft' : null])));
+        $facts = trim(implode(', ', array_filter([$beds !== null ? $beds.' bd' : null, $baths !== null ? rtrim(rtrim(number_format($baths, 1), '0'), '.').' ba' : null, $sqft !== null ? number_format($sqft).' sq ft' : null])));
         $message = 'Home value request for '.$address.' '.$zip.($facts !== '' ? ' ('.$facts.')' : '').'. '
             .($estimate !== null ? 'Website estimate: $'.number_format($estimate['low']).' to $'.number_format($estimate['high']).' from '.$estimate['comps'].' homes for sale nearby.'
                 : 'Not enough similar homes for sale to estimate; please prepare a price range.')

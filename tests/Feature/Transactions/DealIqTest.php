@@ -128,13 +128,13 @@ it('sends a single-use upload link the other side can use without an account', f
     auth()->logout();
     $this->get('/deal-upload/'.$token)->assertOk()->assertInertia(fn (Assert $page) => $page->component('public/deal-upload')
         ->where('valid', true)->where('what', 'Loan approval letter')->where('street', '12 Oak St')->where('agent', 'Pat Lee'));
-    $this->post('/deal-upload/'.$token, ['file' => UploadedFile::fake()->create('approval.pdf', 40, 'application/pdf')])->assertRedirect('/deal-upload/'.$token.'?done=1');
+    $this->post('/deal-upload/'.$token, ['file' => UploadedFile::fake()->createWithContent('approval.pdf', "%PDF-1.4\n%%EOF")])->assertRedirect('/deal-upload/'.$token.'?done=1');
     expect(Document::query()->where('deal_id', $this->deal->id)->where('via', 'link')->count())->toBe(1);
     Notification::assertSentTo($this->agent, UploadReceivedMail::class);
 
     // Used once: the link no longer works.
     $this->get('/deal-upload/'.$token)->assertInertia(fn (Assert $page) => $page->where('valid', false));
-    $this->post('/deal-upload/'.$token, ['file' => UploadedFile::fake()->create('again.pdf', 40, 'application/pdf')])->assertSessionHasErrors('file');
+    $this->post('/deal-upload/'.$token, ['file' => UploadedFile::fake()->createWithContent('again.pdf', "%PDF-1.4\n%%EOF")])->assertSessionHasErrors('file');
     $this->get('/deal-upload/'.str_repeat('a', 48))->assertInertia(fn (Assert $page) => $page->where('valid', false));
     expect(app(UploadRequests::class)->forDeal($this->deal)[0]['status'])->toBe('received');
 });
@@ -172,7 +172,7 @@ it('starts a deal from a description, then the agent confirms the setup', functi
 });
 
 it('starts a deal from a contract upload and waits while it is read', function (): void {
-    $this->actingAs($this->agent)->post('/deals/intake', ['file' => UploadedFile::fake()->create('contract.pdf', 50, 'application/pdf')])->assertRedirect();
+    $this->actingAs($this->agent)->post('/deals/intake', ['file' => UploadedFile::fake()->createWithContent('contract.pdf', "%PDF-1.4\n%%EOF")])->assertRedirect();
     $deal = Deal::query()->latest('id')->firstOrFail();
     expect($deal->setup_status)->toBe('reading')->and(Document::query()->where('deal_id', $deal->id)->count())->toBe(1);
     $this->actingAs($this->agent)->get("/deals/{$deal->ulid}/setup")->assertInertia(fn (Assert $page) => $page->component('deals/setup')->has('proposal.reading'));

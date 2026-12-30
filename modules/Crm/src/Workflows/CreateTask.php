@@ -6,6 +6,7 @@ namespace Modules\Crm\Workflows;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Modules\Core\Support\LocalZone;
 use Modules\Core\Workflows\Subject;
 use Modules\Core\Workflows\WorkflowAction;
 use Modules\Crm\Actions\Tasks;
@@ -46,7 +47,12 @@ final class CreateTask implements WorkflowAction
     public function run(Subject $subject, array $params, array $facts, User $runner): string
     {
         $for = ($params['assign'] ?? 'owner') === 'owner' && $subject->ownerUserId !== null ? (User::query()->find($subject->ownerUserId) ?? $runner) : $runner;
-        $due = CarbonImmutable::now($for->timezone ?: 'America/Chicago')->addDays(max(0, (int) ($params['due_days'] ?? 0)))->setTime(17, 0);
+        $now = CarbonImmutable::now(LocalZone::of($for));
+        $due = $now->addDays(max(0, (int) ($params['due_days'] ?? 0)))->setTime(17, 0);
+        // QA 30 Dec (B175): never due before it was made. A "today" task made after 4pm is due 9am the next morning.
+        if ($due->lessThan($now->addHour())) {
+            $due = $now->addDay()->setTime(9, 0);
+        }
         app(Tasks::class)->create(CrmWorkflows::contactOf($subject), ['title' => mb_substr((string) $params['title'], 0, 200), 'due_at' => $due->toIso8601String(),
             'assigned_to' => $for->id, 'notes' => 'Created by an automation for '.$subject->label.'.'], $runner);
 

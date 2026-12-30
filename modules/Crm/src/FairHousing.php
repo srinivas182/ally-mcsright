@@ -6,6 +6,7 @@ namespace Modules\Crm;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Support\Connections;
 use Modules\Core\Tenancy\TenantContext;
 
@@ -34,6 +35,28 @@ final class FairHousing
         'christian', 'jewish', 'muslim', 'hispanic neighborhood', 'able-bodied', 'no wheelchairs'];
 
     /**
+     * QA 30 Dec (B158): words people type about themselves (a bio, a tagline, the areas they serve) are public too.
+     * Refuses the save with the words found, per field, so they can be fixed before anyone sees them.
+     *
+     * @param  array<string, string|null>  $fields  field => text
+     * @param  array<string, string>  $labels  field => what it is called on the page
+     */
+    public static function refuse(array $fields, array $labels = []): void
+    {
+        $errors = [];
+        foreach ($fields as $field => $text) {
+            $found = self::flags((string) $text);
+            if ($found !== []) {
+                $what = $labels[$field] ?? 'This text';
+                $errors[$field] = "{$what} has words that can break Fair Housing rules: \"".implode('", "', $found).'". Describe the homes and your service, not who should live there.';
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * @return list<string> the risky phrases found
      */
     public static function flags(string $text): array
@@ -52,8 +75,31 @@ final class FairHousing
             }
         }
 
+        // QA 30 Dec (B157): race, colour, national origin and source of income, written the way people write it.
+        foreach (self::PATTERNS as $label => $pattern) {
+            if (! in_array($label, $found, true) && preg_match($pattern, $lower) === 1) {
+                $found[] = $label;
+            }
+        }
+
         return $found;
     }
+
+    /**
+     * Wording a plain word list cannot catch without false alarms ("white kitchen" is fine, "white neighborhood" is
+     * not). Label => pattern on the lower-cased text.
+     */
+    private const PATTERNS = [
+        'whites only' => '/\b(whites?|caucasians?)[\s-]+only\b/u',
+        'white neighborhood' => '/\b(white|caucasian|black|african[\s-]american|asian|hispanic|latino|latina|mexican|indian|arab)\s+(neighbou?rhoods?|areas?|communit(y|ies)|famil(y|ies)|residents|buyers|tenants|people|street|block|part of town)\b/u',
+        'no section 8' => '/\b(no|not|without)\s+(section|sec\.?)\s*8\b|\bsection\s*8\s+(not|need not|no)\b/u',
+        'no immigrants' => '/\bno\s+(immigrants|foreigners|minorities)\b/u',
+        'english speakers only' => '/\benglish[\s-]+(speakers?|speaking)\s+only\b|\bmust\s+speak\s+english\b/u',
+        'no disabled' => '/\bno\s+(disabled|handicapped|wheelchairs?|service\s+animals?)\b/u',
+        'no kids' => '/\bno\s+(kids|children|families\s+with\s+children)\b/u',
+        // "safe Christian neighborhoods": a word or two between still steers.
+        'safe neighborhood' => '/\bsafe\s+(\w+\s+){1,2}(neighbou?rhoods?|areas?|communit(y|ies))\b/u',
+    ];
 
     /** Who a home is said to be "for", matched a few words after "perfect for" (label => pattern). */
     private const FOR_WHOM = [

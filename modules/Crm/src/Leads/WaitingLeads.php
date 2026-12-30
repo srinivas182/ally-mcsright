@@ -22,7 +22,9 @@ final class WaitingLeads
     {
         return (int) Cache::remember('crm-waiting-leads:'.$user->tenant_id.':'.$user->id, 30, function () use ($user): int {
             if (CrmAccess::manager($user)) {
-                return Lead::query()->whereIn('status', [...self::WAITING, 'offered', 'needs_review'])->count();
+                // QA 30 Dec (B173): leads in the pond that nobody has answered are waiting too.
+                return Lead::query()->where(fn ($q) => $q->whereIn('status', [...self::WAITING, 'offered', 'needs_review'])
+                    ->orWhere(fn ($p) => $p->where('status', 'pond')->whereNull('responded_at')))->count();
             }
 
             return Lead::query()->where(fn ($q) => $q->where('assigned_user_id', $user->id)->whereIn('status', self::WAITING))
