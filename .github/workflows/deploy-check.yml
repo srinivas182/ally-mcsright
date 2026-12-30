@@ -94,7 +94,7 @@ jobs:
       - name: Second deploy over the running release
         run: DEPLOY_SKIP_FETCH=1 scripts/ops/deploy.sh "$(git rev-parse HEAD)"
 
-      - name: Three more releases in a row keep only two of this app's images, and nobody else's are touched
+      - name: Three more releases in a row keep only two of this app's images and five backups, and nobody else's are touched
         run: |
           set -e
           # Another app's image (named and unnamed) and a stopped container, which must all survive the clean-up.
@@ -114,6 +114,10 @@ jobs:
             [ "$(printf '%s\n' "$tags" | grep -c .)" = 2 ]
           done
           live=$(cat .live-release); [ "$live" = "$(git describe --tags --always)" ]
+          # A backup was taken before each deploy: at most 5 stay on the server, each with its files archive.
+          ls -l "${RUNNER_TEMP}/backups"
+          [ "$(ls "${RUNNER_TEMP}"/backups/db-*.sql.gz | wc -l)" -le 5 ]
+          [ "$(ls "${RUNNER_TEMP}"/backups/db-*.sql.gz | wc -l)" = "$(ls "${RUNNER_TEMP}"/backups/files-*.tar.gz | wc -l)" ]
           docker image inspect "rightally-app:$live" "rightally-web:$live" >/dev/null   # the live one
           docker image inspect otherapp:keep "$foreign" >/dev/null                      # another app's, untouched
           docker container inspect otherapp-stopped >/dev/null

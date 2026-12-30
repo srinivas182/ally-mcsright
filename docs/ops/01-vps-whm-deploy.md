@@ -150,9 +150,11 @@ crontab -e
 15 3 * * * cd /opt/rightally && scripts/ops/backup.sh >> /var/log/rightally-backup.log 2>&1
 ```
 
-Backups go to `/var/backups/rightally` (14 days). **Copy them off the server:** install `rclone`, add a remote for
-Cloudflare R2 (or DigitalOcean Spaces), and set `BACKUP_REMOTE=r2:rightally-backups` in `.env`. The deploy script
-also takes a backup before every update.
+Backups go to `/var/backups/rightally`. Only the **newest 5** stay on the server (`BACKUP_KEEP=5` in `.env`);
+older ones are deleted by each backup, room is made before a new one is written, and nothing else on the server is
+touched. The deploy script also takes a backup before every update. **Long-term copies live off the server:** install
+`rclone`, add a remote for Cloudflare R2, Backblaze B2 or S3, and set `BACKUP_REMOTE=r2:rightally-backups` in `.env`;
+every backup is then copied there, and that bucket's own retention keeps the history.
 
 ## 5 · Watching it
 
