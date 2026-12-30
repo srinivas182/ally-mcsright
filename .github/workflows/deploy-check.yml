@@ -113,7 +113,7 @@ jobs:
             echo "$repo: $tags"
             [ "$(printf '%s\n' "$tags" | grep -c .)" = 2 ]
           done
-          live=$(cat .live-release); [ "$live" = "$(git describe --tags --always)" ]
+          live=$(head -n 1 .live-release); [ "$live" = "$(git describe --tags --always)" ]; [ "$(sed -n 2p .live-release)" != "" ]  # line 2: the one before
           # A backup was taken before each deploy: at most 5 stay on the server, each with its files archive.
           ls -l "${RUNNER_TEMP}/backups"
           [ "$(ls "${RUNNER_TEMP}"/backups/db-*.sql.gz | wc -l)" -le 5 ]
