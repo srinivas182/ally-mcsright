@@ -19,6 +19,11 @@ export function pagePattern(path: string): string {
         .slice(0, 120);
 }
 
+/** Inertia's "could not reach the server" and "request cancelled" errors: a lost connection, not a bug of ours. */
+export function isConnectionDrop(stack: string | undefined): boolean {
+    return /^\s*Http(Network|Cancelled)Error\b/.test(stack ?? '');
+}
+
 export function reportBrowserError(
     message: string,
     stack: string | undefined,
@@ -35,6 +40,11 @@ export function reportBrowserError(
         ) &&
         !/\/build\/assets\//.test(stack ?? '')
     ) {
+        return;
+    }
+    // WT-A6FKQZ: the page could not reach RightAlly at all (the person's internet dropped, or they closed the page
+    // mid-request). Nothing in our code broke, so it is not reported as a crash.
+    if (isConnectionDrop(stack)) {
         return;
     }
     sent.add(key);
